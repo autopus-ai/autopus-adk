@@ -49,7 +49,12 @@ func listsMin(file string, lines []string, least int) []shape {
 		kinds      map[byte]bool // the kinds of value its keys carry
 		mapType    bool          // opened right after a map type: map[K]V{
 	}
-	var stack []open
+	var stack []*open
+	touch := func(o *open) {
+		if o.vals == nil {
+			o.vals, o.valLines, o.kinds = map[string]bool{}, map[int]bool{}, map[byte]bool{}
+		}
+	}
 	var out []shape
 	for i, l := range lines {
 		trimmed := strings.TrimSpace(l)
@@ -94,8 +99,10 @@ func listsMin(file string, lines []string, least int) []shape {
 					continue // a map's or struct's value, not a member
 				}
 				if rest := strings.TrimLeft(l[j+len(m[0]):], " \t"); strings.HasPrefix(rest, ":") && !stack[n-1].decl {
+					touch(stack[n-1])
 					stack[n-1].kinds[valueKind(strings.TrimLeft(rest[1:], " \t"))] = true
 				}
+				touch(stack[n-1])
 				stack[n-1].vals[m[1]+m[2]] = true
 				if !stack[n-1].valLines[i] && (strings.HasSuffix(trimmed, ",") || strings.HasSuffix(trimmed, ",}") ||
 					strings.HasSuffix(trimmed, "]") || strings.HasSuffix(trimmed, ")")) {
@@ -104,7 +111,7 @@ func listsMin(file string, lines []string, least int) []shape {
 				stack[n-1].valLines[i] = true
 			case c == '[' || c == '{' || c == '(':
 				prev := strings.TrimRight(l[:j], " \t")
-				fr := open{line: i + 1, vals: map[string]bool{}, valLines: map[int]bool{}, kinds: map[byte]bool{},
+				fr := &open{line: i + 1, // its maps are made at its first value: most brackets hold none
 					record:  c == '{' && (strings.HasSuffix(prev, "]any") || strings.HasSuffix(prev, "]interface{}")),
 					mapType: c == '{' && mapOpen.MatchString(prev[max(0, len(prev)-80):])}
 				switch {

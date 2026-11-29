@@ -94,10 +94,17 @@ func TestLangEnums_SwiftOnlyCaseLines(t *testing.T) {
 }
 
 func TestLangEnums_LongOneLineBlockIsLinear(t *testing.T) {
-	line := "enum Role { A, B, C }" + strings.Repeat(" {x}", 50000)
-	start := time.Now()
-	lists("r.kt", []string{line})
-	if d := time.Since(start); d > time.Second {
-		t.Fatalf("a 200KB line took %v", d)
+	// Linear means four times the line takes about four times as long,
+	// whatever the machine (CI runs with -race and coverage).
+	took := func(n int) time.Duration {
+		line := "enum Role { A, B, C }" + strings.Repeat(" {x}", n)
+		start := time.Now()
+		lists("r.kt", []string{line})
+		return time.Since(start)
+	}
+	took(1000) // warm up
+	small, large := took(12500), took(50000)
+	if large > 10*small+50*time.Millisecond {
+		t.Fatalf("4x the line took %v vs %v: not linear", large, small)
 	}
 }
