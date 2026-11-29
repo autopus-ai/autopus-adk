@@ -78,7 +78,7 @@ func Unknown(items []Item, base Baseline, inChange InChange) []Item {
 	}
 	var out []Item
 	byText := map[string][]Item{}
-	var dups []Item
+	var dups, pars []Item
 	for _, it := range items {
 		switch it.Kind {
 		case KindMarker:
@@ -86,9 +86,7 @@ func Unknown(items []Item, base Baseline, inChange InChange) []Item {
 		case KindDuplicate:
 			dups = append(dups, it)
 		case KindParallel:
-			if !known[it.Key] && !editedParallel(it, parBase) {
-				out = append(out, it)
-			}
+			pars = append(pars, it)
 		default:
 			if !known[it.Key] {
 				out = append(out, it)
@@ -114,6 +112,22 @@ func Unknown(items []Item, base Baseline, inChange InChange) []Item {
 			continue
 		}
 		out = append(out, it)
+	}
+	// Parallel items are counted by key (content, not file), so a moved list
+	// is known; past the baseline's count, an edited known one (same file,
+	// half its members kept) is still the same debt.
+	parCount := map[string]int{}
+	for _, b := range parBase {
+		parCount[b.Key]++
+	}
+	for _, it := range pars {
+		if parCount[it.Key] > 0 {
+			parCount[it.Key]--
+			continue
+		}
+		if !editedParallel(it, parBase) {
+			out = append(out, it)
+		}
 	}
 	for key, same := range byText {
 		extra := len(same) - markerCount[key]

@@ -103,10 +103,13 @@ func debtGate(ctx context.Context, in stopHookInput, root string, changed []stri
 	for _, it := range blocking {
 		at, ok := inChange(it, added)
 		switch {
-		case ok && it.Kind == debt.KindParallel && debt.ExistedAtHEAD(ctx, root, it):
+		case ok && it.Kind == debt.KindParallel && existedAtHEAD(ctx, root, it):
 			grown = append(grown, it) // an existing list or type that now overlaps: warn
 		case ok:
 			mine = append(mine, at)
+		case it.Kind == debt.KindParallel && counterpart(it, added):
+			// The original a new copy in this change overlaps: not stale, and
+			// recording it with --force would record the copy too.
 		default:
 			others = append(others, it)
 		}
@@ -262,6 +265,24 @@ func writersPresent(in stopHookInput) bool {
 		// build stage no longer waits for; neither does this gate.
 		data, _ := os.ReadFile(filepath.Join(stopStateDir, e.Name()))
 		if strings.Count(string(data), "\n") < subagentMaxDefers {
+			return true
+		}
+	}
+	return false
+}
+
+func existedAtHEAD(ctx context.Context, root string, it debt.Item) bool {
+	now, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(it.File)))
+	return err == nil && debt.ExistedAtHEAD(ctx, root, it, now)
+}
+
+// counterpart reports a parallel item one of whose overlapping places is on
+// a line this change added.
+func counterpart(it debt.Item, added verifygate.Added) bool {
+	for _, a := range it.Also {
+		f, l, _ := strings.Cut(a, ":")
+		line, _ := strconv.Atoi(l)
+		if added.Has(f, line) {
 			return true
 		}
 	}

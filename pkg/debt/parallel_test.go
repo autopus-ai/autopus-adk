@@ -66,7 +66,35 @@ func TestParallels_RatchetNewCopyNotAnEdit(t *testing.T) {
 
 func TestLists_IgnoreCallsAndImports(t *testing.T) {
 	src := "import (\n\t\"fmt\"\n\t\"os\"\n\t\"strings\"\n)\nfmt.Println(\"a\", \"b\", \"c\")\nvar x = []string{\"a1\", \"b1\", \"c1\"}\n"
-	ls := lists(strings.Split(src, "\n"))
+	ls := lists("a.go", strings.Split(src, "\n"))
 	require.Len(t, ls, 1)
 	assert.Equal(t, []string{"a1", "b1", "c1"}, ls[0].Members)
+}
+
+func TestLists_EnumTupleUnionAndMapKeys(t *testing.T) {
+	cases := map[string]string{
+		"a.go": "package a\n\nconst (\n\tP Role = \"planner\"\n\tE Role = \"executor\"\n\tR Role = \"reviewer\"\n)\n",
+		"a.ts": "export enum Role {\n  P = \"planner\",\n  E = \"executor\",\n  R = \"reviewer\",\n}\n",
+		"b.ts": "export type Role = \"planner\" | \"executor\" | \"reviewer\";\n",
+		"a.py": "ROLES = (\"planner\", \"executor\", \"reviewer\")\n",
+		"m.go": "package a\n\nvar m = map[string]string{\n\t\"planner\": \"x\",\n\t\"executor\": \"y\",\n\t\"reviewer\": \"z\",\n}\n",
+	}
+	for file, src := range cases {
+		ls := lists(file, strings.Split(src, "\n"))
+		if len(ls) != 1 || strings.Join(ls[0].Members, ",") != "executor,planner,reviewer" {
+			t.Errorf("%s: lists = %+v, want the three roles", file, ls)
+		}
+	}
+	if ls := lists("v.go", strings.Split("package a\n\nvar m = map[string]string{\"a\": \"planner\", \"b\": \"executor\", \"c\": \"reviewer\"}\n", "\n")); len(ls) == 1 && ls[0].Members[0] == "executor" {
+		t.Errorf("map values counted as members: %+v", ls)
+	}
+}
+
+func TestExistedAtHEAD_CountsCopiesInTheSameFile(t *testing.T) {
+	it := Item{Key: "parallel\x00list\x00x", File: "r.go", Members: []string{"executor", "planner", "reviewer"}}
+	one := []byte("package r\n\nvar A = []string{\"planner\", \"executor\", \"reviewer\"}\n")
+	two := append(append([]byte{}, one...), []byte("var B = []string{\"planner\", \"executor\", \"reviewer\"}\n")...)
+	if countLike(it, one) >= countLike(it, two) {
+		t.Fatalf("a second copy next to the original must count as new: %d vs %d", countLike(it, one), countLike(it, two))
+	}
 }

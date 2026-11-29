@@ -13,18 +13,28 @@ var (
 	quoted  = regexp.MustCompile(`"([A-Za-z][A-Za-z0-9_.:/-]{1,39})"|'([A-Za-z][A-Za-z0-9_.:/-]{1,39})'`)
 	tsType  = regexp.MustCompile(`^\s*(?:export\s+)?(?:interface\s+([A-Z]\w*)|type\s+([A-Z]\w*)\s*=)\s*[^{]*\{`)
 	tsField = regexp.MustCompile(`^\s*(?:readonly\s+)?([a-zA-Z_]\w*)\??\s*:`)
+	// unionType is a TypeScript union of string literal types.
+	unionType = regexp.MustCompile(`^\s*(?:export\s+)?type\s+\w+\s*=\s*((?:['"][^'"]+['"]\s*\|\s*)+['"][^'"]+['"])`)
+	// enumDecl ends the text before an enum's brace.
+	enumDecl = regexp.MustCompile(`\benum\s+\w+$`)
 )
 
-// lists are the bracketed groups of three or more distinct string values in
-// a file, read by bracket depth: an array, a set or the keys of a map.
-// Values inside parentheses (call arguments, imports) belong to no list,
-// and a brace block of statements is not a list: a group counts when it is
-// on one line, or its lines with values end in a comma and it assigns
-// nothing.
-func lists(lines []string) []shape {
+// lists are the groups of three or more distinct string values in a file:
+// an array, a set, a tuple, a map's keys, a const or enum block, or a union
+// of string literal types. A call's arguments are not a list (a paren right
+// after a name), nor a block of statements (a brace whose valued lines do
+// not end in commas, or that assigns, unless it is a const, var or enum
+// block); a map's values are not its members. Shell files have no lists
+// this way: their brackets are tests.
+func lists(file string, lines []string) []shape {
+	switch path.Ext(file) {
+	case ".sh", ".bash", ".zsh":
+		return nil
+	}
 	type open struct {
 		line       int
-		paren      bool
+		skip       bool // call arguments: values belong to no list
+		decl       bool // const, var or enum block: assignments are its members
 		vals       map[string]bool
 		valLines   map[int]bool
 		commaLines int
@@ -34,7 +44,17 @@ func lists(lines []string) []shape {
 	var out []shape
 	for i, l := range lines {
 		trimmed := strings.TrimSpace(l)
-		if n := len(stack); n > 0 && !stack[n-1].paren {
+		if m := unionType.FindStringSubmatch(l); m != nil {
+			vals := map[string]bool{}
+			for _, q := range quoted.FindAllStringSubmatch(m[1], -1) {
+				vals[q[1]+q[2]] = true
+			}
+			if len(vals) >= 3 {
+				out = append(out, shape{Line: i + 1, End: i + 1, Members: sortedKeys(vals)})
+			}
+			continue
+		}
+		if n := len(stack); n > 0 && !stack[n-1].skip && !stack[n-1].decl {
 			if strings.Contains(l, ":=") || strings.Contains(l, " = ") || strings.HasPrefix(trimmed, "return ") {
 				stack[n-1].assigns = true
 			}
@@ -51,29 +71,61 @@ func lists(lines []string) []shape {
 				}
 			case c == '"' || c == '\'' || c == '`':
 				inStr = c
-				if n := len(stack); n > 0 && !stack[n-1].paren {
-					if m := quoted.FindStringSubmatch(l[j:]); m != nil && strings.HasPrefix(l[j:], m[0]) {
-						stack[n-1].vals[m[1]+m[2]] = true
-						if !stack[n-1].valLines[i] && (strings.HasSuffix(trimmed, ",") || strings.HasSuffix(trimmed, ",}") || strings.HasSuffix(trimmed, "]")) {
-							stack[n-1].commaLines++
-						}
-						stack[n-1].valLines[i] = true
-					}
+				n := len(stack)
+				if n == 0 || stack[n-1].skip {
+					continue
 				}
+				m := quoted.FindStringSubmatch(l[j:])
+				if m == nil || !strings.HasPrefix(l[j:], m[0]) {
+					continue
+				}
+				if strings.HasSuffix(strings.TrimRight(l[:j], " \t"), ":") && !stack[n-1].decl {
+					continue // a map's or struct's value, not a member
+				}
+				stack[n-1].vals[m[1]+m[2]] = true
+				if !stack[n-1].valLines[i] && (strings.HasSuffix(trimmed, ",") || strings.HasSuffix(trimmed, ",}") ||
+					strings.HasSuffix(trimmed, "]") || strings.HasSuffix(trimmed, ")")) {
+					stack[n-1].commaLines++
+				}
+				stack[n-1].valLines[i] = true
 			case c == '[' || c == '{' || c == '(':
-				stack = append(stack, open{line: i + 1, paren: c == '(', vals: map[string]bool{}, valLines: map[int]bool{}})
+				prev := strings.TrimRight(l[:j], " \t")
+				fr := open{line: i + 1, vals: map[string]bool{}, valLines: map[int]bool{}}
+				switch {
+				case c == '(' && (strings.HasSuffix(prev, "const") || strings.HasSuffix(prev, "var")):
+					fr.decl = true
+				case c == '{' && enumDecl.MatchString(prev):
+					fr.decl = true
+				case c == '(' && !tupleOpen(prev):
+					fr.skip = true
+				}
+				stack = append(stack, fr)
 			case (c == ']' || c == '}' || c == ')') && len(stack) > 0:
 				top := stack[len(stack)-1]
 				stack = stack[:len(stack)-1]
 				oneLine := top.line == i+1
-				listy := oneLine || (!top.assigns && 2*top.commaLines >= len(top.valLines))
-				if !top.paren && listy && len(top.vals) >= 3 && i+1-top.line < 200 {
+				listy := top.decl || oneLine || (!top.assigns && 2*top.commaLines >= len(top.valLines))
+				if !top.skip && listy && len(top.vals) >= 3 && i+1-top.line < 200 {
 					out = append(out, shape{Line: top.line, End: i + 1, Members: sortedKeys(top.vals)})
 				}
 			}
 		}
 	}
 	return out
+}
+
+// tupleOpen reports a paren that starts a value (a tuple) rather than a
+// call: it follows an operator, a separator or a keyword, not a name.
+func tupleOpen(prev string) bool {
+	if prev == "" {
+		return true
+	}
+	for _, s := range []string{"=", ",", "(", "[", "{", ":", " in", "return"} {
+		if strings.HasSuffix(prev, s) {
+			return true
+		}
+	}
+	return false
 }
 
 // types are a file's named record types and their field names: Go structs
@@ -124,7 +176,8 @@ func types(file string, src []byte, lines []string) []shape {
 					names[strings.ToLower(f[1])] = true
 				}
 			}
-			out = append(out, shape{Name: m[1] + m[2], Line: i + 1, End: end + 1, Members: sortedKeys(names)})
+			out = append(out, shape{Name: m[1] + m[2], Line: i + 1, End: end + 1, Members: sortedKeys(names),
+				Exported: strings.HasPrefix(strings.TrimSpace(lines[i]), "export")})
 		}
 		return out
 	}

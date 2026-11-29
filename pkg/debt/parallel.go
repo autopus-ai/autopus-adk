@@ -19,6 +19,7 @@ type shape struct {
 	Name      string   // a type's name; empty for a list
 	Line, End int      // 1-based lines
 	Members   []string // sorted, distinct
+	Exported  bool     // a TypeScript type the file exports
 }
 
 const (
@@ -32,7 +33,7 @@ const (
 
 // genericNames are type names every package may have without one being a
 // second copy of another.
-var genericNames = map[string]bool{"Options": true, "Config": true, "Result": true, "Error": true, "State": true, "Status": true,
+var genericNames = map[string]bool{"Props": true, "Options": true, "Config": true, "Result": true, "Error": true, "State": true, "Status": true,
 	"Request": true, "Response": true, "Client": true, "Server": true, "Entry": true, "Item": true, "Report": true, "Summary": true,
 	"Info": true, "Spec": true, "Input": true, "Output": true, "Args": true, "Params": true, "Event": true, "Record": true,
 	"Context": true, "Manager": true, "Handler": true, "Service": true, "Store": true, "Cache": true, "Runner": true, "Plan": true,
@@ -76,81 +77,12 @@ type placed struct {
 	s    shape
 }
 
-// clusters groups shapes that overlap enough, joined transitively. byMin
-// measures overlap against the smaller set (a list that is most of
-// another), otherwise against the union (types sharing most fields);
-// otherDir requires different directories.
-func clusters(all []placed, minRatio float64, minShared int, otherDir, byMin bool) [][]placed {
-	parent := make([]int, len(all))
-	for i := range parent {
-		parent[i] = i
-	}
-	var find func(int) int
-	find = func(i int) int {
-		if parent[i] != i {
-			parent[i] = find(parent[i])
-		}
-		return parent[i]
-	}
-	byMember := map[string][]int{}
-	for i, p := range all {
-		for _, m := range p.s.Members {
-			byMember[m] = append(byMember[m], i)
-		}
-	}
-	tried := map[[2]int]bool{}
-	for _, ids := range byMember {
-		if len(ids) > 200 {
-			continue // a value everything has (id, name) is no evidence
-		}
-		for x := 0; x < len(ids); x++ {
-			for y := x + 1; y < len(ids); y++ {
-				a, b := ids[x], ids[y]
-				if tried[[2]int{a, b}] {
-					continue
-				}
-				tried[[2]int{a, b}] = true
-				pa, pb := all[a], all[b]
-				if pa.file == pb.file && pa.s.Line <= pb.s.End && pb.s.Line <= pa.s.End {
-					continue // nested or the same place
-				}
-				if otherDir && path.Dir(pa.file) == path.Dir(pb.file) {
-					continue
-				}
-				j, n := overlap(pa.s.Members, pb.s.Members)
-				if byMin {
-					j = float64(n) / float64(min(len(pa.s.Members), len(pb.s.Members)))
-				}
-				if j >= minRatio && n >= minShared {
-					parent[find(a)] = find(b)
-				}
-			}
-		}
-	}
-	groups := map[int][]placed{}
-	for i := range all {
-		groups[find(i)] = append(groups[find(i)], all[i])
-	}
-	var out [][]placed
-	for _, g := range groups {
-		if len(g) > 1 {
-			sort.Slice(g, func(i, j int) bool {
-				if g[i].file != g[j].file {
-					return g[i].file < g[j].file
-				}
-				return g[i].s.Line < g[j].s.Line
-			})
-			out = append(out, g)
-		}
-	}
-	sort.Slice(out, func(i, j int) bool { return len(out[i]) > len(out[j]) })
-	return out
-}
-
-// parallels are the debt items of parallel implementations: every list in a
-// group of lists sharing their values, every type in a group of types
-// sharing their fields across directories, and every type whose
-// non-generic name another directory uses too. Each item names the others.
+// parallels are the debt items of parallel implementations: every list
+// that shares most of its values with another, every type sharing most of
+// its fields with one in another directory, and every exported type whose
+// non-generic name another directory uses too. Each item names only the
+// places it overlaps directly, not a chain of them. Its key is its kind and
+// content, not its file, so a moved list keeps its identity.
 func parallels(files []string, entries map[string]*fileEntry) []Item {
 	var ls, ts []placed
 	for _, f := range files {
@@ -163,66 +95,146 @@ func parallels(files []string, entries map[string]*fileEntry) []Item {
 		}
 	}
 	var out []Item
-	emit := func(kind string, group []placed, what func(placed) string) {
-		for i, p := range group {
-			var also []string
-			for j, q := range group {
-				if j != i {
-					also = append(also, fmt.Sprintf("%s:%d", q.file, q.s.Line))
-				}
+	seen := map[string]bool{} // one item per place: a type matched by shape is not also reported by name
+	emit := func(kind string, all []placed, nb map[int][]int, what func(placed) string) {
+		ids := make([]int, 0, len(nb))
+		for i := range nb {
+			ids = append(ids, i)
+		}
+		sort.Ints(ids)
+		for _, i := range ids {
+			p := all[i]
+			at := fmt.Sprintf("%s:%d", p.file, p.s.Line)
+			if seen[at] {
+				continue
 			}
-			out = append(out, Item{Kind: KindParallel, Key: string(KindParallel) + "\x00" + kind + "\x00" + digest(p.file, strings.Join(p.s.Members, ","), p.s.Name),
+			seen[at] = true
+			var also []string
+			for _, j := range nb[i] {
+				also = append(also, fmt.Sprintf("%s:%d", all[j].file, all[j].s.Line))
+			}
+			out = append(out, Item{Kind: KindParallel, Key: string(KindParallel) + "\x00" + kind + "\x00" + digest(strings.Join(p.s.Members, ","), p.s.Name),
 				File: p.file, Line: p.s.Line, Lines: p.s.End - p.s.Line + 1, Text: what(p), Also: also, Members: p.s.Members, Ends: []int{p.s.End}})
 		}
 	}
-	for _, g := range clusters(ls, listShare, listShared, false, true) {
-		emit("list", g, func(p placed) string {
-			return "a list of the same values (" + strings.Join(p.s.Members[:min(4, len(p.s.Members))], ", ") + ")"
+	emit("type", ts, neighbors(ts, func(a, b placed) bool {
+		j, n := overlap(a.s.Members, b.s.Members)
+		return path.Dir(a.file) != path.Dir(b.file) && j >= typeJaccard && n >= typeShared
+	}), func(p placed) string { return "a type of the same fields as others (" + p.s.Name + ")" })
+	emit("name", ts, neighbors(ts, func(a, b placed) bool {
+		return a.s.Name != "" && a.s.Name == b.s.Name && exported(a) && !genericNames[titleCase(a.s.Name)] && path.Dir(a.file) != path.Dir(b.file)
+	}), func(p placed) string { return "another " + p.s.Name + " type" })
+	emit("list", ls, neighbors(ls, func(a, b placed) bool {
+		_, n := overlap(a.s.Members, b.s.Members)
+		return n >= listShared && float64(n) >= listShare*float64(min(len(a.s.Members), len(b.s.Members)))
+	}), func(p placed) string {
+		return "a list of the same values (" + strings.Join(p.s.Members[:min(4, len(p.s.Members))], ", ") + ")"
+	})
+	return out
+}
+
+// neighbors are, for each shape, the shapes it matches directly (not
+// overlapping in the same file). Members shared by more than 200 shapes are
+// no evidence and are not used to find candidates.
+func neighbors(all []placed, match func(a, b placed) bool) map[int][]int {
+	byMember := map[string][]int{}
+	for i, p := range all {
+		for _, m := range p.s.Members {
+			byMember[m] = append(byMember[m], i)
+		}
+	}
+	if len(all) > 0 && all[0].s.Name != "" {
+		for i, p := range all { // types also meet by name
+			byMember["\x00"+p.s.Name] = append(byMember["\x00"+p.s.Name], i)
+		}
+	}
+	out := map[int][]int{}
+	tried := map[[2]int]bool{}
+	for _, ids := range byMember {
+		if len(ids) > 200 {
+			continue
+		}
+		for x := 0; x < len(ids); x++ {
+			for y := x + 1; y < len(ids); y++ {
+				a, b := ids[x], ids[y]
+				if tried[[2]int{a, b}] {
+					continue
+				}
+				tried[[2]int{a, b}] = true
+				pa, pb := all[a], all[b]
+				if pa.file == pb.file && pa.s.Line <= pb.s.End && pb.s.Line <= pa.s.End {
+					continue
+				}
+				if match(pa, pb) {
+					out[a] = append(out[a], b)
+					out[b] = append(out[b], a)
+				}
+			}
+		}
+	}
+	for i := range out {
+		sort.Slice(out[i], func(x, y int) bool {
+			if all[out[i][x]].file != all[out[i][y]].file {
+				return all[out[i][x]].file < all[out[i][y]].file
+			}
+			return all[out[i][x]].s.Line < all[out[i][y]].s.Line
 		})
-	}
-	for _, g := range clusters(ts, typeJaccard, typeShared, true, false) {
-		emit("type", g, func(p placed) string { return "a type of the same fields as others (" + p.s.Name + ")" })
-	}
-	byName := map[string][]placed{}
-	for _, t := range ts {
-		if !genericNames[t.s.Name] && t.s.Name != "" {
-			byName[t.s.Name] = append(byName[t.s.Name], t)
-		}
-	}
-	for name, g := range byName {
-		dirs := map[string]bool{}
-		for _, p := range g {
-			dirs[path.Dir(p.file)] = true
-		}
-		if len(dirs) >= 2 {
-			emit("name", g, func(placed) string { return "another " + name + " type" })
-		}
 	}
 	return out
 }
 
+// exported reports a type other packages can use: an upper-case Go name,
+// or a TypeScript type the file exports.
+func exported(p placed) bool {
+	if p.s.Name == "" {
+		return false
+	}
+	if path.Ext(p.file) == ".go" {
+		return p.s.Name[0] >= 'A' && p.s.Name[0] <= 'Z'
+	}
+	return p.s.Exported
+}
+
+func titleCase(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
+}
+
 // ExistedAtHEAD reports whether a parallel list or type was already in its
-// file at HEAD (half its members, or its name, the same): an edit that made
-// an existing one overlap another is not a new copy.
-func ExistedAtHEAD(ctx context.Context, root string, it Item) bool {
+// file at HEAD: the file had as many lists or types like it then as now.
+// One more means the change added a copy, even next to the original.
+func ExistedAtHEAD(ctx context.Context, root string, it Item, now []byte) bool {
 	out, err := exec.CommandContext(ctx, "git", "-C", root, "show", "HEAD:"+it.File).Output()
 	if err != nil {
 		return false
 	}
-	lines := strings.Split(string(out), "\n")
+	return countLike(it, out) >= countLike(it, now)
+}
+
+// countLike counts the lists or types in a file's source like it: half its
+// members the same, or, for a name item, the same name.
+func countLike(it Item, src []byte) int {
+	lines := strings.Split(string(src), "\n")
 	var shapes []shape
 	if parallelKind(it.Key) == "list" {
-		shapes = lists(lines)
+		shapes = lists(it.File, lines)
 	} else {
-		shapes = types(it.File, out, lines)
+		shapes = types(it.File, src, lines)
 	}
+	n := 0
 	for _, s := range shapes {
-		if parallelKind(it.Key) == "name" && s.Name != "" && strings.HasSuffix(it.Text, " "+s.Name+" type") {
-			return true
-		}
-		if j, _ := overlap(s.Members, it.Members); j >= 0.5 {
-			return true
+		switch {
+		case parallelKind(it.Key) == "name":
+			if strings.HasSuffix(it.Text, " "+s.Name+" type") {
+				n++
+			}
+		default:
+			if j, _ := overlap(s.Members, it.Members); j >= 0.5 {
+				n++
+			}
 		}
 	}
-	return false
+	return n
 }

@@ -183,7 +183,7 @@ func scanFile(root, f string, fi os.FileInfo) *fileEntry {
 		return e // markers only: no size limit or duplicate measure for this language
 	}
 	e.Physical = len(lines)
-	for _, l := range lists(lines) {
+	for _, l := range lists(f, lines) {
 		if len(l.Members) <= maxListMembers {
 			e.Lists = append(e.Lists, l)
 		}
