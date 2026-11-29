@@ -17,6 +17,7 @@ const (
 	reviewFirst    reviewNeed = "first"     // no review of this change yet
 	reviewSettled  reviewNeed = "settled"   // a review ran: state its result
 	reviewFixFirst reviewNeed = "fix-first" // the review asked for changes not made yet
+	reviewGrown    reviewNeed = "grown"     // a review ran, then the change grew into a larger round
 )
 
 // currentReviewState reads the transcript; tests replace it.
@@ -44,17 +45,15 @@ func decideReview(st harnessfb.ReviewState) reviewNeed {
 	return reviewSettled
 }
 
-// reviewHow is how to run the review: the reviewer, in the foreground,
-// checking by execution, with narrow tests.
-const reviewHow = reviewHowText
-
 // reviewStep is the round's first step for need. The hook has counted the
 // reviews, so the step states the decision instead of asking the agent to
 // count; reviewUnknown keeps the prose policy.
 func reviewStep(need reviewNeed) string {
 	switch need {
 	case reviewFirst:
-		return "1. No independent review of this change has run in this session. Run the reviewer agent on " + reviewHow
+		return "1. No independent review of this change has run since the last user turn or commit. Run the reviewer agent on " + reviewHowText
+	case reviewGrown:
+		return "1. This change grew after its independent review, past what that review saw. Run the reviewer agent once on " + reviewHowText
 	case reviewSettled:
 		return "1. This change already had its independent review: do not start another; state its result and go on."
 	case reviewFixFirst:

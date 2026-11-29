@@ -21,6 +21,9 @@ type span struct {
 	Kind   string    `json:"kind"` // test | review | other
 	Start  time.Time `json:"start"`
 	Repeat bool      `json:"repeat,omitempty"`
+	// Gen is the change the span started in: a review started before a
+	// commit or user turn reviews that change, even if it ends after.
+	Gen int `json:"gen,omitempty"`
 }
 
 // pendingRepeat is a repeat review of the current turn whose verdict (did
@@ -48,8 +51,15 @@ type Session struct {
 	Records int `json:"records,omitempty"`
 	// Teammates are named teammates (their messages arrive as teammate
 	// messages); Commits are git commit calls whose result is not read yet.
-	Teammates     map[string]bool `json:"teammates,omitempty"`
-	Commits       map[string]bool `json:"commits,omitempty"`
+	Teammates map[string]bool `json:"teammates,omitempty"`
+	Commits   map[string]bool `json:"commits,omitempty"`
+	// CommitChained are those commit calls that run more after the commit
+	// (a push, a PR create): a failure in the output may be theirs.
+	CommitChained map[string]bool `json:"commit_chained,omitempty"`
+	// Gen counts the changes ended (commits, user turns); CurReviewers are
+	// the reviewer teammates spawned in the current one.
+	Gen           int             `json:"gen,omitempty"`
+	CurReviewers  map[string]bool `json:"cur_reviewers,omitempty"`
 	ReadOnlyMates map[string]bool `json:"readonly_teammates,omitempty"`
 	// Root is the repository an edit must be under; Observe and the Stop
 	// hook set it. Without it the session's cwd stands in.
@@ -230,6 +240,12 @@ func (s *Session) foldAssistant(rec record) {
 				s.Commits = map[string]bool{}
 			}
 			s.Commits[b.ID] = true
+			if chainedAfterCommit.MatchString(in.Command) {
+				if s.CommitChained == nil {
+					s.CommitChained = map[string]bool{}
+				}
+				s.CommitChained[b.ID] = true
+			}
 		}
 		if b.Name == "Agent" && in.Name != "" && readOnlyAgents[strings.ToLower(in.SubagentType)] {
 			if s.ReadOnlyMates == nil {
@@ -241,7 +257,7 @@ func (s *Session) foldAssistant(rec record) {
 		if kind == "" {
 			continue
 		}
-		sp := span{Kind: kind, Start: rec.Timestamp}
+		sp := span{Kind: kind, Start: rec.Timestamp, Gen: s.Gen}
 		// A review is a repeat when one of the same change has finished
 		// before it started; reviews run side by side are not.
 		sp.Repeat = kind == "review" && s.TurnRevs > 0
@@ -263,7 +279,7 @@ func (s *Session) foldUser(rec record) {
 	if text != "" {
 		s.readReports(text, rec.Timestamp)
 		if id, ok := notification(text); ok {
-			s.close(id, rec.Timestamp)
+			s.closeAs(id, rec.Timestamp, completed(text))
 		} else if isPrompt(text) {
 			s.newTurn()
 		}
@@ -277,7 +293,7 @@ func (s *Session) foldUser(rec record) {
 		case "text":
 			s.readReports(b.Text, rec.Timestamp)
 			if id, ok := notification(b.Text); ok {
-				s.close(id, rec.Timestamp)
+				s.closeAs(id, rec.Timestamp, completed(b.Text))
 			} else if isPrompt(b.Text) {
 				prompt = true
 			}
@@ -295,6 +311,13 @@ func (s *Session) foldUser(rec record) {
 var (
 	gitCommit    = regexp.MustCompile(`(^|&&|\|\||;|\n|\(|\$\()\s*(cd \S+ && )?([A-Za-z_][A-Za-z0-9_]*=\S*\s+)*git( -C \S+)?( -c \S+)* commit\b`)
 	commitFailed = regexp.MustCompile(`(?i)nothing to commit|nothing added to commit|no changes added|^error|\berror:|fatal:|exit code [1-9]|\[ERROR\]|hook.*(fail|reject)|aborting commit`)
+	// commitOwnFailed is a failure only git commit itself reports; a chained
+	// push or PR create reports the others.
+	commitOwnFailed = regexp.MustCompile(`(?i)nothing to commit|nothing added to commit|no changes added|aborting commit|hook.*(fail|reject)|commit-msg`)
+	// commitMade is git's summary of a commit it made: [branch abc1234] subject.
+	commitMade = regexp.MustCompile(`(?m)^\[[^\]\s]+(?: \(root-commit\))? [0-9a-f]{7,}\] `)
+	// chainedAfterCommit is a command that runs more after git commit.
+	chainedAfterCommit = regexp.MustCompile(`git( -C \S+)?( -c \S+)* commit\b[^\n]*(&&|;|\|\|)`)
 )
 
 // newTurn starts a user turn, which also ends the change under work.
@@ -315,6 +338,8 @@ func (s *Session) endChange() {
 	s.Pending = nil
 	s.TurnRevs = 0
 	s.LastVerdict, s.LastReviewEnd = "", time.Time{}
+	s.Gen++
+	s.CurReviewers = nil // a teammate reviewing the ended change does not review the next
 }
 
 // treeRoot is the directory an edit must be under to change the work tree:

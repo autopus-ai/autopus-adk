@@ -37,7 +37,9 @@ var readOnlyAgents = map[string]bool{"explore": true, "plan": true, "qa-explorer
 	"claude-code-guide": true, "web-fetch": true, "statusline-setup": true}
 
 // genericAgents are sub-agent types whose job only the description names.
-var genericAgents = map[string]bool{"": true, "general-purpose": true, "claude": true, "fork": true}
+// A fork is not one of them: it is the agent's own context copied, so its
+// review is not independent.
+var genericAgents = map[string]bool{"": true, "general-purpose": true, "claude": true}
 
 // classify names what a tool call spends time on: "test" for a shell
 // command that runs tests, "review" for a reviewer sub-agent (or a message
@@ -93,7 +95,7 @@ func writesTree(command, cwd string) bool {
 			if cwd != "" && strings.HasPrefix(t, strings.TrimSuffix(cwd, "/")+"/") {
 				return true
 			}
-		case path.Ext(t) != "" || strings.Contains(t, "/"):
+		default: // a relative path is in the tree, Makefile or LICENSE too
 			return true
 		}
 	}
@@ -138,6 +140,15 @@ func isPrompt(text string) bool {
 var notificationID = regexp.MustCompile(`<tool-use-id>([^<\s]+)</tool-use-id>`)
 
 // notification returns the tool call a background-task notification ends.
+// completed reports a task notification whose agent finished: one that
+// failed, was killed or stopped did not.
+func completed(text string) bool {
+	m := notificationStatus.FindStringSubmatch(text)
+	return m == nil || m[1] == "completed"
+}
+
+var notificationStatus = regexp.MustCompile(`<status>\s*([a-z_]+)\s*</status>`)
+
 func notification(text string) (string, bool) {
 	if !strings.Contains(text, "<task-notification>") {
 		return "", false

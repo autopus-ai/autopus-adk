@@ -28,7 +28,7 @@ Then the Stop hook does not block the stop
 ### AC-11: An unreadable session record falls back to the current text instruction
 Given a session whose record file is missing or cannot be read, for a change that passes build and tests
 When the agent stops and the Stop hook runs
-Then the Stop hook does not exit with an error and does not block because of an error, and its verification-round text is the current text instruction that tells the agent to count its own reviews (at most two per change; skip if approved and unchanged; review the fixed diff again after a fix)
+Then the Stop hook does not exit with an error and does not block because of an error, and its verification-round text is the current text instruction (if an independent review of this change already ran, do not start another; the fixes do not get another review)
 
 ### AC-12: A session record in an unknown format falls back to the current text instruction
 Given a session record whose content is in a format the hook does not recognize, such as malformed lines or an unfamiliar entry structure

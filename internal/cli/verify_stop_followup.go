@@ -201,7 +201,6 @@ func followupRound(cmd *cobra.Command, in stopHookInput, root string, flag bool,
 		return stopHookOutput{}
 	}
 	prev := readSessionRound(in.SessionID)
-	st := reviewStateFor(in, root)
 	if prev.tier == followupFull {
 		recordSessionTree(root, verifygate.ProductPaths(cmd.Context(), root))
 		return stopHookOutput{}
@@ -209,7 +208,11 @@ func followupRound(cmd *cobra.Command, in stopHookInput, root string, flag bool,
 	b := verifygate.BehaviorChange(cmd.Context(), root)
 	if tier := nextFollowup(in.SessionID, root, verifygate.Fingerprint(root, b.Paths), b); tier != followupNone {
 		out := followupOutput(b, tier, status, prev.tier == followupLight)
-		out.Reason = roundReason(out.Reason, decideReview(st)) + parallelHint(cmd.Context(), root)
+		need := decideReview(reviewStateFor(in, root)) // read only when a round is sent
+		if prev.tier == followupLight && need == reviewSettled {
+			need = reviewGrown // escalated: the change grew past what was reviewed
+		}
+		out.Reason = roundReason(out.Reason, need) + parallelHint(cmd.Context(), root)
 		return out
 	}
 	if prev.tier != followupNone {

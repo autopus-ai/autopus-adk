@@ -121,7 +121,7 @@ cases:
           exit_code: 0
           stdout_contains:
             - "stop1 exit=0 decision=block"
-            - "No independent review of this change has run in this session"
+            - "No independent review of this change has run since the last user turn or commit"
           stdout_not_contains:
             - "If an independent review of this same change already ran in this session"
   - id: approved-unchanged-change-skips-review
@@ -166,7 +166,7 @@ cases:
           exit_code: 0
           stdout_contains:
             - "stop1 exit=0 decision=block"
-            - "No independent review of this change has run in this session"
+            - "No independent review of this change has run since the last user turn or commit"
   - id: reviews-before-commit-are-not-counted
     ac: AC-6
     kind: edge
@@ -186,7 +186,7 @@ cases:
           exit_code: 0
           stdout_contains:
             - "stop1 exit=0 decision=block"
-            - "No independent review of this change has run in this session"
+            - "No independent review of this change has run since the last user turn or commit"
   - id: approve-after-round-does-not-block
     ac: AC-10
     kind: happy

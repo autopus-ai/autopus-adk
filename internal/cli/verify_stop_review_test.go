@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -90,4 +91,26 @@ func TestVerifyStop_CodexKeepsTheProsePolicy(t *testing.T) {
 	out := stopWith(t, newStopRepo(t, smallStopChange), session, map[string]any{"turn_id": "t1"})
 	assert.Contains(t, out.Reason, "If an independent review of this same change already ran")
 	assert.Zero(t, *calls)
+}
+
+// A light round escalated by growth asks for a review of the grown change,
+// even when the transcript shows the earlier review.
+func TestVerifyStop_EscalatedRoundReviewsTheGrowth(t *testing.T) {
+	optInFollowup(t, "")
+	session := "review-grown"
+	t.Cleanup(func() { resetStopState(session); _ = os.Remove(stopStateFile(session, "followup")) })
+	dir := newStopRepo(t, smallStopChange)
+	stubReviewState(t, harnessfb.ReviewState{Known: true})
+	require.Equal(t, "block", stopWith(t, dir, session, nil).Decision, "the light round")
+
+	at := time.Date(2026, 11, 28, 9, 0, 0, 0, time.UTC)
+	stubReviewState(t, harnessfb.ReviewState{Known: true, Reviews: 1, Verdict: harnessfb.VerdictApprove, LastEnd: at})
+	grown := smallStopChange
+	for i := 0; i < 50; i++ {
+		grown += fmt.Sprintf("\n// F%d returns %d.\nfunc F%d() int { return %d }\n", i, i, i, i)
+	}
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "add.go"), []byte(grown), 0o644))
+	out := stopWith(t, dir, session, nil)
+	require.Equal(t, "block", out.Decision, "the escalated round")
+	assert.Contains(t, out.Reason, "grew after its independent review")
 }

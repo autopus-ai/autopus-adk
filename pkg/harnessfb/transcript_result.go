@@ -35,9 +35,18 @@ func (s *Session) result(b block, at time.Time) {
 		}
 	}
 	if s.Commits[b.ToolUseID] {
+		chained := s.CommitChained[b.ToolUseID]
 		delete(s.Commits, b.ToolUseID)
-		if !b.IsError && !commitFailed.MatchString(text) {
-			s.endChange() // a commit closes a change: a review after it reviews another
+		delete(s.CommitChained, b.ToolUseID)
+		// A commit closes a change: a review after it reviews another. Git's
+		// summary line proves one; with none (git commit -q), a failure
+		// counts only if git commit itself can have printed it.
+		failed := b.IsError || commitFailed.MatchString(text)
+		if chained {
+			failed = commitOwnFailed.MatchString(text)
+		}
+		if commitMade.MatchString(text) || !failed {
+			s.endChange()
 		}
 	}
 	sp, ok := s.Open[b.ToolUseID]
@@ -52,11 +61,21 @@ func (s *Session) result(b block, at time.Time) {
 		if s.Reviewers == nil {
 			s.Reviewers = map[string]bool{}
 		}
+		var ids []string
 		if m := agentIDLine.FindStringSubmatch(text); m != nil {
-			s.Reviewers[m[1]] = true
+			ids = append(ids, m[1])
 		}
 		for _, m := range teammateIDLine.FindAllStringSubmatch(text, -1) {
-			s.Reviewers[m[1]] = true
+			ids = append(ids, m[1])
+		}
+		for _, id := range ids {
+			s.Reviewers[id] = true
+			if sp.Gen == s.Gen {
+				if s.CurReviewers == nil {
+					s.CurReviewers = map[string]bool{}
+				}
+				s.CurReviewers[id] = true
+			}
 		}
 	}
 	if m := teammateIDLine.FindStringSubmatch(text); m != nil && strings.Contains(text, "Spawned successfully") {
@@ -74,22 +93,32 @@ func (s *Session) result(b block, at time.Time) {
 	// A background command or agent ends when its notification arrives.
 	background := strings.Contains(text, "running in background with ID") || strings.Contains(text, "Async agent launched") ||
 		strings.Contains(text, `"resumedAgentId"`)
-	if sp.Kind == "review" && !background {
-		s.addFindings(reviewFindings(text, s.Cwd, s.Paths))
-		s.noteReview(text, at)
-	}
 	if background {
 		return
 	}
-	s.close(b.ToolUseID, at)
+	if sp.Kind == "review" && !b.IsError {
+		s.addFindings(reviewFindings(text, s.Cwd, s.Paths))
+		if sp.Gen == s.Gen {
+			s.noteReview(text, at)
+		}
+	}
+	s.closeAs(b.ToolUseID, at, !b.IsError)
 }
 
-func (s *Session) close(id string, at time.Time) {
-	sp, ok := s.Open[id]
-	if !ok {
+// closeAs ends a span; ok is false for an agent that failed, was killed or
+// errored: a review that did not finish is no review.
+func (s *Session) closeAs(id string, at time.Time, ok bool) {
+	sp, found := s.Open[id]
+	if !found {
 		return
 	}
 	delete(s.Open, id)
+	if sp.Kind == "review" && (!ok || sp.Gen != s.Gen) {
+		if ok {
+			s.Reviews++ // a finished review of a change already ended
+		}
+		return
+	}
 	secs := at.Sub(sp.Start).Seconds()
 	if secs < 0 {
 		secs = 0

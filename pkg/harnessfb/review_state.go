@@ -19,11 +19,12 @@ const (
 )
 
 var (
-	verdictLine = regexp.MustCompile(`(?im)^.*?(?:verdict|리뷰 결과|판정)\**\s*[:：][^\p{L}\p{N}\n]{0,8}(REQUEST_CHANGES|REJECT|APPROVE|수정 요청|변경 요청|거부|승인).*$`)
+	verdictLine = regexp.MustCompile(`(?im)^.*?(?:verdict|리뷰 결과|판정)\**\s*[:：][^\p{L}\p{N}\n]{0,8}(REQUEST_CHANGES|REJECT|APPROVE|수정 요청|변경 요청|수정 필요|변경 필요|반려|거부|승인|통과).*$`)
 	verdictWord = regexp.MustCompile(`\b(REQUEST_CHANGES|REJECT|APPROVE)\b`)
 	// verdictList is what follows a verdict word in a template that lists
-	// them: a slash or bar, then another verdict.
-	verdictList = regexp.MustCompile(`^\**\s*[/|]\s*\**\s*(REQUEST_CHANGES|REJECT|APPROVE|수정 요청|변경 요청|거부|승인)`)
+	// them: a slash, bar, "or" or "또는" (emoji and marks around it), then
+	// another verdict.
+	verdictList = regexp.MustCompile(`^[^\p{L}\p{N}\n]*?(?:[/|]|\s(?:or|또는)\s)[^\p{L}\p{N}\n]*(REQUEST_CHANGES|REJECT|APPROVE|수정 요청|변경 요청|수정 필요|변경 필요|반려|거부|승인|통과)`)
 )
 
 // verdictOf reads a review report's verdict: a "Verdict:" (or 리뷰 결과,
@@ -53,9 +54,9 @@ func verdictOf(report string) string {
 		}
 	}
 	switch word {
-	case "APPROVE", "승인":
+	case "APPROVE", "승인", "통과":
 		return VerdictApprove
-	case "REQUEST_CHANGES", "REJECT", "수정 요청", "변경 요청", "거부":
+	case "REQUEST_CHANGES", "REJECT", "수정 요청", "변경 요청", "수정 필요", "변경 필요", "반려", "거부":
 		return VerdictChanges
 	}
 	return ""
@@ -112,7 +113,6 @@ func CurrentReviewState(root, id, transcript string) ReviewState {
 	}
 	rel := reviewCacheRel(id)
 	s := Session{Metrics: Metrics{SessionID: id}}
-	defer func() { s.Root = "" }()
 	if data, err := readFile(root, rel); err == nil {
 		_ = json.Unmarshal(data, &s)
 	}
@@ -132,6 +132,11 @@ func CurrentReviewState(root, id, transcript string) ReviewState {
 	}
 	if !done || s.Records == 0 {
 		return ReviewState{} // not caught up yet, or not a transcript the parser knows
+	}
+	for _, sp := range s.Open {
+		if sp.Kind == "review" {
+			return ReviewState{} // a review still running: its result is not known yet
+		}
 	}
 	return ReviewState{
 		Known:       true,

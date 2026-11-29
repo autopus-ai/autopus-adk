@@ -42,7 +42,7 @@ func (s *Session) foldAttachment(rec record) {
 	case a.Type == "queued_command":
 		s.readReports(a.Prompt, rec.Timestamp)
 		if id, ok := notification(a.Prompt); ok {
-			s.close(id, rec.Timestamp)
+			s.closeAs(id, rec.Timestamp, completed(a.Prompt))
 		} else if isPrompt(a.Prompt) {
 			// A prompt the user typed while the agent worked.
 			s.newTurn()
