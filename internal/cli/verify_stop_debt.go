@@ -160,7 +160,8 @@ func debtGate(ctx context.Context, in stopHookInput, root string, changed []stri
 	return &stopHookOutput{Decision: "block", Reason: "This change adds technical debt the baseline (" + debt.BaselinePath + ") does not have: " + where + ".\n\n" +
 		"Remove each one before finishing: call one shared function instead of repeating a block, extend the existing list or type " +
 		"instead of adding a parallel one (a second role list, prompt path or approval queue), and do what a TODO/FIXME/HACK/XXX defers " +
-		"(or reference its issue, e.g. TODO(#123), when it must wait). If one is deliberate, say why in your reply and record it with " +
+		"(or reference its issue, e.g. TODO(#123), when it must wait). A parallel item that shares only common words (low/medium/high, " +
+		"HTTP methods) with another is not a second implementation. If one is deliberate, say why in your reply and record it with " +
 		"`auto debt baseline --force`; the baseline is committed, so a person sees it in review."}, warning
 }
 
@@ -279,10 +280,14 @@ func existedAtHEAD(ctx context.Context, root string, it debt.Item) bool {
 // counterpart reports a parallel item one of whose overlapping places is on
 // a line this change added.
 func counterpart(it debt.Item, added verifygate.Added) bool {
-	for _, a := range it.Also {
+	for k, a := range it.Also {
 		f, l, _ := strings.Cut(a, ":")
 		line, _ := strconv.Atoi(l)
-		if added.Has(f, line) {
+		end := line
+		if k+1 < len(it.Ends) {
+			end = it.Ends[k+1] // any line of the other list or type
+		}
+		if added.Touches(f, line, end) {
 			return true
 		}
 	}

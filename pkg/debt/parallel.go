@@ -104,17 +104,19 @@ func parallels(files []string, entries map[string]*fileEntry) []Item {
 		sort.Ints(ids)
 		for _, i := range ids {
 			p := all[i]
-			at := fmt.Sprintf("%s:%d", p.file, p.s.Line)
+			at := fmt.Sprintf("%s:%d:%s", p.file, p.s.Line, strings.Join(p.s.Members, ","))
 			if seen[at] {
 				continue
 			}
 			seen[at] = true
 			var also []string
+			ends := []int{p.s.End}
 			for _, j := range nb[i] {
 				also = append(also, fmt.Sprintf("%s:%d", all[j].file, all[j].s.Line))
+				ends = append(ends, all[j].s.End)
 			}
 			out = append(out, Item{Kind: KindParallel, Key: string(KindParallel) + "\x00" + kind + "\x00" + digest(strings.Join(p.s.Members, ","), p.s.Name),
-				File: p.file, Line: p.s.Line, Lines: p.s.End - p.s.Line + 1, Text: what(p), Also: also, Members: p.s.Members, Ends: []int{p.s.End}})
+				File: p.file, Line: p.s.Line, Lines: p.s.End - p.s.Line + 1, Text: what(p), Also: also, Members: p.s.Members, Ends: ends})
 		}
 	}
 	emit("type", ts, neighbors(ts, func(a, b placed) bool {

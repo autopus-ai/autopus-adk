@@ -39,7 +39,8 @@ func lists(file string, lines []string) []shape {
 		valLines   map[int]bool
 		commaLines int
 		assigns    bool
-		record     bool // a map or object whose keys carry values
+		record     bool          // a map of any value: a record
+		kinds      map[byte]bool // the kinds of value its keys carry
 	}
 	var stack []open
 	var out []shape
@@ -86,10 +87,7 @@ func lists(file string, lines []string) []shape {
 					continue // a map's or struct's value, not a member
 				}
 				if rest := strings.TrimLeft(l[j+len(m[0]):], " \t"); strings.HasPrefix(rest, ":") && !stack[n-1].decl {
-					v := strings.TrimLeft(rest[1:], " \t")
-					if !strings.HasPrefix(v, "true") && !strings.HasPrefix(v, "True") && !strings.HasPrefix(v, "struct{}{}") && !strings.HasPrefix(v, "{}") {
-						stack[n-1].record = true // a key with a value: a record, not a set
-					}
+					stack[n-1].kinds[valueKind(strings.TrimLeft(rest[1:], " \t"))] = true
 				}
 				stack[n-1].vals[m[1]+m[2]] = true
 				if !stack[n-1].valLines[i] && (strings.HasSuffix(trimmed, ",") || strings.HasSuffix(trimmed, ",}") ||
@@ -99,11 +97,12 @@ func lists(file string, lines []string) []shape {
 				stack[n-1].valLines[i] = true
 			case c == '[' || c == '{' || c == '(':
 				prev := strings.TrimRight(l[:j], " \t")
-				fr := open{line: i + 1, vals: map[string]bool{}, valLines: map[int]bool{}}
+				fr := open{line: i + 1, vals: map[string]bool{}, valLines: map[int]bool{}, kinds: map[byte]bool{},
+					record: c == '{' && (strings.HasSuffix(prev, "]any") || strings.HasSuffix(prev, "]interface{}"))}
 				switch {
 				case c == '(' && (strings.HasSuffix(prev, "const") || strings.HasSuffix(prev, "var")):
 					fr.decl = true
-				case c == '{' && enumDecl.MatchString(prev):
+				case c == '{' && enumDecl.MatchString(prev[max(0, len(prev)-64):]): // a short tail: a long line stays linear
 					fr.decl = true
 				case c == '(' && !tupleOpen(prev):
 					fr.skip = true
@@ -114,7 +113,10 @@ func lists(file string, lines []string) []shape {
 				stack = stack[:len(stack)-1]
 				oneLine := top.line == i+1
 				listy := top.decl || oneLine || (!top.assigns && 2*top.commaLines >= len(top.valLines))
-				if !top.skip && !top.record && listy && len(top.vals) >= 3 && i+1-top.line < 200 {
+				// A table (every key's value of one kind: names, strings,
+				// composites) lists its keys; a record mixes kinds (a JSON
+				// schema: a string, a map, a list).
+				if !top.skip && !top.record && len(top.kinds) <= 1 && listy && len(top.vals) >= 3 && i+1-top.line < 200 {
 					out = append(out, shape{Line: top.line, End: i + 1, Members: sortedKeys(top.vals)})
 				}
 			}
@@ -201,4 +203,18 @@ func types(file string, src []byte, lines []string) []shape {
 		return out
 	}
 	return nil
+}
+
+// valueKind is the kind of a map value by its first character: a string, a
+// composite literal or call, or a name or number.
+func valueKind(v string) byte {
+	switch {
+	case v == "":
+		return 'n'
+	case v[0] == '"' || v[0] == '\'' || v[0] == '`':
+		return 's'
+	case v[0] == '{' || v[0] == '[' || v[0] == '(' || strings.Contains(strings.SplitN(v, ",", 2)[0], "{"):
+		return 'c'
+	}
+	return 'n'
 }

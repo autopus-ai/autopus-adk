@@ -116,19 +116,7 @@ func Unknown(items []Item, base Baseline, inChange InChange) []Item {
 	// Parallel items are counted by key (content, not file), so a moved list
 	// is known; past the baseline's count, an edited known one (same file,
 	// half its members kept) is still the same debt.
-	parCount := map[string]int{}
-	for _, b := range parBase {
-		parCount[b.Key]++
-	}
-	for _, it := range pars {
-		if parCount[it.Key] > 0 {
-			parCount[it.Key]--
-			continue
-		}
-		if !editedParallel(it, parBase) {
-			out = append(out, it)
-		}
-	}
+	out = append(out, unmatchedParallels(pars, parBase)...)
 	for key, same := range byText {
 		extra := len(same) - markerCount[key]
 		if extra <= 0 {
@@ -223,23 +211,58 @@ func WriteBaseline(root string, items []Item, force bool) (added, removed int, e
 	return added, removed, os.Rename(tmp, dst)
 }
 
-// editedParallel reports a parallel list or type the baseline had in the
-// same file in another version: a value added to a known list, a field to a
-// known type, is the same debt, not a new copy.
-func editedParallel(it Item, base []Item) bool {
-	sub := parallelKind(it.Key)
-	for _, b := range base {
-		if b.File != it.File || parallelKind(b.Key) != sub {
-			continue
-		}
-		if sub == "name" && b.Text == it.Text {
-			return true
-		}
-		if sameShape(it.Members, b.Members) {
-			return true
+// unmatchedParallels matches each baseline parallel item to at most one
+// current item, so one known list cannot excuse its own copy: first the
+// same key in the same file (the nearest line), then the same key anywhere
+// (a moved list), then an edited version in the same file (half its members
+// kept, or the same name). What is left is new.
+func unmatchedParallels(items, base []Item) []Item {
+	claimed := make([]bool, len(base))
+	done := make([]bool, len(items))
+	pass := func(match func(it, b Item) bool) {
+		for i, it := range items {
+			if done[i] {
+				continue
+			}
+			best := -1
+			for j, b := range base {
+				if claimed[j] || !match(it, b) {
+					continue
+				}
+				if best < 0 || abs(b.Line-it.Line) < abs(base[best].Line-it.Line) {
+					best = j
+				}
+			}
+			if best >= 0 {
+				claimed[best], done[i] = true, true
+			}
 		}
 	}
-	return false
+	pass(func(it, b Item) bool { return it.Key == b.Key && it.File == b.File })
+	pass(func(it, b Item) bool { return it.Key == b.Key })
+	pass(func(it, b Item) bool {
+		if it.File != b.File || parallelKind(it.Key) != parallelKind(b.Key) {
+			return false
+		}
+		if parallelKind(it.Key) == "name" {
+			return it.Text == b.Text
+		}
+		return sameShape(it.Members, b.Members)
+	})
+	var out []Item
+	for i, it := range items {
+		if !done[i] {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
 }
 
 // parallelKind is the list, type or name part of a parallel item's key.

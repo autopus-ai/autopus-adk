@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -84,4 +85,37 @@ func TestDebtGate_ParallelCopyBlocksAndAGrownListWarns(t *testing.T) {
 	block, _ = debtGate(context.Background(), stopHookInput{SessionID: session + "2"}, dir, []string{"roles.go"})
 	assert.Nil(t, block)
 	t.Cleanup(func() { resetStopState(session + "2"); _ = os.Remove(stopStateFile(session+"2", "debt")) })
+}
+
+// A copy of a list the baseline already records as parallel is new, next
+// to the original or in a file that sorts before it.
+func TestDebtGate_CopyOfAKnownParallelListBlocks(t *testing.T) {
+	isolateStop(t)
+	dir := newStopRepo(t, "package stopgate\n\n// Add sums.\nfunc Add(a, b int) int { return b + a }\n")
+	writeFile(t, dir, "roles/roles.go", "package roles\n\nvar Roles = []string{\"planner\", \"executor\", \"reviewer\", \"tester\"}\n")
+	writeFile(t, dir, "team/team.go", "package team\n\nvar Team = []string{\"planner\", \"executor\", \"reviewer\"}\n")
+	items, err := debt.Scan(context.Background(), dir, 0)
+	require.NoError(t, err)
+	_, _, err = debt.WriteBaseline(dir, items, false)
+	require.NoError(t, err)
+	for _, args := range [][]string{{"add", "-A"}, {"-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base"}} {
+		cmd := exec.Command("git", args...)
+		cmd.Dir = dir
+		require.NoError(t, cmd.Run())
+	}
+	for i, tc := range []struct{ file, body, want string }{
+		{"a/copy.go", "package a\n\nvar Roles = []string{\"planner\", \"executor\", \"reviewer\", \"tester\"}\n", "a/copy.go:3 parallel"},
+		{"roles/roles.go", "package roles\n\nvar Roles = []string{\"planner\", \"executor\", \"reviewer\", \"tester\"}\n\nvar more = []string{\"planner\", \"executor\", \"reviewer\"}\n", "roles/roles.go:5 parallel"},
+	} {
+		session := fmt.Sprintf("known-copy-%d", i)
+		t.Cleanup(func() { resetStopState(session); _ = os.Remove(stopStateFile(session, "debt")) })
+		reset := exec.Command("git", "checkout", "--", ".")
+		reset.Dir = dir
+		require.NoError(t, reset.Run())
+		_ = os.RemoveAll(filepath.Join(dir, "a"))
+		writeFile(t, dir, tc.file, tc.body)
+		block, _ := debtGate(context.Background(), stopHookInput{SessionID: session}, dir, []string{tc.file})
+		require.NotNil(t, block, tc.file)
+		assert.Contains(t, block.Reason, tc.want)
+	}
 }

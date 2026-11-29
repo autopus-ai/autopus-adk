@@ -143,3 +143,47 @@ func TestParallels_NoTypeMatchAcrossLanguages(t *testing.T) {
 		t.Fatalf("a wire mirror in another language is not a parallel copy: %+v", got)
 	}
 }
+
+func TestUnmatchedParallels_OneBaselineItemExcusesOneCopy(t *testing.T) {
+	known := Item{Kind: KindParallel, Key: "parallel\x00list\x00k", File: "roles/roles.go", Line: 3, Members: []string{"executor", "planner", "reviewer"}}
+	orig := known
+	before := known
+	before.File = "a/copy.go" // sorts before the original
+	if got := unmatchedParallels([]Item{before, orig}, []Item{known}); len(got) != 1 || got[0].File != "a/copy.go" {
+		t.Fatalf("the copy must be new whatever its path: %+v", got)
+	}
+	next := known
+	next.Key, next.Line = "parallel\x00list\x00other", 5 // a subset next to the original
+	if got := unmatchedParallels([]Item{orig, next}, []Item{known}); len(got) != 1 || got[0].Line != 5 {
+		t.Fatalf("a copy next to the known original must be new: %+v", got)
+	}
+	moved := known
+	moved.File = "pkg/roles.go"
+	if got := unmatchedParallels([]Item{moved}, []Item{known}); len(got) != 0 {
+		t.Fatalf("a moved list is known: %+v", got)
+	}
+}
+
+func TestLists_TableKeysCountRecordsDoNot(t *testing.T) {
+	table := "var roleColors = map[string]color.Attribute{\n\t\"planner\": color.Cyan,\n\t\"executor\": color.Green,\n\t\"reviewer\": color.Red,\n}\n"
+	if ls := lists("a.go", strings.Split(table, "\n")); len(ls) != 1 {
+		t.Fatalf("a table keyed by role lists its keys: %+v", ls)
+	}
+	models := "var m = map[string]string{\"planner\": \"opus\", \"executor\": \"sonnet\", \"reviewer\": \"haiku\"}\n"
+	if ls := lists("a.go", strings.Split(models, "\n")); len(ls) != 1 || strings.Join(ls[0].Members, ",") != "executor,planner,reviewer" {
+		t.Fatalf("a table of strings lists its keys, not its values: %+v", ls)
+	}
+	anyMap := "var s = map[string]any{\"alpha\": \"x\", \"beta\": \"y\", \"gamma\": \"z\"}\n"
+	if ls := lists("a.go", strings.Split(anyMap, "\n")); len(ls) != 0 {
+		t.Fatalf("a map of any is a record: %+v", ls)
+	}
+}
+
+func TestLists_LongBraceLineIsLinear(t *testing.T) {
+	line := "const xs = [" + strings.Repeat(`{a: 1, b: 2}, `, 16000) + "]"
+	start := time.Now()
+	lists("a.ts", []string{line})
+	if d := time.Since(start); d > time.Second {
+		t.Fatalf("a 256KB line of objects took %v", d)
+	}
+}
