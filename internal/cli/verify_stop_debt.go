@@ -120,7 +120,7 @@ func debtGate(ctx context.Context, in stopHookInput, root string, changed []stri
 	}
 	elsewhere := len(others)
 	if len(warn) > 0 {
-		warning = "auto verify stop: near the file-size limit: " + describeDebt(warn) + "; split before the next change pushes it over"
+		warning = joinWarnings(warning, "auto verify stop: near the file-size limit: "+describeDebt(warn)+"; split before the next change pushes it over")
 	}
 	if elsewhere > 0 && readStopState(session, "debt-stale") != strconv.Itoa(elsewhere) {
 		writeStopState(session, "debt-stale", strconv.Itoa(elsewhere))

@@ -123,7 +123,10 @@ detection does not see these: the copies are written fresh.
 | Three signals code can compute: lists sharing ≥3 values and half of the smaller list, types sharing ≥70% of ≥4 fields across directories, and the same non-generic type name in two directories | On this repository they find the provider list in 69 places, the agent role list in 16, the effort levels in 28, the desktop-observe wire types copying the canonical model, and `Candidate` in six packages (techstack, checklist, harnessfb, harneval/intake, qa/compile, skillpolicy) — the approval queues, one of them added by this harness's own `auto harness`. |
 | Each list or type in a group is its own item, keyed by its file and content, naming the others | The ratchet blocks a new copy on added lines; an edited known list (same file, half its values kept) is the same debt. |
 | The verification round names parallel copies on added lines, known ones included, for the reviewer | Whether a match is the same concept is judgement; code supplies the candidates. |
-| Generic names (Options, Config, Result ...) are built in, not configurable | The user's choice for the first version. |
+| Generic names (Options, Config, Result, Props ...) are built in, not configurable, and compared case-insensitively; the name signal covers exported types only | The user's choice for the first version; an unexported type cannot be reused from another package. |
+| An item's key is its kind and content, counted against the baseline; a copy in the same file is new when the file has more like it than at HEAD | Moving a list keeps it known; a second list next to the original is still a copy. |
+| Each item names only the places it overlaps directly; the baseline keeps no places | Chaining joined unrelated lists (54 in one group) and grew the baseline with the square of a group (122KB to 804KB). |
+| A map counts as a list only when shaped like a set; types match within one language family | JSON-schema objects and role-to-model maps are records; a TypeScript mirror of a Go type cannot extend it. |
 
 Limits: Go structs are read by syntax tree and TypeScript interfaces by pattern; other languages get only the list
 signal. Prompt assembly paths are functions, not lists or types, and are found only when they share a type name.

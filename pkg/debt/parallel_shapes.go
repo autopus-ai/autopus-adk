@@ -39,6 +39,7 @@ func lists(file string, lines []string) []shape {
 		valLines   map[int]bool
 		commaLines int
 		assigns    bool
+		record     bool // a map or object whose keys carry values
 	}
 	var stack []open
 	var out []shape
@@ -75,12 +76,20 @@ func lists(file string, lines []string) []shape {
 				if n == 0 || stack[n-1].skip {
 					continue
 				}
-				m := quoted.FindStringSubmatch(l[j:])
+				// Only a value starting here, read from a bounded window: a
+				// search of the rest of the line per quote is quadratic.
+				m := quoted.FindStringSubmatch(l[j:min(len(l), j+44)])
 				if m == nil || !strings.HasPrefix(l[j:], m[0]) {
 					continue
 				}
 				if strings.HasSuffix(strings.TrimRight(l[:j], " \t"), ":") && !stack[n-1].decl {
 					continue // a map's or struct's value, not a member
+				}
+				if rest := strings.TrimLeft(l[j+len(m[0]):], " \t"); strings.HasPrefix(rest, ":") && !stack[n-1].decl {
+					v := strings.TrimLeft(rest[1:], " \t")
+					if !strings.HasPrefix(v, "true") && !strings.HasPrefix(v, "True") && !strings.HasPrefix(v, "struct{}{}") && !strings.HasPrefix(v, "{}") {
+						stack[n-1].record = true // a key with a value: a record, not a set
+					}
 				}
 				stack[n-1].vals[m[1]+m[2]] = true
 				if !stack[n-1].valLines[i] && (strings.HasSuffix(trimmed, ",") || strings.HasSuffix(trimmed, ",}") ||
@@ -105,7 +114,7 @@ func lists(file string, lines []string) []shape {
 				stack = stack[:len(stack)-1]
 				oneLine := top.line == i+1
 				listy := top.decl || oneLine || (!top.assigns && 2*top.commaLines >= len(top.valLines))
-				if !top.skip && listy && len(top.vals) >= 3 && i+1-top.line < 200 {
+				if !top.skip && !top.record && listy && len(top.vals) >= 3 && i+1-top.line < 200 {
 					out = append(out, shape{Line: top.line, End: i + 1, Members: sortedKeys(top.vals)})
 				}
 			}
@@ -167,13 +176,23 @@ func types(file string, src []byte, lines []string) []shape {
 			}
 			names := map[string]bool{}
 			end := i
-			for j := i + 1; j < len(lines) && j < i+200; j++ {
-				if strings.HasPrefix(strings.TrimSpace(lines[j]), "}") {
-					end = j
-					break
+			head := lines[i][strings.Index(lines[i], "{")+1:]
+			if c := strings.LastIndex(head, "}"); c >= 0 { // a one-line type
+				for _, part := range strings.FieldsFunc(head[:c], func(r rune) bool { return r == ';' || r == ',' }) {
+					if f := tsField.FindStringSubmatch(part); f != nil {
+						names[strings.ToLower(f[1])] = true
+					}
 				}
-				if f := tsField.FindStringSubmatch(lines[j]); f != nil {
-					names[strings.ToLower(f[1])] = true
+			} else {
+				depth := 1
+				for j := i + 1; j < len(lines) && j < i+200 && depth > 0; j++ {
+					if depth == 1 {
+						if f := tsField.FindStringSubmatch(lines[j]); f != nil {
+							names[strings.ToLower(f[1])] = true
+						}
+					}
+					depth += strings.Count(lines[j], "{") - strings.Count(lines[j], "}")
+					end = j
 				}
 			}
 			out = append(out, shape{Name: m[1] + m[2], Line: i + 1, End: end + 1, Members: sortedKeys(names),

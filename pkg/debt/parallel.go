@@ -119,10 +119,11 @@ func parallels(files []string, entries map[string]*fileEntry) []Item {
 	}
 	emit("type", ts, neighbors(ts, func(a, b placed) bool {
 		j, n := overlap(a.s.Members, b.s.Members)
-		return path.Dir(a.file) != path.Dir(b.file) && j >= typeJaccard && n >= typeShared
+		return path.Dir(a.file) != path.Dir(b.file) && family(a.file) == family(b.file) && j >= typeJaccard && n >= typeShared
 	}), func(p placed) string { return "a type of the same fields as others (" + p.s.Name + ")" })
 	emit("name", ts, neighbors(ts, func(a, b placed) bool {
-		return a.s.Name != "" && a.s.Name == b.s.Name && exported(a) && !genericNames[titleCase(a.s.Name)] && path.Dir(a.file) != path.Dir(b.file)
+		return a.s.Name != "" && a.s.Name == b.s.Name && exported(a) && !genericNames[titleCase(a.s.Name)] &&
+			path.Dir(a.file) != path.Dir(b.file) && family(a.file) == family(b.file)
 	}), func(p placed) string { return "another " + p.s.Name + " type" })
 	emit("list", ls, neighbors(ls, func(a, b placed) bool {
 		_, n := overlap(a.s.Members, b.s.Members)
@@ -231,10 +232,29 @@ func countLike(it Item, src []byte) int {
 				n++
 			}
 		default:
-			if j, _ := overlap(s.Members, it.Members); j >= 0.5 {
+			if sameShape(s.Members, it.Members) {
 				n++
 			}
 		}
 	}
 	return n
+}
+
+// sameShape reports a list or type that is the same one edited: half of the
+// smaller one's members kept. Extending a known list past twice its size
+// keeps all of the old one, so it is still the same.
+func sameShape(a, b []string) bool {
+	_, n := overlap(a, b)
+	m := min(len(a), len(b))
+	return m > 0 && 2*n >= m
+}
+
+// family is a file's language family: types match within one, since a
+// wire type mirrored in another language cannot extend the original.
+func family(file string) string {
+	switch path.Ext(file) {
+	case ".ts", ".tsx", ".js", ".jsx", ".mts", ".cts":
+		return "ts"
+	}
+	return path.Ext(file)
 }

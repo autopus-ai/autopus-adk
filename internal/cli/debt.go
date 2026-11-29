@@ -21,9 +21,10 @@ func newDebtCmd() *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "debt",
-		Short: "List technical-debt items: debt markers, files near the size limit, repeated code blocks",
+		Short: "List technical-debt items: debt markers, files near the size limit, repeated code blocks, parallel implementations",
 		Long: "Measures debt the same way every time: TODO/FIXME/HACK/XXX comments without an issue reference, product " +
-			"files within a tenth of architecture.max_file_lines, and runs of code lines repeated in several places. Tests, " +
+			"files within a tenth of architecture.max_file_lines, runs of code lines repeated in several places, and parallel " +
+			"implementations (lists of the same values, types of the same fields or name in another place). Tests, " +
 			"docs, generated files and harness directories are not counted. `baseline` records the items in " + debt.BaselinePath +
 			" (commit it); the Stop hook then blocks once on items the baseline lacks (AUTOPUS_DEBT_STOP=off or " +
 			"hooks.debt_stop: false turns that off). `cleanup` prints the largest items to clean first.",
@@ -60,8 +61,8 @@ func printDebt(w io.Writer, root string, items []debt.Item) {
 	for _, it := range items {
 		n[it.Kind]++
 	}
-	fmt.Fprintf(w, "technical-debt items: %d (repeated blocks %d, markers %d, near the size limit %d)\n",
-		len(items), n[debt.KindDuplicate], n[debt.KindMarker], n[debt.KindNearLimit])
+	fmt.Fprintf(w, "technical-debt items: %d (repeated blocks %d, parallel implementations %d, markers %d, near the size limit %d)\n",
+		len(items), n[debt.KindDuplicate], n[debt.KindParallel], n[debt.KindMarker], n[debt.KindNearLimit])
 	base, err := debt.LoadBaseline(root)
 	switch {
 	case errors.Is(err, debt.ErrNoBaseline):
@@ -161,6 +162,14 @@ func newDebtCleanupCmd() *cobra.Command {
 // the candidates; the reviewer decides. Empty when there are none or the
 // index is not ready within its budget.
 func parallelHint(ctx context.Context, root string) string {
+	// The same switch as the ratchet, and only where a baseline exists: a
+	// project without one gets no scan and no index from the Stop hook.
+	if !debtStopEnabled(root) {
+		return ""
+	}
+	if _, err := debt.LoadBaseline(root); err != nil {
+		return ""
+	}
 	items, err := debt.ScanWith(ctx, root, debt.Options{SizeOf: func(string) bool { return false },
 		Deadline: time.Now().Add(debtStopBudget)})
 	if err != nil {

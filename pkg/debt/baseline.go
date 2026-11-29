@@ -200,6 +200,13 @@ func WriteBaseline(root string, items []Item, force bool) (added, removed int, e
 		removed = len(New(old.Items, Baseline{Items: items}))
 	}
 	sorted := append([]Item(nil), items...)
+	for i := range sorted {
+		if sorted[i].Kind == KindParallel {
+			// Identity is the key, file and members; the other places
+			// grow with the square of a group and are not read back.
+			sorted[i].Also, sorted[i].Ends = nil, nil
+		}
+	}
 	sort.SliceStable(sorted, func(a, b int) bool { return sorted[a].Key < sorted[b].Key })
 	data, err := json.MarshalIndent(Baseline{Version: 2, Items: sorted}, "", "  ")
 	if err != nil {
@@ -228,7 +235,7 @@ func editedParallel(it Item, base []Item) bool {
 		if sub == "name" && b.Text == it.Text {
 			return true
 		}
-		if j, _ := overlap(it.Members, b.Members); j >= 0.5 {
+		if sameShape(it.Members, b.Members) {
 			return true
 		}
 	}

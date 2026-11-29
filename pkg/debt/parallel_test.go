@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -77,7 +78,7 @@ func TestLists_EnumTupleUnionAndMapKeys(t *testing.T) {
 		"a.ts": "export enum Role {\n  P = \"planner\",\n  E = \"executor\",\n  R = \"reviewer\",\n}\n",
 		"b.ts": "export type Role = \"planner\" | \"executor\" | \"reviewer\";\n",
 		"a.py": "ROLES = (\"planner\", \"executor\", \"reviewer\")\n",
-		"m.go": "package a\n\nvar m = map[string]string{\n\t\"planner\": \"x\",\n\t\"executor\": \"y\",\n\t\"reviewer\": \"z\",\n}\n",
+		"m.go": "package a\n\nvar m = map[string]bool{\n\t\"planner\": true,\n\t\"executor\": true,\n\t\"reviewer\": true,\n}\n",
 	}
 	for file, src := range cases {
 		ls := lists(file, strings.Split(src, "\n"))
@@ -96,5 +97,49 @@ func TestExistedAtHEAD_CountsCopiesInTheSameFile(t *testing.T) {
 	two := append(append([]byte{}, one...), []byte("var B = []string{\"planner\", \"executor\", \"reviewer\"}\n")...)
 	if countLike(it, one) >= countLike(it, two) {
 		t.Fatalf("a second copy next to the original must count as new: %d vs %d", countLike(it, one), countLike(it, two))
+	}
+}
+
+func TestLists_LongLineIsLinear(t *testing.T) {
+	line := "var x = []string{" + strings.Repeat(`"has spaces in it", `, 5000) + "}"
+	start := time.Now()
+	lists("a.go", []string{line})
+	if d := time.Since(start); d > 500*time.Millisecond {
+		t.Fatalf("a 100KB line took %v", d)
+	}
+}
+
+func TestLists_RecordMapIsNotAList(t *testing.T) {
+	src := "var m = map[string]any{\n\t\"type\": \"object\",\n\t\"properties\": x,\n\t\"required\": y,\n}\n"
+	if ls := lists("a.go", strings.Split(src, "\n")); len(ls) != 0 {
+		t.Fatalf("a record map is not a list: %+v", ls)
+	}
+	set := "var s = map[string]bool{\"planner\": true, \"executor\": true, \"reviewer\": true}\n"
+	if ls := lists("a.go", strings.Split(set, "\n")); len(ls) != 1 {
+		t.Fatalf("a set map is a list: %+v", ls)
+	}
+}
+
+func TestSameShape_ExtendingPastTwiceIsTheSame(t *testing.T) {
+	if !sameShape([]string{"a", "b", "c"}, []string{"a", "b", "c", "d", "e", "f", "g"}) {
+		t.Fatal("a list extended past twice its size is the same list")
+	}
+}
+
+func TestTypes_TSOneLineAndNestedBounds(t *testing.T) {
+	src := "export interface Point { x: number; y: number }\nconst cfg = {\n  host: 1,\n  port: 2,\n}\nexport interface Big {\n  a: string\n  inner: {\n    q: number\n  }\n  b: string\n}\n"
+	ts := types("a.ts", []byte(src), strings.Split(src, "\n"))
+	if len(ts) != 2 || strings.Join(ts[0].Members, ",") != "x,y" || strings.Join(ts[1].Members, ",") != "a,b,inner" {
+		t.Fatalf("types = %+v", ts)
+	}
+}
+
+func TestParallels_NoTypeMatchAcrossLanguages(t *testing.T) {
+	e := map[string]*fileEntry{
+		"backend/user.go":  {Types: []shape{{Name: "User", Line: 3, End: 9, Members: []string{"email", "id", "name", "role"}}}},
+		"frontend/user.ts": {Types: []shape{{Name: "User", Line: 1, End: 6, Members: []string{"email", "id", "name", "role"}, Exported: true}}},
+	}
+	if got := parallels([]string{"backend/user.go", "frontend/user.ts"}, e); len(got) != 0 {
+		t.Fatalf("a wire mirror in another language is not a parallel copy: %+v", got)
 	}
 }
