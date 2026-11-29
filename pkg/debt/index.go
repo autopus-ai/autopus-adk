@@ -45,7 +45,7 @@ type index struct {
 }
 
 // indexVersion changes whenever what an entry holds changes.
-const indexVersion = 5
+const indexVersion = 6
 
 // minScanPerCall is how many changed files a scan reads past its deadline.
 var minScanPerCall = 64
@@ -188,11 +188,9 @@ func scanFile(root, f string, fi os.FileInfo) *fileEntry {
 			e.Lists = append(e.Lists, l)
 		}
 	}
-	for _, t := range types(f, data, lines) {
-		if len(t.Members) >= minTypeFields {
-			e.Types = append(e.Types, t)
-		}
-	}
+	// Every named type: the name signal covers small ones (an adapter or
+	// queue holding two dependencies); the shape signal filters by size.
+	e.Types = types(f, data, lines)
 	text, at := codeLines(lines)
 	for i := 0; i+dupWindow <= len(text); i++ {
 		w := win{Start: at[i] + 1, End: at[i+dupWindow-1] + 1}

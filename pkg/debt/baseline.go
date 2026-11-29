@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -217,16 +218,20 @@ func WriteBaseline(root string, items []Item, force bool) (added, removed int, e
 // (a moved list), then an edited version in the same file (half its members
 // kept, or the same name). What is left is new.
 func unmatchedParallels(items, base []Item) []Item {
-	claimed := make([]bool, len(base))
+	owner := make([]int, len(base)) // the item a baseline item excuses, or -1
+	for j := range owner {
+		owner[j] = -1
+	}
+	movedBy := make([]bool, len(base)) // claimed by the same key in another file
 	done := make([]bool, len(items))
-	pass := func(match func(it, b Item) bool) {
+	pass := func(moved bool, match func(it, b Item) bool) {
 		for i, it := range items {
 			if done[i] {
 				continue
 			}
 			best := -1
 			for j, b := range base {
-				if claimed[j] || !match(it, b) {
+				if owner[j] >= 0 || !match(it, b) {
 					continue
 				}
 				if best < 0 || abs(b.Line-it.Line) < abs(base[best].Line-it.Line) {
@@ -234,21 +239,37 @@ func unmatchedParallels(items, base []Item) []Item {
 				}
 			}
 			if best >= 0 {
-				claimed[best], done[i] = true, true
+				owner[best], movedBy[best], done[i] = i, moved, true
 			}
 		}
 	}
-	pass(func(it, b Item) bool { return it.Key == b.Key && it.File == b.File })
-	pass(func(it, b Item) bool { return it.Key == b.Key })
-	pass(func(it, b Item) bool {
-		if it.File != b.File || parallelKind(it.Key) != parallelKind(b.Key) {
+	edited := func(it, b Item) bool {
+		if path.Dir(it.File) != path.Dir(b.File) || parallelKind(it.Key) != parallelKind(b.Key) {
 			return false
 		}
 		if parallelKind(it.Key) == "name" {
 			return it.Text == b.Text
 		}
 		return sameShape(it.Members, b.Members)
-	})
+	}
+	pass(false, func(it, b Item) bool { return it.Key == b.Key && it.File == b.File })
+	pass(true, func(it, b Item) bool { return it.Key == b.Key })
+	pass(false, edited)
+	// An edited original whose baseline item went to a same-key item in
+	// another file takes it back: that item is the old content copied, so
+	// one baseline item never excuses both.
+	for i, it := range items {
+		if done[i] {
+			continue
+		}
+		for j, b := range base {
+			if movedBy[j] && edited(it, b) && b.File == it.File {
+				done[owner[j]] = false
+				owner[j], movedBy[j], done[i] = i, false, true
+				break
+			}
+		}
+	}
 	var out []Item
 	for i, it := range items {
 		if !done[i] {

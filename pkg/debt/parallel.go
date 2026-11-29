@@ -121,7 +121,8 @@ func parallels(files []string, entries map[string]*fileEntry) []Item {
 	}
 	emit("type", ts, neighbors(ts, func(a, b placed) bool {
 		j, n := overlap(a.s.Members, b.s.Members)
-		return path.Dir(a.file) != path.Dir(b.file) && family(a.file) == family(b.file) && j >= typeJaccard && n >= typeShared
+		return path.Dir(a.file) != path.Dir(b.file) && family(a.file) == family(b.file) && j >= typeJaccard && n >= typeShared &&
+			len(a.s.Members) >= minTypeFields && len(b.s.Members) >= minTypeFields
 	}), func(p placed) string { return "a type of the same fields as others (" + p.s.Name + ")" })
 	emit("name", ts, neighbors(ts, func(a, b placed) bool {
 		return a.s.Name != "" && a.s.Name == b.s.Name && exported(a) && !genericNames[titleCase(a.s.Name)] &&
@@ -129,7 +130,7 @@ func parallels(files []string, entries map[string]*fileEntry) []Item {
 	}), func(p placed) string { return "another " + p.s.Name + " type" })
 	emit("list", ls, neighbors(ls, func(a, b placed) bool {
 		_, n := overlap(a.s.Members, b.s.Members)
-		return n >= listShared && float64(n) >= listShare*float64(min(len(a.s.Members), len(b.s.Members)))
+		return family(a.file) == family(b.file) && n >= listShared && float64(n) >= listShare*float64(min(len(a.s.Members), len(b.s.Members)))
 	}), func(p placed) string {
 		return "a list of the same values (" + strings.Join(p.s.Members[:min(4, len(p.s.Members))], ", ") + ")"
 	})
@@ -222,7 +223,8 @@ func countLike(it Item, src []byte) int {
 	lines := strings.Split(string(src), "\n")
 	var shapes []shape
 	if parallelKind(it.Key) == "list" {
-		shapes = lists(it.File, lines)
+		// Short lists too: a two-value list that grew a third was there.
+		shapes = listsMin(it.File, lines, 2)
 	} else {
 		shapes = types(it.File, src, lines)
 	}

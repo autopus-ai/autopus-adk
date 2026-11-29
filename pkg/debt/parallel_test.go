@@ -2,6 +2,7 @@ package debt
 
 import (
 	"context"
+	"path"
 	"strings"
 	"testing"
 	"time"
@@ -35,6 +36,8 @@ func TestParallels_SameListTypeAndName(t *testing.T) {
 	assert.Contains(t, got, "cli/agents.go")
 	assert.Contains(t, got, "queue/a.go")
 	assert.Contains(t, got, "harness/b.go")
+	assert.NotContains(t, got, "other/c.go", "a generic name is not a parallel type (AC-9)")
+	assert.NotContains(t, got, "more/d.go")
 	for _, it := range items {
 		if it.Kind == KindParallel && it.File == "cli/agents.go" {
 			assert.Contains(t, it.String(), "also at roles/roles.go:3")
@@ -62,7 +65,12 @@ func TestParallels_RatchetNewCopyNotAnEdit(t *testing.T) {
 	write(t, root, "web/roles.ts", "export const ROLES = ['planner', 'executor', 'reviewer', 'tester']\n")
 	items, err = Scan(context.Background(), root, 300)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"web/roles.ts"}, kindsOf(New(items, base), KindParallel), "a third copy is new")
+	assert.Empty(t, kindsOf(New(items, base), KindParallel), "a list in another language cannot extend the Go one")
+
+	write(t, root, "team/team.go", "package team\n\nvar Team = []string{\"planner\", \"executor\", \"reviewer\", \"tester\"}\n")
+	items, err = Scan(context.Background(), root, 300)
+	require.NoError(t, err)
+	assert.Equal(t, []string{"team/team.go"}, kindsOf(New(items, base), KindParallel), "a third copy is new")
 }
 
 func TestLists_IgnoreCallsAndImports(t *testing.T) {
@@ -185,5 +193,63 @@ func TestLists_LongBraceLineIsLinear(t *testing.T) {
 	lists("a.ts", []string{line})
 	if d := time.Since(start); d > time.Second {
 		t.Fatalf("a 256KB line of objects took %v", d)
+	}
+}
+
+func TestUnmatchedParallels_EditedOriginalWithOldCopy(t *testing.T) {
+	team := Item{Kind: KindParallel, Key: "parallel\x00list\x00old", File: "team/team.go", Line: 3, Members: []string{"executor", "planner", "reviewer"}}
+	edited := team
+	edited.Key, edited.Members = "parallel\x00list\x00new", []string{"debugger", "executor", "planner", "reviewer"}
+	copied := team
+	copied.File = "a/copy.go"
+	got := unmatchedParallels([]Item{copied, edited}, []Item{team})
+	if len(got) != 1 || got[0].File != "a/copy.go" {
+		t.Fatalf("the old content copied is new, the edited original known: %+v", got)
+	}
+	// Moved to a new file of the same package and edited: known.
+	moved := edited
+	moved.File = "team/team_list.go"
+	if got := unmatchedParallels([]Item{moved}, []Item{team}); len(got) != 0 {
+		t.Fatalf("moved and edited in its package is known: %+v", got)
+	}
+}
+
+func TestCountLike_TwoValueListThatGrew(t *testing.T) {
+	it := Item{Key: "parallel\x00list\x00x", File: "a.go", Members: []string{"executor", "planner", "reviewer"}}
+	head := []byte("package a\n\nvar A = []string{\"planner\", \"executor\"}\n")
+	now := []byte("package a\n\nvar A = []string{\"planner\", \"executor\", \"reviewer\"}\n")
+	if countLike(it, head) < countLike(it, now) {
+		t.Fatal("a two-value list that grew a third was there at HEAD")
+	}
+}
+
+func TestLists_GoKeyedLiteralsOutsideMapTypesAreRecords(t *testing.T) {
+	for _, src := range []string{
+		"return c.JSON(fiber.Map{\"secret_id\": s.ID, \"status\": s.Status, \"policy_rev\": s.Rev})\n",
+		"var xs = []map[string]any{\n\t{\"id\": \"root\", \"component\": \"Card\", \"child\": \"body\"},\n}\n",
+	} {
+		if ls := lists("a.go", strings.Split(src, "\n")); len(ls) != 0 {
+			t.Errorf("a keyed Go literal outside a map type is a record: %q -> %+v", src, ls)
+		}
+	}
+}
+
+func TestParallels_NameSignalCoversSmallTypesAndInterfaces(t *testing.T) {
+	src := func(pkg string) []byte {
+		return []byte("package " + pkg + "\n\ntype ApprovalQueue struct{ items []string }\n\ntype Registry interface{ Get() }\n")
+	}
+	e := map[string]*fileEntry{}
+	for _, f := range []string{"a/q.go", "b/q.go"} {
+		b := src(path.Dir(f))
+		e[f] = &fileEntry{Types: types(f, b, strings.Split(string(b), "\n"))}
+	}
+	got := parallels([]string{"a/q.go", "b/q.go"}, e)
+	if len(got) != 4 {
+		t.Fatalf("a small queue and an interface named in two packages: %+v", got)
+	}
+	for _, it := range got {
+		if it.Text == "another Options type" {
+			t.Fatal("generic names are not parallel")
+		}
 	}
 }
