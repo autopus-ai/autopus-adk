@@ -6,7 +6,6 @@ import (
 	"errors"
 	"io"
 	"os"
-	"regexp"
 	"strings"
 	"time"
 )
@@ -257,6 +256,12 @@ func (s *Session) foldAssistant(rec record) {
 		if kind == "" {
 			continue
 		}
+		if kind == "review-msg" {
+			if s.CurReviewers == nil {
+				s.CurReviewers = map[string]bool{}
+			}
+			s.CurReviewers[in.To] = true // asked to review the current change
+		}
 		sp := span{Kind: kind, Start: rec.Timestamp, Gen: s.Gen}
 		// A review is a repeat when one of the same change has finished
 		// before it started; reviews run side by side are not.
@@ -303,22 +308,6 @@ func (s *Session) foldUser(rec record) {
 		s.newTurn()
 	}
 }
-
-// gitCommit is a shell command that runs git commit (not one that only
-// mentions it, like grep "git commit"); commitFailed is a result that says
-// it made no commit. `git commit -q` prints nothing on success, so success
-// is the absence of a failure.
-var (
-	gitCommit    = regexp.MustCompile(`(^|&&|\|\||;|\n|\(|\$\()\s*(cd \S+ && )?([A-Za-z_][A-Za-z0-9_]*=\S*\s+)*git( -C \S+)?( -c \S+)* commit\b`)
-	commitFailed = regexp.MustCompile(`(?i)nothing to commit|nothing added to commit|no changes added|^error|\berror:|fatal:|exit code [1-9]|\[ERROR\]|hook.*(fail|reject)|aborting commit`)
-	// commitOwnFailed is a failure only git commit itself reports; a chained
-	// push or PR create reports the others.
-	commitOwnFailed = regexp.MustCompile(`(?i)nothing to commit|nothing added to commit|no changes added|aborting commit|hook.*(fail|reject)|commit-msg`)
-	// commitMade is git's summary of a commit it made: [branch abc1234] subject.
-	commitMade = regexp.MustCompile(`(?m)^\[[^\]\s]+(?: \(root-commit\))? [0-9a-f]{7,}\] `)
-	// chainedAfterCommit is a command that runs more after git commit.
-	chainedAfterCommit = regexp.MustCompile(`git( -C \S+)?( -c \S+)* commit\b[^\n]*(&&|;|\|\|)`)
-)
 
 // newTurn starts a user turn, which also ends the change under work.
 func (s *Session) newTurn() {

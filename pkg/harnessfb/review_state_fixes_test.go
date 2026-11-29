@@ -21,7 +21,11 @@ func TestCurrentReviewState_ReviewerFixes(t *testing.T) {
 	recs := append(reviewed("APPROVE"), commit(`git commit -m "feat: x" && git push`, "Exit code 1\n[feat/x 1a2b3c4] feat: x\nerror: failed to push some refs", true)...)
 	assert.Equal(t, 0, reviewStateOf(t, recs...).Reviews, "a commit with a failed push ends the change")
 	recs = append(reviewed("APPROVE"), commit(`git commit -q -F m.txt && gh pr create --fill`, "Exit code 1\naborted: you must first push the current branch", true)...)
-	assert.Equal(t, 0, reviewStateOf(t, recs...).Reviews, "a quiet commit with a failed PR create ends the change")
+	// A quiet commit chained with a failed PR create proves nothing here;
+	// the Stop hook compares HEAD's commit time with the review instead.
+	assert.Equal(t, 1, reviewStateOf(t, recs...).Reviews, "left to the hook")
+	recs = append(reviewed("APPROVE"), commit("git commit -q -F - <<'EOF'\nmsg\nEOF\ngit push", "[ERROR] lore trailer invalid", true)...)
+	assert.Equal(t, 1, reviewStateOf(t, recs...).Reviews, "a commit its hook rejected made no commit")
 	recs = append(reviewed("APPROVE"), commit(`git commit -m x && git push`, "nothing to commit, working tree clean", true)...)
 	assert.Equal(t, 1, reviewStateOf(t, recs...).Reviews, "no commit made: the change goes on")
 
@@ -52,9 +56,38 @@ func TestVerdictOf_TemplatesAndKoreanWords(t *testing.T) {
 		"Verdict: APPROVE or REQUEST_CHANGES, once done": "",
 		"최종 판정: 변경 필요":                                   VerdictChanges,
 		"판정: 반려":                                         VerdictChanges,
-		"판정: 통과":                                         VerdictApprove,
+		"AC-1 판정: 통과\nVerdict: REQUEST_CHANGES":          VerdictChanges,
 		"Verdict: REQUEST_CHANGES":                       VerdictChanges,
 	} {
 		assert.Equal(t, want, verdictOf(report), report)
 	}
+}
+
+func TestWritesTree_RedirectsNotComparisons(t *testing.T) {
+	for cmd, want := range map[string]bool{
+		"cat > Makefile <<'EOF'\nall:\nEOF":                    true,
+		"tee LICENSE < /tmp/l":                                 true,
+		"echo x >> notes":                                      true,
+		"git commit -F - <<'EOF'\nSigned-off-by: a <a@b>\nEOF": false,
+		"awk '$3 >= 10' f":                                     false,
+		"jq '.n > 0' f":                                        false,
+		"awk '$3 > max { max = $3 }' data.txt":                 false,
+		"echo $((a > b))":                                      false,
+		"go test ./... > /tmp/log 2>&1":                        false,
+	} {
+		if got := writesTree(cmd, "/repo"); got != want {
+			t.Errorf("writesTree(%q) = %v, want %v", cmd, got, want)
+		}
+	}
+}
+
+func TestCurrentReviewState_MessagedReviewerAfterCommit(t *testing.T) {
+	recs := append([]string{rvEdit}, tmSpawn("a1", "rev", "reviewer")...)
+	recs = append(recs, tmMsg("rev", "Verdict: APPROVE"), rvCommit, rvCommitOK, rvEdit,
+		`{"type":"assistant","timestamp":"TS","message":{"content":[{"type":"tool_use","id":"m1","name":"SendMessage","input":{"to":"rev","message":"review the new diff"}}]}}`,
+		`{"type":"user","timestamp":"TS","message":{"content":[{"type":"tool_result","tool_use_id":"m1","content":"sent"}]}}`,
+		tmMsg("rev", "Verdict: REQUEST_CHANGES"))
+	st := reviewStateOf(t, recs...)
+	assert.Equal(t, 1, st.Reviews, "a reviewer messaged for the new change reviews it")
+	assert.Equal(t, VerdictChanges, st.Verdict)
 }

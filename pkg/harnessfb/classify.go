@@ -82,15 +82,22 @@ func classify(tool string, in toolInput, reviewers, teammates map[string]bool) s
 var editCommand = regexp.MustCompile(`\bsed -i|\bperl -\w*i|apply_patch|\bgit (apply|am|restore|checkout --)|python3? - <<`)
 
 // writeTarget is a file a command writes through >, >> or tee.
-var writeTarget = regexp.MustCompile(`(?:\d?>>?|\btee(?:\s+-a)?)\s*([^\s|;&<>()]+)`)
+// The operator follows a separator or the start of a line and its target
+// is on the same line, so a heredoc's last line (EOF) or a comparison in an
+// awk or jq program (>=, > 0) is not one.
+var writeTarget = regexp.MustCompile(`(?m)(?:^|[\s;&|(])(?:\d?>>?|tee(?:[ \t]+-a)?)[ \t]*([^\s|;&<>()]+)`)
 
 // writesTree reports a redirect or tee into a file under cwd (or a
 // relative path): a log under /tmp, $TMPDIR or /dev/null is not an edit.
 func writesTree(command, cwd string) bool {
-	for _, m := range writeTarget.FindAllStringSubmatch(command, -1) {
-		t := strings.Trim(m[1], `'"`)
+	for _, m := range writeTarget.FindAllStringSubmatchIndex(command, -1) {
+		if quoted(command[:m[0]]) {
+			continue // inside an awk, jq or shell string: a comparison
+		}
+		t := strings.Trim(command[m[2]:m[3]], `'"`)
 		switch {
-		case t == "" || strings.HasPrefix(t, "&") || strings.HasPrefix(t, "$") || strings.HasPrefix(t, "~"):
+		case t == "" || strings.HasPrefix(t, "&") || strings.HasPrefix(t, "$") || strings.HasPrefix(t, "~") ||
+			strings.HasPrefix(t, "=") || (t[0] >= '0' && t[0] <= '9'):
 		case strings.HasPrefix(t, "/"):
 			if cwd != "" && strings.HasPrefix(t, strings.TrimSuffix(cwd, "/")+"/") {
 				return true
@@ -191,4 +198,22 @@ func blockKind(command, reason string) string {
 		return "verify-other"
 	}
 	return "hook:" + path.Base(fields[0])
+}
+
+// quoted reports whether the end of prefix is inside a quoted string, or
+// inside $(( )) arithmetic.
+func quoted(prefix string) bool {
+	var open byte
+	for i := 0; i < len(prefix); i++ {
+		c := prefix[i]
+		switch {
+		case open == '"' && c == '\\':
+			i++
+		case open != 0 && c == open:
+			open = 0
+		case open == 0 && (c == '"' || c == '\''):
+			open = c
+		}
+	}
+	return open != 0 || strings.LastIndex(prefix, "$((") > strings.LastIndex(prefix, "))")
 }

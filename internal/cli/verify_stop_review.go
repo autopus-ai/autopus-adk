@@ -1,7 +1,10 @@
 package cli
 
 import (
+	"os/exec"
+	"strconv"
 	"strings"
+	"time"
 
 	"github.com/insajin/autopus-adk/pkg/harnessfb"
 )
@@ -30,7 +33,24 @@ func reviewStateFor(in stopHookInput, root string) harnessfb.ReviewState {
 	if in.TurnID != "" || in.TranscriptPath == "" {
 		return harnessfb.ReviewState{}
 	}
-	return currentReviewState(root, in.SessionID, in.TranscriptPath)
+	st := currentReviewState(root, in.SessionID, in.TranscriptPath)
+	if st.Known && st.Reviews > 0 && headCommittedAfter(root, st.LastEnd) {
+		// A commit the transcript could not prove (a quiet commit chained
+		// with a push that failed) still moved HEAD: the review was of it.
+		return harnessfb.ReviewState{Known: true}
+	}
+	return st
+}
+
+// headCommittedAfter reports whether HEAD's commit is newer than t. A
+// rejected commit leaves HEAD where it was.
+func headCommittedAfter(root string, t time.Time) bool {
+	out, err := exec.Command("git", "-C", root, "log", "-1", "--format=%ct").Output()
+	if err != nil {
+		return false
+	}
+	sec, err := strconv.ParseInt(strings.TrimSpace(string(out)), 10, 64)
+	return err == nil && time.Unix(sec, 0).After(t)
 }
 
 func decideReview(st harnessfb.ReviewState) reviewNeed {

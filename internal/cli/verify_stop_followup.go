@@ -208,8 +208,9 @@ func followupRound(cmd *cobra.Command, in stopHookInput, root string, flag bool,
 	b := verifygate.BehaviorChange(cmd.Context(), root)
 	if tier := nextFollowup(in.SessionID, root, verifygate.Fingerprint(root, b.Paths), b); tier != followupNone {
 		out := followupOutput(b, tier, status, prev.tier == followupLight)
-		need := decideReview(reviewStateFor(in, root)) // read only when a round is sent
-		if prev.tier == followupLight && need == reviewSettled {
+		st := reviewStateFor(in, root) // read only when a round is sent
+		need := decideReview(st)
+		if prev.tier == followupLight && need == reviewSettled && st.EditedAfter {
 			need = reviewGrown // escalated: the change grew past what was reviewed
 		}
 		out.Reason = roundReason(out.Reason, need) + parallelHint(cmd.Context(), root)
