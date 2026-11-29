@@ -25,6 +25,8 @@ var (
 		`(?:(?:val|var|let)\s+(\w+)\s*:|(\w+)\s*:\s*[\w&'(\[]|[\w<>\[\],.?]+\s+(\w+)\s*(?:=|;|\{\s*get))`)
 	ctorParam = regexp.MustCompile(`(?:val|var)?\s*(\w+)\s*:\s*[\w<>?,.\[\] ]+|[\w<>\[\].?]+\s+(\w+)\s*$`)
 	enumIdent = regexp.MustCompile(`^[A-Za-z_]\w*$`)
+	// nextDecl starts another declaration: the one before it had no body.
+	nextDecl = regexp.MustCompile(`\b(class|record|struct|interface|enum|object|fun|fn|func|impl|trait)\b`)
 )
 
 // langTypes are the record types of a Python, Rust, Java, Kotlin, C# or
@@ -111,12 +113,18 @@ func langEnums(file string, lines []string) []shape {
 				continue
 			}
 			vals := map[string]bool{}
-			stop := false
+			stop, swift := false, path.Ext(file) == ".swift"
 			end := braceBody(lines, i, func(b string) {
 				if stop {
 					return
 				}
-				b = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(b), "case "))
+				b = strings.TrimSpace(b)
+				if swift {
+					if !strings.HasPrefix(b, "case ") {
+						return // a computed property or method, not a member
+					}
+					b = strings.TrimPrefix(b, "case ")
+				}
 				if k := strings.Index(b, ";"); k >= 0 { // Java: members end at the first ';'
 					b, stop = b[:k], true
 				}
@@ -137,24 +145,36 @@ func langEnums(file string, lines []string) []shape {
 }
 
 // braceBody calls f with each line at depth one of the brace block opened
-// on line i, and returns the block's last line.
+// on line i, and returns the block's last line. A declaration with no body
+// (a Kotlin data class, a Rust newtype, a C# positional record) ends where a
+// ';' or another declaration comes before any '{': the next block is not its.
 func braceBody(lines []string, i int, f func(string)) int {
-	depth, opened := 0, false
+	depth, opened, oneLine := 0, false, false
 	for j := i; j < len(lines) && j < i+300; j++ {
 		l := lines[j]
+		if !opened {
+			pre := l
+			if k := strings.Index(l, "{"); k >= 0 {
+				pre = l[:k]
+			}
+			if strings.Contains(pre, ";") || (j > i && nextDecl.MatchString(pre)) {
+				return i
+			}
+		}
 		if opened && depth == 1 {
 			f(l)
 		}
-		for _, c := range l {
-			switch c {
+		for k := 0; k < len(l); k++ {
+			switch l[k] {
 			case '{':
 				depth++
-				opened = true
-				if j == i && depth == 1 {
-					if k := strings.Index(l, "{"); k >= 0 && strings.Contains(l[k+1:], "}") {
-						f(l[k+1 : strings.LastIndex(l, "}")]) // a one-line block
+				if !opened && j == i && !oneLine {
+					if c := strings.LastIndex(l, "}"); c > k {
+						oneLine = true
+						f(l[k+1 : c]) // a one-line block, read once
 					}
 				}
+				opened = true
 			case '}':
 				depth--
 			}

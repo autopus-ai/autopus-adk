@@ -3,6 +3,7 @@ package debt
 import (
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestLangTypes_RecordFieldsPerLanguage(t *testing.T) {
@@ -65,5 +66,38 @@ func TestParallels_PythonQueueMatchesGoQueueAsMirror(t *testing.T) {
 	}
 	if kinds[KindParallel] < 2 || kinds[KindMirror] < 1 {
 		t.Fatalf("two Python queues are parallel, the Go one a mirror: %v", kinds)
+	}
+}
+
+func TestLangTypes_BodilessDeclarationsTakeNoNextBlock(t *testing.T) {
+	cases := map[string]string{
+		"a.kt": "data class UserDto(val id: String)\n\nfun fetch() {\n    val request = 1\n    val response = 2\n}\n",
+		"a.rs": "pub struct UserId(pub u64);\n\nimpl UserId {\n    fn max() -> u64 { 0 }\n}\n",
+		"a.cs": "public record Point(int X, int Y);\n\npublic class Client\n{\n    private string name;\n    private int logger;\n}\n",
+	}
+	want := map[string]string{"a.kt": "id", "a.rs": "", "a.cs": "x,y"}
+	for file, src := range cases {
+		ts := types(file, []byte(src), strings.Split(src, "\n"))
+		if len(ts) == 0 || strings.Join(ts[0].Members, ",") != want[file] {
+			t.Errorf("%s: first type = %+v, want fields %q", file, ts, want[file])
+		}
+	}
+}
+
+func TestLangEnums_SwiftOnlyCaseLines(t *testing.T) {
+	src := "enum Theme {\n    case light, dark, system\n    var label: String { \"x\" }\n    func apply() {}\n    static func current() -> Theme { .light }\n}\n"
+	for _, l := range lists("t.swift", strings.Split(src, "\n")) {
+		if strings.Join(l.Members, ",") != "dark,light,system" {
+			t.Fatalf("Swift enum members are its cases only: %+v", l)
+		}
+	}
+}
+
+func TestLangEnums_LongOneLineBlockIsLinear(t *testing.T) {
+	line := "enum Role { A, B, C }" + strings.Repeat(" {x}", 50000)
+	start := time.Now()
+	lists("r.kt", []string{line})
+	if d := time.Since(start); d > time.Second {
+		t.Fatalf("a 200KB line took %v", d)
 	}
 }

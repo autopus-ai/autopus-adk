@@ -100,7 +100,13 @@ func newDebtBaselineCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "wrote %s: %d items (%d removed, %d added); commit it\n", debt.BaselinePath, len(items), removed, added)
+			recorded := 0
+			for _, it := range items {
+				if it.Kind != debt.KindMirror { // mirrors are hints, not recorded
+					recorded++
+				}
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "wrote %s: %d items (%d removed, %d added); commit it\n", debt.BaselinePath, recorded, removed, added)
 			return nil
 		},
 	}

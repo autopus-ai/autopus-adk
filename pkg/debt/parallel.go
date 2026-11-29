@@ -33,7 +33,7 @@ const (
 
 // genericNames are type names every package may have without one being a
 // second copy of another.
-var genericNames = map[string]bool{"Props": true, "Options": true, "Config": true, "Result": true, "Error": true, "State": true, "Status": true,
+var genericNames = map[string]bool{"Props": true, "Migration": true, "Program": true, "ContentView": true, "Options": true, "Config": true, "Result": true, "Error": true, "State": true, "Status": true,
 	"Request": true, "Response": true, "Client": true, "Server": true, "Entry": true, "Item": true, "Report": true, "Summary": true,
 	"Info": true, "Spec": true, "Input": true, "Output": true, "Args": true, "Params": true, "Event": true, "Record": true,
 	"Context": true, "Manager": true, "Handler": true, "Service": true, "Store": true, "Cache": true, "Runner": true, "Plan": true,
