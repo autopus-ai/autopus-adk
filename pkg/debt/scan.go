@@ -29,6 +29,7 @@ const (
 	KindMarker    Kind = "marker"     // TODO, FIXME, HACK or XXX in a comment, with no issue reference
 	KindNearLimit Kind = "near-limit" // a product file within a tenth of the size limit
 	KindDuplicate Kind = "duplicate"  // a code block repeated in several places
+	KindParallel  Kind = "parallel"   // the same concept built again: a list of the same values, a type of the same shape or name
 )
 
 // Item is one debt item. Key names it apart from its line, so code moved
@@ -47,6 +48,9 @@ type Item struct {
 	// Ends are the last line of each place (File first, then Also): copies
 	// with comments in between span different lines.
 	Ends []int `json:"ends,omitempty"`
+	// Members are a parallel item's values or fields: an edited list stays
+	// the same item while most of them remain.
+	Members []string `json:"members,omitempty"`
 }
 
 // Places are the files an item is in: a duplicate's every copy.
@@ -68,6 +72,12 @@ func (i Item) String() string {
 		s += fmt.Sprintf(" (%s)", i.Text)
 	case KindDuplicate:
 		s += fmt.Sprintf(" (%d lines, also at %s)", i.Lines, strings.Join(i.Also, ", "))
+	case KindParallel:
+		also := i.Also
+		if len(also) > 3 {
+			also = append(also[:3:3], fmt.Sprintf("%d more", len(i.Also)-3))
+		}
+		s += fmt.Sprintf(": %s, also at %s", i.Text, strings.Join(also, ", "))
 	}
 	return s
 }
@@ -217,6 +227,7 @@ func ScanWith(ctx context.Context, root string, opt Options) ([]Item, error) {
 		}
 	}
 	items = append(items, duplicates(files, x.Files)...)
+	items = append(items, parallels(files, x.Files)...)
 	sort.SliceStable(items, func(a, b int) bool {
 		if items[a].File != items[b].File {
 			return items[a].File < items[b].File

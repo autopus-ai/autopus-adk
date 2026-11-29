@@ -107,7 +107,13 @@ pins only warn. A deliberate pin passes with a reply line `version-pin: <name> <
 reads to the next agent as the project's convention. `auto debt` lists debt as items code can count:
 TODO/FIXME/HACK/XXX comments without an issue reference (`TODO(#123)`, `TODO(ABC-12)` or a link is tracked
 debt), product files within a tenth of `architecture.max_file_lines` (only when the project declares one), and runs of code lines repeated in several places
-(imports excluded). Tests, docs, generated files, harness directories, `vendor/`-style third-party code and
+(imports excluded), and parallel implementations: the same concept built again instead of the existing one
+being extended — a list sharing at least three values and half of the smaller list with another (an array, a set
+or a map's keys; call arguments and imports do not count), a type sharing most of its fields with one in another
+directory, or a type whose non-generic name another directory uses too (a second `Candidate` approval queue). A new
+parallel list or type blocks like any new item, with the advice to extend the existing one; adding a value to a
+known list does not. The verification round also names the parallel copies on the lines a change added, for the
+reviewer to judge whether the change should have extended one of them. Tests, docs, generated files, harness directories, `vendor/`-style third-party code and
 files over 2 MiB are not counted. A marker is identified by its text, so moving it, or its file, keeps it known;
 a duplicate stays known when a copy is edited or part of it is extracted. `auto debt baseline` records the
 current items in `.autopus/debt/baseline.json`; commit it. From then on the hook compares item by item (an

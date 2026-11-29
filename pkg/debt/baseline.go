@@ -70,6 +70,12 @@ func Unknown(items []Item, base Baseline, inChange InChange) []Item {
 		}
 		known[b.Key] = true
 	}
+	var parBase []Item
+	for _, b := range base.Items {
+		if b.Kind == KindParallel {
+			parBase = append(parBase, b)
+		}
+	}
 	var out []Item
 	byText := map[string][]Item{}
 	var dups []Item
@@ -79,6 +85,10 @@ func Unknown(items []Item, base Baseline, inChange InChange) []Item {
 			byText[it.Key] = append(byText[it.Key], it)
 		case KindDuplicate:
 			dups = append(dups, it)
+		case KindParallel:
+			if !known[it.Key] && !editedParallel(it, parBase) {
+				out = append(out, it)
+			}
 		default:
 			if !known[it.Key] {
 				out = append(out, it)
@@ -190,4 +200,32 @@ func WriteBaseline(root string, items []Item, force bool) (added, removed int, e
 		return 0, 0, err
 	}
 	return added, removed, os.Rename(tmp, dst)
+}
+
+// editedParallel reports a parallel list or type the baseline had in the
+// same file in another version: a value added to a known list, a field to a
+// known type, is the same debt, not a new copy.
+func editedParallel(it Item, base []Item) bool {
+	sub := parallelKind(it.Key)
+	for _, b := range base {
+		if b.File != it.File || parallelKind(b.Key) != sub {
+			continue
+		}
+		if sub == "name" && b.Text == it.Text {
+			return true
+		}
+		if j, _ := overlap(it.Members, b.Members); j >= 0.5 {
+			return true
+		}
+	}
+	return false
+}
+
+// parallelKind is the list, type or name part of a parallel item's key.
+func parallelKind(key string) string {
+	parts := strings.SplitN(key, "\x00", 3)
+	if len(parts) < 2 {
+		return ""
+	}
+	return parts[1]
 }

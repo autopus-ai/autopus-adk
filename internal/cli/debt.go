@@ -1,14 +1,18 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/insajin/autopus-adk/pkg/debt"
+	"github.com/insajin/autopus-adk/pkg/verifygate"
 )
 
 // newDebtCmd measures technical debt as items code can count and keeps a
@@ -149,4 +153,33 @@ func newDebtCleanupCmd() *cobra.Command {
 	}
 	cmd.Flags().IntVar(&top, "top", 5, "How many items to take on")
 	return cmd
+}
+
+// parallelHint names the parallel implementations on lines this change
+// added, known or new, for the verification round's reviewer to judge:
+// whether the change should have extended one of them instead. Code finds
+// the candidates; the reviewer decides. Empty when there are none or the
+// index is not ready within its budget.
+func parallelHint(ctx context.Context, root string) string {
+	items, err := debt.ScanWith(ctx, root, debt.Options{SizeOf: func(string) bool { return false },
+		Deadline: time.Now().Add(debtStopBudget)})
+	if err != nil {
+		return ""
+	}
+	added := verifygate.AddedLines(ctx, root)
+	var hits []string
+	for _, it := range items {
+		if it.Kind != debt.KindParallel {
+			continue
+		}
+		if at, ok := inChange(it, added); ok && len(hits) < 5 {
+			hits = append(hits, at.String())
+		}
+	}
+	if len(hits) == 0 {
+		return ""
+	}
+	return "\n\nThis change adds code with parallel copies elsewhere: " + strings.Join(hits, "; ") +
+		". Have the reviewer judge each: if it is the same concept (a second role list, prompt path, approval queue), " +
+		"the change extends the existing one instead; a deliberate separate one says why."
 }

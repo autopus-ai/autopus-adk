@@ -111,3 +111,19 @@ Limits: the duplicate measure compares normalized lines, so renamed copies are n
 against `HEAD`, so debt committed within the turn is caught only by `auto debt check` in CI. Near-limit is measured
 only where `architecture.max_file_lines` is declared (an undeclared ceiling is advisory). The diff walk shared with the
 credential gate reads lines of any length; a scanner stopped at a 1 MiB line used to drop every later file.
+
+## Parallel implementations (`auto debt`, kind `parallel`)
+
+Acceptance criteria: `.autopus/specs/INTENT-debt-parallel/`. The user found agents building a feature's own path instead of
+extending the existing one: four role lists, three prompt assembly paths, four or more approval queues. Copy-paste
+detection does not see these: the copies are written fresh.
+
+| Decision | Why |
+| --- | --- |
+| Three signals code can compute: lists sharing ≥3 values and half of the smaller list, types sharing ≥70% of ≥4 fields across directories, and the same non-generic type name in two directories | On this repository they find the provider list in 69 places, the agent role list in 16, the effort levels in 28, the desktop-observe wire types copying the canonical model, and `Candidate` in six packages (techstack, checklist, harnessfb, harneval/intake, qa/compile, skillpolicy) — the approval queues, one of them added by this harness's own `auto harness`. |
+| Each list or type in a group is its own item, keyed by its file and content, naming the others | The ratchet blocks a new copy on added lines; an edited known list (same file, half its values kept) is the same debt. |
+| The verification round names parallel copies on added lines, known ones included, for the reviewer | Whether a match is the same concept is judgement; code supplies the candidates. |
+| Generic names (Options, Config, Result ...) are built in, not configurable | The user's choice for the first version. |
+
+Limits: Go structs are read by syntax tree and TypeScript interfaces by pattern; other languages get only the list
+signal. Prompt assembly paths are functions, not lists or types, and are found only when they share a type name.

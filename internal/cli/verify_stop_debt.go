@@ -99,13 +99,21 @@ func debtGate(ctx context.Context, in stopHookInput, root string, changed []stri
 	added := verifygate.AddedLines(ctx, root)
 	isMine := func(it debt.Item) bool { _, ok := inChange(it, added); return ok }
 	blocking, warn := debt.Blocking(debt.Unknown(items, base, isMine))
-	var mine, others []debt.Item
+	var mine, others, grown []debt.Item
 	for _, it := range blocking {
-		if at, ok := inChange(it, added); ok {
+		at, ok := inChange(it, added)
+		switch {
+		case ok && it.Kind == debt.KindParallel && debt.ExistedAtHEAD(ctx, root, it):
+			grown = append(grown, it) // an existing list or type that now overlaps: warn
+		case ok:
 			mine = append(mine, at)
-		} else {
+		default:
 			others = append(others, it)
 		}
+	}
+	if len(grown) > 0 {
+		warning = joinWarnings(warning, "auto verify stop: an existing list or type now overlaps another: "+describeDebt(grown)+
+			"; consider extending one owner instead of keeping both")
 	}
 	elsewhere := len(others)
 	if len(warn) > 0 {
@@ -147,7 +155,8 @@ func debtGate(ctx context.Context, in stopHookInput, root string, changed []stri
 	writeStopState(session, "debt", strings.Join(ids, "\n"))
 	writeStopState(session, "debt-blocks", strconv.Itoa(n+1))
 	return &stopHookOutput{Decision: "block", Reason: "This change adds technical debt the baseline (" + debt.BaselinePath + ") does not have: " + where + ".\n\n" +
-		"Remove each one before finishing: call one shared function instead of repeating a block, and do what a TODO/FIXME/HACK/XXX defers " +
+		"Remove each one before finishing: call one shared function instead of repeating a block, extend the existing list or type " +
+		"instead of adding a parallel one (a second role list, prompt path or approval queue), and do what a TODO/FIXME/HACK/XXX defers " +
 		"(or reference its issue, e.g. TODO(#123), when it must wait). If one is deliberate, say why in your reply and record it with " +
 		"`auto debt baseline --force`; the baseline is committed, so a person sees it in review."}, warning
 }
@@ -157,6 +166,9 @@ func debtGate(ctx context.Context, in stopHookInput, root string, changed []stri
 // duplicate is reported at the copy the change touched. Lines the change
 // left alone are not its debt, even in a file it edited.
 func inChange(it debt.Item, added verifygate.Added) (debt.Item, bool) {
+	if it.Kind == debt.KindParallel && len(it.Ends) > 0 {
+		return it, added.Touches(it.File, it.Line, it.Ends[0]) // any line of the list or type
+	}
 	if it.Kind != debt.KindDuplicate {
 		return it, added.Has(it.File, it.Line)
 	}
