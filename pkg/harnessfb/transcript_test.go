@@ -158,15 +158,16 @@ func TestClassify(t *testing.T) {
 		"python3 -m pytest tests/ -q":   "test",
 		"grep -n 'go test' Makefile":    "bash",
 	} {
-		assert.Equal(t, want, classify("Bash", toolInput{Command: cmd}, nil), cmd)
+		assert.Equal(t, want, classify("Bash", toolInput{Command: cmd}, nil, nil), cmd)
 	}
-	assert.Equal(t, "review", classify("Agent", toolInput{SubagentType: "reviewer"}, nil))
-	assert.Equal(t, "agent", classify("Agent", toolInput{SubagentType: "Explore", Description: "find callers"}, nil))
-	assert.Equal(t, "agent", classify("Agent", toolInput{SubagentType: "executor", Description: "Apply review and audit fixes"}, nil))
-	assert.Equal(t, "agent", classify("Agent", toolInput{Description: "Fix review findings"}, nil))
-	assert.Equal(t, "review", classify("Agent", toolInput{Description: "Verify-mode re-review of fixes"}, nil))
-	assert.Equal(t, "review", classify("Agent", toolInput{SubagentType: "security-auditor", Description: "Security pass"}, nil))
-	assert.Equal(t, "", classify("SendMessage", toolInput{To: "zzz"}, map[string]bool{"abc": true}))
+	assert.Equal(t, "review", classify("Agent", toolInput{SubagentType: "reviewer"}, nil, nil))
+	assert.Equal(t, "readonly", classify("Agent", toolInput{SubagentType: "Explore", Description: "Explore review code"}, nil, nil))
+	assert.Equal(t, "readonly", classify("Agent", toolInput{SubagentType: "qa-explorer", Description: "QA hunt: review decision"}, nil, nil))
+	assert.Equal(t, "agent", classify("Agent", toolInput{SubagentType: "executor", Description: "Apply review and audit fixes"}, nil, nil))
+	assert.Equal(t, "agent", classify("Agent", toolInput{Description: "Fix review findings"}, nil, nil))
+	assert.Equal(t, "review", classify("Agent", toolInput{Description: "Verify-mode re-review of fixes"}, nil, nil))
+	assert.Equal(t, "review", classify("Agent", toolInput{SubagentType: "security-auditor", Description: "Security pass"}, nil, nil))
+	assert.Equal(t, "", classify("SendMessage", toolInput{To: "zzz"}, map[string]bool{"abc": true}, nil))
 }
 
 // A commit ends a change: the review of the next change is not a repeat.
@@ -174,7 +175,7 @@ func TestReadClaudeTranscript_CommitEndsTheChange(t *testing.T) {
 	x := &tx{}
 	x.prompt(0, "ship both PRs")
 	x.use(1, "r1", "Agent", map[string]any{"subagent_type": "reviewer"}).result(50, "r1", "ok")
-	x.use(60, "c1", "Bash", map[string]any{"command": "git -C ../wt commit -q -F msg.txt"}).result(61, "c1", "")
+	x.use(60, "c1", "Bash", map[string]any{"command": "git -C ../wt commit -q -F msg.txt"}).result(61, "c1", "[feat 1a2b3c4] fix: thing")
 	x.use(70, "r2", "Agent", map[string]any{"subagent_type": "reviewer"}).result(90, "r2", "ok")
 	x.prompt(100, "next")
 	path := filepath.Join(t.TempDir(), "s.jsonl")

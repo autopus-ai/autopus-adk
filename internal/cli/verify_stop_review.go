@@ -1,0 +1,72 @@
+package cli
+
+import (
+	"strings"
+
+	"github.com/insajin/autopus-adk/pkg/harnessfb"
+)
+
+// reviewNeed is what the transcript says the change under work needs from
+// an independent review. A change gets one; its fixes do not get another
+// (Pilot C v6, 2026-11-30: a second review left the score unchanged and
+// took 18% longer).
+type reviewNeed string
+
+const (
+	reviewUnknown  reviewNeed = ""          // the transcript could not say: the prose policy applies
+	reviewFirst    reviewNeed = "first"     // no review of this change yet
+	reviewSettled  reviewNeed = "settled"   // a review ran: state its result
+	reviewFixFirst reviewNeed = "fix-first" // the review asked for changes not made yet
+)
+
+// currentReviewState reads the transcript; tests replace it.
+var currentReviewState = harnessfb.CurrentReviewState
+
+// reviewStateFor reads what the transcript says about the change. Only a
+// Claude Code transcript can be read: Codex's Stop payload carries a
+// turn_id and points at a rollout of another format.
+func reviewStateFor(in stopHookInput, root string) harnessfb.ReviewState {
+	if in.TurnID != "" || in.TranscriptPath == "" {
+		return harnessfb.ReviewState{}
+	}
+	return currentReviewState(root, in.SessionID, in.TranscriptPath)
+}
+
+func decideReview(st harnessfb.ReviewState) reviewNeed {
+	switch {
+	case !st.Known:
+		return reviewUnknown
+	case st.Reviews == 0:
+		return reviewFirst
+	case st.Verdict == harnessfb.VerdictChanges && !st.EditedAfter:
+		return reviewFixFirst
+	}
+	return reviewSettled
+}
+
+// reviewHow is how to run the review: the reviewer, in the foreground,
+// checking by execution, with narrow tests.
+const reviewHow = reviewHowText
+
+// reviewStep is the round's first step for need. The hook has counted the
+// reviews, so the step states the decision instead of asking the agent to
+// count; reviewUnknown keeps the prose policy.
+func reviewStep(need reviewNeed) string {
+	switch need {
+	case reviewFirst:
+		return "1. No independent review of this change has run in this session. Run the reviewer agent on " + reviewHow
+	case reviewSettled:
+		return "1. This change already had its independent review: do not start another; state its result and go on."
+	case reviewFixFirst:
+		return "1. The review of this change asked for changes that are not made yet: make them; do not start another review."
+	}
+	return followupReview
+}
+
+// roundReason is the round text with its review step chosen by need.
+func roundReason(reason string, need reviewNeed) string {
+	if need == reviewUnknown {
+		return reason
+	}
+	return strings.Replace(reason, followupReview, reviewStep(need), 1)
+}

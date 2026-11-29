@@ -16,7 +16,7 @@ func (s *Session) foldMeta(rec record) {
 			text += b.Text
 		}
 	}
-	s.readReports(text)
+	s.readReports(text, rec.Timestamp)
 }
 
 var (
@@ -32,6 +32,12 @@ func (s *Session) result(b block, at time.Time) {
 		_ = json.Unmarshal(b.Content, &parts)
 		for _, p := range parts {
 			text += p.Text
+		}
+	}
+	if s.Commits[b.ToolUseID] {
+		delete(s.Commits, b.ToolUseID)
+		if !b.IsError && !commitFailed.MatchString(text) {
+			s.endChange() // a commit closes a change: a review after it reviews another
 		}
 	}
 	sp, ok := s.Open[b.ToolUseID]
@@ -53,11 +59,24 @@ func (s *Session) result(b block, at time.Time) {
 			s.Reviewers[m[1]] = true
 		}
 	}
+	if m := teammateIDLine.FindStringSubmatch(text); m != nil && strings.Contains(text, "Spawned successfully") {
+		// A teammate spawned: its work arrives as teammate messages, so the
+		// spawn itself is neither a review nor a finished agent.
+		if s.Teammates == nil {
+			s.Teammates = map[string]bool{}
+		}
+		for _, m := range teammateIDLine.FindAllStringSubmatch(text, -1) {
+			s.Teammates[m[1]] = true
+		}
+		delete(s.Open, b.ToolUseID)
+		return
+	}
 	// A background command or agent ends when its notification arrives.
 	background := strings.Contains(text, "running in background with ID") || strings.Contains(text, "Async agent launched") ||
 		strings.Contains(text, `"resumedAgentId"`)
 	if sp.Kind == "review" && !background {
 		s.addFindings(reviewFindings(text, s.Cwd, s.Paths))
+		s.noteReview(text, at)
 	}
 	if background {
 		return
@@ -84,8 +103,15 @@ func (s *Session) close(id string, at time.Time) {
 		// ran may have fixed what a review found.
 		s.LastEdit = at
 	case "review":
-		s.TurnRevs++
+		// Reviews started side by side are one round; a review started after
+		// one finished (Repeat) is the next.
+		if sp.Repeat || s.TurnRevs == 0 {
+			s.TurnRevs++
+		}
 		s.Reviews++
+		if at.After(s.LastReviewEnd) {
+			s.LastReviewEnd = at
+		}
 
 		if sp.Repeat {
 			s.RepeatReviews++

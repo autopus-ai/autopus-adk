@@ -12,6 +12,9 @@ type toolInput struct {
 	SubagentType string `json:"subagent_type"`
 	Description  string `json:"description"`
 	To           string `json:"to"`
+	Name         string `json:"name"`
+	FilePath     string `json:"file_path"`
+	NotebookPath string `json:"notebook_path"`
 }
 
 // testCommand matches a shell command that runs a test suite.
@@ -28,11 +31,21 @@ var (
 	fixTask     = regexp.MustCompile(`(?i)^\W*(fix|apply|address|implement|resolve|repair|handle|rework|correct|patch|update)\b|수정|반영|고치|고쳐`)
 )
 
+// readOnlyAgents are sub-agent types that read and report without editing
+// the product: neither a review of it nor a change to it.
+var readOnlyAgents = map[string]bool{"explore": true, "plan": true, "qa-explorer": true, "ux-validator": true,
+	"claude-code-guide": true, "web-fetch": true, "statusline-setup": true}
+
+// genericAgents are sub-agent types whose job only the description names.
+var genericAgents = map[string]bool{"": true, "general-purpose": true, "claude": true, "fork": true}
+
 // classify names what a tool call spends time on: "test" for a shell
 // command that runs tests, "review" for a reviewer sub-agent (or a message
-// that resumes one), "agent" for another sub-agent (it may edit files),
-// "bash" for any other shell command (its result may be a timeout).
-func classify(tool string, in toolInput, reviewers map[string]bool) string {
+// that resumes one), "review-msg" for a message to a reviewer teammate (its
+// review arrives later as a teammate message), "readonly" for a sub-agent
+// that only reads, "agent" for another sub-agent (it may edit files), "bash"
+// for any other shell command (its result may be a timeout).
+func classify(tool string, in toolInput, reviewers, teammates map[string]bool) string {
 	switch tool {
 	case "Bash":
 		if testCommand.MatchString(in.Command) {
@@ -40,29 +53,65 @@ func classify(tool string, in toolInput, reviewers map[string]bool) string {
 		}
 		return "bash"
 	case "Agent", "Task":
-		if !fixTask.MatchString(in.Description) && (reviewTask.MatchString(in.Description) || reviewAgent.MatchString(in.SubagentType)) {
+		t := strings.ToLower(in.SubagentType)
+		fix := fixTask.MatchString(in.Description)
+		switch {
+		case reviewAgent.MatchString(t) && !fix:
+			return "review"
+		case readOnlyAgents[t]:
+			return "readonly"
+		case genericAgents[t] && !fix && reviewTask.MatchString(in.Description):
 			return "review"
 		}
 		return "agent"
 	case "SendMessage":
-		if reviewers[in.To] {
+		switch {
+		case reviewers[in.To] && teammates[in.To]:
+			return "review-msg"
+		case reviewers[in.To]:
 			return "review"
 		}
 	}
 	return ""
 }
 
-// editCommand matches a shell command that edits files in place.
-var editCommand = regexp.MustCompile(`\bsed -i|\bperl -\w*i|apply_patch|\bgit (apply|am|restore|checkout --)|` +
-	`cat >|\btee\b|python3? - <<|>\s*[\w./-]+\.\w+\b`)
+// editCommand matches a shell command that edits files in place; writes
+// through a redirect or tee are judged by their target (writesTree).
+var editCommand = regexp.MustCompile(`\bsed -i|\bperl -\w*i|apply_patch|\bgit (apply|am|restore|checkout --)|python3? - <<`)
 
-// isEdit reports a tool call that changes files.
-func isEdit(tool, command string) bool {
+// writeTarget is a file a command writes through >, >> or tee.
+var writeTarget = regexp.MustCompile(`(?:\d?>>?|\btee(?:\s+-a)?)\s*([^\s|;&<>()]+)`)
+
+// writesTree reports a redirect or tee into a file under cwd (or a
+// relative path): a log under /tmp, $TMPDIR or /dev/null is not an edit.
+func writesTree(command, cwd string) bool {
+	for _, m := range writeTarget.FindAllStringSubmatch(command, -1) {
+		t := strings.Trim(m[1], `'"`)
+		switch {
+		case t == "" || strings.HasPrefix(t, "&") || strings.HasPrefix(t, "$") || strings.HasPrefix(t, "~"):
+		case strings.HasPrefix(t, "/"):
+			if cwd != "" && strings.HasPrefix(t, strings.TrimSuffix(cwd, "/")+"/") {
+				return true
+			}
+		case path.Ext(t) != "" || strings.Contains(t, "/"):
+			return true
+		}
+	}
+	return false
+}
+
+// isEdit reports a tool call that changes files in the work tree: an edit
+// of a file outside cwd (a scratch note, a temp script) is not one.
+func isEdit(tool string, in toolInput, cwd string) bool {
 	switch tool {
 	case "Edit", "Write", "MultiEdit", "NotebookEdit":
-		return true
+		p := in.FilePath
+		if p == "" {
+			p = in.NotebookPath
+		}
+		return !strings.HasPrefix(p, "/") || cwd == "" || strings.HasPrefix(p, strings.TrimSuffix(cwd, "/")+"/")
 	case "Bash":
-		return editCommand.MatchString(command)
+		return editCommand.MatchString(in.Command) || writesTree(in.Command, cwd)
 	}
 	return false
 }

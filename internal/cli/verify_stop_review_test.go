@@ -1,0 +1,93 @@
+package cli
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+
+	"github.com/insajin/autopus-adk/pkg/harnessfb"
+)
+
+func stubReviewState(t *testing.T, st harnessfb.ReviewState) *int {
+	t.Helper()
+	calls := 0
+	old := currentReviewState
+	currentReviewState = func(string, string, string) harnessfb.ReviewState { calls++; return st }
+	t.Cleanup(func() { currentReviewState = old })
+	return &calls
+}
+
+const smallStopChange = "package stopgate\n\n// Add sums.\nfunc Add(a, b int) int { return b + a }\n"
+
+func stopWith(t *testing.T, dir, session string, extra map[string]any) stopHookOutput {
+	t.Helper()
+	payload := map[string]any{"session_id": session, "cwd": dir, "transcript_path": "/t/session.jsonl"}
+	for k, v := range extra {
+		payload[k] = v
+	}
+	return runStopPayload(t, payload)
+}
+
+// The round's review step states what the hook counted in the transcript.
+func TestVerifyStop_RoundStatesTheCountedReviewNeed(t *testing.T) {
+	at := time.Date(2026, 11, 28, 9, 0, 0, 0, time.UTC)
+	prose := "If an independent review of this same change already ran"
+	cases := []struct {
+		name string
+		st   harnessfb.ReviewState
+		want string
+		no   string
+	}{
+		{"none yet", harnessfb.ReviewState{Known: true}, "No independent review of this change has run", prose},
+		{"fixed after changes", harnessfb.ReviewState{Known: true, Reviews: 1, Verdict: harnessfb.VerdictChanges, EditedAfter: true, LastEnd: at}, "already had its independent review", "Run the reviewer agent"},
+		{"approved, unchanged", harnessfb.ReviewState{Known: true, Reviews: 1, Verdict: harnessfb.VerdictApprove, LastEnd: at}, "already had its independent review", "Run the reviewer agent"},
+		{"changes not made", harnessfb.ReviewState{Known: true, Reviews: 1, Verdict: harnessfb.VerdictChanges, LastEnd: at}, "make them; do not start another review", "Run the reviewer agent"},
+		{"unreadable", harnessfb.ReviewState{}, prose, ""},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			optInFollowup(t, "")
+			session := "review-need-" + tc.name
+			t.Cleanup(func() { resetStopState(session); _ = os.Remove(stopStateFile(session, "followup")) })
+			stubReviewState(t, tc.st)
+			out := stopWith(t, newStopRepo(t, smallStopChange), session, nil)
+			require.Equal(t, "block", out.Decision)
+			assert.Contains(t, out.Reason, tc.want)
+			if tc.no != "" {
+				assert.NotContains(t, out.Reason, tc.no)
+			}
+			assert.Contains(t, out.Reason, "The fixes do not get another review")
+		})
+	}
+}
+
+// After the round, fixes to what the review asked for do not send the
+// session back for another review.
+func TestVerifyStop_FixesAfterTheRoundGetNoSecondReview(t *testing.T) {
+	optInFollowup(t, "")
+	session := "no-rereview"
+	t.Cleanup(func() { resetStopState(session); _ = os.Remove(stopStateFile(session, "followup")) })
+	dir := newStopRepo(t, smallStopChange)
+	stubReviewState(t, harnessfb.ReviewState{Known: true})
+	require.Equal(t, "block", stopWith(t, dir, session, nil).Decision, "the round")
+
+	at := time.Date(2026, 11, 28, 9, 0, 0, 0, time.UTC)
+	stubReviewState(t, harnessfb.ReviewState{Known: true, Reviews: 1, Verdict: harnessfb.VerdictChanges, EditedAfter: true, LastEnd: at})
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "add.go"), []byte(smallStopChange+"\n// Sub subtracts.\nfunc Sub(a, b int) int { return a - b }\n"), 0o644))
+	assert.Equal(t, stopHookOutput{}, stopWith(t, dir, session, nil))
+}
+
+// A Codex stop points at a rollout the parser cannot read: the prose applies.
+func TestVerifyStop_CodexKeepsTheProsePolicy(t *testing.T) {
+	optInFollowup(t, "")
+	session := "review-codex"
+	t.Cleanup(func() { resetStopState(session); _ = os.Remove(stopStateFile(session, "followup")) })
+	calls := stubReviewState(t, harnessfb.ReviewState{Known: true})
+	out := stopWith(t, newStopRepo(t, smallStopChange), session, map[string]any{"turn_id": "t1"})
+	assert.Contains(t, out.Reason, "If an independent review of this same change already ran")
+	assert.Zero(t, *calls)
+}
