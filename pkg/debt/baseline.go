@@ -88,6 +88,7 @@ func Unknown(items []Item, base Baseline, inChange InChange) []Item {
 			dups = append(dups, it)
 		case KindParallel:
 			pars = append(pars, it)
+		case KindMirror: // never new: a hint for the reviewer
 		default:
 			if !known[it.Key] {
 				out = append(out, it)
@@ -156,6 +157,9 @@ func allIn(ws []string, set map[string]bool) bool {
 // size limit only warns.
 func Blocking(items []Item) (block, warn []Item) {
 	for _, it := range items {
+		if it.Kind == KindMirror {
+			continue // a hint, neither blocks nor warns
+		}
 		if it.Kind == KindNearLimit {
 			warn = append(warn, it)
 		} else {
@@ -188,7 +192,12 @@ func WriteBaseline(root string, items []Item, force bool) (added, removed int, e
 		added = len(New(items, old))
 		removed = len(New(old.Items, Baseline{Items: items}))
 	}
-	sorted := append([]Item(nil), items...)
+	var sorted []Item
+	for _, it := range items {
+		if it.Kind != KindMirror { // hints are measured each time, not recorded
+			sorted = append(sorted, it)
+		}
+	}
 	for i := range sorted {
 		if sorted[i].Kind == KindParallel {
 			// Identity is the key, file and members; the other places
@@ -254,6 +263,7 @@ func unmatchedParallels(items, base []Item) []Item {
 	}
 	pass(false, func(it, b Item) bool { return it.Key == b.Key && it.File == b.File })
 	pass(true, func(it, b Item) bool { return it.Key == b.Key })
+	pass(false, func(it, b Item) bool { return it.File == b.File && edited(it, b) }) // the same file first
 	pass(false, edited)
 	// An edited original whose baseline item went to a same-key item in
 	// another file takes it back: that item is the old content copied, so
@@ -270,6 +280,7 @@ func unmatchedParallels(items, base []Item) []Item {
 			}
 		}
 	}
+	pass(false, edited) // an item the reclaim displaced gets its own edited match
 	var out []Item
 	for i, it := range items {
 		if !done[i] {

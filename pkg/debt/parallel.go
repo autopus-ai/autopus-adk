@@ -95,8 +95,9 @@ func parallels(files []string, entries map[string]*fileEntry) []Item {
 		}
 	}
 	var out []Item
+	kind := KindParallel
 	seen := map[string]bool{} // one item per place: a type matched by shape is not also reported by name
-	emit := func(kind string, all []placed, nb map[int][]int, what func(placed) string) {
+	emit := func(sub string, all []placed, nb map[int][]int, what func(placed) string) {
 		ids := make([]int, 0, len(nb))
 		for i := range nb {
 			ids = append(ids, i)
@@ -115,25 +116,34 @@ func parallels(files []string, entries map[string]*fileEntry) []Item {
 				also = append(also, fmt.Sprintf("%s:%d", all[j].file, all[j].s.Line))
 				ends = append(ends, all[j].s.End)
 			}
-			out = append(out, Item{Kind: KindParallel, Key: string(KindParallel) + "\x00" + kind + "\x00" + digest(strings.Join(p.s.Members, ","), p.s.Name),
+			out = append(out, Item{Kind: kind, Key: string(kind) + "\x00" + sub + "\x00" + digest(strings.Join(p.s.Members, ","), p.s.Name),
 				File: p.file, Line: p.s.Line, Lines: p.s.End - p.s.Line + 1, Text: what(p), Also: also, Members: p.s.Members, Ends: ends})
 		}
 	}
-	emit("type", ts, neighbors(ts, func(a, b placed) bool {
-		j, n := overlap(a.s.Members, b.s.Members)
-		return path.Dir(a.file) != path.Dir(b.file) && family(a.file) == family(b.file) && j >= typeJaccard && n >= typeShared &&
-			len(a.s.Members) >= minTypeFields && len(b.s.Members) >= minTypeFields
-	}), func(p placed) string { return "a type of the same fields as others (" + p.s.Name + ")" })
-	emit("name", ts, neighbors(ts, func(a, b placed) bool {
-		return a.s.Name != "" && a.s.Name == b.s.Name && exported(a) && !genericNames[titleCase(a.s.Name)] &&
-			path.Dir(a.file) != path.Dir(b.file) && family(a.file) == family(b.file)
-	}), func(p placed) string { return "another " + p.s.Name + " type" })
-	emit("list", ls, neighbors(ls, func(a, b placed) bool {
-		_, n := overlap(a.s.Members, b.s.Members)
-		return family(a.file) == family(b.file) && n >= listShared && float64(n) >= listShare*float64(min(len(a.s.Members), len(b.s.Members)))
-	}), func(p placed) string {
-		return "a list of the same values (" + strings.Join(p.s.Members[:min(4, len(p.s.Members))], ", ") + ")"
-	})
+	for _, mirror := range []bool{false, true} {
+		same := func(a, b placed) bool { return (family(a.file) == family(b.file)) != mirror }
+		suffix := ""
+		if mirror {
+			kind, suffix, seen = KindMirror, " in another language", map[string]bool{}
+		}
+		emit("type", ts, neighbors(ts, func(a, b placed) bool {
+			j, n := overlap(a.s.Members, b.s.Members)
+			return path.Dir(a.file) != path.Dir(b.file) && same(a, b) && j >= typeJaccard && n >= typeShared &&
+				len(a.s.Members) >= minTypeFields && len(b.s.Members) >= minTypeFields
+		}), func(p placed) string {
+			return "a type of the same fields or methods as others" + suffix + " (" + p.s.Name + ")"
+		})
+		emit("name", ts, neighbors(ts, func(a, b placed) bool {
+			return a.s.Name != "" && a.s.Name == b.s.Name && exported(a) && exported(b) && !genericNames[titleCase(a.s.Name)] &&
+				path.Dir(a.file) != path.Dir(b.file) && same(a, b)
+		}), func(p placed) string { return "another " + p.s.Name + " type" + suffix })
+		emit("list", ls, neighbors(ls, func(a, b placed) bool {
+			_, n := overlap(a.s.Members, b.s.Members)
+			return same(a, b) && n >= listShared && float64(n) >= listShare*float64(min(len(a.s.Members), len(b.s.Members)))
+		}), func(p placed) string {
+			return "a list of the same values" + suffix + " (" + strings.Join(p.s.Members[:min(4, len(p.s.Members))], ", ") + ")"
+		})
+	}
 	return out
 }
 

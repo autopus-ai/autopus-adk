@@ -30,6 +30,10 @@ const (
 	KindNearLimit Kind = "near-limit" // a product file within a tenth of the size limit
 	KindDuplicate Kind = "duplicate"  // a code block repeated in several places
 	KindParallel  Kind = "parallel"   // the same concept built again: a list of the same values, a type of the same shape or name
+	// KindMirror is a list or type copied in another language: it cannot
+	// extend the original, so it never blocks; the reviewer judges whether
+	// both should come from one definition.
+	KindMirror Kind = "mirror"
 )
 
 // Item is one debt item. Key names it apart from its line, so code moved
@@ -72,7 +76,7 @@ func (i Item) String() string {
 		s += fmt.Sprintf(" (%s)", i.Text)
 	case KindDuplicate:
 		s += fmt.Sprintf(" (%d lines, also at %s)", i.Lines, strings.Join(i.Also, ", "))
-	case KindParallel:
+	case KindParallel, KindMirror:
 		also := i.Also
 		if len(also) > 3 {
 			also = append(also[:3:3], fmt.Sprintf("%d more", len(i.Also)-3))

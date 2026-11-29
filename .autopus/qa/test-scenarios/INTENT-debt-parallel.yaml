@@ -797,3 +797,84 @@ cases:
           stdout_contains:
             - "parallel"
             - "Make one of the places the owner and have the others use it"
+  - id: ac18-other-language-types-and-enums
+    ac: AC-18
+    kind: happy
+    title: Python classes and identifier enums in other languages are judged like Go and TypeScript
+    given: two directories each with a Python ApprovalQueue class, two Rust and two Java identifier enums of the same roles
+    when: the user runs `auto debt`
+    then: both classes and both enums are parallel items naming each other
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 2m
+        files:
+          qa.py: |
+            import os, sys, json, uuid, subprocess as sp
+            B = sys.argv[1]
+            E = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null", AUTOPUS_FOLLOWUP="")
+            E.pop("AUTOPUS_DEBT_STOP", None)
+            def w(p, s):
+                os.makedirs(os.path.dirname(p) or ".", exist_ok=True); open(p, "w").write(s)
+            def g(*a): sp.run(["git", *a], check=True, env=E, capture_output=True)
+            def commit(m): g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", m)
+            os.makedirs("repo"); os.chdir("repo"); g("init", "-q")
+            w("pyproject.toml", "[project]\nname = 'x'\n")
+            w("tools/queue.py", "class ApprovalQueue:\n    id: str\n    state: str\n")
+            w("agent/queue.py", "class ApprovalQueue:\n    id: str\n    lesson: str\n")
+            w("core/src/role.rs", "pub enum Role {\n    Planner,\n    Executor,\n    Reviewer,\n}\n")
+            w("agent/src/team.rs", "pub enum Team {\n    Planner,\n    Executor,\n    Reviewer,\n}\n")
+            w("app/src/Role.java", "public enum Role {\n    PLANNER, EXECUTOR, REVIEWER;\n}\n")
+            w("web/src/Team.java", "public enum Team {\n    PLANNER, EXECUTOR, REVIEWER\n}\n")
+            commit("base")
+            print(sp.run([B, "debt"], capture_output=True, text=True, env=E).stdout)
+        expect:
+          stdout_contains:
+            - "agent/queue.py:1 parallel: another ApprovalQueue type"
+            - "tools/queue.py:1 parallel: another ApprovalQueue type"
+            - "core/src/role.rs:1 parallel: a list of the same values (executor, planner, reviewer)"
+            - "agent/src/team.rs:1 parallel"
+            - "app/src/Role.java:1 parallel"
+            - "web/src/Team.java:1 parallel"
+  - id: ac19-mirror-in-another-language-hints-only
+    ac: AC-19
+    kind: happy
+    title: A copy of a Go list in a Python script does not block and the round asks about one definition
+    given: a committed baseline with a Go role list, then a new Python script with the same roles
+    when: the Stop hook runs
+    then: the stop is the verification round, not a debt block, and it names the Python list as mirrored in another language
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 5m
+        files:
+          qa.py: |
+            import os, sys, json, uuid, subprocess as sp
+            B = sys.argv[1]
+            E = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null", AUTOPUS_FOLLOWUP="")
+            E.pop("AUTOPUS_DEBT_STOP", None)
+            def w(p, s):
+                os.makedirs(os.path.dirname(p) or ".", exist_ok=True); open(p, "w").write(s)
+            def g(*a): sp.run(["git", *a], check=True, env=E, capture_output=True)
+            def commit(m): g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", m)
+            os.makedirs("repo"); os.chdir("repo"); g("init", "-q")
+            w("go.mod", "module qa\n\ngo 1.22\n")
+            w("a/roles.go", "package a\n\nvar Roles = []string{\"planner\", \"executor\", \"reviewer\", \"tester\"}\n")
+            sp.run([B, "debt", "baseline", "--force"], env=E, capture_output=True)
+            commit("base")
+            w("scripts/run.py", "ROLES = [\"planner\", \"executor\", \"reviewer\"]\n\n\ndef main():\n    return ROLES\n")
+            r = sp.run([B, "verify", "stop", "--budget", "3m"], input=json.dumps({"session_id": "qa-" + uuid.uuid4().hex, "cwd": os.getcwd()}), capture_output=True, text=True, env=E)
+            lines = r.stdout.strip().splitlines()
+            o = json.loads(lines[-1]) if lines else {}
+            print("decision=" + o.get("decision", "none"))
+            print("reason=" + o.get("reason", "").replace("\n", " "))
+        expect:
+          stdout_contains:
+            - "mirrored in another language: scripts/run.py:1"
+            - "one definition"
+          stdout_not_contains:
+            - "extend the existing list or type"

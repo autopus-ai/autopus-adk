@@ -18,7 +18,7 @@ var (
 	// enumDecl ends the text before an enum's brace.
 	enumDecl = regexp.MustCompile(`\benum\s+\w+$`)
 	// mapOpen ends the text before a Go map literal's brace.
-	mapOpen = regexp.MustCompile(`map\[[\w.*]+\][\w.*\[\]]+$`)
+	mapOpen = regexp.MustCompile(`map\[[^\]]+\][^=:"]*$`)
 )
 
 // lists are the groups of three or more distinct string values in a file:
@@ -136,6 +136,11 @@ func listsMin(file string, lines []string, least int) []shape {
 			}
 		}
 	}
+	for _, e := range langEnums(file, lines) {
+		if len(e.Members) >= least {
+			out = append(out, e)
+		}
+	}
 	return out
 }
 
@@ -222,7 +227,7 @@ func types(file string, src []byte, lines []string) []shape {
 		}
 		return out
 	}
-	return nil
+	return langTypes(file, lines)
 }
 
 // valueKind is the kind of a map value by its first character: a string, a

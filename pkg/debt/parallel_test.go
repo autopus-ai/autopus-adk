@@ -147,8 +147,17 @@ func TestParallels_NoTypeMatchAcrossLanguages(t *testing.T) {
 		"backend/user.go":  {Types: []shape{{Name: "User", Line: 3, End: 9, Members: []string{"email", "id", "name", "role"}}}},
 		"frontend/user.ts": {Types: []shape{{Name: "User", Line: 1, End: 6, Members: []string{"email", "id", "name", "role"}, Exported: true}}},
 	}
-	if got := parallels([]string{"backend/user.go", "frontend/user.ts"}, e); len(got) != 0 {
-		t.Fatalf("a wire mirror in another language is not a parallel copy: %+v", got)
+	got := parallels([]string{"backend/user.go", "frontend/user.ts"}, e)
+	if len(got) != 2 {
+		t.Fatalf("a wire mirror in another language is two mirror items: %+v", got)
+	}
+	for _, it := range got {
+		if it.Kind != KindMirror {
+			t.Fatalf("a wire mirror is not a parallel copy: %+v", it)
+		}
+	}
+	if b, _ := Blocking(got); len(b) != 0 {
+		t.Fatalf("mirror items never block: %+v", b)
 	}
 }
 
@@ -250,6 +259,30 @@ func TestParallels_NameSignalCoversSmallTypesAndInterfaces(t *testing.T) {
 	for _, it := range got {
 		if it.Text == "another Options type" {
 			t.Fatal("generic names are not parallel")
+		}
+	}
+}
+
+func TestUnmatchedParallels_EditedOriginalWithCopyInItsDirectory(t *testing.T) {
+	team := Item{Kind: KindParallel, Key: "parallel\x00list\x00old", File: "team/team.go", Line: 3, Members: []string{"executor", "planner", "reviewer"}}
+	edited := team
+	edited.Key, edited.Members = "parallel\x00list\x00new", []string{"debugger", "executor", "planner", "reviewer"}
+	copied := edited
+	copied.File = "team/agents.go" // sorts before team.go
+	got := unmatchedParallels([]Item{copied, edited}, []Item{team})
+	if len(got) != 1 || got[0].File != "team/agents.go" {
+		t.Fatalf("a copy in the original's directory is new, whatever its name: %+v", got)
+	}
+}
+
+func TestLists_GoSetAndFuncTables(t *testing.T) {
+	for _, src := range []string{
+		"var s = map[string]struct{}{\"planner\": {}, \"executor\": {}, \"reviewer\": {}}\n",
+		"var s = map[string]struct{}{\n\t\"planner\":  {},\n\t\"executor\": {},\n\t\"reviewer\": {},\n}\n",
+		"var f = map[string]func() error{\n\t\"planner\": a,\n\t\"executor\": b,\n\t\"reviewer\": c,\n}\n",
+	} {
+		if ls := lists("a.go", strings.Split(src, "\n")); len(ls) != 1 {
+			t.Errorf("a Go set or func table lists its keys: %q -> %+v", src, ls)
 		}
 	}
 }

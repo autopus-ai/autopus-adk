@@ -170,7 +170,7 @@ func debtGate(ctx context.Context, in stopHookInput, root string, changed []stri
 // duplicate is reported at the copy the change touched. Lines the change
 // left alone are not its debt, even in a file it edited.
 func inChange(it debt.Item, added verifygate.Added) (debt.Item, bool) {
-	if it.Kind == debt.KindParallel && len(it.Ends) > 0 {
+	if (it.Kind == debt.KindParallel || it.Kind == debt.KindMirror) && len(it.Ends) > 0 {
 		return it, added.Touches(it.File, it.Line, it.Ends[0]) // any line of the list or type
 	}
 	if it.Kind != debt.KindDuplicate {

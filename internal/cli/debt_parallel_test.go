@@ -119,3 +119,22 @@ func TestDebtGate_CopyOfAKnownParallelListBlocks(t *testing.T) {
 		assert.Contains(t, block.Reason, tc.want)
 	}
 }
+
+// A copy in another language never blocks; the round asks the reviewer
+// whether both should come from one definition.
+func TestVerifyStop_MirrorInAnotherLanguageIsAHintOnly(t *testing.T) {
+	optInFollowup(t, "")
+	session := "mirror-hint"
+	t.Cleanup(func() {
+		resetStopState(session)
+		_ = os.Remove(stopStateFile(session, "followup"))
+		_ = os.Remove(stopStateFile(session, "debt"))
+	})
+	dir := parallelRepo(t)
+	writeFile(t, dir, "scripts/run.py", "ROLES = [\"planner\", \"executor\", \"reviewer\"]\n\n\ndef main():\n    return ROLES\n")
+	out := runStop(t, dir, session)
+	require.Equal(t, "block", out.Decision, "the verification round")
+	assert.NotContains(t, out.Reason, "extend the existing list or type", "a mirror does not block")
+	assert.Contains(t, out.Reason, "mirrored in another language: scripts/run.py:1")
+	assert.Contains(t, out.Reason, "one definition")
+}

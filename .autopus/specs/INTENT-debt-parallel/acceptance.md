@@ -87,3 +87,15 @@ Then 리뷰어에게 전달되는 내용에 병렬 구현 후보가 없다
 Given 저장소에 병렬 구현 항목이 하나 이상 있다
 When 사용자가 `auto debt cleanup`을 실행한다
 Then 병렬 구현 항목에 대한 지시문에 겹치는 위치 가운데 한 곳을 주인으로 정하고, 나머지 위치는 그 주인을 쓰도록 바꾸라는 내용이 들어 있다
+
+> 2026-11-29 사용자 결정("다른언어들은 어떻게 해결해?" → 주요 언어 추출기 추가, 언어 간 사본은 리뷰어 힌트로만)으로 AC-18·AC-19를 더한다.
+
+### AC-18: Python·Rust·Java·Kotlin·C#·Swift의 타입과 식별자 enum도 같은 판정을 받는다
+Given 서로 다른 디렉터리의 Python 파일 두 곳에 같은 이름의 `ApprovalQueue` 클래스가 있고, 각각 Rust·Java 등에서도 `enum Role { Planner, Executor, Reviewer }` 같은 식별자 enum이 두 곳에 있다
+When 사용자가 `auto debt`를 실행한다
+Then 두 클래스와 두 enum이 각각 병렬 구현 항목으로 나오고 서로의 위치를 가리킨다
+
+### AC-19: 다른 언어에 있는 사본은 막지 않고 리뷰어에게 하나의 정의에서 생성할지 묻는다
+Given 기준선에 Go 역할 목록이 있고, 이번 변경이 Python 스크립트에 같은 값의 목록을 새로 만들었다
+When Stop hook과 검증 라운드가 실행된다
+Then Stop hook은 이 사본을 이유로 막지 않고, 검증 라운드는 그 위치를 "다른 언어에 복제된 코드"로 보여 주며 공유 정의(데이터 파일, OpenAPI, protobuf 등)에서 생성할지 판단하라고 요청한다

@@ -61,8 +61,9 @@ func printDebt(w io.Writer, root string, items []debt.Item) {
 	for _, it := range items {
 		n[it.Kind]++
 	}
-	fmt.Fprintf(w, "technical-debt items: %d (repeated blocks %d, parallel implementations %d, markers %d, near the size limit %d)\n",
-		len(items), n[debt.KindDuplicate], n[debt.KindParallel], n[debt.KindMarker], n[debt.KindNearLimit])
+	fmt.Fprintf(w, "technical-debt items: %d (repeated blocks %d, parallel implementations %d, markers %d, near the size limit %d; "+
+		"mirrored in another language %d, not blocking)\n",
+		len(items), n[debt.KindDuplicate], n[debt.KindParallel], n[debt.KindMarker], n[debt.KindNearLimit], n[debt.KindMirror])
 	base, err := debt.LoadBaseline(root)
 	switch {
 	case errors.Is(err, debt.ErrNoBaseline):
@@ -176,19 +177,27 @@ func parallelHint(ctx context.Context, root string) string {
 		return ""
 	}
 	added := verifygate.AddedLines(ctx, root)
-	var hits []string
+	var hits, mirrors []string
 	for _, it := range items {
-		if it.Kind != debt.KindParallel {
-			continue
-		}
-		if at, ok := inChange(it, added); ok && len(hits) < 5 {
+		at, ok := inChange(it, added)
+		switch {
+		case !ok:
+		case it.Kind == debt.KindParallel && len(hits) < 5:
 			hits = append(hits, at.String())
+		case it.Kind == debt.KindMirror && len(mirrors) < 5:
+			mirrors = append(mirrors, at.String())
 		}
 	}
-	if len(hits) == 0 {
-		return ""
+	var out string
+	if len(hits) > 0 {
+		out += "\n\nThis change adds code with parallel copies elsewhere: " + strings.Join(hits, "; ") +
+			". Have the reviewer judge each: if it is the same concept (a second role list, prompt path, approval queue), " +
+			"the change extends the existing one instead; a deliberate separate one says why."
 	}
-	return "\n\nThis change adds code with parallel copies elsewhere: " + strings.Join(hits, "; ") +
-		". Have the reviewer judge each: if it is the same concept (a second role list, prompt path, approval queue), " +
-		"the change extends the existing one instead; a deliberate separate one says why."
+	if len(mirrors) > 0 {
+		out += "\n\nThis change adds code mirrored in another language: " + strings.Join(mirrors, "; ") +
+			". Have the reviewer judge whether both should come from one definition (a shared JSON or YAML file, an " +
+			"OpenAPI or protobuf schema, generated code) so they cannot drift; this does not block."
+	}
+	return out
 }

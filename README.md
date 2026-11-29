@@ -113,8 +113,11 @@ a tuple, a const or enum block, a union of string types, or the keys of a table 
 call arguments, imports and records — keys with mixed kinds of value, a map of any value, or in Go a keyed literal
 not opened by a map type such as `fiber.Map{...}` — do not count), a type sharing most of its fields with one in
 another directory, or an exported type or interface of any size whose non-generic name another directory uses too
-(a second `Candidate` approval queue). Lists and types match only within one language family: a TypeScript mirror
-of a Go type, or a Python script's copy of a Go list, cannot extend the original. Upgrading to a version that adds
+(a second `Candidate` approval queue). Types are read in Go, TypeScript, Python, Rust, Java, Kotlin, C# and Swift,
+and enums of plain names in those languages count as lists. Lists and types match only within one language family:
+a TypeScript mirror of a Go type, or a Python script's copy of a Go list, cannot extend the original, so it is a
+`mirror` item instead — it never blocks, and the verification round asks the reviewer whether both should come from
+one definition (a shared data file, an OpenAPI or protobuf schema). Upgrading to a version that adds
 this kind needs one `auto debt baseline --force` to record the parallel items a project already has. A new parallel list or type
 blocks like any new item, even next to the original in the same file, with the advice to extend the existing one;
 extending a known list, or moving it, does not. The verification round also names the parallel copies on the lines
