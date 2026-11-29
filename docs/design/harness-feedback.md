@@ -111,3 +111,27 @@ Limits: the duplicate measure compares normalized lines, so renamed copies are n
 against `HEAD`, so debt committed within the turn is caught only by `auto debt check` in CI. Near-limit is measured
 only where `architecture.max_file_lines` is declared (an undeclared ceiling is advisory). The diff walk shared with the
 credential gate reads lines of any length; a scanner stopped at a 1 MiB line used to drop every later file.
+
+## Parallel implementations (`auto debt`, kind `parallel`)
+
+Acceptance criteria: `.autopus/specs/INTENT-debt-parallel/`. The user found agents building a feature's own path instead of
+extending the existing one: four role lists, three prompt assembly paths, four or more approval queues. Copy-paste
+detection does not see these: the copies are written fresh.
+
+| Decision | Why |
+| --- | --- |
+| Three signals code can compute: lists sharing ≥3 values and half of the smaller list, types sharing ≥70% of ≥4 fields across directories, and the same non-generic exported type name in two directories | On this repository they find the agent role list in 20 places (mostly tables keyed by role), the provider list in 21, the effort levels in 21, the desktop-observe wire types copying the canonical model, and `Candidate` in seven packages (techstack, checklist, harnessfb, harneval/intake, skillpolicy, diskspace, procreap) — the approval queues, one of them added by this harness's own `auto harness`. |
+| Each list or type in a group is its own item, keyed by its file and content, naming the others | The ratchet blocks a new copy on added lines; an edited known list (same file, half its values kept) is the same debt. |
+| The verification round names parallel copies on added lines, known ones included, for the reviewer | Whether a match is the same concept is judgement; code supplies the candidates. |
+| A copy in another language is a `mirror` item: never blocks, never recorded in the baseline, shown to the reviewer with "generate both from one definition" | The user's choice: it cannot extend the original, but the drift between languages is real; whether to generate both from one schema is an architecture judgement. |
+| Types and plain-name enums are read in Python, Rust, Java, Kotlin, C# and Swift by pattern | The user's choice; a parser library (tree-sitter) would need cgo and weigh down the release. |
+| Generic names (Options, Config, Result, Props, and ecosystem conventions such as Django's Migration, .NET's Program, SwiftUI's ContentView ...) are built in, not configurable, and compared case-insensitively; the name signal covers exported types only | The user's choice for the first version; an unexported type cannot be reused from another package. |
+| An item's key is its kind and content, counted against the baseline; a copy in the same file is new when the file has more like it than at HEAD | Moving a list keeps it known; a second list next to the original is still a copy. |
+| Each item names only the places it overlaps directly; the baseline keeps no places | Chaining joined unrelated lists (54 in one group) and grew the baseline with the square of a group (122KB to 804KB). |
+| A map counts its keys when its values are of one kind (a table such as role colors or role models) and not when they mix kinds, the map holds any value, or (Go) the keyed literal is not opened by a map type — `fiber.Map`, `gin.H`, an elided element (a record); a baseline item excuses one current item, taken back by an edited original from an old-content copy; lists and types match within one language family; the name signal covers every named type and interface, the shape signal only types of four or more fields | JSON-schema objects and role-to-model maps are records; a TypeScript mirror of a Go type cannot extend it. |
+
+Limits: Go structs and interfaces are read by syntax tree; TypeScript, Python, Rust, Java, Kotlin, C# and Swift
+types and enums by pattern (a declaration with no body ends at its ';' or the next declaration; Swift enum members are its `case` lines; a nested class or an unusual declaration can be missed); other languages get only the
+list signal. Lists sharing only common words (low/medium/high, HTTP methods) still block once; the block says such an
+overlap is not a second implementation, and a repository-frequency weight was not added because it would change
+results with the repository's size. Prompt assembly paths are functions, not lists or types, and are found only when they share a type name.

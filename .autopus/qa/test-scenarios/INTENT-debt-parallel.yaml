@@ -1,0 +1,880 @@
+schema_version: qamesh.test-scenarios.v1
+spec: INTENT-debt-parallel
+cases:
+  - id: ac1-overlapping-role-lists-reported-both-ways
+    ac: AC-1
+    kind: happy
+    title: Two string lists sharing most values are both reported as parallel items naming each other
+    given: a git repository where a/roles.go line 3 holds ["planner","executor","reviewer","tester"] and b/agents.go line 3 holds ["planner","executor","reviewer","validator"]
+    when: the user runs `auto debt`
+    then: each list appears as a parallel item, and each item shows the other list's file and line
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 2m
+        files:
+          qa.py: |
+            import os, sys, subprocess as sp
+            B = sys.argv[1]
+            E = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
+            def w(p, s):
+                os.makedirs(os.path.dirname(p) or ".", exist_ok=True); open(p, "w").write(s)
+            def g(*a): sp.run(["git", *a], check=True, env=E, capture_output=True)
+            def commit(m): g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", m)
+            def lst(pkg, name, vals): return "package %s\n\nvar %s = []string{%s}\n" % (pkg, name, ", ".join('"%s"' % v for v in vals))
+            os.makedirs("repo"); os.chdir("repo"); g("init", "-q")
+            w("go.mod", "module qa\n\ngo 1.22\n")
+            w("a/roles.go", lst("a", "Roles", ["planner", "executor", "reviewer", "tester"]))
+            w("b/agents.go", lst("b", "Agents", ["planner", "executor", "reviewer", "validator"]))
+            commit("base")
+            print(sp.run([B, "debt"], capture_output=True, text=True, env=E).stdout)
+        expect:
+          stdout_contains:
+            - "a/roles.go:3 parallel"
+            - "also at b/agents.go:3"
+            - "b/agents.go:3 parallel"
+            - "also at a/roles.go:3"
+  - id: ac1-threshold-boundary-three-shared-half-of-smaller
+    ac: AC-1
+    kind: edge
+    title: Three shared values that are exactly half of the smaller list count as overlapping
+    given: a/roles.go line 3 holds six values and b/agents.go line 3 holds six values, three of them shared (half of the smaller list)
+    when: the user runs `auto debt`
+    then: both lists appear as parallel items naming each other (resolved reading - 3 or more shared values and at least half of the smaller list)
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 2m
+        files:
+          qa.py: |
+            import os, sys, subprocess as sp
+            B = sys.argv[1]
+            E = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
+            def w(p, s):
+                os.makedirs(os.path.dirname(p) or ".", exist_ok=True); open(p, "w").write(s)
+            def g(*a): sp.run(["git", *a], check=True, env=E, capture_output=True)
+            def commit(m): g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", m)
+            def lst(pkg, name, vals): return "package %s\n\nvar %s = []string{%s}\n" % (pkg, name, ", ".join('"%s"' % v for v in vals))
+            os.makedirs("repo"); os.chdir("repo"); g("init", "-q")
+            w("go.mod", "module qa\n\ngo 1.22\n")
+            w("a/roles.go", lst("a", "Roles", ["planner", "executor", "reviewer", "alpha", "beta", "gamma"]))
+            w("b/agents.go", lst("b", "Agents", ["planner", "executor", "reviewer", "delta", "epsilon", "zeta"]))
+            commit("base")
+            print(sp.run([B, "debt"], capture_output=True, text=True, env=E).stdout)
+        expect:
+          stdout_contains:
+            - "a/roles.go:3 parallel"
+            - "also at b/agents.go:3"
+            - "b/agents.go:3 parallel"
+            - "also at a/roles.go:3"
+  - id: ac2-four-overlapping-lists-each-names-other-three
+    ac: AC-2
+    kind: happy
+    title: Four overlapping lists are four items, each naming the other three places
+    given: a/roles.go, b/roles.go, c/roles.go and d/roles.go each hold on line 3 a list sharing planner, executor and reviewer plus one value of their own
+    when: the user runs `auto debt`
+    then: exactly four parallel items appear, and each shows the remaining three locations
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 2m
+        files:
+          qa.py: |
+            import os, re, sys, subprocess as sp
+            B = sys.argv[1]
+            E = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
+            def w(p, s):
+                os.makedirs(os.path.dirname(p) or ".", exist_ok=True); open(p, "w").write(s)
+            def g(*a): sp.run(["git", *a], check=True, env=E, capture_output=True)
+            def commit(m): g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", m)
+            def lst(pkg, name, vals): return "package %s\n\nvar %s = []string{%s}\n" % (pkg, name, ", ".join('"%s"' % v for v in vals))
+            os.makedirs("repo"); os.chdir("repo"); g("init", "-q")
+            w("go.mod", "module qa\n\ngo 1.22\n")
+            for pkg, extra in [("a", "tester"), ("b", "validator"), ("c", "auditor"), ("d", "designer")]:
+                w(pkg + "/roles.go", lst(pkg, "Roles", ["planner", "executor", "reviewer", extra]))
+            commit("base")
+            out = sp.run([B, "debt"], capture_output=True, text=True, env=E).stdout
+            rows = []
+            for line in out.splitlines():
+                if line.startswith("- ") and " parallel:" in line:
+                    loc = line[2:].split(" ")[0]
+                    others = re.findall(r"[a-d]/roles\.go:\d+", line.split("also at", 1)[1])
+                    rows.append("%s also=%s" % (loc, ",".join(sorted(others))))
+            for r in sorted(rows):
+                print(r)
+        expect:
+          stdout_lines:
+            - "a/roles.go:3 also=b/roles.go:3,c/roles.go:3,d/roles.go:3"
+            - "b/roles.go:3 also=a/roles.go:3,c/roles.go:3,d/roles.go:3"
+            - "c/roles.go:3 also=a/roles.go:3,b/roles.go:3,d/roles.go:3"
+            - "d/roles.go:3 also=a/roles.go:3,b/roles.go:3,c/roles.go:3"
+  - id: ac3-two-shared-values-no-item
+    ac: AC-3
+    kind: happy
+    title: Lists sharing only two values are not reported
+    given: a/roles.go and b/agents.go hold five-value lists that share only planner and executor
+    when: the user runs `auto debt`
+    then: no parallel item appears for these lists
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 2m
+        files:
+          qa.py: |
+            import os, sys, subprocess as sp
+            B = sys.argv[1]
+            E = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
+            def w(p, s):
+                os.makedirs(os.path.dirname(p) or ".", exist_ok=True); open(p, "w").write(s)
+            def g(*a): sp.run(["git", *a], check=True, env=E, capture_output=True)
+            def commit(m): g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", m)
+            def lst(pkg, name, vals): return "package %s\n\nvar %s = []string{%s}\n" % (pkg, name, ", ".join('"%s"' % v for v in vals))
+            os.makedirs("repo"); os.chdir("repo"); g("init", "-q")
+            w("go.mod", "module qa\n\ngo 1.22\n")
+            w("a/roles.go", lst("a", "Roles", ["planner", "executor", "alpha", "beta", "gamma"]))
+            w("b/agents.go", lst("b", "Agents", ["planner", "executor", "delta", "epsilon", "zeta"]))
+            commit("base")
+            print(sp.run([B, "debt"], capture_output=True, text=True, env=E).stdout)
+        expect:
+          exit_code: 0
+          stdout_contains: ["technical-debt items:"]
+          stdout_not_contains: ["parallel:"]
+  - id: ac3-three-shared-under-half-no-item
+    ac: AC-3
+    kind: edge
+    title: Three shared values that are under half of the smaller list are not reported
+    given: a/roles.go and b/agents.go hold seven-value lists that share three values (under half of the smaller list)
+    when: the user runs `auto debt`
+    then: no parallel item appears for these lists (resolved reading - at least half of the smaller list is required)
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 2m
+        files:
+          qa.py: |
+            import os, sys, subprocess as sp
+            B = sys.argv[1]
+            E = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
+            def w(p, s):
+                os.makedirs(os.path.dirname(p) or ".", exist_ok=True); open(p, "w").write(s)
+            def g(*a): sp.run(["git", *a], check=True, env=E, capture_output=True)
+            def commit(m): g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", m)
+            def lst(pkg, name, vals): return "package %s\n\nvar %s = []string{%s}\n" % (pkg, name, ", ".join('"%s"' % v for v in vals))
+            os.makedirs("repo"); os.chdir("repo"); g("init", "-q")
+            w("go.mod", "module qa\n\ngo 1.22\n")
+            w("a/roles.go", lst("a", "Roles", ["planner", "executor", "reviewer", "alpha", "beta", "gamma", "omega"]))
+            w("b/agents.go", lst("b", "Agents", ["planner", "executor", "reviewer", "delta", "epsilon", "zeta", "theta"]))
+            commit("base")
+            print(sp.run([B, "debt"], capture_output=True, text=True, env=E).stdout)
+        expect:
+          exit_code: 0
+          stdout_contains: ["technical-debt items:"]
+          stdout_not_contains: ["parallel:"]
+  - id: ac4-call-arguments-not-lists
+    ac: AC-4
+    kind: happy
+    title: The same string values passed as call arguments in two places are not reported
+    given: a/reg.go and b/reg.go both call register("planner", "executor", "reviewer", "tester")
+    when: the user runs `auto debt`
+    then: no parallel item appears for these call arguments
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 2m
+        files:
+          qa.py: |
+            import os, sys, subprocess as sp
+            B = sys.argv[1]
+            E = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
+            def w(p, s):
+                os.makedirs(os.path.dirname(p) or ".", exist_ok=True); open(p, "w").write(s)
+            def g(*a): sp.run(["git", *a], check=True, env=E, capture_output=True)
+            def commit(m): g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", m)
+            os.makedirs("repo"); os.chdir("repo"); g("init", "-q")
+            w("go.mod", "module qa\n\ngo 1.22\n")
+            for pkg in ["a", "b"]:
+                w(pkg + "/reg.go", "package %s\n\nfunc register(names ...string) {}\n\nfunc init() {\n\tregister(\"planner\", \"executor\", \"reviewer\", \"tester\")\n}\n" % pkg)
+            commit("base")
+            print(sp.run([B, "debt"], capture_output=True, text=True, env=E).stdout)
+        expect:
+          exit_code: 0
+          stdout_contains: ["technical-debt items:"]
+          stdout_not_contains: ["parallel:"]
+  - id: ac5-import-blocks-not-lists
+    ac: AC-5
+    kind: happy
+    title: Import blocks naming the same paths in several files are not reported
+    given: a/x.go, b/x.go and c/x.go each import "fmt", "os", "sort" and "strings" in an import block
+    when: the user runs `auto debt`
+    then: no parallel item appears for these import lists
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 2m
+        files:
+          qa.py: |
+            import os, sys, subprocess as sp
+            B = sys.argv[1]
+            E = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
+            def w(p, s):
+                os.makedirs(os.path.dirname(p) or ".", exist_ok=True); open(p, "w").write(s)
+            def g(*a): sp.run(["git", *a], check=True, env=E, capture_output=True)
+            def commit(m): g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", m)
+            os.makedirs("repo"); os.chdir("repo"); g("init", "-q")
+            w("go.mod", "module qa\n\ngo 1.22\n")
+            for pkg in ["a", "b", "c"]:
+                w(pkg + "/x.go", "package %s\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"sort\"\n\t\"strings\"\n)\n\nvar _ = fmt.Sprint\nvar _ = os.Getenv\nvar _ = sort.Strings\nvar _ = strings.TrimSpace\n" % pkg)
+            commit("base")
+            print(sp.run([B, "debt"], capture_output=True, text=True, env=E).stdout)
+        expect:
+          exit_code: 0
+          stdout_contains: ["technical-debt items:"]
+          stdout_not_contains: ["parallel:"]
+  - id: ac6-similar-field-types-in-two-dirs
+    ac: AC-6
+    kind: happy
+    title: Differently named types sharing most field names in two directories are both reported
+    given: a/order.go line 3 declares WorkOrder and b/ticket.go line 3 declares Ticket; they share five of their six fields
+    when: the user runs `auto debt`
+    then: both types appear as parallel items and each shows the other type's location
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 2m
+        files:
+          qa.py: |
+            import os, sys, subprocess as sp
+            B = sys.argv[1]
+            E = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
+            def w(p, s):
+                os.makedirs(os.path.dirname(p) or ".", exist_ok=True); open(p, "w").write(s)
+            def g(*a): sp.run(["git", *a], check=True, env=E, capture_output=True)
+            def commit(m): g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", m)
+            def typ(pkg, name, fields): return "package %s\n\ntype %s struct {\n%s}\n" % (pkg, name, "".join("\t%s string\n" % f for f in fields))
+            os.makedirs("repo"); os.chdir("repo"); g("init", "-q")
+            w("go.mod", "module qa\n\ngo 1.22\n")
+            w("a/order.go", typ("a", "WorkOrder", ["ID", "Name", "Owner", "Status", "CreatedAt", "Priority"]))
+            w("b/ticket.go", typ("b", "Ticket", ["ID", "Name", "Owner", "Status", "CreatedAt", "Labels"]))
+            commit("base")
+            print(sp.run([B, "debt"], capture_output=True, text=True, env=E).stdout)
+        expect:
+          stdout_contains:
+            - "a/order.go:3 parallel"
+            - "also at b/ticket.go:3"
+            - "b/ticket.go:3 parallel"
+            - "also at a/order.go:3"
+  - id: ac7-similar-types-same-dir-no-item
+    ac: AC-7
+    kind: happy
+    title: Types sharing most field names inside one directory are not reported
+    given: a/order.go declares WorkOrder and a/ticket.go declares Ticket with five of six fields shared, and no other directory has a similar type
+    when: the user runs `auto debt`
+    then: no parallel item appears for these two types
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 2m
+        files:
+          qa.py: |
+            import os, sys, subprocess as sp
+            B = sys.argv[1]
+            E = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
+            def w(p, s):
+                os.makedirs(os.path.dirname(p) or ".", exist_ok=True); open(p, "w").write(s)
+            def g(*a): sp.run(["git", *a], check=True, env=E, capture_output=True)
+            def commit(m): g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", m)
+            def typ(pkg, name, fields): return "package %s\n\ntype %s struct {\n%s}\n" % (pkg, name, "".join("\t%s string\n" % f for f in fields))
+            os.makedirs("repo"); os.chdir("repo"); g("init", "-q")
+            w("go.mod", "module qa\n\ngo 1.22\n")
+            w("a/order.go", typ("a", "WorkOrder", ["ID", "Name", "Owner", "Status", "CreatedAt", "Priority"]))
+            w("a/ticket.go", typ("a", "Ticket", ["ID", "Name", "Owner", "Status", "CreatedAt", "Labels"]))
+            commit("base")
+            print(sp.run([B, "debt"], capture_output=True, text=True, env=E).stdout)
+        expect:
+          exit_code: 0
+          stdout_contains: ["technical-debt items:"]
+          stdout_not_contains: ["parallel:"]
+  - id: ac8-same-uncommon-type-name-in-two-dirs
+    ac: AC-8
+    kind: happy
+    title: ApprovalQueue declared in two directories with different fields is reported both ways
+    given: a/queue.go line 3 and b/queue.go line 3 each declare ApprovalQueue with entirely different fields
+    when: the user runs `auto debt`
+    then: both types appear as parallel items and each shows the other location
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 2m
+        files:
+          qa.py: |
+            import os, sys, subprocess as sp
+            B = sys.argv[1]
+            E = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
+            def w(p, s):
+                os.makedirs(os.path.dirname(p) or ".", exist_ok=True); open(p, "w").write(s)
+            def g(*a): sp.run(["git", *a], check=True, env=E, capture_output=True)
+            def commit(m): g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", m)
+            def typ(pkg, name, fields): return "package %s\n\ntype %s struct {\n%s}\n" % (pkg, name, "".join("\t%s string\n" % f for f in fields))
+            os.makedirs("repo"); os.chdir("repo"); g("init", "-q")
+            w("go.mod", "module qa\n\ngo 1.22\n")
+            w("a/queue.go", typ("a", "ApprovalQueue", ["Items", "Limit", "Owner", "Created"]))
+            w("b/queue.go", typ("b", "ApprovalQueue", ["Pending", "Approver", "Timeout", "Channel"]))
+            commit("base")
+            print(sp.run([B, "debt"], capture_output=True, text=True, env=E).stdout)
+        expect:
+          stdout_contains:
+            - "a/queue.go:3 parallel"
+            - "also at b/queue.go:3"
+            - "b/queue.go:3 parallel"
+            - "also at a/queue.go:3"
+  - id: ac9-generic-names-options-config-no-item
+    ac: AC-9
+    kind: happy
+    title: Options and Config declared in several directories are not reported for their name
+    given: a/opts.go and b/opts.go each declare Options, c/cfg.go and d/cfg.go each declare Config, and the fields barely overlap
+    when: the user runs `auto debt`
+    then: no parallel item for Options or Config appears
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 2m
+        files:
+          qa.py: |
+            import os, sys, subprocess as sp
+            B = sys.argv[1]
+            E = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
+            def w(p, s):
+                os.makedirs(os.path.dirname(p) or ".", exist_ok=True); open(p, "w").write(s)
+            def g(*a): sp.run(["git", *a], check=True, env=E, capture_output=True)
+            def commit(m): g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", m)
+            def typ(pkg, name, fields): return "package %s\n\ntype %s struct {\n%s}\n" % (pkg, name, "".join("\t%s string\n" % f for f in fields))
+            os.makedirs("repo"); os.chdir("repo"); g("init", "-q")
+            w("go.mod", "module qa\n\ngo 1.22\n")
+            w("a/opts.go", typ("a", "Options", ["Verbose", "Depth", "Color", "Prefix"]))
+            w("b/opts.go", typ("b", "Options", ["Timeout", "Retries", "Proxy", "Agent"]))
+            w("c/cfg.go", typ("c", "Config", ["Path", "Mode", "Owner", "Format"]))
+            w("d/cfg.go", typ("d", "Config", ["Region", "Bucket", "Secret", "Endpoint"]))
+            commit("base")
+            print(sp.run([B, "debt"], capture_output=True, text=True, env=E).stdout)
+        expect:
+          exit_code: 0
+          stdout_contains: ["technical-debt items:"]
+          stdout_not_contains: ["parallel:"]
+  - id: ac10-stop-blocks-new-parallel-list
+    ac: AC-10
+    kind: happy
+    title: Stop hook blocks once when the change adds a new list overlapping a committed one
+    given: a committed baseline whose only role list is a/roles.go line 3, and an uncommitted new file c/agents.go whose line 3 list shares planner, executor and reviewer with it
+    when: the Stop hook runs (`auto verify stop` with a Stop payload on stdin)
+    then: the stop is blocked, and the message names the existing list's location and says to extend the existing list instead of adding a parallel one
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 5m
+        files:
+          qa.py: |
+            import os, sys, json, uuid, subprocess as sp
+            B = sys.argv[1]
+            E = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null", AUTOPUS_FOLLOWUP="off")
+            E.pop("AUTOPUS_DEBT_STOP", None)
+            def w(p, s):
+                os.makedirs(os.path.dirname(p) or ".", exist_ok=True); open(p, "w").write(s)
+            def g(*a): sp.run(["git", *a], check=True, env=E, capture_output=True)
+            def commit(m): g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", m)
+            def lst(pkg, name, vals): return "package %s\n\nvar %s = []string{%s}\n" % (pkg, name, ", ".join('"%s"' % v for v in vals))
+            def stop(s):
+                r = sp.run([B, "verify", "stop", "--budget", "3m"], input=json.dumps({"session_id": s, "cwd": os.getcwd()}), capture_output=True, text=True, env=E)
+                lines = r.stdout.strip().splitlines()
+                return json.loads(lines[-1]) if lines else {}
+            os.makedirs("repo"); os.chdir("repo"); g("init", "-q")
+            w("go.mod", "module qa\n\ngo 1.22\n")
+            w("a/roles.go", lst("a", "Roles", ["planner", "executor", "reviewer", "tester"]))
+            sp.run([B, "debt", "baseline"], env=E, capture_output=True)
+            commit("base")
+            w("c/agents.go", lst("c", "Agents", ["planner", "executor", "reviewer", "validator"]))
+            o = stop("qa-" + uuid.uuid4().hex)
+            print("decision=" + o.get("decision", "none"))
+            print("reason=" + o.get("reason", "").replace("\n", " "))
+        expect:
+          stdout_contains:
+            - "decision=block"
+            - "also at a/roles.go:3"
+            - "extend the existing list or type instead of adding a parallel one"
+  - id: ac11-stop-blocks-new-similar-field-type
+    ac: AC-11
+    kind: happy
+    title: Stop hook blocks once when the change adds a type sharing most fields with a baseline type in another directory
+    given: a committed baseline with WorkOrder at a/order.go line 3, and an uncommitted new b/ticket.go declaring Ticket with five of six fields shared
+    when: the Stop hook runs
+    then: the stop is blocked, and the message names the existing type's location and says to extend it
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 5m
+        files:
+          qa.py: |
+            import os, sys, json, uuid, subprocess as sp
+            B = sys.argv[1]
+            E = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null", AUTOPUS_FOLLOWUP="off")
+            E.pop("AUTOPUS_DEBT_STOP", None)
+            def w(p, s):
+                os.makedirs(os.path.dirname(p) or ".", exist_ok=True); open(p, "w").write(s)
+            def g(*a): sp.run(["git", *a], check=True, env=E, capture_output=True)
+            def commit(m): g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", m)
+            def typ(pkg, name, fields): return "package %s\n\ntype %s struct {\n%s}\n" % (pkg, name, "".join("\t%s string\n" % f for f in fields))
+            def stop(s):
+                r = sp.run([B, "verify", "stop", "--budget", "3m"], input=json.dumps({"session_id": s, "cwd": os.getcwd()}), capture_output=True, text=True, env=E)
+                lines = r.stdout.strip().splitlines()
+                return json.loads(lines[-1]) if lines else {}
+            os.makedirs("repo"); os.chdir("repo"); g("init", "-q")
+            w("go.mod", "module qa\n\ngo 1.22\n")
+            w("a/order.go", typ("a", "WorkOrder", ["ID", "Name", "Owner", "Status", "CreatedAt", "Priority"]))
+            sp.run([B, "debt", "baseline"], env=E, capture_output=True)
+            commit("base")
+            w("b/ticket.go", typ("b", "Ticket", ["ID", "Name", "Owner", "Status", "CreatedAt", "Labels"]))
+            o = stop("qa-" + uuid.uuid4().hex)
+            print("decision=" + o.get("decision", "none"))
+            print("reason=" + o.get("reason", "").replace("\n", " "))
+        expect:
+          stdout_contains:
+            - "decision=block"
+            - "also at a/order.go:3"
+            - "extend the existing list or type"
+  - id: ac11-stop-blocks-new-same-name-type
+    ac: AC-11
+    kind: edge
+    title: Stop hook blocks once when the change adds a second ApprovalQueue in another directory
+    given: a committed baseline with ApprovalQueue at a/queue.go line 3, and an uncommitted new b/queue.go declaring ApprovalQueue with different fields
+    when: the Stop hook runs
+    then: the stop is blocked, and the message names the existing type's location and says to extend it
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 5m
+        files:
+          qa.py: |
+            import os, sys, json, uuid, subprocess as sp
+            B = sys.argv[1]
+            E = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null", AUTOPUS_FOLLOWUP="off")
+            E.pop("AUTOPUS_DEBT_STOP", None)
+            def w(p, s):
+                os.makedirs(os.path.dirname(p) or ".", exist_ok=True); open(p, "w").write(s)
+            def g(*a): sp.run(["git", *a], check=True, env=E, capture_output=True)
+            def commit(m): g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", m)
+            def typ(pkg, name, fields): return "package %s\n\ntype %s struct {\n%s}\n" % (pkg, name, "".join("\t%s string\n" % f for f in fields))
+            def stop(s):
+                r = sp.run([B, "verify", "stop", "--budget", "3m"], input=json.dumps({"session_id": s, "cwd": os.getcwd()}), capture_output=True, text=True, env=E)
+                lines = r.stdout.strip().splitlines()
+                return json.loads(lines[-1]) if lines else {}
+            os.makedirs("repo"); os.chdir("repo"); g("init", "-q")
+            w("go.mod", "module qa\n\ngo 1.22\n")
+            w("a/queue.go", typ("a", "ApprovalQueue", ["Items", "Limit", "Owner", "Created"]))
+            sp.run([B, "debt", "baseline"], env=E, capture_output=True)
+            commit("base")
+            w("b/queue.go", typ("b", "ApprovalQueue", ["Pending", "Approver", "Timeout", "Channel"]))
+            o = stop("qa-" + uuid.uuid4().hex)
+            print("decision=" + o.get("decision", "none"))
+            print("reason=" + o.get("reason", "").replace("\n", " "))
+        expect:
+          stdout_contains:
+            - "decision=block"
+            - "also at a/queue.go:3"
+            - "extend the existing list or type"
+  - id: ac12-second-stop-warns-only
+    ac: AC-12
+    kind: happy
+    title: A second stop with the same new parallel list is allowed with only a warning
+    given: the AC-10 setup, where the first Stop hook run blocked and c/agents.go is left unchanged
+    when: the Stop hook runs again in the same session
+    then: the stop is allowed (no block) and only a warning about the same parallel item is printed
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 6m
+        files:
+          qa.py: |
+            import os, sys, json, uuid, subprocess as sp
+            B = sys.argv[1]
+            E = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null", AUTOPUS_FOLLOWUP="off")
+            E.pop("AUTOPUS_DEBT_STOP", None)
+            def w(p, s):
+                os.makedirs(os.path.dirname(p) or ".", exist_ok=True); open(p, "w").write(s)
+            def g(*a): sp.run(["git", *a], check=True, env=E, capture_output=True)
+            def commit(m): g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", m)
+            def lst(pkg, name, vals): return "package %s\n\nvar %s = []string{%s}\n" % (pkg, name, ", ".join('"%s"' % v for v in vals))
+            def stop(s):
+                r = sp.run([B, "verify", "stop", "--budget", "3m"], input=json.dumps({"session_id": s, "cwd": os.getcwd()}), capture_output=True, text=True, env=E)
+                lines = r.stdout.strip().splitlines()
+                return json.loads(lines[-1]) if lines else {}
+            os.makedirs("repo"); os.chdir("repo"); g("init", "-q")
+            w("go.mod", "module qa\n\ngo 1.22\n")
+            w("a/roles.go", lst("a", "Roles", ["planner", "executor", "reviewer", "tester"]))
+            sp.run([B, "debt", "baseline"], env=E, capture_output=True)
+            commit("base")
+            w("c/agents.go", lst("c", "Agents", ["planner", "executor", "reviewer", "validator"]))
+            s = "qa-" + uuid.uuid4().hex
+            first = stop(s)
+            second = stop(s)
+            print("first=" + first.get("decision", "none"))
+            print("second=" + second.get("decision", "none"))
+            print("message=" + second.get("systemMessage", "").replace("\n", " "))
+        expect:
+          stdout_lines:
+            - "first=block"
+            - "second=none"
+            - "c/agents.go:3 parallel"
+          stdout_not_contains: ["second=block"]
+  - id: ac13-adding-value-to-known-list-not-blocked
+    ac: AC-13
+    kind: happy
+    title: Adding one value to a list the baseline already records as parallel does not block
+    given: a committed baseline recording a/roles.go and b/agents.go as parallel lists, and the change only adds "designer" to the a/roles.go list
+    when: the Stop hook runs
+    then: the stop is not blocked
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 5m
+        files:
+          qa.py: |
+            import os, sys, json, uuid, subprocess as sp
+            B = sys.argv[1]
+            E = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null", AUTOPUS_FOLLOWUP="off")
+            E.pop("AUTOPUS_DEBT_STOP", None)
+            def w(p, s):
+                os.makedirs(os.path.dirname(p) or ".", exist_ok=True); open(p, "w").write(s)
+            def g(*a): sp.run(["git", *a], check=True, env=E, capture_output=True)
+            def commit(m): g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", m)
+            def lst(pkg, name, vals): return "package %s\n\nvar %s = []string{%s}\n" % (pkg, name, ", ".join('"%s"' % v for v in vals))
+            def stop(s):
+                r = sp.run([B, "verify", "stop", "--budget", "3m"], input=json.dumps({"session_id": s, "cwd": os.getcwd()}), capture_output=True, text=True, env=E)
+                lines = r.stdout.strip().splitlines()
+                return json.loads(lines[-1]) if lines else {}
+            os.makedirs("repo"); os.chdir("repo"); g("init", "-q")
+            w("go.mod", "module qa\n\ngo 1.22\n")
+            w("a/roles.go", lst("a", "Roles", ["planner", "executor", "reviewer", "tester"]))
+            w("b/agents.go", lst("b", "Agents", ["planner", "executor", "reviewer", "validator"]))
+            sp.run([B, "debt", "baseline", "--force"], env=E, capture_output=True)
+            commit("base")
+            w("a/roles.go", lst("a", "Roles", ["planner", "executor", "reviewer", "tester", "designer"]))
+            o = stop("qa-" + uuid.uuid4().hex)
+            print("decision=" + o.get("decision", "none"))
+        expect:
+          stdout_lines: ["decision=none"]
+  - id: ac13-value-crossing-threshold-warns-not-blocks
+    ac: AC-13
+    kind: edge
+    title: Adding a value that pushes an existing list over the overlap threshold warns but does not block
+    given: a committed baseline where a/roles.go and b/agents.go share only two values (no parallel item), and the change adds "reviewer" to b/agents.go so they now share three values, at least half of the smaller list
+    when: the Stop hook runs
+    then: the stop is not blocked (resolved reading - warn only)
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 5m
+        files:
+          qa.py: |
+            import os, sys, json, uuid, subprocess as sp
+            B = sys.argv[1]
+            E = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null", AUTOPUS_FOLLOWUP="off")
+            E.pop("AUTOPUS_DEBT_STOP", None)
+            def w(p, s):
+                os.makedirs(os.path.dirname(p) or ".", exist_ok=True); open(p, "w").write(s)
+            def g(*a): sp.run(["git", *a], check=True, env=E, capture_output=True)
+            def commit(m): g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", m)
+            def lst(pkg, name, vals): return "package %s\n\nvar %s = []string{%s}\n" % (pkg, name, ", ".join('"%s"' % v for v in vals))
+            def stop(s):
+                r = sp.run([B, "verify", "stop", "--budget", "3m"], input=json.dumps({"session_id": s, "cwd": os.getcwd()}), capture_output=True, text=True, env=E)
+                lines = r.stdout.strip().splitlines()
+                return json.loads(lines[-1]) if lines else {}
+            os.makedirs("repo"); os.chdir("repo"); g("init", "-q")
+            w("go.mod", "module qa\n\ngo 1.22\n")
+            w("a/roles.go", lst("a", "Roles", ["planner", "executor", "reviewer", "tester", "alpha"]))
+            w("b/agents.go", lst("b", "Agents", ["planner", "executor", "validator", "omega"]))
+            sp.run([B, "debt", "baseline"], env=E, capture_output=True)
+            commit("base")
+            w("b/agents.go", lst("b", "Agents", ["planner", "executor", "validator", "omega", "reviewer"]))
+            o = stop("qa-" + uuid.uuid4().hex)
+            print("decision=" + o.get("decision", "none"))
+        expect:
+          stdout_lines: ["decision=none"]
+  - id: ac14-unrelated-change-not-blocked-by-known-parallel
+    ac: AC-14
+    kind: happy
+    title: Known parallel items do not block a change whose added lines are unrelated
+    given: a committed baseline recording a/roles.go and b/agents.go as parallel lists, and the change adds an unrelated function in c/util.go
+    when: the Stop hook runs
+    then: the stop is not blocked for a parallel implementation
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 5m
+        files:
+          qa.py: |
+            import os, sys, json, uuid, subprocess as sp
+            B = sys.argv[1]
+            E = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null", AUTOPUS_FOLLOWUP="off")
+            E.pop("AUTOPUS_DEBT_STOP", None)
+            def w(p, s):
+                os.makedirs(os.path.dirname(p) or ".", exist_ok=True); open(p, "w").write(s)
+            def g(*a): sp.run(["git", *a], check=True, env=E, capture_output=True)
+            def commit(m): g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", m)
+            def lst(pkg, name, vals): return "package %s\n\nvar %s = []string{%s}\n" % (pkg, name, ", ".join('"%s"' % v for v in vals))
+            def stop(s):
+                r = sp.run([B, "verify", "stop", "--budget", "3m"], input=json.dumps({"session_id": s, "cwd": os.getcwd()}), capture_output=True, text=True, env=E)
+                lines = r.stdout.strip().splitlines()
+                return json.loads(lines[-1]) if lines else {}
+            os.makedirs("repo"); os.chdir("repo"); g("init", "-q")
+            w("go.mod", "module qa\n\ngo 1.22\n")
+            w("a/roles.go", lst("a", "Roles", ["planner", "executor", "reviewer", "tester"]))
+            w("b/agents.go", lst("b", "Agents", ["planner", "executor", "reviewer", "validator"]))
+            sp.run([B, "debt", "baseline", "--force"], env=E, capture_output=True)
+            commit("base")
+            w("c/util.go", "package c\n\n// Double returns twice n.\nfunc Double(n int) int { return n * 2 }\n")
+            o = stop("qa-" + uuid.uuid4().hex)
+            print("decision=" + o.get("decision", "none"))
+            print("reason=" + o.get("reason", "").replace("\n", " "))
+        expect:
+          stdout_contains: ["decision=none"]
+          stdout_not_contains: ["decision=block", "parallel:"]
+  - id: ac15-round-lists-new-and-known-parallel
+    ac: AC-15
+    kind: happy
+    title: Verification round shows both a new parallel list and a known parallel type touched by added lines
+    given: a committed baseline recording WorkOrder (a/order.go:3) and Ticket (b/ticket.go:3) as parallel types and a role list at a/roles.go:3; the change adds c/agents.go with an overlapping list and adds a field inside Ticket; the debt ratchet is off so the round runs
+    when: the verification round runs (Stop hook with the follow-up round on)
+    then: the reviewer handoff lists both items as candidates with their other locations and asks the reviewer to judge whether each is a real parallel implementation
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 5m
+        files:
+          qa.py: |
+            import os, sys, json, uuid, subprocess as sp
+            B = sys.argv[1]
+            E = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null", AUTOPUS_FOLLOWUP="")
+            E.pop("AUTOPUS_DEBT_STOP", None)
+            def w(p, s):
+                os.makedirs(os.path.dirname(p) or ".", exist_ok=True); open(p, "w").write(s)
+            def g(*a): sp.run(["git", *a], check=True, env=E, capture_output=True)
+            def commit(m): g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", m)
+            def lst(pkg, name, vals): return "package %s\n\nvar %s = []string{%s}\n" % (pkg, name, ", ".join('"%s"' % v for v in vals))
+            def typ(pkg, name, fields): return "package %s\n\ntype %s struct {\n%s}\n" % (pkg, name, "".join("\t%s string\n" % f for f in fields))
+            def stop(s):
+                r = sp.run([B, "verify", "stop", "--budget", "3m"], input=json.dumps({"session_id": s, "cwd": os.getcwd()}), capture_output=True, text=True, env=E)
+                lines = r.stdout.strip().splitlines()
+                return json.loads(lines[-1]) if lines else {}
+            os.makedirs("repo"); os.chdir("repo"); g("init", "-q")
+            w("go.mod", "module qa\n\ngo 1.22\n")
+            w("a/roles.go", lst("a", "Roles", ["planner", "executor", "reviewer", "tester"]))
+            w("a/order.go", typ("a", "WorkOrder", ["ID", "Name", "Owner", "Status", "CreatedAt", "Priority"]))
+            w("b/ticket.go", typ("b", "Ticket", ["ID", "Name", "Owner", "Status", "CreatedAt", "Priority"]))
+            sp.run([B, "debt", "baseline", "--force"], env=E, capture_output=True)
+            commit("base")
+            w("c/agents.go", lst("c", "Agents", ["planner", "executor", "reviewer", "validator"]))
+            w("b/ticket.go", typ("b", "Ticket", ["ID", "Name", "Owner", "Status", "CreatedAt", "Priority", "Labels"]))
+            sid = "qa-" + uuid.uuid4().hex
+            stop(sid)  # the ratchet blocks the new copy once
+            o = stop(sid)
+            print("decision=" + o.get("decision", "none"))
+            print("reason=" + o.get("reason", "").replace("\n", " "))
+        expect:
+          stdout_contains:
+            - "decision=block"
+            - "parallel copies elsewhere"
+            - "c/agents.go:3"
+            - "a/roles.go:3"
+            - "b/ticket.go:3"
+            - "a/order.go:3"
+            - "Have the reviewer judge each"
+  - id: ac16-round-omits-untouched-parallel
+    ac: AC-16
+    kind: happy
+    title: Verification round shows no parallel candidates when added lines touch none
+    given: a committed repository with parallel lists at a/roles.go and b/agents.go, and the change only adds an unrelated new file c/util.go; the debt ratchet is off so the round runs
+    when: the verification round runs (Stop hook with the follow-up round on)
+    then: the reviewer handoff contains no parallel implementation candidates
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 5m
+        files:
+          qa.py: |
+            import os, sys, json, uuid, subprocess as sp
+            B = sys.argv[1]
+            E = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null", AUTOPUS_FOLLOWUP="", AUTOPUS_DEBT_STOP="off")
+            def w(p, s):
+                os.makedirs(os.path.dirname(p) or ".", exist_ok=True); open(p, "w").write(s)
+            def g(*a): sp.run(["git", *a], check=True, env=E, capture_output=True)
+            def commit(m): g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", m)
+            def lst(pkg, name, vals): return "package %s\n\nvar %s = []string{%s}\n" % (pkg, name, ", ".join('"%s"' % v for v in vals))
+            def stop(s):
+                r = sp.run([B, "verify", "stop", "--budget", "3m"], input=json.dumps({"session_id": s, "cwd": os.getcwd()}), capture_output=True, text=True, env=E)
+                lines = r.stdout.strip().splitlines()
+                return json.loads(lines[-1]) if lines else {}
+            os.makedirs("repo"); os.chdir("repo"); g("init", "-q")
+            w("go.mod", "module qa\n\ngo 1.22\n")
+            w("a/roles.go", lst("a", "Roles", ["planner", "executor", "reviewer", "tester"]))
+            w("b/agents.go", lst("b", "Agents", ["planner", "executor", "reviewer", "validator"]))
+            commit("base")
+            w("c/util.go", "package c\n\n// Double returns twice n.\nfunc Double(n int) int { return n * 2 }\n")
+            o = stop("qa-" + uuid.uuid4().hex)
+            print("decision=" + o.get("decision", "none"))
+            print("reason=" + o.get("reason", "").replace("\n", " "))
+        expect:
+          stdout_contains: ["decision=block"]
+          stdout_not_contains: ["parallel copies elsewhere"]
+  - id: ac17-cleanup-names-owner-instruction
+    ac: AC-17
+    kind: happy
+    title: auto debt cleanup tells the user to make one place the owner and have the others use it
+    given: a committed repository with parallel lists at a/roles.go and b/agents.go
+    when: the user runs `auto debt cleanup`
+    then: the instruction for the parallel item says to pick one of the overlapping places as the owner and change the others to use it
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 2m
+        files:
+          qa.py: |
+            import os, sys, subprocess as sp
+            B = sys.argv[1]
+            E = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
+            def w(p, s):
+                os.makedirs(os.path.dirname(p) or ".", exist_ok=True); open(p, "w").write(s)
+            def g(*a): sp.run(["git", *a], check=True, env=E, capture_output=True)
+            def commit(m): g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", m)
+            def lst(pkg, name, vals): return "package %s\n\nvar %s = []string{%s}\n" % (pkg, name, ", ".join('"%s"' % v for v in vals))
+            os.makedirs("repo"); os.chdir("repo"); g("init", "-q")
+            w("go.mod", "module qa\n\ngo 1.22\n")
+            w("a/roles.go", lst("a", "Roles", ["planner", "executor", "reviewer", "tester"]))
+            w("b/agents.go", lst("b", "Agents", ["planner", "executor", "reviewer", "validator"]))
+            commit("base")
+            print(sp.run([B, "debt", "cleanup"], capture_output=True, text=True, env=E).stdout)
+        expect:
+          stdout_contains:
+            - "parallel"
+            - "Make one of the places the owner and have the others use it"
+  - id: ac18-other-language-types-and-enums
+    ac: AC-18
+    kind: happy
+    title: Python classes and identifier enums in other languages are judged like Go and TypeScript
+    given: two directories each with a Python ApprovalQueue class, two Rust and two Java identifier enums of the same roles
+    when: the user runs `auto debt`
+    then: both classes and both enums are parallel items naming each other
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 2m
+        files:
+          qa.py: |
+            import os, sys, json, uuid, subprocess as sp
+            B = sys.argv[1]
+            E = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null", AUTOPUS_FOLLOWUP="")
+            E.pop("AUTOPUS_DEBT_STOP", None)
+            def w(p, s):
+                os.makedirs(os.path.dirname(p) or ".", exist_ok=True); open(p, "w").write(s)
+            def g(*a): sp.run(["git", *a], check=True, env=E, capture_output=True)
+            def commit(m): g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", m)
+            os.makedirs("repo"); os.chdir("repo"); g("init", "-q")
+            w("pyproject.toml", "[project]\nname = 'x'\n")
+            w("tools/queue.py", "class ApprovalQueue:\n    id: str\n    state: str\n")
+            w("agent/queue.py", "class ApprovalQueue:\n    id: str\n    lesson: str\n")
+            w("core/src/role.rs", "pub enum Role {\n    Planner,\n    Executor,\n    Reviewer,\n}\n")
+            w("agent/src/team.rs", "pub enum Team {\n    Planner,\n    Executor,\n    Reviewer,\n}\n")
+            w("app/src/Role.java", "public enum Role {\n    PLANNER, EXECUTOR, REVIEWER;\n}\n")
+            w("web/src/Team.java", "public enum Team {\n    PLANNER, EXECUTOR, REVIEWER\n}\n")
+            commit("base")
+            print(sp.run([B, "debt"], capture_output=True, text=True, env=E).stdout)
+        expect:
+          stdout_contains:
+            - "agent/queue.py:1 parallel: another ApprovalQueue type"
+            - "tools/queue.py:1 parallel: another ApprovalQueue type"
+            - "core/src/role.rs:1 parallel: a list of the same values (executor, planner, reviewer)"
+            - "agent/src/team.rs:1 parallel"
+            - "app/src/Role.java:1 parallel"
+            - "web/src/Team.java:1 parallel"
+  - id: ac19-mirror-in-another-language-hints-only
+    ac: AC-19
+    kind: happy
+    title: A copy of a Go list in a Python script does not block and the round asks about one definition
+    given: a committed baseline with a Go role list, then a new Python script with the same roles
+    when: the Stop hook runs
+    then: the stop is the verification round, not a debt block, and it names the Python list as mirrored in another language
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 5m
+        files:
+          qa.py: |
+            import os, sys, json, uuid, subprocess as sp
+            B = sys.argv[1]
+            E = dict(os.environ, GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null", AUTOPUS_FOLLOWUP="")
+            E.pop("AUTOPUS_DEBT_STOP", None)
+            def w(p, s):
+                os.makedirs(os.path.dirname(p) or ".", exist_ok=True); open(p, "w").write(s)
+            def g(*a): sp.run(["git", *a], check=True, env=E, capture_output=True)
+            def commit(m): g("add", "-A"); g("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", m)
+            os.makedirs("repo"); os.chdir("repo"); g("init", "-q")
+            w("go.mod", "module qa\n\ngo 1.22\n")
+            w("a/roles.go", "package a\n\nvar Roles = []string{\"planner\", \"executor\", \"reviewer\", \"tester\"}\n")
+            sp.run([B, "debt", "baseline", "--force"], env=E, capture_output=True)
+            commit("base")
+            w("scripts/run.py", "ROLES = [\"planner\", \"executor\", \"reviewer\"]\n\n\ndef main():\n    return ROLES\n")
+            r = sp.run([B, "verify", "stop", "--budget", "3m"], input=json.dumps({"session_id": "qa-" + uuid.uuid4().hex, "cwd": os.getcwd()}), capture_output=True, text=True, env=E)
+            lines = r.stdout.strip().splitlines()
+            o = json.loads(lines[-1]) if lines else {}
+            print("decision=" + o.get("decision", "none"))
+            print("reason=" + o.get("reason", "").replace("\n", " "))
+        expect:
+          stdout_contains:
+            - "mirrored in another language: scripts/run.py:1"
+            - "one definition"
+          stdout_not_contains:
+            - "extend the existing list or type"

@@ -99,17 +99,28 @@ func debtGate(ctx context.Context, in stopHookInput, root string, changed []stri
 	added := verifygate.AddedLines(ctx, root)
 	isMine := func(it debt.Item) bool { _, ok := inChange(it, added); return ok }
 	blocking, warn := debt.Blocking(debt.Unknown(items, base, isMine))
-	var mine, others []debt.Item
+	var mine, others, grown []debt.Item
 	for _, it := range blocking {
-		if at, ok := inChange(it, added); ok {
+		at, ok := inChange(it, added)
+		switch {
+		case ok && it.Kind == debt.KindParallel && existedAtHEAD(ctx, root, it):
+			grown = append(grown, it) // an existing list or type that now overlaps: warn
+		case ok:
 			mine = append(mine, at)
-		} else {
+		case it.Kind == debt.KindParallel && counterpart(it, added):
+			// The original a new copy in this change overlaps: not stale, and
+			// recording it with --force would record the copy too.
+		default:
 			others = append(others, it)
 		}
 	}
+	if len(grown) > 0 {
+		warning = joinWarnings(warning, "auto verify stop: an existing list or type now overlaps another: "+describeDebt(grown)+
+			"; consider extending one owner instead of keeping both")
+	}
 	elsewhere := len(others)
 	if len(warn) > 0 {
-		warning = "auto verify stop: near the file-size limit: " + describeDebt(warn) + "; split before the next change pushes it over"
+		warning = joinWarnings(warning, "auto verify stop: near the file-size limit: "+describeDebt(warn)+"; split before the next change pushes it over")
 	}
 	if elsewhere > 0 && readStopState(session, "debt-stale") != strconv.Itoa(elsewhere) {
 		writeStopState(session, "debt-stale", strconv.Itoa(elsewhere))
@@ -147,8 +158,10 @@ func debtGate(ctx context.Context, in stopHookInput, root string, changed []stri
 	writeStopState(session, "debt", strings.Join(ids, "\n"))
 	writeStopState(session, "debt-blocks", strconv.Itoa(n+1))
 	return &stopHookOutput{Decision: "block", Reason: "This change adds technical debt the baseline (" + debt.BaselinePath + ") does not have: " + where + ".\n\n" +
-		"Remove each one before finishing: call one shared function instead of repeating a block, and do what a TODO/FIXME/HACK/XXX defers " +
-		"(or reference its issue, e.g. TODO(#123), when it must wait). If one is deliberate, say why in your reply and record it with " +
+		"Remove each one before finishing: call one shared function instead of repeating a block, extend the existing list or type " +
+		"instead of adding a parallel one (a second role list, prompt path or approval queue), and do what a TODO/FIXME/HACK/XXX defers " +
+		"(or reference its issue, e.g. TODO(#123), when it must wait). A parallel item that shares only common words (low/medium/high, " +
+		"HTTP methods) with another is not a second implementation. If one is deliberate, say why in your reply and record it with " +
 		"`auto debt baseline --force`; the baseline is committed, so a person sees it in review."}, warning
 }
 
@@ -157,6 +170,9 @@ func debtGate(ctx context.Context, in stopHookInput, root string, changed []stri
 // duplicate is reported at the copy the change touched. Lines the change
 // left alone are not its debt, even in a file it edited.
 func inChange(it debt.Item, added verifygate.Added) (debt.Item, bool) {
+	if (it.Kind == debt.KindParallel || it.Kind == debt.KindMirror) && len(it.Ends) > 0 {
+		return it, added.Touches(it.File, it.Line, it.Ends[0]) // any line of the list or type
+	}
 	if it.Kind != debt.KindDuplicate {
 		return it, added.Has(it.File, it.Line)
 	}
@@ -250,6 +266,28 @@ func writersPresent(in stopHookInput) bool {
 		// build stage no longer waits for; neither does this gate.
 		data, _ := os.ReadFile(filepath.Join(stopStateDir, e.Name()))
 		if strings.Count(string(data), "\n") < subagentMaxDefers {
+			return true
+		}
+	}
+	return false
+}
+
+func existedAtHEAD(ctx context.Context, root string, it debt.Item) bool {
+	now, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(it.File)))
+	return err == nil && debt.ExistedAtHEAD(ctx, root, it, now)
+}
+
+// counterpart reports a parallel item one of whose overlapping places is on
+// a line this change added.
+func counterpart(it debt.Item, added verifygate.Added) bool {
+	for k, a := range it.Also {
+		f, l, _ := strings.Cut(a, ":")
+		line, _ := strconv.Atoi(l)
+		end := line
+		if k+1 < len(it.Ends) {
+			end = it.Ends[k+1] // any line of the other list or type
+		}
+		if added.Touches(f, line, end) {
 			return true
 		}
 	}

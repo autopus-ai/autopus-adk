@@ -42,6 +42,10 @@ func action(k Kind) string {
 		return "Extract the repeated block into one shared function (or delete the copy no caller needs) and call it from every place."
 	case KindNearLimit:
 		return "Split the file along its responsibilities before the next change pushes it over the limit."
+	case KindMirror:
+		return "Generate both from one definition (a shared data file, an OpenAPI or protobuf schema) so the languages cannot drift."
+	case KindParallel:
+		return "Make one of the places the owner and have the others use it: one list, one type, one path for the concept."
 	case KindMarker:
 		return "Do what the comment defers, or delete it if no longer true; if it must wait, open an issue and reference it in the comment."
 	}

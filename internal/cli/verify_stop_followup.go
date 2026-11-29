@@ -200,7 +200,9 @@ func followupRound(cmd *cobra.Command, in stopHookInput, root string, flag bool,
 	}
 	b := verifygate.BehaviorChange(cmd.Context(), root)
 	if tier := nextFollowup(in.SessionID, root, verifygate.Fingerprint(root, b.Paths), b); tier != followupNone {
-		return followupOutput(b, tier, status, prev.tier == followupLight)
+		out := followupOutput(b, tier, status, prev.tier == followupLight)
+		out.Reason += parallelHint(cmd.Context(), root)
+		return out
 	}
 	if prev.tier != followupNone {
 		recordSessionTree(root, b.Paths)

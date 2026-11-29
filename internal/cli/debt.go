@@ -1,14 +1,18 @@
 package cli
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"strings"
+	"time"
 
 	"github.com/spf13/cobra"
 
 	"github.com/insajin/autopus-adk/pkg/debt"
+	"github.com/insajin/autopus-adk/pkg/verifygate"
 )
 
 // newDebtCmd measures technical debt as items code can count and keeps a
@@ -17,9 +21,10 @@ func newDebtCmd() *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "debt",
-		Short: "List technical-debt items: debt markers, files near the size limit, repeated code blocks",
+		Short: "List technical-debt items: debt markers, files near the size limit, repeated code blocks, parallel implementations",
 		Long: "Measures debt the same way every time: TODO/FIXME/HACK/XXX comments without an issue reference, product " +
-			"files within a tenth of architecture.max_file_lines, and runs of code lines repeated in several places. Tests, " +
+			"files within a tenth of architecture.max_file_lines, runs of code lines repeated in several places, and parallel " +
+			"implementations (lists of the same values, types of the same fields or name in another place). Tests, " +
 			"docs, generated files and harness directories are not counted. `baseline` records the items in " + debt.BaselinePath +
 			" (commit it); the Stop hook then blocks once on items the baseline lacks (AUTOPUS_DEBT_STOP=off or " +
 			"hooks.debt_stop: false turns that off). `cleanup` prints the largest items to clean first.",
@@ -56,8 +61,9 @@ func printDebt(w io.Writer, root string, items []debt.Item) {
 	for _, it := range items {
 		n[it.Kind]++
 	}
-	fmt.Fprintf(w, "technical-debt items: %d (repeated blocks %d, markers %d, near the size limit %d)\n",
-		len(items), n[debt.KindDuplicate], n[debt.KindMarker], n[debt.KindNearLimit])
+	fmt.Fprintf(w, "technical-debt items: %d (repeated blocks %d, parallel implementations %d, markers %d, near the size limit %d; "+
+		"mirrored in another language %d, not blocking)\n",
+		len(items), n[debt.KindDuplicate], n[debt.KindParallel], n[debt.KindMarker], n[debt.KindNearLimit], n[debt.KindMirror])
 	base, err := debt.LoadBaseline(root)
 	switch {
 	case errors.Is(err, debt.ErrNoBaseline):
@@ -94,7 +100,13 @@ func newDebtBaselineCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			fmt.Fprintf(cmd.OutOrStdout(), "wrote %s: %d items (%d removed, %d added); commit it\n", debt.BaselinePath, len(items), removed, added)
+			recorded := 0
+			for _, it := range items {
+				if it.Kind != debt.KindMirror { // mirrors are hints, not recorded
+					recorded++
+				}
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "wrote %s: %d items (%d removed, %d added); commit it\n", debt.BaselinePath, recorded, removed, added)
 			return nil
 		},
 	}
@@ -149,4 +161,49 @@ func newDebtCleanupCmd() *cobra.Command {
 	}
 	cmd.Flags().IntVar(&top, "top", 5, "How many items to take on")
 	return cmd
+}
+
+// parallelHint names the parallel implementations on lines this change
+// added, known or new, for the verification round's reviewer to judge:
+// whether the change should have extended one of them instead. Code finds
+// the candidates; the reviewer decides. Empty when there are none or the
+// index is not ready within its budget.
+func parallelHint(ctx context.Context, root string) string {
+	// The same switch as the ratchet, and only where a baseline exists: a
+	// project without one gets no scan and no index from the Stop hook.
+	if !debtStopEnabled(root) {
+		return ""
+	}
+	if _, err := debt.LoadBaseline(root); err != nil {
+		return ""
+	}
+	items, err := debt.ScanWith(ctx, root, debt.Options{SizeOf: func(string) bool { return false },
+		Deadline: time.Now().Add(debtStopBudget)})
+	if err != nil {
+		return ""
+	}
+	added := verifygate.AddedLines(ctx, root)
+	var hits, mirrors []string
+	for _, it := range items {
+		at, ok := inChange(it, added)
+		switch {
+		case !ok:
+		case it.Kind == debt.KindParallel && len(hits) < 5:
+			hits = append(hits, at.String())
+		case it.Kind == debt.KindMirror && len(mirrors) < 5:
+			mirrors = append(mirrors, at.String())
+		}
+	}
+	var out string
+	if len(hits) > 0 {
+		out += "\n\nThis change adds code with parallel copies elsewhere: " + strings.Join(hits, "; ") +
+			". Have the reviewer judge each: if it is the same concept (a second role list, prompt path, approval queue), " +
+			"the change extends the existing one instead; a deliberate separate one says why."
+	}
+	if len(mirrors) > 0 {
+		out += "\n\nThis change adds code mirrored in another language: " + strings.Join(mirrors, "; ") +
+			". Have the reviewer judge whether both should come from one definition (a shared JSON or YAML file, an " +
+			"OpenAPI or protobuf schema, generated code) so they cannot drift; this does not block."
+	}
+	return out
 }

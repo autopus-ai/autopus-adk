@@ -107,7 +107,22 @@ pins only warn. A deliberate pin passes with a reply line `version-pin: <name> <
 reads to the next agent as the project's convention. `auto debt` lists debt as items code can count:
 TODO/FIXME/HACK/XXX comments without an issue reference (`TODO(#123)`, `TODO(ABC-12)` or a link is tracked
 debt), product files within a tenth of `architecture.max_file_lines` (only when the project declares one), and runs of code lines repeated in several places
-(imports excluded). Tests, docs, generated files, harness directories, `vendor/`-style third-party code and
+(imports excluded), and parallel implementations: the same concept built again instead of the existing one
+being extended — a list sharing at least three values and half of the smaller list with another (an array, a set,
+a tuple, a const or enum block, a union of string types, or the keys of a table whose values are all of one kind;
+call arguments, imports and records — keys with mixed kinds of value, a map of any value, or in Go a keyed literal
+not opened by a map type such as `fiber.Map{...}` — do not count), a type sharing most of its fields with one in
+another directory, or an exported type or interface of any size whose non-generic name another directory uses too
+(a second `Candidate` approval queue). Types are read in Go, TypeScript, Python, Rust, Java, Kotlin, C# and Swift,
+and enums of plain names in those languages count as lists. Lists and types match only within one language family:
+a TypeScript mirror of a Go type, or a Python script's copy of a Go list, cannot extend the original, so it is a
+`mirror` item instead — it never blocks, and the verification round asks the reviewer whether both should come from
+one definition (a shared data file, an OpenAPI or protobuf schema). Upgrading to a version that adds
+this kind needs one `auto debt baseline --force` to record the parallel items a project already has. A new parallel list or type
+blocks like any new item, even next to the original in the same file, with the advice to extend the existing one;
+extending a known list, or moving it, does not. The verification round also names the parallel copies on the lines
+a change added, for the reviewer to judge whether the change should have extended one of them; it follows the same
+switch as the ratchet and needs a baseline. Tests, docs, generated files, harness directories, `vendor/`-style third-party code and
 files over 2 MiB are not counted. A marker is identified by its text, so moving it, or its file, keeps it known;
 a duplicate stays known when a copy is edited or part of it is extracted. `auto debt baseline` records the
 current items in `.autopus/debt/baseline.json`; commit it. From then on the hook compares item by item (an

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"path"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -70,15 +71,24 @@ func Unknown(items []Item, base Baseline, inChange InChange) []Item {
 		}
 		known[b.Key] = true
 	}
+	var parBase []Item
+	for _, b := range base.Items {
+		if b.Kind == KindParallel {
+			parBase = append(parBase, b)
+		}
+	}
 	var out []Item
 	byText := map[string][]Item{}
-	var dups []Item
+	var dups, pars []Item
 	for _, it := range items {
 		switch it.Kind {
 		case KindMarker:
 			byText[it.Key] = append(byText[it.Key], it)
 		case KindDuplicate:
 			dups = append(dups, it)
+		case KindParallel:
+			pars = append(pars, it)
+		case KindMirror: // never new: a hint for the reviewer
 		default:
 			if !known[it.Key] {
 				out = append(out, it)
@@ -105,6 +115,10 @@ func Unknown(items []Item, base Baseline, inChange InChange) []Item {
 		}
 		out = append(out, it)
 	}
+	// Parallel items are counted by key (content, not file), so a moved list
+	// is known; past the baseline's count, an edited known one (same file,
+	// half its members kept) is still the same debt.
+	out = append(out, unmatchedParallels(pars, parBase)...)
 	for key, same := range byText {
 		extra := len(same) - markerCount[key]
 		if extra <= 0 {
@@ -143,6 +157,9 @@ func allIn(ws []string, set map[string]bool) bool {
 // size limit only warns.
 func Blocking(items []Item) (block, warn []Item) {
 	for _, it := range items {
+		if it.Kind == KindMirror {
+			continue // a hint, neither blocks nor warns
+		}
 		if it.Kind == KindNearLimit {
 			warn = append(warn, it)
 		} else {
@@ -175,7 +192,19 @@ func WriteBaseline(root string, items []Item, force bool) (added, removed int, e
 		added = len(New(items, old))
 		removed = len(New(old.Items, Baseline{Items: items}))
 	}
-	sorted := append([]Item(nil), items...)
+	var sorted []Item
+	for _, it := range items {
+		if it.Kind != KindMirror { // hints are measured each time, not recorded
+			sorted = append(sorted, it)
+		}
+	}
+	for i := range sorted {
+		if sorted[i].Kind == KindParallel {
+			// Identity is the key, file and members; the other places
+			// grow with the square of a group and are not read back.
+			sorted[i].Also, sorted[i].Ends = nil, nil
+		}
+	}
 	sort.SliceStable(sorted, func(a, b int) bool { return sorted[a].Key < sorted[b].Key })
 	data, err := json.MarshalIndent(Baseline{Version: 2, Items: sorted}, "", "  ")
 	if err != nil {
@@ -190,4 +219,89 @@ func WriteBaseline(root string, items []Item, force bool) (added, removed int, e
 		return 0, 0, err
 	}
 	return added, removed, os.Rename(tmp, dst)
+}
+
+// unmatchedParallels matches each baseline parallel item to at most one
+// current item, so one known list cannot excuse its own copy: first the
+// same key in the same file (the nearest line), then the same key anywhere
+// (a moved list), then an edited version in the same file (half its members
+// kept, or the same name). What is left is new.
+func unmatchedParallels(items, base []Item) []Item {
+	owner := make([]int, len(base)) // the item a baseline item excuses, or -1
+	for j := range owner {
+		owner[j] = -1
+	}
+	movedBy := make([]bool, len(base)) // claimed by the same key in another file
+	done := make([]bool, len(items))
+	pass := func(moved bool, match func(it, b Item) bool) {
+		for i, it := range items {
+			if done[i] {
+				continue
+			}
+			best := -1
+			for j, b := range base {
+				if owner[j] >= 0 || !match(it, b) {
+					continue
+				}
+				if best < 0 || abs(b.Line-it.Line) < abs(base[best].Line-it.Line) {
+					best = j
+				}
+			}
+			if best >= 0 {
+				owner[best], movedBy[best], done[i] = i, moved, true
+			}
+		}
+	}
+	edited := func(it, b Item) bool {
+		if path.Dir(it.File) != path.Dir(b.File) || parallelKind(it.Key) != parallelKind(b.Key) {
+			return false
+		}
+		if parallelKind(it.Key) == "name" {
+			return it.Text == b.Text
+		}
+		return sameShape(it.Members, b.Members)
+	}
+	pass(false, func(it, b Item) bool { return it.Key == b.Key && it.File == b.File })
+	pass(true, func(it, b Item) bool { return it.Key == b.Key })
+	pass(false, func(it, b Item) bool { return it.File == b.File && edited(it, b) }) // the same file first
+	pass(false, edited)
+	// An edited original whose baseline item went to a same-key item in
+	// another file takes it back: that item is the old content copied, so
+	// one baseline item never excuses both.
+	for i, it := range items {
+		if done[i] {
+			continue
+		}
+		for j, b := range base {
+			if movedBy[j] && edited(it, b) && b.File == it.File {
+				done[owner[j]] = false
+				owner[j], movedBy[j], done[i] = i, false, true
+				break
+			}
+		}
+	}
+	pass(false, edited) // an item the reclaim displaced gets its own edited match
+	var out []Item
+	for i, it := range items {
+		if !done[i] {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
+}
+
+// parallelKind is the list, type or name part of a parallel item's key.
+func parallelKind(key string) string {
+	parts := strings.SplitN(key, "\x00", 3)
+	if len(parts) < 2 {
+		return ""
+	}
+	return parts[1]
 }

@@ -33,7 +33,9 @@ type fileEntry struct {
 	Markers   []Item
 	Wins      []win // one per code-line position; H is 0 for a window too small to count
 	Physical  int
-	Counted   int // the size-limit line count, -1 until measured
+	Counted   int     // the size-limit line count, -1 until measured
+	Lists     []shape // value lists, for parallel implementations
+	Types     []shape // record types and their fields
 }
 
 type index struct {
@@ -43,7 +45,7 @@ type index struct {
 }
 
 // indexVersion changes whenever what an entry holds changes.
-const indexVersion = 3
+const indexVersion = 7
 
 // minScanPerCall is how many changed files a scan reads past its deadline.
 var minScanPerCall = 64
@@ -181,6 +183,14 @@ func scanFile(root, f string, fi os.FileInfo) *fileEntry {
 		return e // markers only: no size limit or duplicate measure for this language
 	}
 	e.Physical = len(lines)
+	for _, l := range lists(f, lines) {
+		if len(l.Members) <= maxListMembers {
+			e.Lists = append(e.Lists, l)
+		}
+	}
+	// Every named type: the name signal covers small ones (an adapter or
+	// queue holding two dependencies); the shape signal filters by size.
+	e.Types = types(f, data, lines)
 	text, at := codeLines(lines)
 	for i := 0; i+dupWindow <= len(text); i++ {
 		w := win{Start: at[i] + 1, End: at[i+dupWindow-1] + 1}
