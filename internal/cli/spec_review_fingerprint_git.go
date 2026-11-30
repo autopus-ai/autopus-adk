@@ -16,8 +16,8 @@ import (
 // specReviewArtifactNames are the files a review writes into a SPEC
 // directory; they never count as code changes.
 var specReviewArtifactNames = map[string]bool{
-	"review.md": true, "review-findings.json": true, "review-receipt.json": true,
-	"review-session.json": true, ".review-session.lock": true,
+	spec.ReviewDocName: true, spec.FindingsFileName: true, specReviewReceiptFileName: true,
+	specReviewSessionFileName: true, specReviewSessionLockName: true,
 }
 
 // specReviewGitBaseline is the code half of the fingerprint: the HEAD commit

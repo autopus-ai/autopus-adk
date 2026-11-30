@@ -211,6 +211,10 @@ func (transport *processDesktopEnvelopeTransport) RoundTrip(
 	return resultRaw, nil
 }
 
+// desktopProviderBaseEnv are the parent variables a desktop provider process
+// inherits, whether started directly or through Orca; nothing else passes.
+var desktopProviderBaseEnv = []string{"HOME", "LANG", "LC_ALL", "LOGNAME", "PATH", "SHELL", "TMPDIR", "USER"}
+
 func desktopProviderEnvironment(artifactPath string) []string {
 	values := map[string]string{
 		"AUTOPUS_Q12_PROVENANCE_MARKER":    desktopProvenanceMarker,
@@ -218,7 +222,7 @@ func desktopProviderEnvironment(artifactPath string) []string {
 		"AUTOPUS_Q12_SPIKE_CANDIDATE_ID":   "rust-go",
 		"AUTOPUS_Q12_SUPERVISOR_RECIPE":    desktopSupervisorRecipe,
 	}
-	for _, key := range []string{"HOME", "LANG", "LC_ALL", "LOGNAME", "PATH", "SHELL", "TMPDIR", "USER"} {
+	for _, key := range desktopProviderBaseEnv {
 		if value, ok := os.LookupEnv(key); ok {
 			values[key] = value
 		}

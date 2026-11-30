@@ -157,12 +157,36 @@ func proposeOMPCapabilityRoute(
 
 func preferredOMPThinking(capability string, supported []string) string {
 	preferences := map[string][]string{
-		config.CapabilityDeepReasoning:          {"xhigh", "max", "high", "medium", "auto", "low", "minimal", "none", "off"},
-		config.CapabilityCodingToolUse:          {"high", "xhigh", "medium", "auto", "low", "minimal", "none", "off", "max"},
-		config.CapabilityFastValidation:         {"low", "minimal", "medium", "none", "off", "auto", "high", "xhigh", "max"},
-		config.CapabilityVisionDesign:           {"high", "xhigh", "medium", "auto", "low", "minimal", "none", "off", "max"},
-		config.CapabilityIndependentDissent:     {"high", "xhigh", "medium", "auto", "low", "minimal", "none", "off", "max"},
-		config.CapabilityDeterministicTransform: {"low", "minimal", "medium", "none", "off", "auto", "high", "xhigh", "max"},
+		config.CapabilityDeepReasoning: {
+			config.EffortXHigh, config.EffortMax, config.EffortHigh, config.EffortMedium,
+			config.OMPThinkingAuto, config.EffortLow, config.OMPThinkingMinimal, config.OMPThinkingNone,
+			config.OMPThinkingOff,
+		},
+		config.CapabilityCodingToolUse: {
+			config.EffortHigh, config.EffortXHigh, config.EffortMedium, config.OMPThinkingAuto,
+			config.EffortLow, config.OMPThinkingMinimal, config.OMPThinkingNone, config.OMPThinkingOff,
+			config.EffortMax,
+		},
+		config.CapabilityFastValidation: {
+			config.EffortLow, config.OMPThinkingMinimal, config.EffortMedium, config.OMPThinkingNone,
+			config.OMPThinkingOff, config.OMPThinkingAuto, config.EffortHigh, config.EffortXHigh,
+			config.EffortMax,
+		},
+		config.CapabilityVisionDesign: {
+			config.EffortHigh, config.EffortXHigh, config.EffortMedium, config.OMPThinkingAuto,
+			config.EffortLow, config.OMPThinkingMinimal, config.OMPThinkingNone, config.OMPThinkingOff,
+			config.EffortMax,
+		},
+		config.CapabilityIndependentDissent: {
+			config.EffortHigh, config.EffortXHigh, config.EffortMedium, config.OMPThinkingAuto,
+			config.EffortLow, config.OMPThinkingMinimal, config.OMPThinkingNone, config.OMPThinkingOff,
+			config.EffortMax,
+		},
+		config.CapabilityDeterministicTransform: {
+			config.EffortLow, config.OMPThinkingMinimal, config.EffortMedium, config.OMPThinkingNone,
+			config.OMPThinkingOff, config.OMPThinkingAuto, config.EffortHigh, config.EffortXHigh,
+			config.EffortMax,
+		},
 	}
 	for _, candidate := range preferences[capability] {
 		if containsOMPString(supported, candidate) {

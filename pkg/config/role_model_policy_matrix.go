@@ -28,9 +28,18 @@ var providerNeutralCapabilities = []string{
 	CapabilityDeterministicTransform,
 }
 
+// OMP thinking levels beyond the shared effort vocabulary (EffortLow ..
+// EffortMax), which OMP spells the same way.
+const (
+	OMPThinkingOff     = "off"
+	OMPThinkingNone    = "none"
+	OMPThinkingMinimal = "minimal"
+	OMPThinkingAuto    = "auto"
+)
+
 var ompNativeThinkingLevels = map[string]struct{}{
-	"off": {}, "none": {}, "minimal": {}, "low": {}, "medium": {},
-	"high": {}, "xhigh": {}, "max": {}, "auto": {},
+	OMPThinkingOff: {}, OMPThinkingNone: {}, OMPThinkingMinimal: {}, EffortLow: {}, EffortMedium: {},
+	EffortHigh: {}, EffortXHigh: {}, EffortMax: {}, OMPThinkingAuto: {},
 }
 
 // capabilityBySourceAgent is the SPEC-OMP-005 Policy Contract: every generated
@@ -38,29 +47,29 @@ var ompNativeThinkingLevels = map[string]struct{}{
 // (dispatchedLegacyRoles), owns exactly one provider-neutral capability and
 // one role derived by OMPAgentRoleName.
 var capabilityBySourceAgent = map[string]string{
-	"annotator":           CapabilityFastValidation,
-	"executor":            CapabilityCodingToolUse,
-	"explorer":            CapabilityFastValidation,
-	"frontend-specialist": CapabilityVisionDesign,
-	"planner":             CapabilityDeepReasoning,
-	"qa-explorer":         CapabilityIndependentDissent,
-	"reverse-engineer":    CapabilityDeepReasoning,
-	"reviewer":            CapabilityIndependentDissent,
-	"security-auditor":    CapabilityIndependentDissent,
-	"tester":              CapabilityCodingToolUse,
-	"ux-validator":        CapabilityVisionDesign,
-	"validator":           CapabilityDeterministicTransform,
+	AgentAnnotator:          CapabilityFastValidation,
+	AgentExecutor:           CapabilityCodingToolUse,
+	AgentExplorer:           CapabilityFastValidation,
+	AgentFrontendSpecialist: CapabilityVisionDesign,
+	AgentPlanner:            CapabilityDeepReasoning,
+	AgentQAExplorer:         CapabilityIndependentDissent,
+	AgentReverseEngineer:    CapabilityDeepReasoning,
+	AgentReviewer:           CapabilityIndependentDissent,
+	AgentSecurityAuditor:    CapabilityIndependentDissent,
+	AgentTester:             CapabilityCodingToolUse,
+	AgentUXValidator:        CapabilityVisionDesign,
+	AgentValidator:          CapabilityDeterministicTransform,
 }
 
 // canonicalAgentByCapability names the representative agent whose role stands
 // in for a capability in legacy tier routes.
 var canonicalAgentByCapability = map[string]string{
-	CapabilityDeepReasoning:          "planner",
-	CapabilityCodingToolUse:          "executor",
-	CapabilityFastValidation:         "explorer",
-	CapabilityVisionDesign:           "ux-validator",
-	CapabilityIndependentDissent:     "reviewer",
-	CapabilityDeterministicTransform: "validator",
+	CapabilityDeepReasoning:          AgentPlanner,
+	CapabilityCodingToolUse:          AgentExecutor,
+	CapabilityFastValidation:         AgentExplorer,
+	CapabilityVisionDesign:           AgentUXValidator,
+	CapabilityIndependentDissent:     AgentReviewer,
+	CapabilityDeterministicTransform: AgentValidator,
 }
 
 // agentByOMPRole inverts the role naming rule for every matrix agent.

@@ -5,7 +5,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
+
+	"github.com/insajin/autopus-adk/pkg/e2e"
 )
 
 // Matches paths in backticks: `path/to/file`
@@ -172,16 +175,10 @@ func ValidateCommands(docsDir, projectDir string) []ValidationWarning {
 }
 
 func isBuildFileName(name string) bool {
-	buildFiles := map[string]bool{
-		"Makefile":            true,
-		"package.json":        true,
-		"go.mod":              true,
-		"Cargo.toml":          true,
-		"pyproject.toml":      true,
-		"docker-compose.yml":  true,
-		"docker-compose.yaml": true,
-		"compose.yml":         true,
-		"compose.yaml":        true,
+	base := filepath.Base(name)
+	switch base {
+	case "Makefile", "package.json", "go.mod", "Cargo.toml", "pyproject.toml":
+		return true
 	}
-	return buildFiles[filepath.Base(name)]
+	return slices.Contains(e2e.ComposeFileNames(), base)
 }

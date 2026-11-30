@@ -4,16 +4,9 @@ import (
 	"io/fs"
 	"path/filepath"
 	"sort"
-	"strings"
-)
 
-var statusSpecScanSkipDirs = map[string]bool{
-	".cache":       true,
-	".git":         true,
-	"dist":         true,
-	"node_modules": true,
-	"vendor":       true,
-}
+	"github.com/insajin/autopus-adk/pkg/spec"
+)
 
 // scanAllSpecs scans top-level and nested module SPEC directories.
 func scanAllSpecs(baseDir string) []specEntry {
@@ -31,7 +24,7 @@ func scanAllSpecs(baseDir string) []specEntry {
 		}
 
 		name := d.Name()
-		if statusSpecScanSkipDirs[name] || (strings.HasPrefix(name, ".") && name != ".autopus") {
+		if spec.SkipSpecWalkDir(name) {
 			return filepath.SkipDir
 		}
 		if isGeneratedAutopusMetadataChild(path) {

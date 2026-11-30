@@ -55,13 +55,13 @@ type ReviewPolicy struct {
 	EscalationReason string
 }
 
-var specSetDocuments = []string{"spec.md", "plan.md", "acceptance.md", "research.md"}
+var specSetDocuments = gates.SpecSetDocuments()
 
 var fullRequiredSections = map[string][]string{
-	"spec.md":       {"## Outcome Boundary", "## Requirements", "## Traceability Matrix"},
-	"plan.md":       {"## Implementation Strategy", "## Visual Planning Brief", "## Feature Completion Scope", probeSectionHeading, "## Tasks"},
-	"acceptance.md": {"## Test Scenarios", "## Oracle Acceptance Notes"},
-	"research.md": {
+	specDocName:       {"## Outcome Boundary", "## Requirements", "## Traceability Matrix"},
+	planDocName:       {"## Implementation Strategy", "## Visual Planning Brief", "## Feature Completion Scope", probeSectionHeading, "## Tasks"},
+	acceptanceDocName: {"## Test Scenarios", "## Oracle Acceptance Notes"},
+	researchDocName: {
 		"## Outcome Lock",
 		"## Visual Planning Brief",
 		"## Semantic Invariant Inventory",
@@ -76,10 +76,10 @@ var fullRequiredSections = map[string][]string{
 
 // leanRequiredSections is the section floor of a lean SPEC set.
 var leanRequiredSections = map[string][]string{
-	"spec.md":       {"## Outcome Boundary", "## Requirements", "## Traceability Matrix"},
-	"plan.md":       {"## Tasks"},
-	"acceptance.md": {"## Test Scenarios"},
-	"research.md":   {"## Outcome Lock", "## Reviewer Brief"},
+	specDocName:       {"## Outcome Boundary", "## Requirements", "## Traceability Matrix"},
+	planDocName:       {"## Tasks"},
+	acceptanceDocName: {"## Test Scenarios"},
+	researchDocName:   {"## Outcome Lock", "## Reviewer Brief"},
 }
 
 // leanOmittedSections are the procedure sections a lean SPEC may leave out:
@@ -87,9 +87,9 @@ var leanRequiredSections = map[string][]string{
 // Decision Matrix the full writer guidance asks for. A review must not report
 // their absence.
 var leanOmittedSections = map[string][]string{
-	"plan.md":       {"## Implementation Strategy", "## Visual Planning Brief", "## Feature Completion Scope", probeSectionHeading},
-	"acceptance.md": {"## Oracle Acceptance Notes"},
-	"research.md": {
+	planDocName:       {"## Implementation Strategy", "## Visual Planning Brief", "## Feature Completion Scope", probeSectionHeading},
+	acceptanceDocName: {"## Oracle Acceptance Notes"},
+	researchDocName: {
 		"## Visual Planning Brief",
 		"## Semantic Invariant Inventory",
 		"## Minimality Decision Matrix",
@@ -102,9 +102,9 @@ var leanOmittedSections = map[string][]string{
 }
 
 var leanChecklistWaivers = []ChecklistWaiver{
-	{ID: "Q-COMP-08", Document: "plan.md", Sections: []string{probeSectionHeading}},
-	{ID: "Q-COMP-07", Document: "research.md", Sections: []string{"## Completion Debt", "## Evolution Ideas"}},
-	{ID: "Q-CORR-04", Document: "research.md", Sections: []string{"## Reference Discipline"}},
+	{ID: "Q-COMP-08", Document: planDocName, Sections: []string{probeSectionHeading}},
+	{ID: "Q-COMP-07", Document: researchDocName, Sections: []string{"## Completion Debt", "## Evolution Ideas"}},
+	{ID: "Q-CORR-04", Document: researchDocName, Sections: []string{"## Reference Discipline"}},
 }
 
 // compactRequiredSections are the sections of change.md (see

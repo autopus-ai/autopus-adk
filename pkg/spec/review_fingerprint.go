@@ -20,14 +20,14 @@ func ReviewDocumentDigests(specDir string) (map[string]string, error) {
 	digests := make(map[string]string, len(entries))
 	for _, entry := range entries {
 		name := entry.Name()
-		if entry.IsDir() || !strings.HasSuffix(name, ".md") || name == "review.md" {
+		if entry.IsDir() || !strings.HasSuffix(name, ".md") || name == ReviewDocName {
 			continue
 		}
 		data, err := os.ReadFile(filepath.Join(specDir, name))
 		if err != nil {
 			return nil, err
 		}
-		if name == "spec.md" {
+		if name == specDocName {
 			data = []byte(normalizeSpecStatus(string(data)))
 		}
 		digests[name] = SHA256Hex(data)
@@ -98,7 +98,7 @@ func probeCompleteDocuments() []completeReviewDocument {
 	var documents []completeReviewDocument
 	for _, name := range append([]string{""}, requiredReviewDocumentNames...) {
 		raw := "# " + name + "\n\n" + probeSanitizedSource
-		if name == "spec.md" {
+		if name == specDocName {
 			raw = probeSpecContent + probeSanitizedSource
 		}
 		document := NewReviewInputDocument([]byte(raw))
@@ -115,7 +115,7 @@ func probeCompleteDocuments() []completeReviewDocument {
 // probeDeltaPrompt is the delta verify input for the probe SPEC after a fix
 // of REQ-001, with every kind of included source.
 func probeDeltaPrompt(probe *SpecDocument, findings []ReviewFinding) string {
-	raw := map[string]string{"spec.md": probeSpecContent + probeSanitizedSource}
+	raw := map[string]string{specDocName: probeSpecContent + probeSanitizedSource}
 	for _, name := range auxDocNames {
 		raw[name] = "# " + name + "\n\n## Notes\n\n" + probeSanitizedSource
 	}
@@ -126,7 +126,7 @@ func probeDeltaPrompt(probe *SpecDocument, findings []ReviewFinding) string {
 	}
 	baseline := &ReviewBaseline{Schema: ReviewBaselineSchema, RunID: "probe", RecordedAt: "probe", Documents: BaselineDocuments(documents),
 		Delivered: delivered, Context: map[string]string{}, OpenIDs: OpenFindingIDs(findings)}
-	documents["spec.md"] = NewReviewInputDocument([]byte(strings.Replace(raw["spec.md"], "THE SYSTEM SHALL answer.", "THE SYSTEM SHALL answer within one second.", 1)))
+	documents[specDocName] = NewReviewInputDocument([]byte(strings.Replace(raw[specDocName], "THE SYSTEM SHALL answer.", "THE SYSTEM SHALL answer within one second.", 1)))
 	plan := PlanDeltaVerify(DeltaVerifyInput{Baseline: baseline, Documents: documents, Context: map[string]string{}, Findings: findings})
 	if plan.Reason != DeltaReasonDelta {
 		return "delta probe: " + plan.Reason

@@ -6,17 +6,21 @@
 // the report has already passed the fail-closed ingestion boundary in load.go.
 package report
 
+import "github.com/insajin/autopus-adk/pkg/qa/evidence"
+
 // SchemaVersion identifies the report projection contract. It is deliberately a
 // new schema rather than an extension of qamesh.evidence.v2 or
 // qamesh.run_index.v1 so report consumers never depend on producer schemas.
 const SchemaVersion = "qamesh.qa_report.v1"
 
-// Verdict values for the report as a whole and for each journey.
+// Verdict values for the report as a whole and for each journey. The first
+// four are the evidence check statuses, which the summary counts journey
+// checks by; partial and unknown exist only at the report level.
 const (
-	VerdictPassed  = "passed"
-	VerdictFailed  = "failed"
-	VerdictBlocked = "blocked"
-	VerdictSkipped = "skipped"
+	VerdictPassed  = evidence.CheckStatusPassed
+	VerdictFailed  = evidence.CheckStatusFailed
+	VerdictBlocked = evidence.CheckStatusBlocked
+	VerdictSkipped = evidence.CheckStatusSkipped
 	VerdictPartial = "partial"
 	VerdictUnknown = "unknown"
 )

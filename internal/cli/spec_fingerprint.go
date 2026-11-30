@@ -9,11 +9,13 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/insajin/autopus-adk/pkg/spec/gates"
 )
 
 // specFingerprintDocuments are the SPEC documents a fingerprint covers, in
 // the order they are hashed.
-var specFingerprintDocuments = []string{"spec.md", "plan.md", "acceptance.md", "research.md"}
+var specFingerprintDocuments = gates.SpecSetDocuments()
 
 // specDocumentsFingerprint is the one fingerprint of a SPEC's requirements:
 // review receipts record it as spec_fingerprint, verification baselines

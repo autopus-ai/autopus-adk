@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/insajin/autopus-adk/pkg/config"
 )
 
 // @AX:NOTE [AUTO] @AX:REASON: magic constants — ANSI escape sequences for terminal coloring; extend when adding new agent roles
@@ -18,14 +20,14 @@ const (
 
 // @AX:NOTE [AUTO] @AX:REASON: magic constants — role-to-color mapping must stay in sync with ANSI constants above; add entries here when new roles are introduced
 var roleColors = map[string]string{
-	"lead":     colorCyan,
-	"planner":  colorCyan,
-	"builder":  colorGreen,
-	"executor": colorGreen,
-	"tester":   colorYellow,
-	"guardian": colorRed,
-	"reviewer": colorRed,
-	"auditor":  colorMagenta,
+	"lead":               colorCyan,
+	config.AgentPlanner:  colorCyan,
+	"builder":            colorGreen,
+	config.AgentExecutor: colorGreen,
+	config.AgentTester:   colorYellow,
+	"guardian":           colorRed,
+	config.AgentReviewer: colorRed,
+	"auditor":            colorMagenta,
 }
 
 // RoleColor returns the ANSI color code for the given agent role.

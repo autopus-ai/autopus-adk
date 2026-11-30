@@ -100,7 +100,7 @@ func specReviewBudgetExhaustedResult(last *spec.ReviewResult, specID, specDir st
 // and review-findings.json without changing either.
 func priorSpecReviewResult(specID, specDir string, prior []spec.ReviewFinding) *spec.ReviewResult {
 	result := &spec.ReviewResult{SpecID: specID, Verdict: spec.VerdictRevise, Findings: prior}
-	data, err := os.ReadFile(filepath.Join(specDir, "review-receipt.json"))
+	data, err := os.ReadFile(filepath.Join(specDir, specReviewReceiptFileName))
 	if err != nil {
 		return result
 	}

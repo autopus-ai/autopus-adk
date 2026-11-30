@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/insajin/autopus-adk/pkg/config"
 	"github.com/insajin/autopus-adk/pkg/processprobe"
 )
 
@@ -102,7 +103,7 @@ func agyCLIModels(name string, listed []agyModel) []reviewCLIModel {
 			continue
 		}
 		model := reviewCLIModel{ID: entry.ID, Base: entry.ID, Display: entry.Display}
-		for _, suffix := range []string{"low", "medium", "high"} {
+		for _, suffix := range []string{config.EffortLow, config.EffortMedium, config.EffortHigh} {
 			if base, ok := strings.CutSuffix(entry.ID, "-"+suffix); ok {
 				model.Base, model.Suffix = base, suffix
 				break

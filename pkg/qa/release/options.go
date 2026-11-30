@@ -13,7 +13,7 @@ func normalizeOptions(opts Options) Options {
 		opts.ProjectDir = "."
 	}
 	if opts.Profile == "" {
-		opts.Profile = "prelaunch"
+		opts.Profile = ProfilePrelaunch
 	}
 	if opts.Output == "" {
 		opts.Output = filepath.Join(opts.ProjectDir, ".autopus", "qa", "releases")

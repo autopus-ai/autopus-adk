@@ -23,13 +23,13 @@ var ompAgentToolMap = map[string]string{
 // the running release lacks when it spawns the agent, so each release keeps
 // only its own names.
 var ompAgentNativeTools = map[string][]string{
-	"debugger":            {"lsp"},
-	"executor":            {"lsp"},
-	"frontend-specialist": {"browser", "eval", "inspect_image", "lsp"},
-	"qa-explorer":         {"browser", "eval", "inspect_image"},
-	"reviewer":            {"lsp"},
-	"ux-validator":        {"browser", "eval", "inspect_image"},
-	"validator":           {"lsp"},
+	config.AgentDebugger:           {"lsp"},
+	config.AgentExecutor:           {"lsp"},
+	config.AgentFrontendSpecialist: {"browser", "eval", "inspect_image", "lsp"},
+	config.AgentQAExplorer:         {"browser", "eval", "inspect_image"},
+	config.AgentReviewer:           {"lsp"},
+	config.AgentUXValidator:        {"browser", "eval", "inspect_image"},
+	config.AgentValidator:          {"lsp"},
 }
 
 // ompReviewerAgent is the one generated agent that replaces a bundled agent

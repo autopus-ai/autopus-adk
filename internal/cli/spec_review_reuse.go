@@ -39,7 +39,7 @@ type specReviewReuse struct {
 // trusted that can be recomputed: every input is re-hashed and the evidence
 // files must still match their recorded digests.
 func decideSpecReviewReuse(specDir string, current *specReviewFingerprint, now time.Time) specReviewReuse {
-	data, err := os.ReadFile(filepath.Join(specDir, "review-receipt.json"))
+	data, err := os.ReadFile(filepath.Join(specDir, specReviewReceiptFileName))
 	if errors.Is(err, os.ErrNotExist) {
 		return specReviewReuse{}
 	}
@@ -164,7 +164,7 @@ func specReviewDeliveryChanges(previous, current specReviewDeliveryDigest) []str
 
 func specReviewEvidenceChanges(specDir string, evidence specReviewEvidenceDigest) []string {
 	var reasons []string
-	for name, recorded := range map[string]string{"review-findings.json": evidence.ReviewFindings, "review.md": evidence.ReviewMD} {
+	for name, recorded := range map[string]string{spec.FindingsFileName: evidence.ReviewFindings, spec.ReviewDocName: evidence.ReviewMD} {
 		data, err := os.ReadFile(filepath.Join(specDir, name))
 		if err != nil || spec.SHA256Hex(data) != recorded {
 			reasons = append(reasons, "evidence: "+name)

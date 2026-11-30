@@ -30,7 +30,7 @@ func newSpecTimingCmd() *cobra.Command {
 }
 
 func printSpecTiming(w io.Writer, specDir string) error {
-	data, err := os.ReadFile(filepath.Join(specDir, "review-receipt.json"))
+	data, err := os.ReadFile(filepath.Join(specDir, specReviewReceiptFileName))
 	if err != nil {
 		return fmt.Errorf("review receipt 읽기 실패 (먼저 auto spec review를 실행하세요): %w", err)
 	}

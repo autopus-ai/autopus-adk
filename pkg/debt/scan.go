@@ -26,7 +26,7 @@ import (
 type Kind string
 
 const (
-	KindMarker    Kind = "marker"     // TODO, FIXME, HACK or XXX in a comment, with no issue reference
+	KindMarker    Kind = "marker"     // a comment carrying a debt word (see markerWord), with no issue reference
 	KindNearLimit Kind = "near-limit" // a product file within a tenth of the size limit
 	KindDuplicate Kind = "duplicate"  // a code block repeated in several places
 	KindParallel  Kind = "parallel"   // the same concept built again: a list of the same values, a type of the same shape or name

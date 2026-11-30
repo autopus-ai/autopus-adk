@@ -12,6 +12,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/insajin/autopus-adk/pkg/config"
 	"github.com/insajin/autopus-adk/pkg/content"
 )
 
@@ -191,16 +192,16 @@ func parseTools(tools string) []string {
 // maxEffortRoles lists Opus-class roles that require max reasoning effort by default.
 // Roles not in a special set default to "medium" (safe fallback).
 var maxEffortRoles = map[string]bool{
-	"spec-writer":      true,
-	"planner":          true,
-	"security-auditor": true,
-	"architect":        true,
-	"deep-worker":      true,
+	config.AgentSpecWriter:      true,
+	config.AgentPlanner:         true,
+	config.AgentSecurityAuditor: true,
+	config.AgentArchitect:       true,
+	config.AgentDeepWorker:      true,
 }
 
 // highEffortRoles lists Sonnet-class roles that still need higher reasoning effort.
 var highEffortRoles = map[string]bool{
-	"reviewer": true,
+	config.AgentReviewer: true,
 }
 
 // defaultEffortForRole returns the default effort tier string for a given agent role name.

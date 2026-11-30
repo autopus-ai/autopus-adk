@@ -165,7 +165,7 @@ func blockingPolicySummary(reasons []spec.BlockingReason) string {
 }
 
 func persistSpecReviewPromotionReceipt(specDir string, receipt specReviewPromotionReceipt) (string, error) {
-	path := filepath.Join(specDir, "review-receipt.json")
+	path := filepath.Join(specDir, specReviewReceiptFileName)
 	data, err := json.MarshalIndent(receipt, "", "  ")
 	if err != nil {
 		return "", fmt.Errorf("marshal SPEC review promotion receipt: %w", err)

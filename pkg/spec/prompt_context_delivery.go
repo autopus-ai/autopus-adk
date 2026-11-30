@@ -77,7 +77,7 @@ func completeReviewDocumentsFromDelivery(delivery promptlayer.ContextDeliveryRes
 			sourceHash: receipt.SourceHash, promptHash: receipt.PromptHash,
 			redactionStatus: receipt.RedactionStatus, invalidationReason: receipt.InvalidationReason,
 		}
-		if name == "spec.md" {
+		if name == specDocName {
 			if err := promptlayer.VerifyContextSpecIdentity(delivery.SpecDir, []byte(layer.Content)); err != nil {
 				return nil, err
 			}

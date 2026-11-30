@@ -12,7 +12,18 @@ import (
 // Claude Code and Codex agents accept. Codex's ultra is not one of them,
 // because a Codex agent lowers it to max (normalizeManagedCodexEffort), and
 // an OMP thinking level is stored on its role model pin instead.
-var qualityEfforts = []string{"low", "medium", "high", "xhigh", "max"}
+var qualityEfforts = []string{EffortLow, EffortMedium, EffortHigh, EffortXHigh, EffortMax}
+
+// The reasoning effort levels, weakest first. Every provider projection
+// (Claude Code, Codex, OMP thinking, Antigravity model suffixes) spells a
+// level it shares with this vocabulary through these constants.
+const (
+	EffortLow    = "low"
+	EffortMedium = "medium"
+	EffortHigh   = "high"
+	EffortXHigh  = "xhigh"
+	EffortMax    = "max"
+)
 
 // QualityEfforts returns a detached copy of the effort vocabulary, weakest
 // first.
