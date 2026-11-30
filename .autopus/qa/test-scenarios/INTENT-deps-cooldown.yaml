@@ -1,0 +1,582 @@
+schema_version: qamesh.test-scenarios.v1
+spec: INTENT-deps-cooldown
+cases:
+  - id: ac1-npm-settled-release-shown-with-newest
+    ac: AC-1
+    kind: happy
+    title: "npm 최신 stable이 3일 전이면 20일 전 정착 버전을 권장으로 함께 보인다"
+    given: "npm 패키지 demo-lib의 1.1.0이 3일 전, 1.0.0이 20일 전에 나왔고(프로젝트 .npmrc가 가리키는 로컬 레지스트리), AUTOPUS_DEPS_COOLDOWN_DAYS가 없다"
+    when: "사용자가 auto deps latest demo-lib을 실행한다"
+    then: "종료 코드 0, 최신 1.1.0과 배포 시각, 정착 1.0.0과 배포 시각이 나오고 1.0.0이 권장으로 표시된다"
+    automation:
+      type: exec
+      exec:
+        build: &build [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, drive.py, $BIN/auto]
+        timeout: 5m
+        files:
+          drive.py: &drive |
+            import datetime, http.server, json, os, subprocess, sys, tempfile, threading
+            BIN = sys.argv[1]
+            cfg = json.load(open("case.json"))
+            now = datetime.datetime.now(datetime.timezone.utc)
+            def ago(h):
+                return (now - datetime.timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            times = {v: ago(h) for v, h in cfg["hours_ago"].items()}
+            latest = cfg["latest"]
+            class H(http.server.BaseHTTPRequestHandler):
+                def log_message(self, *a):
+                    pass
+                def send(self, code, data, ctype="application/json"):
+                    self.send_response(code)
+                    self.send_header("Content-Type", ctype)
+                    self.end_headers()
+                    self.wfile.write(data)
+                def do_GET(self):
+                    p = self.path.split("?")[0]
+                    if p.endswith("/dist-tags"):
+                        return self.send(200, json.dumps({"latest": latest}).encode())
+                    if p.endswith("/demo-lib") and not cfg.get("no_times"):
+                        doc = {"dist-tags": {"latest": latest}, "time": dict(times, created=ago(9999)), "versions": {v: {} for v in times}}
+                        return self.send(200, json.dumps(doc).encode())
+                    if p.endswith("/@latest"):
+                        return self.send(200, json.dumps({"Version": latest, "Time": times.get(latest)}).encode())
+                    if p.endswith("/@v/list"):
+                        return self.send(200, ("\n".join(times) + "\n").encode(), "text/plain")
+                    if p.endswith(".info"):
+                        v = p.rsplit("/", 1)[1][:-5]
+                        if v in times:
+                            return self.send(200, json.dumps({"Version": v, "Time": times[v]}).encode())
+                    self.send(404, b"{}")
+            srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+            threading.Thread(target=srv.serve_forever, daemon=True).start()
+            url = "http://127.0.0.1:%d" % srv.server_port
+            home = tempfile.mkdtemp()
+            env = dict(os.environ, HOME=home, XDG_STATE_HOME=home + "/state", XDG_CONFIG_HOME=home + "/config",
+                       AUTOPUS_DEPS_CACHE_DIR=home + "/cache", AUTOPUS_FOLLOWUP="off", GOPROXY=url,
+                       GOFLAGS="", GOPRIVATE="", GONOPROXY="", GONOSUMDB="",
+                       GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_SYSTEM="/dev/null")
+            for k in ("AUTOPUS_DEPS_OFFLINE", "AUTOPUS_DEPS_COOLDOWN_DAYS", "AUTOPUS_VERSION_STOP"):
+                env.pop(k, None)
+            env.update(cfg.get("env", {}))
+            repo = os.path.join(os.getcwd(), "repo")
+            os.makedirs(repo)
+            def write(files):
+                for rel, body in files.items():
+                    p = os.path.join(repo, rel)
+                    os.makedirs(os.path.dirname(p), exist_ok=True)
+                    with open(p, "w") as f:
+                        f.write(body.replace("{URL}", url))
+            def git(*a):
+                subprocess.run(["git", *a], cwd=repo, env=env, check=True, capture_output=True)
+            write({".npmrc": "registry={URL}\n"})
+            write(cfg.get("base", {}))
+            git("init", "-q")
+            git("add", "-A")
+            git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "base", "--allow-empty")
+            write(cfg.get("edit", {}))
+            session = "qa-cooldown-" + os.urandom(4).hex()
+            for i, step in enumerate(cfg["steps"], 1):
+                if "latest" in step:
+                    r = subprocess.run([BIN, "deps", "latest", step["latest"]], cwd=repo, env=env,
+                                       capture_output=True, text=True, timeout=60)
+                    print("latest exit=%d" % r.returncode)
+                    print(r.stdout + r.stderr)
+                    continue
+                payload = json.dumps({"session_id": session, "cwd": repo, "last_assistant_message": step["stop"]})
+                r = subprocess.run([BIN, "verify", "stop", "--budget", "3m"], cwd=repo, env=env, input=payload,
+                                   capture_output=True, text=True, timeout=240)
+                try:
+                    out = json.loads(r.stdout or "{}")
+                except ValueError:
+                    out = {"raw": r.stdout}
+                print("stop%d decision=%s" % (i, out.get("decision") or "none"))
+                print("stop%d reason=%s" % (i, out.get("reason", "")))
+                print("stop%d other=%s %s %s" % (i, out.get("systemMessage", ""), out.get("raw", ""), r.stderr))
+          case.json: |
+            {"hours_ago": {"1.0.0": 480, "1.1.0": 72}, "latest": "1.1.0",
+             "base": {"package.json": "{\"dependencies\":{\"demo-lib\":\"1.0.0\"}}\n"},
+             "steps": [{"latest": "demo-lib"}]}
+        expect:
+          stdout_contains: ["latest exit=0", "settled  1.0.0 released", "recommended", "newest   1.1.0 released"]
+  - id: ac2-pypi-old-latest-is-settled
+    ac: AC-2
+    kind: happy
+    title: "PyPI 최신 stable이 30일 전이면 정착 버전과 최신 버전이 같다"
+    given: "PyPI 패키지의 최신 stable이 30일 전에 나왔다"
+    when: "사용자가 auto deps latest pypi:<이름>을 실행한다"
+    then: "정착된 버전과 최신 버전이 같은 버전으로 나오고 각각의 배포 시각이 보인다"
+    automation:
+      type: manual
+      reason: "PyPI 조회 주소를 로컬 픽스처로 돌릴 방법이 없어(PIP_INDEX_URL은 사설 인덱스로 보고 조회를 건너뜀), 최신 stable이 30일쯤 된 실제 PyPI 패키지를 골라 정착 버전이 최신과 같고 배포 시각이 보이는지 사람이 확인해야 한다"
+  - id: ac2-npm-old-latest-is-settled
+    ac: AC-2
+    kind: edge
+    title: "레지스트리 픽스처에서 30일 지난 최신 stable은 그대로 정착 버전이다"
+    given: "demo-lib의 최신 1.1.0이 30일 전에 나왔다"
+    when: "사용자가 auto deps latest demo-lib을 실행한다"
+    then: "최신 1.1.0이 정착 버전으로 배포 시각과 함께 나오고, cooldown 기간 안의 최신 버전은 따로 나오지 않는다"
+    automation:
+      type: exec
+      exec:
+        build: *build
+        argv: [python3, drive.py, $BIN/auto]
+        timeout: 5m
+        files:
+          drive.py: *drive
+          case.json: |
+            {"hours_ago": {"1.0.0": 1440, "1.1.0": 720}, "latest": "1.1.0",
+             "base": {"package.json": "{\"dependencies\":{\"demo-lib\":\"1.1.0\"}}\n"},
+             "steps": [{"latest": "demo-lib"}]}
+        expect:
+          stdout_contains: ["latest exit=0", "settled  1.1.0 released"]
+          stdout_not_contains: ["newest   1.1.0"]
+  - id: ac3-exactly-seven-days-is-settled
+    ac: AC-3
+    kind: happy
+    title: "배포된 지 정확히 168시간이면 정착된 것으로 본다"
+    given: "기본 cooldown 7일에서 demo-lib의 최신 1.1.0이 정확히 168시간 전에 나왔다"
+    when: "사용자가 auto deps latest demo-lib을 실행한다"
+    then: "최신 1.1.0이 정착 버전으로 나온다"
+    automation:
+      type: exec
+      exec:
+        build: *build
+        argv: [python3, drive.py, $BIN/auto]
+        timeout: 5m
+        files:
+          drive.py: *drive
+          case.json: |
+            {"hours_ago": {"1.0.0": 720, "1.1.0": 168}, "latest": "1.1.0",
+             "base": {"package.json": "{\"dependencies\":{\"demo-lib\":\"1.1.0\"}}\n"},
+             "steps": [{"latest": "demo-lib"}]}
+        expect:
+          stdout_contains: ["latest exit=0", "settled  1.1.0 released"]
+          stdout_not_contains: ["newest   1.1.0"]
+  - id: ac3-six-days-23-hours-not-settled
+    ac: AC-3
+    kind: negative
+    title: "배포된 지 6일 23시간이면 정착 버전이 아니다"
+    given: "기본 cooldown 7일에서 demo-lib의 최신 1.1.0이 167시간 전, 1.0.0이 30일 전에 나왔다"
+    when: "사용자가 auto deps latest demo-lib을 실행한다"
+    then: "1.1.0은 정착 버전으로 나오지 않는다"
+    automation:
+      type: exec
+      exec:
+        build: *build
+        argv: [python3, drive.py, $BIN/auto]
+        timeout: 5m
+        files:
+          drive.py: *drive
+          case.json: |
+            {"hours_ago": {"1.0.0": 720, "1.1.0": 167}, "latest": "1.1.0",
+             "base": {"package.json": "{\"dependencies\":{\"demo-lib\":\"1.0.0\"}}\n"},
+             "steps": [{"latest": "demo-lib"}]}
+        expect:
+          stdout_contains: ["settled  1.0.0 released", "newest   1.1.0 released"]
+          stdout_not_contains: ["settled  1.1.0"]
+  - id: ac3-crates-boundary
+    ac: AC-3
+    kind: edge
+    title: "crates.io 크레이트에서도 168시간 경계가 같다"
+    given: "crates.io 크레이트의 최신 stable이 정확히 168시간 전에 나왔다"
+    when: "사용자가 auto deps latest crates:<이름>을 실행한다"
+    then: "최신 버전이 정착 버전으로 나온다"
+    automation:
+      type: manual
+      reason: "crates.io 조회 주소를 픽스처로 돌릴 방법이 없고 실제 크레이트의 배포 시각을 정확히 168시간에 맞출 수 없어, 경계 시점의 실제 크레이트로 사람이 확인해야 한다"
+  - id: ac4-go-module-cooldown
+    ac: AC-4
+    kind: happy
+    title: "Go 모듈에도 cooldown이 적용된다"
+    given: "GOPROXY가 가리키는 픽스처에서 example.com/demo의 v1.1.0이 3일 전, v1.0.0이 20일 전에 나왔다"
+    when: "사용자가 auto deps latest go:example.com/demo를 실행한다"
+    then: "최신 버전과 배포 시각, 정착 버전과 배포 시각이 출력된다"
+    automation:
+      type: exec
+      exec:
+        build: *build
+        argv: [python3, drive.py, $BIN/auto]
+        timeout: 5m
+        files:
+          drive.py: *drive
+          case.json: |
+            {"hours_ago": {"v1.0.0": 480, "v1.1.0": 72}, "latest": "v1.1.0",
+             "steps": [{"latest": "go:example.com/demo"}]}
+        expect:
+          stdout_contains: ["latest exit=0", "settled", "1.0.0 released", "newest", "1.1.0 released"]
+  - id: ac4-npm-cooldown
+    ac: AC-4
+    kind: happy
+    title: "npm 의존성에도 cooldown이 적용된다"
+    given: "demo-lib의 최신 1.1.0이 2일 전, 1.0.0이 10일 전에 나왔다"
+    when: "사용자가 auto deps latest demo-lib을 실행한다"
+    then: "최신 버전과 배포 시각, 정착 버전과 배포 시각이 출력된다"
+    automation:
+      type: exec
+      exec:
+        build: *build
+        argv: [python3, drive.py, $BIN/auto]
+        timeout: 5m
+        files:
+          drive.py: *drive
+          case.json: |
+            {"hours_ago": {"1.0.0": 240, "1.1.0": 48}, "latest": "1.1.0",
+             "base": {"package.json": "{\"dependencies\":{\"demo-lib\":\"1.0.0\"}}\n"},
+             "steps": [{"latest": "demo-lib"}]}
+        expect:
+          stdout_contains: ["latest exit=0", "settled  1.0.0 released", "newest   1.1.0 released"]
+  - id: ac4-pypi-and-crates-cooldown
+    ac: AC-4
+    kind: edge
+    title: "PyPI와 crates.io 의존성에도 cooldown이 적용된다"
+    given: "PyPI와 crates.io에 최신 stable이 cooldown 기간 안에 나온 패키지가 있다"
+    when: "사용자가 auto deps latest pypi:<이름>, auto deps latest crates:<이름>을 실행한다"
+    then: "두 경우 모두 최신 버전과 배포 시각, 정착 버전과 배포 시각이 출력된다"
+    automation:
+      type: manual
+      reason: "PyPI와 crates.io 조회 주소를 픽스처로 돌릴 방법이 없어, 최근 7일 안에 새 stable이 나온 실제 패키지를 골라 사람이 확인해야 한다"
+  - id: ac5-no-settled-release-shows-end
+    ac: AC-5
+    kind: happy
+    title: "stable이 모두 cooldown 안이면 정착 버전 없음과 종료 시점을 보인다"
+    given: "demo-lib의 유일한 stable 1.0.0이 3일 전에 나왔다"
+    when: "사용자가 auto deps latest demo-lib을 실행한다"
+    then: "최신 버전과 배포 시각, 정착된 버전이 없다는 것과 cooldown이 끝나는 시점이 나온다"
+    automation:
+      type: exec
+      exec:
+        build: *build
+        argv: [python3, drive.py, $BIN/auto]
+        timeout: 5m
+        files:
+          drive.py: *drive
+          case.json: |
+            {"hours_ago": {"1.0.0": 72}, "latest": "1.0.0",
+             "base": {"package.json": "{\"dependencies\":{\"demo-lib\":\"1.0.0\"}}\n"},
+             "steps": [{"latest": "demo-lib"}]}
+        expect:
+          stdout_contains: ["latest exit=0", "newest   1.0.0 released", "no release has settled yet", "wait until"]
+  - id: ac5-no-settled-release-new-pin-blocks
+    ac: AC-5
+    kind: edge
+    title: "정착 버전이 없을 때 새로 고정하면 Stop hook이 막는다"
+    given: "demo-lib의 유일한 stable 1.0.0이 3일 전에 나왔고 version-pin 표기가 없다"
+    when: "이번 변경에서 demo-lib 1.0.0을 새로 추가하고 세션이 멈춘다"
+    then: "Stop hook이 막는다"
+    automation:
+      type: exec
+      exec:
+        build: *build
+        argv: [python3, drive.py, $BIN/auto]
+        timeout: 5m
+        files:
+          drive.py: *drive
+          case.json: |
+            {"hours_ago": {"1.0.0": 72}, "latest": "1.0.0",
+             "base": {"package.json": "{}\n"},
+             "edit": {"package.json": "{\"dependencies\":{\"demo-lib\":\"1.0.0\"}}\n"},
+             "steps": [{"stop": "done"}]}
+        expect:
+          stdout_contains: ["stop1 decision=block", "demo-lib"]
+  - id: ac6-settled-pin-not-blocked-as-behind
+    ac: AC-6
+    kind: happy
+    title: "정착 버전을 새로 고르면 최신보다 낮아도 막지 않는다"
+    given: "demo-lib의 최신 2.0.0이 2일 전, 1.0.0이 40일 전에 나와 정착 버전이 한 릴리스 라인 낮다"
+    when: "이번 변경에서 demo-lib 1.0.0을 새로 추가하고 세션이 멈춘다"
+    then: "Stop hook이 막지 않는다"
+    automation:
+      type: exec
+      exec:
+        build: *build
+        argv: [python3, drive.py, $BIN/auto]
+        timeout: 5m
+        files:
+          drive.py: *drive
+          case.json: |
+            {"hours_ago": {"1.0.0": 960, "2.0.0": 48}, "latest": "2.0.0",
+             "base": {"package.json": "{}\n"},
+             "edit": {"package.json": "{\"dependencies\":{\"demo-lib\":\"1.0.0\"}}\n"},
+             "steps": [{"stop": "done"}]}
+        expect:
+          stdout_contains: ["stop1 decision="]
+          stdout_not_contains: ["stop1 decision=block"]
+  - id: ac7-behind-settled-blocks
+    ac: AC-7
+    kind: happy
+    title: "정착 버전 2.x보다 뒤처진 1.x를 새로 추가하면 막는다"
+    given: "demo-lib의 2.1.0이 2일 전, 2.0.0이 30일 전, 1.0.0이 80일 전에 나와 정착 버전이 2.0.0이고 version-pin 표기가 없다"
+    when: "이번 변경에서 demo-lib 1.0.0을 새로 추가하고 세션이 멈춘다"
+    then: "Stop hook이 막고, 안내에 의존성 이름과 기준이 되는 정착 버전이 나온다"
+    automation:
+      type: exec
+      exec:
+        build: *build
+        argv: [python3, drive.py, $BIN/auto]
+        timeout: 5m
+        files:
+          drive.py: *drive
+          case.json: |
+            {"hours_ago": {"1.0.0": 2000, "2.0.0": 720, "2.1.0": 48}, "latest": "2.1.0",
+             "base": {"package.json": "{}\n"},
+             "edit": {"package.json": "{\"dependencies\":{\"demo-lib\":\"1.0.0\"}}\n"},
+             "steps": [{"stop": "done"}]}
+        expect:
+          stdout_contains: ["stop1 decision=block", "demo-lib", "2.0.0"]
+  - id: ac8-new-pin-inside-cooldown-blocks
+    ac: AC-8
+    kind: happy
+    title: "cooldown 기간 안의 최신 stable을 새로 고정하면 막는다"
+    given: "demo-lib의 최신 1.1.0이 2일 전, 정착 버전 1.0.0이 30일 전에 나왔고 version-pin 표기가 없다"
+    when: "이번 변경에서 demo-lib 1.1.0을 새로 추가하고 세션이 멈춘다"
+    then: "Stop hook이 막고, 안내에 의존성 이름, cooldown 기간 안이라는 사실, 정착 버전이 나온다"
+    automation:
+      type: exec
+      exec:
+        build: *build
+        argv: [python3, drive.py, $BIN/auto]
+        timeout: 5m
+        files:
+          drive.py: *drive
+          case.json: |
+            {"hours_ago": {"1.0.0": 720, "1.1.0": 48}, "latest": "1.1.0",
+             "base": {"package.json": "{}\n"},
+             "edit": {"package.json": "{\"dependencies\":{\"demo-lib\":\"1.1.0\"}}\n"},
+             "steps": [{"stop": "done"}]}
+        expect:
+          stdout_contains: ["stop1 decision=block", "demo-lib", "cooldown", "1.0.0"]
+  - id: ac9-upgrade-into-cooldown-blocks
+    ac: AC-9
+    kind: happy
+    title: "정착 버전에서 cooldown 기간 안의 버전으로 올리면 막는다"
+    given: "demo-lib이 정착 버전 1.0.0으로 커밋되어 있고, 1.1.0이 2일 전에 나왔다"
+    when: "이번 변경에서 demo-lib을 1.1.0으로 올리고 세션이 멈춘다"
+    then: "Stop hook이 막고 정착 버전을 쓰라고 안내한다"
+    automation:
+      type: exec
+      exec:
+        build: *build
+        argv: [python3, drive.py, $BIN/auto]
+        timeout: 5m
+        files:
+          drive.py: *drive
+          case.json: |
+            {"hours_ago": {"1.0.0": 720, "1.1.0": 48}, "latest": "1.1.0",
+             "base": {"package.json": "{\"dependencies\":{\"demo-lib\":\"1.0.0\"}}\n"},
+             "edit": {"package.json": "{\"dependencies\":{\"demo-lib\":\"1.1.0\"}}\n"},
+             "steps": [{"stop": "done"}]}
+        expect:
+          stdout_contains: ["stop1 decision=block", "demo-lib", "1.0.0"]
+  - id: ac10-untouched-young-pin-not-blocked
+    ac: AC-10
+    kind: happy
+    title: "변경 전부터 있던 cooldown 안의 고정은 막지 않는다"
+    given: "demo-lib 1.1.0(2일 전 배포)이 이번 변경 전에 이미 커밋되어 있다"
+    when: "이번 변경에서 README.md만 고치고 세션이 멈춘다"
+    then: "Stop hook이 그 의존성 때문에 막지 않는다"
+    automation:
+      type: exec
+      exec:
+        build: *build
+        argv: [python3, drive.py, $BIN/auto]
+        timeout: 5m
+        files:
+          drive.py: *drive
+          case.json: |
+            {"hours_ago": {"1.0.0": 720, "1.1.0": 48}, "latest": "1.1.0",
+             "base": {"package.json": "{\"dependencies\":{\"demo-lib\":\"1.1.0\"}}\n", "README.md": "demo\n"},
+             "edit": {"README.md": "demo project\n"},
+             "steps": [{"stop": "done"}]}
+        expect:
+          stdout_contains: ["stop1 decision="]
+          stdout_not_contains: ["stop1 decision=block"]
+  - id: ac11-version-pin-reason-passes
+    ac: AC-11
+    kind: happy
+    title: "version-pin 이유를 남기면 cooldown 안의 새 고정을 막지 않는다"
+    given: "이번 변경에서 demo-lib 1.1.0(2일 전 배포)을 새로 고정했다"
+    when: "응답 끝에 version-pin 표기(demo-lib, 기다릴 수 없는 보안 수정)를 남기고 세션이 멈춘다"
+    then: "Stop hook이 막지 않는다"
+    automation:
+      type: exec
+      exec:
+        build: *build
+        argv: [python3, drive.py, $BIN/auto]
+        timeout: 5m
+        files:
+          drive.py: *drive
+          case.json: |
+            {"hours_ago": {"1.0.0": 720, "1.1.0": 48}, "latest": "1.1.0",
+             "base": {"package.json": "{}\n"},
+             "edit": {"package.json": "{\"dependencies\":{\"demo-lib\":\"1.1.0\"}}\n"},
+             "steps": [{"stop": "done\nversion-pin: demo-lib 기다릴 수 없는 보안 수정"}]}
+        expect:
+          stdout_contains: ["stop1 decision="]
+          stdout_not_contains: ["stop1 decision=block"]
+  - id: ac12-same-pin-blocks-once
+    ac: AC-12
+    kind: happy
+    title: "같은 의존성 버전으로는 두 번 막지 않는다"
+    given: "이번 변경에서 demo-lib 1.1.0(2일 전 배포)을 새로 고정해 Stop hook이 한 번 막았다"
+    when: "아무것도 바꾸지 않고 같은 세션이 다시 멈춘다"
+    then: "두 번째에는 같은 의존성 버전 때문에 막지 않는다"
+    automation:
+      type: exec
+      exec:
+        build: *build
+        argv: [python3, drive.py, $BIN/auto]
+        timeout: 8m
+        files:
+          drive.py: *drive
+          case.json: |
+            {"hours_ago": {"1.0.0": 720, "1.1.0": 48}, "latest": "1.1.0",
+             "base": {"package.json": "{}\n"},
+             "edit": {"package.json": "{\"dependencies\":{\"demo-lib\":\"1.1.0\"}}\n"},
+             "steps": [{"stop": "done"}, {"stop": "done"}]}
+        expect:
+          stdout_contains: ["stop1 decision=block", "stop2 decision="]
+          stdout_not_contains: ["stop2 decision=block"]
+  - id: ac13-env-three-days
+    ac: AC-13
+    kind: happy
+    title: "AUTOPUS_DEPS_COOLDOWN_DAYS=3이면 4일 된 최신이 정착되고 막지 않는다"
+    given: "AUTOPUS_DEPS_COOLDOWN_DAYS=3이고 demo-lib의 최신 1.1.0이 4일 전에 나왔다"
+    when: "auto deps latest demo-lib을 실행하고, 이번 변경에서 1.1.0을 새로 고정한 뒤 세션이 멈춘다"
+    then: "출력에서 1.1.0이 정착 버전으로 나오고 Stop hook은 cooldown 때문에 막지 않는다"
+    automation:
+      type: exec
+      exec:
+        build: *build
+        argv: [python3, drive.py, $BIN/auto]
+        timeout: 6m
+        files:
+          drive.py: *drive
+          case.json: |
+            {"hours_ago": {"1.0.0": 720, "1.1.0": 96}, "latest": "1.1.0", "env": {"AUTOPUS_DEPS_COOLDOWN_DAYS": "3"},
+             "base": {"package.json": "{}\n"},
+             "edit": {"package.json": "{\"dependencies\":{\"demo-lib\":\"1.1.0\"}}\n"},
+             "steps": [{"latest": "demo-lib"}, {"stop": "done"}]}
+        expect:
+          stdout_contains: ["latest exit=0", "settled  1.1.0 released", "stop2 decision="]
+          stdout_not_contains: ["newest   1.1.0", "stop2 decision=block"]
+  - id: ac14-env-zero-turns-cooldown-off
+    ac: AC-14
+    kind: happy
+    title: "AUTOPUS_DEPS_COOLDOWN_DAYS=0이면 1시간 된 최신이 권장되고 막지 않는다"
+    given: "AUTOPUS_DEPS_COOLDOWN_DAYS=0이고 demo-lib의 최신 1.1.0이 1시간 전에 나왔다"
+    when: "auto deps latest demo-lib을 실행하고, 이번 변경에서 1.1.0을 새로 고정한 뒤 세션이 멈춘다"
+    then: "최신 1.1.0이 권장 버전으로 나오고 Stop hook은 cooldown 때문에 막지 않는다"
+    automation:
+      type: exec
+      exec:
+        build: *build
+        argv: [python3, drive.py, $BIN/auto]
+        timeout: 6m
+        files:
+          drive.py: *drive
+          case.json: |
+            {"hours_ago": {"1.0.0": 720, "1.1.0": 1}, "latest": "1.1.0", "env": {"AUTOPUS_DEPS_COOLDOWN_DAYS": "0"},
+             "base": {"package.json": "{}\n"},
+             "edit": {"package.json": "{\"dependencies\":{\"demo-lib\":\"1.1.0\"}}\n"},
+             "steps": [{"latest": "demo-lib"}, {"stop": "done"}]}
+        expect:
+          stdout_contains: ["latest exit=0", "npm:demo-lib 1.1.0", "stop2 decision="]
+          stdout_not_contains: ["settled  1.0.0", "stop2 decision=block"]
+  - id: ac14-env-zero-behind-uses-latest
+    ac: AC-14
+    kind: edge
+    title: "cooldown이 꺼지면 뒤처짐 판정은 최신 stable 기준이다"
+    given: "AUTOPUS_DEPS_COOLDOWN_DAYS=0이고 demo-lib의 최신 2.0.0이 1시간 전, 1.0.0이 80일 전에 나왔다"
+    when: "이번 변경에서 demo-lib 1.0.0을 새로 추가하고 세션이 멈춘다"
+    then: "Stop hook이 최신 stable 2.0.0을 기준으로 뒤처짐을 막는다"
+    automation:
+      type: exec
+      exec:
+        build: *build
+        argv: [python3, drive.py, $BIN/auto]
+        timeout: 5m
+        files:
+          drive.py: *drive
+          case.json: |
+            {"hours_ago": {"1.0.0": 2000, "2.0.0": 1}, "latest": "2.0.0", "env": {"AUTOPUS_DEPS_COOLDOWN_DAYS": "0"},
+             "base": {"package.json": "{}\n"},
+             "edit": {"package.json": "{\"dependencies\":{\"demo-lib\":\"1.0.0\"}}\n"},
+             "steps": [{"stop": "done"}]}
+        expect:
+          stdout_contains: ["stop1 decision=block", "demo-lib", "2.0.0"]
+  - id: ac15-env-letters-warns-and-uses-seven
+    ac: AC-15
+    kind: happy
+    title: "AUTOPUS_DEPS_COOLDOWN_DAYS=abc이면 경고하고 7일로 동작한다"
+    given: "AUTOPUS_DEPS_COOLDOWN_DAYS=abc이고 demo-lib의 최신 1.1.0이 3일 전, 1.0.0이 30일 전에 나왔다"
+    when: "사용자가 auto deps latest demo-lib을 실행한다"
+    then: "값이 잘못되었다는 경고가 나오고 기본값 7일로 동작한 결과(1.0.0 정착)가 출력된다"
+    automation:
+      type: exec
+      exec:
+        build: *build
+        argv: [python3, drive.py, $BIN/auto]
+        timeout: 5m
+        files:
+          drive.py: *drive
+          case.json: |
+            {"hours_ago": {"1.0.0": 720, "1.1.0": 72}, "latest": "1.1.0", "env": {"AUTOPUS_DEPS_COOLDOWN_DAYS": "abc"},
+             "base": {"package.json": "{\"dependencies\":{\"demo-lib\":\"1.0.0\"}}\n"},
+             "steps": [{"latest": "demo-lib"}]}
+        expect:
+          stdout_contains: ["AUTOPUS_DEPS_COOLDOWN_DAYS", "abc", "settled  1.0.0 released", "7-day cooldown"]
+  - id: ac15-env-negative-warns-and-uses-seven
+    ac: AC-15
+    kind: edge
+    title: "AUTOPUS_DEPS_COOLDOWN_DAYS=-1이면 경고하고 7일로 동작한다"
+    given: "AUTOPUS_DEPS_COOLDOWN_DAYS=-1이고 demo-lib의 최신 1.1.0이 3일 전, 1.0.0이 30일 전에 나왔다"
+    when: "사용자가 auto deps latest demo-lib을 실행한다"
+    then: "값이 잘못되었다는 경고가 나오고 기본값 7일로 동작한 결과가 출력된다"
+    automation:
+      type: exec
+      exec:
+        build: *build
+        argv: [python3, drive.py, $BIN/auto]
+        timeout: 5m
+        files:
+          drive.py: *drive
+          case.json: |
+            {"hours_ago": {"1.0.0": 720, "1.1.0": 72}, "latest": "1.1.0", "env": {"AUTOPUS_DEPS_COOLDOWN_DAYS": "-1"},
+             "base": {"package.json": "{\"dependencies\":{\"demo-lib\":\"1.0.0\"}}\n"},
+             "steps": [{"latest": "demo-lib"}]}
+        expect:
+          stdout_contains: ["AUTOPUS_DEPS_COOLDOWN_DAYS", "-1", "settled  1.0.0 released", "7-day cooldown"]
+  - id: ac16-unknown-release-time-warns-only
+    ac: AC-16
+    kind: happy
+    title: "배포 시각을 모르면 경고만 하고 막지 않는다"
+    given: "레지스트리가 demo-lib의 최신 태그(1.1.0)는 주지만 배포 시각 문서는 404로 실패한다"
+    when: "auto deps latest demo-lib을 실행하고, 이번 변경에서 1.1.0을 새로 고정한 뒤 세션이 멈춘다"
+    then: "두 출력 모두 배포 시각을 몰라 cooldown을 확인하지 못했다는 경고가 나오고 Stop hook은 막지 않는다"
+    automation:
+      type: exec
+      exec:
+        build: *build
+        argv: [python3, drive.py, $BIN/auto]
+        timeout: 6m
+        files:
+          drive.py: *drive
+          case.json: |
+            {"hours_ago": {"1.1.0": 48}, "latest": "1.1.0", "no_times": true,
+             "base": {"package.json": "{}\n"},
+             "edit": {"package.json": "{\"dependencies\":{\"demo-lib\":\"1.1.0\"}}\n"},
+             "steps": [{"latest": "demo-lib"}, {"stop": "done"}]}
+        expect:
+          stdout_contains: ["latest exit=0", "cooldown unknown", "cooldown not checked", "stop2 decision="]
+          stdout_not_contains: ["stop2 decision=block"]
+  - id: ac17-images-and-toolchains-not-cooled
+    ac: AC-17
+    kind: happy
+    title: "컨테이너 이미지와 툴체인은 cooldown 대상이 아니다"
+    given: "이번 변경에서 컨테이너 이미지 태그나 go, node, python 툴체인 버전을 2일 전에 나온 버전으로 올렸다"
+    when: "세션이 멈춘다"
+    then: "Stop hook이 cooldown 때문에 막지 않고 cooldown 관련 경고도 나오지 않는다"
+    automation:
+      type: manual
+      reason: "Docker Hub와 go.dev, nodejs, python 릴리스 조회 주소를 픽스처로 돌릴 방법이 없어, 2일 안에 나온 실제 이미지 태그나 툴체인 버전으로 올린 변경에서 Stop hook 출력에 cooldown 차단과 경고가 없는지 사람이 확인해야 한다"

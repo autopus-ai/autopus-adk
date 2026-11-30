@@ -1,0 +1,52 @@
+[
+  {
+    "id": "Q1",
+    "criterion": "AC-3",
+    "question": "배포된 지 정확히 cooldown 기간(예: 7일)이 된 버전을 정착된 것으로 볼까요?",
+    "options": [
+      "정확히 7일이면 정착됨",
+      "7일을 넘겨야 정착됨"
+    ],
+    "details": [
+      "7일째가 되는 바로 그 시점부터 그 버전이 권장되고 막히지 않습니다. 기다리는 시간이 조금 짧습니다.",
+      "7일이 지나고 나서야 권장되므로 경계 시점의 버전이 몇 분~몇 시간 더 막힙니다. 대신 기준이 조금 더 보수적입니다."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "recommended"
+  },
+  {
+    "id": "Q2",
+    "criterion": "AC-5",
+    "question": "stable 버전이 모두 cooldown 기간 안에 나와 정착된 버전이 없을 때 어떻게 할까요?",
+    "options": [
+      "정착된 버전 없음과 cooldown 종료 시점을 보이고, 새로 고정하면 막음",
+      "최신 stable을 권하고 경고만 함"
+    ],
+    "details": [
+      "새 패키지는 cooldown이 끝날 때까지 쓰려면 `version-pin`이 필요하지만, 갓 나온 패키지도 똑같이 보호받습니다.",
+      "새 패키지를 바로 쓸 수 있지만, 공급망 공격에 가장 취약한 갓 나온 패키지가 cooldown에서 빠집니다."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "recommended"
+  },
+  {
+    "id": "Q3",
+    "criterion": "AC-15",
+    "question": "`AUTOPUS_DEPS_COOLDOWN_DAYS` 값이 잘못되었을 때(문자, 음수) 어떻게 할까요?",
+    "options": [
+      "경고하고 기본값 7일로 동작",
+      "오류로 종료",
+      "경고하고 cooldown을 끔"
+    ],
+    "details": [
+      "오타가 있어도 보호는 유지되고, 경고로 잘못된 값을 알 수 있습니다.",
+      "잘못된 값을 바로 알아채지만, 오타 하나로 `auto deps latest`와 hook이 실패해 작업이 멈출 수 있습니다.",
+      "작업은 멈추지 않지만, 오타 하나로 공급망 보호가 조용히 꺼질 수 있습니다."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "recommended"
+  }
+]

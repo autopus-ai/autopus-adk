@@ -2,9 +2,9 @@
 .agents/plugins/
 .agents/plugins/marketplace.json 7bac9f0f7c15eecf46023308f334e2122d112d03aa7b498f9e01adabd48ac03c
 .autopus/
-.autopus/claude-code-manifest.json 562d63af0ada607015a05b425d07e5f3737d19d92bbcaef93824504162b107a4
+.autopus/claude-code-manifest.json f483c9b0392ef14ec48793da45fd94d9d5c2dc4160e3853b624da0a29a00fcbc
 .autopus/claude-code-permissions.json 1f67bb93d7f5d12c791be89828931e8f7ef57710c2ead761fe38e38f7361a296
-.autopus/codex-manifest.json 191a248be08ee41eb28c0c1a2d5b72e4c60f16510d8ca0905cf2fe1d341de30a
+.autopus/codex-manifest.json 6021aff9a2f7441299da9e28fb548a146e5f3726d9d85f77b2fe387785a249c7
 .autopus/context/
 .autopus/context/constraints.yaml d8b3a0714389a30b7aca1986fbb71235900e14c9dddfe50fdbbb758698d0b26e
 .autopus/plugins/
@@ -16,9 +16,9 @@
 .autopus/plugins/auto/skills/auto/SKILL.md 6f29e4b9baa300865f114e0affa5872691e3136d50f9bea40d84c70e40e9d311
 .autopus/txns/
 .autopus/txns/<TX>-claude-code/
-.autopus/txns/<TX>-claude-code/journal.json ffc3615d66a2dcb08c683782aca02ca9cc16c2b9d002325adf01d27ec9d2a3da
+.autopus/txns/<TX>-claude-code/journal.json 1094e9ed3bf99f76b0014afff00d35bbfac33da53d7050131ec888d0bc13fae1
 .autopus/txns/<TX>-codex/
-.autopus/txns/<TX>-codex/journal.json 991b7b7c05b923439aed59b1d0eaa527d74960fcd1f9170992022939ea0ddb5b
+.autopus/txns/<TX>-codex/journal.json b3d3bc8bd264b42bb81df3aa9abe0051ef0a6212dce4bca4eb817ac563cf3050
 .claude/
 .claude/agents/
 .claude/agents/autopus/
@@ -79,7 +79,7 @@
 .claude/skills/secure-hunt/
 .claude/skills/secure-hunt/SKILL.md 8c853e389976ac0ac00281dcab4c0214f1decc47968148320b2d397273dc2a8b
 .claude/skills/stack-freshness/
-.claude/skills/stack-freshness/SKILL.md 99138f5cfc3bc4cd303ae1049d56df200d301c5a361043eff567104a75e68454
+.claude/skills/stack-freshness/SKILL.md 8c14b129f884ac871d95a3c8f2caef3d31457dc0812f77b2fe242841632b19af
 .claude/skills/testing-strategy/
 .claude/skills/testing-strategy/SKILL.md a559d5ddc12c923f6dc863568594a08f81da7675c81cb110ee8213ccbf47ba33
 .claude/skills/verification/
@@ -131,7 +131,7 @@
 .codex/skills/codex-secure-hunt/
 .codex/skills/codex-secure-hunt/SKILL.md 3fb9b08ba9a5fb4e7d57294e59d0a89e668339666751b67e62f963edd641e088
 .codex/skills/codex-stack-freshness/
-.codex/skills/codex-stack-freshness/SKILL.md 9448320120e25cf8f772188db3a8974c427738a91d560dd0c744e20826724c18
+.codex/skills/codex-stack-freshness/SKILL.md a5ae796b42a61f597d5e5d531afa808d0bc1623a72bfe4809fedffc9126e3fc4
 .codex/skills/codex-testing-strategy/
 .codex/skills/codex-testing-strategy/SKILL.md 3811033cc035bb23e876c5a8c663a939738e89116c4508bb5c17a9038d689f56
 .codex/skills/codex-verification/

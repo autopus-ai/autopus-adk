@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 
@@ -66,8 +67,15 @@ func versionGate(ctx context.Context, in stopHookInput, dir string) (block *stop
 	defer cancel()
 	latests := newFreshnessClient().LookupAll(lookupCtx, items)
 	var blockers, behind []freshness.Result
-	var unknown []string
+	var unknown, young, youngKeys []string
+	now := time.Now()
+	client := newFreshnessClient()
 	for i, it := range items {
+		if y, key, why := cooldownYoung(lookupCtx, client, it, latests[i], now); y != "" {
+			young, youngKeys = append(young, y), append(youngKeys, key)
+		} else if why != "" {
+			unknown = append(unknown, itemLabel(it)+" ("+why+")")
+		}
 		r := freshness.Classify(it, latests[i])
 		switch {
 		case r.Status == freshness.StatusMajor && r.LinesBehind > maxBehind:
@@ -79,17 +87,25 @@ func versionGate(ctx context.Context, in stopHookInput, dir string) (block *stop
 		}
 	}
 	warning = versionWarning(in.SessionID, behind, unknown)
-	if len(blockers) == 0 {
+	if len(blockers) == 0 && len(young) == 0 {
 		return nil, warning
 	}
 	where := describeVersionResults(blockers)
-	fingerprint := versionFingerprint(blockers)
+	sort.Strings(youngKeys)
+	fingerprint := versionFingerprint(blockers) + "|" + strings.Join(youngKeys, ";")
 	if readStopState(in.SessionID, "versions") == fingerprint || countStopBlock(in.SessionID) > verifyStopMaxBlocks {
-		return nil, joinWarnings("auto verify stop: pins still behind the latest stable line:"+where, warning)
+		return nil, joinWarnings("auto verify stop: pins still behind the latest stable line or inside the release cooldown:"+where+
+			cooldownLines(young), warning)
 	}
 	writeStopState(in.SessionID, "versions", fingerprint)
+	if len(blockers) == 0 {
+		return &stopHookOutput{Decision: "block", Reason: "This change pins releases published within the dependency cooldown:" + cooldownLines(young) +
+			"\n\nA malicious release is usually found and pulled within days, so adopt the settled release " +
+			"(`auto deps latest <ecosystem>:<name>` names it; AUTOPUS_DEPS_COOLDOWN_DAYS sets the days, 0 turns this off). If the new " +
+			"release cannot wait (a security fix), end your reply with `version-pin: <name> <reason>`."}, ""
+	}
 	return &stopHookOutput{Decision: "block", Reason: "This change adds or bumps versions a full release line behind the latest stable:\n" +
-		where + "\n\nUse the latest stable line (`auto deps latest <ecosystem>:<name>` looks it up; for a major jump read the " +
+		where + cooldownLines(young) + "\n\nUse the latest stable line (`auto deps latest <ecosystem>:<name>` looks it up; for a major jump read the " +
 		"migration notes and check peer compatibility first). If the older version is deliberate, end your reply with one line " +
 		"per item: `version-pin: <name> <reason>`, or put a `version-pin: <reason>` comment on the manifest line where the " +
 		"format allows comments. The stack-freshness skill has the procedure."}, ""
@@ -171,4 +187,69 @@ func firstN(s []string, n int) []string {
 		return s
 	}
 	return append(slices.Clone(s[:n]), fmt.Sprintf("and %d more", len(s)-n))
+}
+
+// cooldownYoung names a pin of a release inside the dependency cooldown,
+// with what to use instead (young), and its identity for the one block
+// (key); why says what could not be checked or a withdrawn release.
+// Exclusive upper bounds and any-version specs name no release they pin.
+func cooldownYoung(ctx context.Context, client *freshness.Client, it freshness.Item, l freshness.Latest, now time.Time) (young, key, why string) {
+	switch it.Ecosystem {
+	case freshness.EcoNPM, freshness.EcoPyPI, freshness.EcoCrates, freshness.EcoGo:
+	default:
+		return "", "", ""
+	}
+	if l.Err != "" || l.CooldownDays == 0 {
+		return "", "", ""
+	}
+	c, ok := freshness.ParseConstraint(it.Spec, it.Ecosystem == freshness.EcoCrates)
+	if !ok || c.Kind == freshness.RangeBelow || c.Kind == freshness.RangeAny {
+		return "", "", ""
+	}
+	v := specVersion(it.Spec)
+	if v == "" {
+		return "", "", "no version read from " + it.Spec + "; cooldown not checked"
+	}
+	if freshness.Withdrawn(l, v) {
+		return "", "", "release " + v + " is withdrawn (unpublished or deprecated on npm, yanked on PyPI or crates.io)"
+	}
+	y, known := freshness.Young(l, v, now)
+	if !known && it.Ecosystem == freshness.EcoGo && l.TimesErr == "" {
+		if t, err := client.GoReleaseTime(ctx, it.Name, v); err == nil {
+			y, known = t.After(now.Add(-time.Duration(l.CooldownDays)*24*time.Hour)), true
+		}
+	}
+	if !known {
+		reason := "release date of " + v + " unknown"
+		if l.TimesErr != "" {
+			reason += ": " + l.TimesErr
+		}
+		return "", "", reason + "; cooldown not checked"
+	}
+	if !y {
+		return "", "", ""
+	}
+	instead := "use " + l.Version + " (settled)"
+	if !l.CooldownEnds.IsZero() || l.Version == v {
+		instead = "no release has settled yet"
+	}
+	return fmt.Sprintf("%s:%d %s was released within the %d-day cooldown; %s", it.File, it.Line, itemLabel(it), l.CooldownDays, instead),
+		it.File + "|" + it.Key() + "|" + it.Spec, ""
+}
+
+// specVersion is the version a spec names, as written (`^19.3.1` names
+// 19.3.1, `==1.0.0.post1` names 1.0.0.post1), for an exact release lookup.
+func specVersion(spec string) string {
+	s := strings.TrimLeft(strings.TrimSpace(spec), "=^~<>! ") // `== 2.0.0` too
+	if i := strings.IndexAny(s, ", |"); i >= 0 {
+		s = s[:i]
+	}
+	return s
+}
+
+func cooldownLines(young []string) string {
+	if len(young) == 0 {
+		return ""
+	}
+	return "\n- " + strings.Join(firstN(young, maxVersionItemsShown), "\n- ")
 }
