@@ -115,6 +115,11 @@ func Young(latest Latest, v string, now time.Time) (young, known bool) {
 	if t, ok := timeOf(latest.Times, v); ok {
 		return t.After(cutoff), true
 	}
+	// The kept times hold stable releases only, so a pre- or post-release
+	// missing from them says nothing about its age.
+	if pv, ok := ParseVersion(v); !ok || pv.IsPrerelease() {
+		return false, false
+	}
 	if latest.TimesFull && !latest.TimesFloor.IsZero() && !latest.TimesFloor.After(cutoff) {
 		return false, true
 	}
@@ -222,7 +227,8 @@ func (c *Client) goTimes(ctx context.Context, path string, l *Latest) error {
 		pb, _ := ParseVersion(vs[b])
 		return Compare(pa, pb) > 0
 	})
-	month := c.now().Add(-30 * 24 * time.Hour)
+	days, _ := CooldownDays()
+	month := c.now().Add(-time.Duration(max(30, days)) * 24 * time.Hour) // past any cooldown in use
 	for i, v := range vs {
 		if i == 8 {
 			break

@@ -1,6 +1,6 @@
 package cli
 
-// Review reproductions for PR #396 (scratch clone only, never committed).
+// Review reproductions for PR #396 (the cooldown review of PR #396).
 
 import (
 	"bytes"

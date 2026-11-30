@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 
@@ -90,6 +91,7 @@ func versionGate(ctx context.Context, in stopHookInput, dir string) (block *stop
 		return nil, warning
 	}
 	where := describeVersionResults(blockers)
+	sort.Strings(youngKeys)
 	fingerprint := versionFingerprint(blockers) + "|" + strings.Join(youngKeys, ";")
 	if readStopState(in.SessionID, "versions") == fingerprint || countStopBlock(in.SessionID) > verifyStopMaxBlocks {
 		return nil, joinWarnings("auto verify stop: pins still behind the latest stable line or inside the release cooldown:"+where+
@@ -206,10 +208,10 @@ func cooldownYoung(ctx context.Context, client *freshness.Client, it freshness.I
 	}
 	v := specVersion(it.Spec)
 	if v == "" {
-		return "", "", ""
+		return "", "", "no version read from " + it.Spec + "; cooldown not checked"
 	}
 	if freshness.Withdrawn(l, v) {
-		return "", "", "release " + v + " was withdrawn by its registry (unpublished, deprecated or yanked)"
+		return "", "", "release " + v + " is withdrawn (unpublished or deprecated on npm, yanked on PyPI or crates.io)"
 	}
 	y, known := freshness.Young(l, v, now)
 	if !known && it.Ecosystem == freshness.EcoGo && l.TimesErr == "" {
@@ -238,11 +240,11 @@ func cooldownYoung(ctx context.Context, client *freshness.Client, it freshness.I
 // specVersion is the version a spec names, as written (`^19.3.1` names
 // 19.3.1, `==1.0.0.post1` names 1.0.0.post1), for an exact release lookup.
 func specVersion(spec string) string {
-	s := strings.TrimSpace(spec)
+	s := strings.TrimLeft(strings.TrimSpace(spec), "=^~<>! ") // `== 2.0.0` too
 	if i := strings.IndexAny(s, ", |"); i >= 0 {
 		s = s[:i]
 	}
-	return strings.TrimLeft(s, "=^~<>! ")
+	return s
 }
 
 func cooldownLines(young []string) string {
