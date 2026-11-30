@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	qaproject "github.com/insajin/autopus-adk/pkg/qa/project"
+	"github.com/insajin/autopus-adk/pkg/qa/scaffold"
 )
 
 // canaryUnitMaxDepth bounds workspace discovery. Depth 2 reaches the members of
@@ -16,10 +17,10 @@ import (
 // so an ordinary single-stack repo is resolved without any scan at all.
 const canaryUnitMaxDepth = 2
 
-// canaryStackOrder mirrors pkg/qa/scaffold's fastLaneStackOrder. Canary stdout
-// is captured verbatim as QAMESH evidence, so target order must be pinned
-// rather than derived from directory reads.
-var canaryStackOrder = []string{"go", "node", "python", "rust"}
+// canaryStackOrder is pkg/qa/scaffold's fast-lane order. Canary stdout is
+// captured verbatim as QAMESH evidence, so target order must be pinned rather
+// than derived from directory reads.
+var canaryStackOrder = scaffold.FastLaneStackOrder()
 
 // canarySkipDirs carry stack markers without ever being a buildable unit of the
 // project under test. Building a vendored or generated tree would report a
@@ -88,22 +89,10 @@ func canaryDiscoverUnits(root, dir string, depth int) []canaryBuildUnit {
 }
 
 // canaryUnitStacks reports every stack whose marker file is present, using the
-// same marker set pkg/qa/scaffold detects fast lanes from.
+// same marker set pkg/qa/scaffold detects fast lanes from. Only a regular
+// file counts as a marker here.
 func canaryUnitStacks(dir string) []string {
-	stacks := make([]string, 0, len(canaryStackOrder))
-	if canaryFileExists(dir, "go.mod") {
-		stacks = append(stacks, "go")
-	}
-	if canaryFileExists(dir, "package.json") {
-		stacks = append(stacks, "node")
-	}
-	if canaryFileExists(dir, "pyproject.toml") || canaryFileExists(dir, "requirements.txt") || canaryFileExists(dir, "pytest.ini") {
-		stacks = append(stacks, "python")
-	}
-	if canaryFileExists(dir, "Cargo.toml") {
-		stacks = append(stacks, "rust")
-	}
-	return stacks
+	return scaffold.DetectStacks(func(rel string) bool { return canaryFileExists(dir, rel) })
 }
 
 // canaryBrowserTarget picks the directory the remote browser probe runs from:

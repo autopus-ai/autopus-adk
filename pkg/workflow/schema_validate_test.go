@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+
+	"github.com/insajin/autopus-adk/pkg/config"
 )
 
 // phasesJSON builds a schema with n minimally-valid phases (id only) for cap tests.
@@ -144,8 +146,8 @@ func TestIsSafeAgentModel(t *testing.T) {
 
 func TestIsSafeEffort(t *testing.T) {
 	t.Parallel()
-	if got := len(safeEfforts); got != 5 {
-		t.Fatalf("safeEfforts has %d values, want exactly 5", got)
+	if got := len(config.QualityEfforts()); got != 5 {
+		t.Fatalf("the effort whitelist has %d values, want exactly 5", got)
 	}
 	cases := map[string]bool{
 		"":          true,

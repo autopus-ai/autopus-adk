@@ -18,6 +18,13 @@ var walkSkipDirs = map[string]bool{
 	"dist":         true,
 }
 
+// SkipSpecWalkDir reports whether a walk looking for .autopus/specs
+// directories skips the directory named name: dependency and build trees,
+// and every hidden directory except .autopus.
+func SkipSpecWalkDir(name string) bool {
+	return walkSkipDirs[name] || (strings.HasPrefix(name, ".") && name != ".autopus")
+}
+
 // ResolveResult holds the resolved SPEC path information.
 type ResolveResult struct {
 	SpecDir      string // Full path to the SPEC directory
@@ -62,7 +69,7 @@ func ResolveSpecDir(baseDir, specID string) (*ResolveResult, error) {
 		}
 		name := d.Name()
 		// Skip directories that should not be searched
-		if walkSkipDirs[name] || (strings.HasPrefix(name, ".") && name != ".autopus") {
+		if SkipSpecWalkDir(name) {
 			return filepath.SkipDir
 		}
 		// Detect pattern: <anything>/.autopus/specs/{specID}
@@ -77,7 +84,7 @@ func ResolveSpecDir(baseDir, specID string) (*ResolveResult, error) {
 		if filepath.Base(grandparent) != ".autopus" {
 			return nil
 		}
-		specMd := filepath.Join(path, "spec.md")
+		specMd := filepath.Join(path, specDocName)
 		if _, err := os.Stat(specMd); err != nil {
 			return nil
 		}
@@ -130,7 +137,7 @@ func listAvailableSpecs(baseDir string) []string {
 		}
 		name := d.Name()
 		// Skip non-relevant directories
-		if walkSkipDirs[name] || (strings.HasPrefix(name, ".") && name != ".autopus") {
+		if SkipSpecWalkDir(name) {
 			return filepath.SkipDir
 		}
 		// Detect .autopus/specs directories

@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"path"
 	"strings"
+
+	"github.com/insajin/autopus-adk/pkg/spec"
 )
 
 // specEvidenceBasenames are the per-revision artifacts `auto review` and the
@@ -12,11 +14,11 @@ import (
 // exactly these names under `**/.autopus/specs/**`, so any other file in a
 // SPEC directory is canonical documentation that a broader rule swallowed.
 var specEvidenceBasenames = map[string]bool{
-	"review.md":            true,
-	"review-findings.json": true,
-	"review-session.json":  true,
-	".review-session.lock": true,
-	".self-verify.log":     true,
+	spec.ReviewDocName:        true,
+	spec.FindingsFileName:     true,
+	specReviewSessionFileName: true,
+	specReviewSessionLockName: true,
+	".self-verify.log":        true,
 }
 
 // trackedIgnoredLocalOnlyPrefixes is the "Brainstorm/runtime output ... Local

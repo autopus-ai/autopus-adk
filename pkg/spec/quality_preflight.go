@@ -16,11 +16,6 @@ import (
 // @AX:NOTE: [AUTO] magic constant — 200-line authoring warning cap is a separate threshold from spec.DefaultAuxTotalBudgetLines (4000, the runtime injection budget); do not conflate the two or REQ-RINT-AUTHOR-08's early-warning purpose is defeated
 const authoringDocLineCap = 200
 
-// auxiliaryReviewDocs are the SPEC documents injected into the review prompt and
-// therefore subject to the review-injection line cap. Listed in a stable order
-// so warnings are emitted deterministically.
-var auxiliaryReviewDocs = []string{"plan.md", "research.md", "acceptance.md"}
-
 // ValidateSpecSet validates the full SPEC authoring package before review.
 func ValidateSpecSet(specDir string, doc *SpecDocument) []ValidationError {
 	errs := ValidateSpec(doc)
@@ -42,10 +37,10 @@ func ValidateSpecSet(specDir string, doc *SpecDocument) []ValidationError {
 
 	errs = append(errs, validateSectionSet(files, policy.RequiredSections)...)
 	errs = append(errs, validateAuthoringPlaceholders(files)...)
-	errs = append(errs, validateTraceability(files["spec.md"], files["research.md"], files["acceptance.md"])...)
-	errs = append(errs, validateSelfVerifySummary(files["research.md"])...)
-	errs = append(errs, validateCompletionDebtSeparation(files["research.md"])...)
-	errs = append(errs, validateRiskFirstProbe(files["plan.md"])...)
+	errs = append(errs, validateTraceability(files[specDocName], files[researchDocName], files[acceptanceDocName])...)
+	errs = append(errs, validateSelfVerifySummary(files[researchDocName])...)
+	errs = append(errs, validateCompletionDebtSeparation(files[researchDocName])...)
+	errs = append(errs, validateRiskFirstProbe(files[planDocName])...)
 	errs = append(errs, validateDocLineCap(files)...)
 	return errs
 }
@@ -56,7 +51,7 @@ func ValidateSpecSet(specDir string, doc *SpecDocument) []ValidationError {
 // review rather than discovering it as a silent degraded PASS.
 func validateDocLineCap(files map[string]string) []ValidationError {
 	var errs []ValidationError
-	for _, name := range auxiliaryReviewDocs {
+	for _, name := range auxDocNames {
 		content, ok := files[name]
 		if !ok {
 			continue
@@ -91,7 +86,7 @@ func countDocLines(content string) int {
 }
 
 func readSpecValidationFiles(specDir string) (map[string]string, []ValidationError) {
-	names := []string{"spec.md", "plan.md", "acceptance.md", "research.md"}
+	names := specSetDocuments
 	files := make(map[string]string, len(names))
 	var errs []ValidationError
 	for _, name := range names {
@@ -111,7 +106,7 @@ func readSpecValidationFiles(specDir string) (map[string]string, []ValidationErr
 
 func validateSectionSet(files map[string]string, required map[string][]string) []ValidationError {
 	var errs []ValidationError
-	for _, name := range []string{"spec.md", "plan.md", "acceptance.md", "research.md"} {
+	for _, name := range specSetDocuments {
 		sections := required[name]
 		for _, section := range sections {
 			if !hasSection(files[name], section) {
@@ -164,7 +159,7 @@ func validateSelfVerifySummary(researchMD string) []ValidationError {
 	for _, id := range required {
 		if !strings.Contains(body, id) {
 			errs = append(errs, ValidationError{
-				Field:   "research.md",
+				Field:   researchDocName,
 				Message: fmt.Sprintf("Self-Verify Summary에 %s 결과가 없습니다", id),
 				Level:   "error",
 			})
@@ -178,7 +173,7 @@ func validateCompletionDebtSeparation(researchMD string) []ValidationError {
 	var errs []ValidationError
 	if strings.Contains(evolution, "SPEC-") || strings.Contains(evolution, "AC-") || strings.Contains(evolution, "- [ ]") {
 		errs = append(errs, ValidationError{
-			Field:   "research.md",
+			Field:   researchDocName,
 			Message: "Evolution Ideas가 SPEC/acceptance/task 항목으로 승격되어 있습니다. optional advisory로만 남겨야 합니다",
 			Level:   "error",
 		})

@@ -36,7 +36,7 @@ func PersistFindings(dir string, findings []ReviewFinding) error {
 	if err != nil {
 		return fmt.Errorf("marshal findings: %w", err)
 	}
-	path := filepath.Join(dir, "review-findings.json")
+	path := filepath.Join(dir, FindingsFileName)
 	return os.WriteFile(path, data, 0o644)
 }
 
@@ -56,7 +56,7 @@ func PersistFindingsWithCoverage(dir string, findings []ReviewFinding, coverages
 	if err != nil {
 		return fmt.Errorf("marshal findings sidecar: %w", err)
 	}
-	path := filepath.Join(dir, "review-findings.json")
+	path := filepath.Join(dir, FindingsFileName)
 	return os.WriteFile(path, data, 0o644)
 }
 
@@ -124,7 +124,7 @@ func LoadFindings(dir string) ([]ReviewFinding, error) {
 // coverage set, treating the coverage fields as additive and optional
 // (REQ-RINT-COMPAT-10). A missing file is not an error.
 func LoadFindingsWithCoverage(dir string) ([]ReviewFinding, []DocCoverage, error) {
-	path := filepath.Join(dir, "review-findings.json")
+	path := filepath.Join(dir, FindingsFileName)
 	data, err := os.ReadFile(path)
 	if err != nil {
 		if errors.Is(err, os.ErrNotExist) {

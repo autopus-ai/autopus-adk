@@ -45,6 +45,10 @@ var rootedPrefixes = map[string]bool{
 	"pkg": true, "internal": true, "cmd": true, "src": true, "app": true,
 }
 
+// IsRootedPrefix reports whether segment is a first path segment too coarse
+// to be a module root on its own (pkg, internal, cmd, src, app).
+func IsRootedPrefix(segment string) bool { return rootedPrefixes[segment] }
+
 // ClassifyChange returns the change class of paths; uiGlobs are additional
 // configured UI globs (config design.ui_globs).
 func ClassifyChange(paths []string, uiGlobs []string) ChangeClass {

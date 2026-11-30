@@ -22,6 +22,8 @@ const (
 	specReviewSessionSchema   = "spec_review_session.v1"
 	specReviewSessionFileName = "review-session.json"
 	specReviewSessionLockName = ".review-session.lock"
+	// specReviewReceiptFileName is the receipt a finished review leaves.
+	specReviewReceiptFileName = "review-receipt.json"
 )
 
 // Session states. Converged and superseded are terminal: the next invocation

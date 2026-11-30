@@ -118,10 +118,11 @@ const (
 
 type GateStatus string
 
+// A gate status is the lane status AggregateGateStatus settles the rows on.
 const (
-	GateStatusPassed  GateStatus = "passed"
-	GateStatusWarn    GateStatus = "warn"
-	GateStatusBlocked GateStatus = "blocked"
+	GateStatusPassed  = GateStatus(LaneStatusPassed)
+	GateStatusWarn    = GateStatus(LaneStatusWarn)
+	GateStatusBlocked = GateStatus(LaneStatusBlocked)
 )
 
 // @AX:ANCHOR [AUTO] @AX:SPEC: SPEC-QAMESH-004: release payload structs form the CLI JSON output contract.

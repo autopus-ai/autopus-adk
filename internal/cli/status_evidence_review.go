@@ -67,8 +67,8 @@ type statusReviewSessionDoc struct {
 // readStatusReview reads a SPEC's review receipt and session. It returns nil
 // when neither exists.
 func readStatusReview(baseDir, specDir string) *statusReview {
-	receiptPath := filepath.Join(specDir, "review-receipt.json")
-	session := readStatusReviewSession(filepath.Join(specDir, "review-session.json"))
+	receiptPath := filepath.Join(specDir, specReviewReceiptFileName)
+	session := readStatusReviewSession(filepath.Join(specDir, specReviewSessionFileName))
 	data, info, err := readStatusReviewFile(receiptPath)
 	if errors.Is(err, fs.ErrNotExist) {
 		if session == nil {

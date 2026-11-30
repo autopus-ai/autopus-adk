@@ -8,17 +8,29 @@ package lane
 
 import "slices"
 
+// The canonical lane IDs. Every package that names a lane spells it through
+// these, so a lane is renamed or added in one place.
+const (
+	Fast              = "fast"
+	BrowserStaging    = "browser-staging"
+	DesktopNative     = "desktop-native"
+	GUIExplore        = "gui-explore"
+	MobileReadiness   = "mobile-readiness"
+	CanaryExplicit    = "canary-explicit"
+	EvidenceDashboard = "evidence-dashboard"
+)
+
 // Release returns the canonical release-gate lane IDs in gate order. The order
 // is the execution order of `auto qa release` and is part of the JSON contract.
 func Release() []string {
 	return []string{
-		"fast",
-		"browser-staging",
-		"desktop-native",
-		"gui-explore",
-		"mobile-readiness",
-		"canary-explicit",
-		"evidence-dashboard",
+		Fast,
+		BrowserStaging,
+		DesktopNative,
+		GUIExplore,
+		MobileReadiness,
+		CanaryExplicit,
+		EvidenceDashboard,
 	}
 }
 
@@ -34,7 +46,7 @@ func IsRelease(id string) bool {
 // evidence dashboard, and calling it one is how a lane with no implementation
 // ends up scoring a silent pass.
 func WithoutExecutor() []string {
-	return []string{"evidence-dashboard"}
+	return []string{EvidenceDashboard}
 }
 
 // HasExecutor reports whether the harness ships an execution path for id.

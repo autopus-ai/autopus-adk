@@ -38,23 +38,35 @@ func profilePolicy(profile string) (ProfilePolicy, error) {
 	return policy, nil
 }
 
+// Release profiles: the launch stages a release gate is run for.
+const (
+	ProfilePrelaunch        = "prelaunch"
+	ProfileReleaseCandidate = "release-candidate"
+	ProfilePostdeploySmoke  = "postdeploy-smoke"
+)
+
+// releaseProfiles lists every profile in launch order.
+func releaseProfiles() []string {
+	return []string{ProfilePrelaunch, ProfileReleaseCandidate, ProfilePostdeploySmoke}
+}
+
 // @AX:NOTE [AUTO] @AX:SPEC: SPEC-QAMESH-004: profile lane buckets encode launch blocking policy for prelaunch, release-candidate, and postdeploy-smoke.
 func profilePolicies() map[string]ProfilePolicy {
 	return map[string]ProfilePolicy{
-		"prelaunch": {
-			MustLanes:     []string{"fast", "browser-staging", "desktop-native", "gui-explore"},
-			OptionalLanes: []string{"canary-explicit"},
-			DeferredLanes: []string{"mobile-readiness", "evidence-dashboard"},
+		ProfilePrelaunch: {
+			MustLanes:     []string{qalane.Fast, qalane.BrowserStaging, qalane.DesktopNative, qalane.GUIExplore},
+			OptionalLanes: []string{qalane.CanaryExplicit},
+			DeferredLanes: []string{qalane.MobileReadiness, qalane.EvidenceDashboard},
 		},
-		"release-candidate": {
-			MustLanes:     []string{"fast", "browser-staging", "desktop-native", "canary-explicit"},
-			OptionalLanes: []string{"gui-explore", "evidence-dashboard"},
-			DeferredLanes: []string{"mobile-readiness"},
+		ProfileReleaseCandidate: {
+			MustLanes:     []string{qalane.Fast, qalane.BrowserStaging, qalane.DesktopNative, qalane.CanaryExplicit},
+			OptionalLanes: []string{qalane.GUIExplore, qalane.EvidenceDashboard},
+			DeferredLanes: []string{qalane.MobileReadiness},
 		},
-		"postdeploy-smoke": {
-			MustLanes:     []string{"canary-explicit"},
-			OptionalLanes: []string{"fast", "browser-staging", "gui-explore", "evidence-dashboard"},
-			DeferredLanes: []string{"desktop-native", "mobile-readiness"},
+		ProfilePostdeploySmoke: {
+			MustLanes:     []string{qalane.CanaryExplicit},
+			OptionalLanes: []string{qalane.Fast, qalane.BrowserStaging, qalane.GUIExplore, qalane.EvidenceDashboard},
+			DeferredLanes: []string{qalane.DesktopNative, qalane.MobileReadiness},
 		},
 	}
 }
@@ -79,27 +91,27 @@ func LaneCatalog() []LaneCatalogRow {
 }
 
 // @AX:NOTE [AUTO] @AX:SPEC: SPEC-QAMESH-004: lane catalog rows hardcode owner SPEC, readiness contract, and implementation state for release governance.
-func laneCatalogRow(lane string) LaneCatalogRow {
-	switch lane {
-	case "fast":
-		return laneRow(lane, "SPEC-QAMESH-002", "ready", "project-qa-run", []string{"prelaunch", "release-candidate", "postdeploy-smoke"})
-	case "browser-staging":
-		return laneRow(lane, "SPEC-QAMESH-005", "ready", "project-local-journey-pack", []string{"prelaunch", "release-candidate", "postdeploy-smoke"})
-	case "desktop-native":
-		return laneRow(lane, "SPEC-QAMESH-005", "ready", "project-local-journey-pack", []string{"prelaunch", "release-candidate", "postdeploy-smoke"})
-	case "gui-explore":
-		return laneRow(lane, "SPEC-QAMESH-003", "ready", "explicit-gui-journey-pack", []string{"prelaunch", "release-candidate", "postdeploy-smoke"})
-	case "mobile-readiness":
-		return laneRow(lane, "SPEC-QAMESH-006", "ready", "sibling-readiness-contract", []string{"prelaunch", "release-candidate", "postdeploy-smoke"})
-	case "canary-explicit":
-		return laneRow(lane, "SPEC-QAMESH-004", "ready", "explicit-journey-pack", []string{"prelaunch", "release-candidate", "postdeploy-smoke"})
-	case "evidence-dashboard":
+func laneCatalogRow(id string) LaneCatalogRow {
+	switch id {
+	case qalane.Fast:
+		return laneRow(id, "SPEC-QAMESH-002", "ready", "project-qa-run", releaseProfiles())
+	case qalane.BrowserStaging:
+		return laneRow(id, "SPEC-QAMESH-005", "ready", "project-local-journey-pack", releaseProfiles())
+	case qalane.DesktopNative:
+		return laneRow(id, "SPEC-QAMESH-005", "ready", "project-local-journey-pack", releaseProfiles())
+	case qalane.GUIExplore:
+		return laneRow(id, "SPEC-QAMESH-003", "ready", "explicit-gui-journey-pack", releaseProfiles())
+	case qalane.MobileReadiness:
+		return laneRow(id, "SPEC-QAMESH-006", "ready", "sibling-readiness-contract", releaseProfiles())
+	case qalane.CanaryExplicit:
+		return laneRow(id, "SPEC-QAMESH-004", "ready", "explicit-journey-pack", releaseProfiles())
+	case qalane.EvidenceDashboard:
 		// No adapter in pkg/qa/adapter lists this lane and no code path executes
 		// it, so the catalog reports it as planned. Advertising "ready" is what
 		// let the gate score it as a silent pass.
-		return laneRow(lane, "SPEC-QAMESH-007", "planned", "no-adapter-executor", []string{"prelaunch", "release-candidate", "postdeploy-smoke"})
+		return laneRow(id, "SPEC-QAMESH-007", "planned", "no-adapter-executor", releaseProfiles())
 	default:
-		return laneRow(lane, "SPEC-QAMESH-004", "planned", "unknown", nil)
+		return laneRow(id, "SPEC-QAMESH-004", "planned", "unknown", nil)
 	}
 }
 
@@ -116,9 +128,9 @@ func laneRow(lane, ownerSpec, state, readiness string, profiles []string) LaneCa
 
 func SiblingSpecs() []SiblingSpec {
 	return []SiblingSpec{
-		{SpecID: "SPEC-QAMESH-005", OwnerRepo: "autopus-adk", Lanes: []string{"browser-staging", "desktop-native"}, Status: "ready", Relationship: "sibling"},
-		{SpecID: "SPEC-QAMESH-006", OwnerRepo: "autopus-adk", Lanes: []string{"mobile-readiness"}, Status: "ready", Relationship: "sibling"},
-		{SpecID: "SPEC-QAMESH-007", OwnerRepo: "autopus-adk", Lanes: []string{"evidence-dashboard"}, Status: "planned", Relationship: "sibling"},
+		{SpecID: "SPEC-QAMESH-005", OwnerRepo: "autopus-adk", Lanes: []string{qalane.BrowserStaging, qalane.DesktopNative}, Status: "ready", Relationship: "sibling"},
+		{SpecID: "SPEC-QAMESH-006", OwnerRepo: "autopus-adk", Lanes: []string{qalane.MobileReadiness}, Status: "ready", Relationship: "sibling"},
+		{SpecID: "SPEC-QAMESH-007", OwnerRepo: "autopus-adk", Lanes: []string{qalane.EvidenceDashboard}, Status: "planned", Relationship: "sibling"},
 	}
 }
 

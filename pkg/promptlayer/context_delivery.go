@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/insajin/autopus-adk/pkg/spec/gates"
 )
 
 const ContextDeliverySchemaVersion = "autopus.context_delivery.v1"
@@ -74,7 +76,7 @@ func BuildContextDelivery(opts ContextDeliveryOptions) (ContextDeliveryResult, e
 		if readErr != nil {
 			return ContextDeliveryResult{}, readErr
 		}
-		if ref == filepath.ToSlash(filepath.Join(specDir, "spec.md")) {
+		if ref == filepath.ToSlash(filepath.Join(specDir, gates.SpecDocName)) {
 			if identityErr := VerifyContextSpecIdentity(specDir, raw); identityErr != nil {
 				return ContextDeliveryResult{}, identityErr
 			}
@@ -171,11 +173,11 @@ func normalizeContextDeliveryOptions(opts ContextDeliveryOptions) (string, strin
 func relevantSpecDocuments(command string) []string {
 	switch command {
 	case "go":
-		return []string{"spec.md", "plan.md", "acceptance.md"}
+		return []string{gates.SpecDocName, gates.PlanDocName, gates.AcceptanceDocName}
 	case "review":
-		return []string{"spec.md", "plan.md", "research.md", "acceptance.md"}
+		return gates.ReviewPromptDocuments()
 	case "plan":
-		return []string{"spec.md"}
+		return []string{gates.SpecDocName}
 	default:
 		return nil
 	}

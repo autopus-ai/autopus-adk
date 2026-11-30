@@ -22,21 +22,21 @@ const (
 // balancedRungByAgent covers every generated agent and every legacy role the
 // binary still dispatches (dispatchedLegacyRoles) exactly once.
 var balancedRungByAgent = map[string]balancedRoleRung{
-	"planner":          balancedRungTop,
-	"reviewer":         balancedRungTop,
-	"security-auditor": balancedRungTop,
+	AgentPlanner:         balancedRungTop,
+	AgentReviewer:        balancedRungTop,
+	AgentSecurityAuditor: balancedRungTop,
 
-	"executor":            balancedRungImplementation,
-	"frontend-specialist": balancedRungImplementation,
-	"tester":              balancedRungImplementation,
+	AgentExecutor:           balancedRungImplementation,
+	AgentFrontendSpecialist: balancedRungImplementation,
+	AgentTester:             balancedRungImplementation,
 
-	"annotator":    balancedRungRoutine,
-	"explorer":     balancedRungRoutine,
-	"ux-validator": balancedRungRoutine,
-	"validator":    balancedRungRoutine,
+	AgentAnnotator:   balancedRungRoutine,
+	AgentExplorer:    balancedRungRoutine,
+	AgentUXValidator: balancedRungRoutine,
+	AgentValidator:   balancedRungRoutine,
 
-	"qa-explorer":      balancedRungAnalysis,
-	"reverse-engineer": balancedRungAnalysis,
+	AgentQAExplorer:      balancedRungAnalysis,
+	AgentReverseEngineer: balancedRungAnalysis,
 }
 
 // balancedRungCandidates pins one exact candidate per anchor family and rung.

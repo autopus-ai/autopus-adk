@@ -132,8 +132,6 @@ func newLSPDefinitionCmd() *cobra.Command {
 	}
 }
 
-// createLSPClient는 현재 프로젝트에 맞는 LSP 클라이언트를 생성한다.
-// 실제 LSP 서버가 없는 경우 모의 클라이언트를 반환한다.
 // withLSPClient runs fn with an LSP client for the current directory and
 // shuts the client down afterwards.
 func withLSPClient(fn func(client lsp.Commander, args []string) error) func(*cobra.Command, []string) error {
@@ -147,6 +145,8 @@ func withLSPClient(fn func(client lsp.Commander, args []string) error) func(*cob
 	}
 }
 
+// createLSPClient builds the LSP client for the project, or a mock one when
+// no LSP server is installed.
 func createLSPClient(projectDir string) (lsp.Commander, func(), error) {
 	serverCmd, args, err := lsp.DetectServer(projectDir)
 	if err != nil {

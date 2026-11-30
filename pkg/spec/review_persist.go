@@ -11,7 +11,7 @@ import (
 // PersistReview writes a ReviewResult to review.md in the given directory.
 func PersistReview(dir string, result *ReviewResult) error {
 	content := formatReviewMd(result)
-	path := filepath.Join(dir, "review.md")
+	path := filepath.Join(dir, ReviewDocName)
 	if err := os.WriteFile(path, []byte(content), 0o644); err != nil {
 		return fmt.Errorf("failed to write review.md: %w", err)
 	}

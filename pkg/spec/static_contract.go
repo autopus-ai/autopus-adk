@@ -73,7 +73,7 @@ func RunSpecContractAnalysis(specDir string) ([]ReviewFinding, error) {
 }
 
 func readSpecContractDocs(specDir string) ([]string, error) {
-	names := []string{"spec.md", "plan.md", "acceptance.md", "research.md"}
+	names := specSetDocuments
 	docs := make([]string, 0, len(names))
 	for _, name := range names {
 		data, err := os.ReadFile(filepath.Join(specDir, name))

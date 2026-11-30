@@ -6,6 +6,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"github.com/insajin/autopus-adk/pkg/spec/gates"
 )
 
 // DefaultAuxTotalBudgetLines is the generous default TOTAL line budget shared
@@ -19,13 +21,13 @@ const DefaultAuxTotalBudgetLines = 4000
 
 // auxDocNames is the ordered set of auxiliary documents injected into the
 // review prompt. Order is fixed so prompts and coverage records are reproducible.
-var auxDocNames = []string{"plan.md", "research.md", "acceptance.md"}
+var auxDocNames = gates.AuxiliaryDocuments()
 
 // auxDocSections maps each auxiliary document to its prompt section header.
 var auxDocSections = map[string]string{
-	"plan.md":       "### Plan Document",
-	"research.md":   "### Research Document",
-	"acceptance.md": "### Acceptance Criteria Document",
+	planDocName:       "### Plan Document",
+	researchDocName:   "### Research Document",
+	acceptanceDocName: "### Acceptance Criteria Document",
 }
 
 // tailCriticalHeadings names section headings whose content must survive

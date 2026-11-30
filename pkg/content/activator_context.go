@@ -21,13 +21,17 @@ type ActivationContext struct {
 	Language string
 }
 
-// knownMarkers is the set of project root marker filenames to probe.
-var knownMarkers = []string{
-	"go.mod",
-	"package.json",
-	"Cargo.toml",
-	"pyproject.toml",
-	"pom.xml",
+// projectMarker is a project root marker filename and the primary language
+// it implies.
+type projectMarker struct{ file, language string }
+
+// knownMarkers are the project root markers to probe, in probe order.
+var knownMarkers = []projectMarker{
+	{"go.mod", "go"},
+	{"package.json", "javascript"},
+	{"Cargo.toml", "rust"},
+	{"pyproject.toml", "python"},
+	{"pom.xml", "java"},
 }
 
 // DetectContext builds an ActivationContext from the user query and the active file list.
@@ -73,7 +77,8 @@ func detectMarkers(files []string) []string {
 	seen := make(map[string]struct{})
 	var result []string
 	for _, dir := range dirs {
-		for _, marker := range knownMarkers {
+		for _, known := range knownMarkers {
+			marker := known.file
 			candidate := filepath.Join(dir, marker)
 			if _, err := os.Stat(candidate); err == nil {
 				if _, ok := seen[marker]; !ok {
@@ -113,13 +118,14 @@ func collectSearchDirs(files []string) []string {
 	return dirs
 }
 
-// markerLanguage maps a project marker filename to the primary language it implies.
-var markerLanguage = map[string]string{
-	"go.mod":         "go",
-	"package.json":   "javascript",
-	"Cargo.toml":     "rust",
-	"pyproject.toml": "python",
-	"pom.xml":        "java",
+// markerLanguage is the primary language a project marker filename implies.
+func markerLanguage(file string) (string, bool) {
+	for _, marker := range knownMarkers {
+		if marker.file == file {
+			return marker.language, true
+		}
+	}
+	return "", false
 }
 
 // extLanguage maps a lower-case file extension (with dot) to a language name.
@@ -137,7 +143,7 @@ var extLanguage = map[string]string{
 func detectLanguage(extensions []string, markers []string) string {
 	// Markers have higher confidence — return the first recognisable one.
 	for _, m := range markers {
-		if lang, ok := markerLanguage[m]; ok {
+		if lang, ok := markerLanguage(m); ok {
 			return lang
 		}
 	}
