@@ -84,11 +84,8 @@ func ensureVisualReportDir(root visualReportRoot) error {
 		if err != nil {
 			return err
 		}
-		if info.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("visual report path contains symlink: %s", component)
-		}
-		if !info.IsDir() {
-			return fmt.Errorf("visual report path component is not a directory: %s", component)
+		if err := checkVisualReportDirComponent(info, component); err != nil {
+			return err
 		}
 	}
 	return nil

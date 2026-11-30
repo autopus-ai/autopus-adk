@@ -134,7 +134,7 @@ func Run(ctx context.Context, root, base string, run Runner, now time.Time) (Rep
 		// Without checks in the working tree there is nothing a base could
 		// hold that matters: a repo with no commits, or one that never used
 		// the loop, gets an empty report instead of an error.
-		if names, _ := listDir(root, ChecksDir, ".md"); len(names) == 0 {
+		if names, _ := ListFiles(root, ChecksDir, ".md"); len(names) == 0 {
 			return Report{}, nil
 		}
 		return Report{}, err

@@ -70,27 +70,11 @@ func parseStructuredVerifyFindings(
 	revision int,
 	priorFindings []ReviewFinding,
 ) []ReviewFinding {
-	updated := make([]ReviewFinding, len(priorFindings))
-	for i, f := range priorFindings {
-		updated[i] = f
-		updated[i].LastSeenRev = revision
-	}
-
-	idxByID := make(map[string]int, len(updated))
-	for i, f := range updated {
-		idxByID[f.ID] = i
-	}
+	updated, idxByID := carryPriorFindings(priorFindings, revision)
 
 	for _, item := range statuses {
 		if idx, ok := idxByID[strings.TrimSpace(item.ID)]; ok {
-			switch strings.ToLower(strings.TrimSpace(item.Status)) {
-			case "resolved":
-				updated[idx].Status = FindingStatusResolved
-			case "regressed":
-				updated[idx].Status = FindingStatusRegressed
-			default:
-				updated[idx].Status = FindingStatusOpen
-			}
+			updated[idx].Status = verifyFindingStatus(item.Status)
 		}
 	}
 
@@ -161,4 +145,32 @@ func structuredScopeRef(finding orchestra.Finding) string {
 		return scope
 	}
 	return strings.TrimSpace(finding.Location)
+}
+
+// carryPriorFindings copies the prior findings into this revision and indexes
+// the copies by finding ID, so a verify pass can update their status in place.
+func carryPriorFindings(priorFindings []ReviewFinding, revision int) ([]ReviewFinding, map[string]int) {
+	updated := make([]ReviewFinding, len(priorFindings))
+	for i, f := range priorFindings {
+		updated[i] = f
+		updated[i].LastSeenRev = revision
+	}
+	idxByID := make(map[string]int, len(updated))
+	for i, f := range updated {
+		idxByID[f.ID] = i
+	}
+	return updated, idxByID
+}
+
+// verifyFindingStatus maps a reviewer-reported status to a FindingStatus;
+// anything but resolved or regressed keeps the finding open.
+func verifyFindingStatus(raw string) FindingStatus {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case "resolved":
+		return FindingStatusResolved
+	case "regressed":
+		return FindingStatusRegressed
+	default:
+		return FindingStatusOpen
+	}
 }

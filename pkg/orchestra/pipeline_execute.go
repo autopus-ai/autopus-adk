@@ -24,12 +24,7 @@ func executeParallel(
 	}
 
 	results := make([]result, len(providers))
-	providerNames := make([]string, len(providers))
-	for i, p := range providers {
-		providerNames[i] = p.Name
-	}
-	progress := NewProgressTracker(providerNames)
-	stopProgress := progress.StartHeartbeat(ctx, progressHeartbeatInterval)
+	progress, stopProgress := startProviderHeartbeat(ctx, providers)
 	defer stopProgress()
 
 	var wg sync.WaitGroup

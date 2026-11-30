@@ -138,19 +138,7 @@ func trimToLines(content string, maxLines int) string {
 
 // buildVerifyInstructions writes checklist-based instructions for verify mode.
 func buildVerifyInstructions(sb *strings.Builder, priorFindings []ReviewFinding, passCriteria string, checklistIncluded bool) {
-	sb.WriteString("### Verdict Decision Rules\n\n")
-	writeVerdictRules(sb, passCriteria)
-	sb.WriteString("\n")
-
-	if checklistIncluded {
-		sb.WriteString("### Checklist Response Format\n\n")
-		writeChecklistExamples(sb)
-		sb.WriteString("\n")
-	}
-
-	sb.WriteString("### Finding Format Examples\n\n")
-	writeFindingExamples(sb)
-	sb.WriteString("\n")
+	writeReviewFormatSections(sb, passCriteria, checklistIncluded)
 
 	sb.WriteString("### Instructions (Verify Mode)\n\n")
 	sb.WriteString("For each finding below, report its current status.\n\n")
@@ -184,19 +172,7 @@ func buildVerifyInstructions(sb *strings.Builder, priorFindings []ReviewFinding,
 
 // buildDiscoverInstructions writes open-ended instructions for discover mode.
 func buildDiscoverInstructions(sb *strings.Builder, staticFindings []ReviewFinding, passCriteria string, checklistIncluded bool) {
-	sb.WriteString("### Verdict Decision Rules\n\n")
-	writeVerdictRules(sb, passCriteria)
-	sb.WriteString("\n")
-
-	if checklistIncluded {
-		sb.WriteString("### Checklist Response Format\n\n")
-		writeChecklistExamples(sb)
-		sb.WriteString("\n")
-	}
-
-	sb.WriteString("### Finding Format Examples\n\n")
-	writeFindingExamples(sb)
-	sb.WriteString("\n")
+	writeReviewFormatSections(sb, passCriteria, checklistIncluded)
 
 	sb.WriteString("### Instructions\n\n")
 	sb.WriteString("Do NOT stop early, narrow the scope on your own, or replace the requested output with progress notes.\n")
@@ -226,6 +202,24 @@ func buildDiscoverInstructions(sb *strings.Builder, staticFindings []ReviewFindi
 	}
 	sb.WriteString("   Severity levels: critical, major, minor, suggestion\n")
 	sb.WriteString("   Category: correctness, completeness, feasibility, style, security\n")
+}
+
+// writeReviewFormatSections writes the verdict rules and the response-format
+// examples every review mode starts its instructions with.
+func writeReviewFormatSections(sb *strings.Builder, passCriteria string, checklistIncluded bool) {
+	sb.WriteString("### Verdict Decision Rules\n\n")
+	writeVerdictRules(sb, passCriteria)
+	sb.WriteString("\n")
+
+	if checklistIncluded {
+		sb.WriteString("### Checklist Response Format\n\n")
+		writeChecklistExamples(sb)
+		sb.WriteString("\n")
+	}
+
+	sb.WriteString("### Finding Format Examples\n\n")
+	writeFindingExamples(sb)
+	sb.WriteString("\n")
 }
 
 func writeTrimNoticeInstruction(sb *strings.Builder) {

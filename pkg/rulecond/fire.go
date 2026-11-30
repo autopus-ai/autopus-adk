@@ -54,7 +54,7 @@ func Fire(root, event string, stdin io.Reader, stdout, stderr io.Writer) error {
 	// forged name is evidence regardless of which tool call observed it.
 	reportRejectedNames(rejected, stderr)
 
-	payload, err := decodePayload(stdin)
+	payload, err := decodePayload[hookPayload](stdin)
 	if err != nil {
 		return nil
 	}
@@ -91,8 +91,8 @@ func reportViolation(stderr io.Writer, name string, err error) {
 }
 
 // decodePayload reads a bounded stdin payload and decodes it as JSON.
-func decodePayload(stdin io.Reader) (hookPayload, error) {
-	var payload hookPayload
+func decodePayload[T any](stdin io.Reader) (T, error) {
+	var payload T
 	if stdin == nil {
 		return payload, errors.New("no stdin")
 	}

@@ -164,19 +164,7 @@ func containsAbsolutePath(value string) bool {
 
 func buildPhasePreparation(contract ExecutionContract, receipt DoctorReceipt) PhasePreparation {
 	return PhasePreparation{
-		ContractVersion:         contract.ContractVersion,
-		RequestID:               contract.RequestID,
-		ExecutionID:             contract.ExecutionID,
-		WorkspaceID:             contract.WorkspaceID,
-		RuntimeInstanceID:       contract.RuntimeInstanceID,
-		RepoConnectionID:        contract.RepoConnectionID,
-		RepoScopeRef:            contract.RepoScopeRef,
-		Phase:                   contract.Phase,
-		Attempt:                 contract.Attempt,
-		LeaseID:                 contract.LeaseID,
-		LeaseExpiresAt:          contract.LeaseExpiresAt,
-		CorrelationID:           contract.CorrelationID,
-		LeaseIssuedAt:           contract.LeaseIssuedAt,
+		PhaseAttemptIdentity:    contract.PhaseAttemptIdentity,
 		Prompt:                  buildBoundedPhasePrompt(contract),
 		ExpectedResultSchema:    contract.ExpectedResultSchema,
 		ExecutionContractDigest: contract.ExecutionContractDigest,

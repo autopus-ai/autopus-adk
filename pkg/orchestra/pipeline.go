@@ -60,11 +60,7 @@ func RunSubprocessPipeline(ctx context.Context, cfg SubprocessPipelineConfig) (*
 		failure.PreflightFailed, failure.ExecutedBackend = true, ""
 		return finalizeDebateOutcome(result, contractCfg)
 	}
-	providerNames := make([]string, len(cfg.Providers))
-	for i, p := range cfg.Providers {
-		providerNames[i] = p.Name
-	}
-	cpb := NewCrossPollinateBuilder(providerNames)
+	cpb := NewCrossPollinateBuilder(providerNamesOf(cfg.Providers))
 	pb := cfg.PromptData
 
 	// Phase 1: Independent analysis (parallel)
