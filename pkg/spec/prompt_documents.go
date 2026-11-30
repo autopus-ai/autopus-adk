@@ -9,9 +9,10 @@ import (
 	"strings"
 
 	"github.com/insajin/autopus-adk/pkg/promptlayer"
+	"github.com/insajin/autopus-adk/pkg/spec/gates"
 )
 
-var requiredReviewDocumentNames = []string{"spec.md", "plan.md", "research.md", "acceptance.md"}
+var requiredReviewDocumentNames = gates.ReviewPromptDocuments()
 
 const maxCompleteReviewPromptTokens = 128 * 1024
 
@@ -62,7 +63,7 @@ func freezeCompleteReviewSpec(doc *SpecDocument, documents []completeReviewDocum
 	if doc == nil {
 		return nil, fmt.Errorf("complete review requires a parsed SpecDocument")
 	}
-	snapshot, ok := findCompleteReviewDocument(documents, "spec.md")
+	snapshot, ok := findCompleteReviewDocument(documents, specDocName)
 	if !ok {
 		return nil, fmt.Errorf("required review document spec.md is missing from the frozen snapshot")
 	}
@@ -115,7 +116,7 @@ func loadCompleteReviewDocumentsWithHook(specDir string, afterFirstPass func(str
 			return nil, err
 		}
 		var specIdentity *SpecDocument
-		if name == "spec.md" {
+		if name == specDocName {
 			metadata := ParseSpecMetadata(string(data))
 			if metadata.ID == "" {
 				return nil, fmt.Errorf("parse frozen spec.md: SPEC ID is missing")
@@ -180,13 +181,8 @@ func verifyCompleteReviewSourcesUnchanged(root string, documents []completeRevie
 }
 
 func injectCompleteAuxDocs(sb *strings.Builder, documents []completeReviewDocument) {
-	sectionNames := map[string]string{
-		"plan.md":       "### Plan Document",
-		"research.md":   "### Research Document",
-		"acceptance.md": "### Acceptance Criteria Document",
-	}
 	for _, document := range documents {
-		header, ok := sectionNames[document.name]
+		header, ok := auxDocSections[document.name]
 		if !ok {
 			continue
 		}
@@ -197,7 +193,7 @@ func injectCompleteAuxDocs(sb *strings.Builder, documents []completeReviewDocume
 }
 
 func injectCompleteSpecDoc(sb *strings.Builder, documents []completeReviewDocument) bool {
-	document, ok := findCompleteReviewDocument(documents, "spec.md")
+	document, ok := findCompleteReviewDocument(documents, specDocName)
 	if !ok {
 		return false
 	}

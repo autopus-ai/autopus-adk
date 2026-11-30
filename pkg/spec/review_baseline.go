@@ -115,7 +115,7 @@ func OpenFindingIDs(findings []ReviewFinding) []string {
 // PersistReviewBaseline stores baseline in review-findings.json beside the
 // findings and coverage already written there.
 func PersistReviewBaseline(dir string, baseline *ReviewBaseline) error {
-	path := filepath.Join(dir, "review-findings.json")
+	path := filepath.Join(dir, FindingsFileName)
 	sidecar, err := readFindingsSidecar(path)
 	if err != nil {
 		return err
@@ -131,7 +131,7 @@ func PersistReviewBaseline(dir string, baseline *ReviewBaseline) error {
 // LoadReviewBaseline returns the stored baseline, nil when the sidecar or the
 // baseline is absent, and an error when the sidecar does not parse.
 func LoadReviewBaseline(dir string) (*ReviewBaseline, error) {
-	sidecar, err := readFindingsSidecar(filepath.Join(dir, "review-findings.json"))
+	sidecar, err := readFindingsSidecar(filepath.Join(dir, FindingsFileName))
 	if err != nil {
 		return nil, err
 	}

@@ -16,10 +16,10 @@ func Scaffold(baseDir, id, title string) error {
 	}
 
 	files := map[string]string{
-		"spec.md":       generateSpecMd(specID, title),
-		"plan.md":       generatePlanMd(specID, title),
-		"acceptance.md": generateAcceptanceMd(specID, title),
-		"research.md":   generateResearchMd(specID, title),
+		specDocName:       generateSpecMd(specID, title),
+		planDocName:       generatePlanMd(specID, title),
+		acceptanceDocName: generateAcceptanceMd(specID, title),
+		researchDocName:   generateResearchMd(specID, title),
 	}
 
 	for name, content := range files {
@@ -38,7 +38,7 @@ func Load(specDir string) (*SpecDocument, error) {
 		return nil, fmt.Errorf("SPEC 디렉터리 접근 실패: %w", err)
 	}
 
-	specFile := filepath.Join(specDir, "spec.md")
+	specFile := filepath.Join(specDir, specDocName)
 	content, err := os.ReadFile(specFile)
 	if err != nil {
 		return nil, fmt.Errorf("spec.md 읽기 실패: %w", err)
@@ -74,7 +74,7 @@ func parseSpecMd(content string) (*SpecDocument, error) {
 }
 
 func loadAcceptanceCriteria(specDir string) ([]Criterion, error) {
-	path := filepath.Join(specDir, "acceptance.md")
+	path := filepath.Join(specDir, acceptanceDocName)
 	content, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {

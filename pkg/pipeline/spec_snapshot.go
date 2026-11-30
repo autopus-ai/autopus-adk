@@ -6,10 +6,12 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+
+	"github.com/insajin/autopus-adk/pkg/spec/gates"
 )
 
 // @AX:NOTE [AUTO] @AX:SPEC: SPEC-OMP-004: these four ordered documents define the canonical pipeline snapshot hash.
-var pipelineSpecSnapshotDocuments = []string{"spec.md", "plan.md", "acceptance.md", "research.md"}
+var pipelineSpecSnapshotDocuments = gates.SpecSetDocuments()
 
 // SpecSnapshotHash returns the canonical hash used to bind a pipeline run to its SPEC package.
 // @AX:ANCHOR [AUTO] @AX:SPEC: SPEC-OMP-004: public snapshot contract shared by pipeline resolution and frozen prompt verification.
@@ -19,7 +21,7 @@ func SpecSnapshotHash(specDir string) (string, error) {
 	for _, name := range pipelineSpecSnapshotDocuments {
 		body, err := os.ReadFile(filepath.Join(specDir, name))
 		if err != nil {
-			if errors.Is(err, os.ErrNotExist) && name != "spec.md" {
+			if errors.Is(err, os.ErrNotExist) && name != gates.SpecDocName {
 				continue
 			}
 			return "", err
