@@ -21,12 +21,12 @@ func HasDesktopGUISignals(projectDir string) bool {
 	) {
 		return true
 	}
-	pkg, ok := readPackageJSON(filepath.Join(projectDir, "package.json"))
+	pkg, ok := ReadPackageJSON(filepath.Join(projectDir, "package.json"))
 	if !ok {
 		return false
 	}
 	for _, dep := range []string{"@tauri-apps/api", "electron", "@electron/remote"} {
-		if pkg.hasDependency(dep) {
+		if pkg.HasDependency(dep) {
 			return true
 		}
 	}
@@ -58,12 +58,12 @@ func HasBrowserSignals(projectDir string) bool {
 	) {
 		return true
 	}
-	pkg, ok := readPackageJSON(filepath.Join(projectDir, "package.json"))
+	pkg, ok := ReadPackageJSON(filepath.Join(projectDir, "package.json"))
 	if !ok {
 		return false
 	}
 	for _, dep := range []string{"@playwright/test", "playwright", "next", "nuxt", "vite", "react", "vue", "svelte"} {
-		if pkg.hasDependency(dep) {
+		if pkg.HasDependency(dep) {
 			return true
 		}
 	}
@@ -115,25 +115,29 @@ func existsAny(root string, rels ...string) bool {
 	return false
 }
 
-type packageJSON struct {
+// PackageJSON is the part of a project's package.json that QA detection reads.
+type PackageJSON struct {
 	Scripts         map[string]string `json:"scripts"`
 	Dependencies    map[string]string `json:"dependencies"`
 	DevDependencies map[string]string `json:"devDependencies"`
 }
 
-func readPackageJSON(path string) (packageJSON, bool) {
+// ReadPackageJSON decodes the package.json at path; false means it is missing
+// or not valid JSON.
+func ReadPackageJSON(path string) (PackageJSON, bool) {
 	body, err := os.ReadFile(path)
 	if err != nil {
-		return packageJSON{}, false
+		return PackageJSON{}, false
 	}
-	var pkg packageJSON
+	var pkg PackageJSON
 	if err := json.Unmarshal(body, &pkg); err != nil {
-		return packageJSON{}, false
+		return PackageJSON{}, false
 	}
 	return pkg, true
 }
 
-func (pkg packageJSON) hasDependency(name string) bool {
+// HasDependency reports whether name is a dependency or a dev dependency.
+func (pkg PackageJSON) HasDependency(name string) bool {
 	if _, ok := pkg.Dependencies[name]; ok {
 		return true
 	}

@@ -139,7 +139,7 @@ func initialResult(opts Options, plan Plan, runID, runDir string) Result {
 		SetupGaps:         plan.SetupGaps,
 		RedactionStatus:   RedactionStatus{Status: "passed"},
 		FeedbackAvailable: false,
-		Workspace:         workspaceRef(opts.ProjectDir),
+		Workspace:         WorkspaceRefFor(opts.ProjectDir),
 		SourceRefs:        laneSourceRefs(opts.ProjectDir, opts.Lane),
 	}
 }

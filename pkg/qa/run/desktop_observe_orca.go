@@ -7,7 +7,6 @@ import (
 	"io"
 	"os"
 	"os/exec"
-	"sort"
 	"sync"
 	"time"
 
@@ -83,22 +82,7 @@ func (output *boundedOrcaOutput) Write(value []byte) (int, error) {
 }
 
 func orcaProviderEnvironment() []string {
-	values := make(map[string]string)
-	for _, key := range desktopProviderBaseEnv {
-		if value, ok := os.LookupEnv(key); ok {
-			values[key] = value
-		}
-	}
-	keys := make([]string, 0, len(values))
-	for key := range values {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	environment := make([]string, 0, len(keys))
-	for _, key := range keys {
-		environment = append(environment, key+"="+values[key])
-	}
-	return environment
+	return withDesktopProviderBaseEnv(make(map[string]string))
 }
 
 type orcaWindowBinding struct {

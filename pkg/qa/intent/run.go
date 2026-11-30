@@ -48,11 +48,6 @@ func ErrorCode(err error) string {
 	return CodeFailed
 }
 
-// AgentRunner is the part of agentexec.Runner intent uses.
-type AgentRunner interface {
-	Run(ctx context.Context, req agentexec.Request) (agentexec.Response, error)
-}
-
 // Options configures one run. An empty ID derives one from the request.
 type Options struct {
 	ProjectDir string
@@ -61,7 +56,7 @@ type Options struct {
 	Target     agentexec.Target
 	Timeout    time.Duration
 	Force      bool
-	Runner     AgentRunner
+	Runner     agentexec.AgentRunner
 }
 
 // Report is what one run wrote.

@@ -29,7 +29,7 @@ func Execute(opts Options) (ExecutionPayload, error) {
 	index := Index{
 		SchemaVersion:          IndexSchemaVersion,
 		ReleaseID:              releaseID,
-		Workspace:              workspaceRef(opts.ProjectDir),
+		Workspace:              qarun.WorkspaceRefFor(opts.ProjectDir),
 		Profile:                opts.Profile,
 		StartedAt:              started.Format(timeFormat),
 		SelectedLanes:          ReleaseLanes(),

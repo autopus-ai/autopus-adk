@@ -18,6 +18,12 @@ import (
 // agent left behind after it exited (MCP or language servers).
 const waitDelay = 5 * time.Second
 
+// AgentRunner is the part of Runner that QA generation and intent depend on,
+// so their tests can substitute a scripted agent.
+type AgentRunner interface {
+	Run(ctx context.Context, req Request) (Response, error)
+}
+
 // Runner executes agent plans. Every field is a test seam; nil fields fall
 // back to the process defaults from NewRunner.
 type Runner struct {

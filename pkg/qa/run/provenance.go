@@ -10,12 +10,14 @@ import (
 
 var sourceRefSegmentRe = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
 
-func workspaceRef(projectDir string) WorkspaceRef {
+// WorkspaceRefFor names the project at projectDir by a path-safe segment of
+// its directory name, falling back to "project".
+func WorkspaceRefFor(projectDir string) WorkspaceRef {
 	abs, err := filepath.Abs(projectDir)
 	if err != nil {
 		abs = projectDir
 	}
-	repoID := sourceRefSegment(filepath.Base(abs))
+	repoID := SourceRefSegment(filepath.Base(abs))
 	if repoID == "" || repoID == "." || repoID == string(filepath.Separator) {
 		repoID = "project"
 	}
@@ -56,11 +58,12 @@ func sourceSpecForLane(lane string) string {
 }
 
 func sourceRefForSpec(projectDir, spec string) string {
-	repoID := workspaceRef(projectDir).RepoID
-	return "qamesh://source/" + repoID + "/specs/" + sourceRefSegment(spec)
+	repoID := WorkspaceRefFor(projectDir).RepoID
+	return "qamesh://source/" + repoID + "/specs/" + SourceRefSegment(spec)
 }
 
-func sourceRefSegment(value string) string {
+// SourceRefSegment makes value safe as one qamesh source-ref path segment.
+func SourceRefSegment(value string) string {
 	return strings.Trim(sourceRefSegmentRe.ReplaceAllString(strings.TrimSpace(value), "-"), "-")
 }
 

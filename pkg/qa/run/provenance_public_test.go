@@ -10,7 +10,7 @@ import (
 // TestWorkspaceRef covers the repo-id derivation and the fallback-to-"project"
 // branch when the base name normalizes to empty.
 func TestWorkspaceRef(t *testing.T) {
-	ref := workspaceRef("/tmp/My Repo!")
+	ref := WorkspaceRefFor("/tmp/My Repo!")
 	if ref.RepoID != "My-Repo" {
 		t.Fatalf("RepoID = %q, want My-Repo", ref.RepoID)
 	}
@@ -19,7 +19,7 @@ func TestWorkspaceRef(t *testing.T) {
 	}
 
 	// A base name that normalizes to empty falls back to "project".
-	fallback := workspaceRef("/")
+	fallback := WorkspaceRefFor("/")
 	if fallback.RepoID != "project" {
 		t.Fatalf("root RepoID = %q, want project", fallback.RepoID)
 	}
