@@ -162,7 +162,21 @@ func TestSample_GrepTokenAndPortsStay(t *testing.T) {
 			t.Errorf("Sample(%q) = %q", s, got)
 		}
 	}
-	if got := Sample("export GITHUB_TOKEN=ghp_A1b2C3d4E5f6G7h8I9j0"); strings.Contains(got, "ghp_A1b2") {
-		t.Errorf("token value leaked: %q", got)
+	for in, leak := range map[string]string{
+		"export GITHUB_TOKEN=ghp_A1b2C3d4E5f6G7h8I9j0":  "ghp_A1b2",
+		"docker login -u ci --password hunter22 reg.io": "hunter22",
+		"tool --token abc123xyz789 run":                 "abc123xyz789",
+		"curl -H 'Authorization: token abc123def456' x": "abc123def456",
+		"mysql --password hunter22 app":                 "hunter22",
+		"aws --api-key K3yV4lu3x9 s3 ls":                "K3yV4lu3x9",
+	} {
+		if got := Sample(in); strings.Contains(got, leak) {
+			t.Errorf("Sample(%q) = %q leaks %q", in, got, leak)
+		}
+	}
+	for _, s := range []string{"kubectl get secret my-app-secret", "app --token-file /run/secrets/t", "gh secret set X --body-file f"} {
+		if got := Sample(s); strings.Contains(got, "[masked]") {
+			t.Errorf("not a secret: Sample(%q) = %q", s, got)
+		}
 	}
 }

@@ -15,7 +15,7 @@ var (
 	tokenRun  = regexp.MustCompile(`[A-Za-z0-9_\-/+=.]{20,}`)
 	// secretPrefix is a credential by its well-known shape: an AWS access
 	// key, a JWT, a bearer token, a password in a URL.
-	secretPrefix = regexp.MustCompile(`\b(AKIA|ASIA)[A-Z0-9]{16}\b|\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9._-]+|(?i:bearer\s+[^\s'"&]{8,})|(?i:(?:token|password|passwd|pgpassword|secret|api[_-]?key)\s*[=:]\s*[^\s'"&]{6,})|://[^/\s:@]+:[^/\s@]+@|(?:-u|--user)\s+[^\s:]+:\S+|\bmysql\b[^\n]*?\s-p\S+`)
+	secretPrefix = regexp.MustCompile(`\b(AKIA|ASIA)[A-Z0-9]{16}\b|\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9._-]+|(?i:bearer\s+[^\s'"&]{8,})|(?i:authorization:\s*(?:token|basic)\s+[^\s'"&]{6,})|(?i:--?(?:password|passwd|pass|token|secret|api[_-]?key|auth[_-]?token)(?:\s+|=)[^\s'"&-][^\s'"&]{4,})|(?i:(?:token|password|passwd|pgpassword|secret|api[_-]?key)\s*[=:]\s*[^\s'"&]{6,})|://[^/\s:@]+:[^/\s@]+@|(?:-u|--user)\s+[^\s:]+:\S+|\bmysql\b[^\n]*?\s-p\S+`)
 )
 
 // secret reports a run that looks like a key rather than a path or a word:

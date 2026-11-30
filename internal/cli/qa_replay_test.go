@@ -81,3 +81,37 @@ func TestQAReplay_BaseFollowsOriginHEAD(t *testing.T) {
 	assert.Contains(t, out.String(), "changed: 1 of 2 inputs")
 	assert.NotContains(t, out.String(), "cat x")
 }
+
+// On develop itself, with a real remote, origin/HEAD (develop) is the base:
+// develop's committed changes are not this change's.
+func TestQAReplay_WorkOnTheDefaultBranchOfARealRemote(t *testing.T) {
+	up := t.TempDir()
+	git := func(dir string, args ...string) {
+		cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@t", "-c", "init.defaultBranch=main"}, args...)...)
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		require.NoError(t, err, string(out))
+	}
+	git(up, "init", "-q")
+	require.NoError(t, os.WriteFile(filepath.Join(up, "deny.txt"), []byte("rm\n"), 0o644))
+	git(up, "add", "-A")
+	git(up, "commit", "-qm", "base")
+	git(up, "checkout", "-qb", "develop")
+	require.NoError(t, os.WriteFile(filepath.Join(up, "deny.txt"), []byte("rm\ncat\n"), 0o644))
+	git(up, "commit", "-qam", "develop denies cat")
+	dir := filepath.Join(t.TempDir(), "clone")
+	git(filepath.Dir(dir), "clone", "-q", up, dir)
+	git(dir, "remote", "set-url", "origin", "https://github.com/acme/app.git") // a real remote
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "deny.txt"), []byte("rm\ncat\npwd\n"), 0o644))
+	in := filepath.Join(t.TempDir(), "in.txt")
+	require.NoError(t, os.WriteFile(in, []byte("pwd\ncat x\n"), 0o644))
+	driver := `while IFS= read -r l; do w=$(printf '%s' "$l" | tr -d '"' | cut -d' ' -f1); if grep -qx "$w" deny.txt; then echo deny; else echo allow; fi; done`
+	cmd := newQAReplayCmd()
+	var out bytes.Buffer
+	cmd.SetOut(&out)
+	cmd.SetArgs([]string{"--driver", driver, "--input", in, "--project-dir", dir})
+	require.NoError(t, cmd.Execute())
+	assert.Contains(t, out.String(), "merge-base with origin/HEAD")
+	assert.Contains(t, out.String(), "changed: 1 of 2 inputs")
+	assert.NotContains(t, out.String(), "cat x")
+}

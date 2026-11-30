@@ -96,7 +96,10 @@ func newQAReplayCmd() *cobra.Command {
 			var count *replay.CountError
 			var late *replay.TimeoutError
 			if errors.As(err, &late) {
-				return fmt.Errorf("%w: raise --timeout (the base tree builds from cold)", err)
+				if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+					return fmt.Errorf("%w: raise --timeout (the base tree builds from cold)", err)
+				}
+				return err // a signal
 			}
 			if errors.As(err, &count) {
 				// It ran but its decisions cannot be matched to the inputs.
@@ -200,12 +203,16 @@ func replayBase(ctx context.Context, root, base string) (string, string, error) 
 	}
 	head, _ := exec.CommandContext(ctx, "git", "-C", root, "rev-parse", "HEAD").Output()
 	own := map[string]bool{name("HEAD"): true, name("@{upstream}"): true, "origin/" + name("HEAD"): true}
+	// Only a local origin (a clone of a directory) points origin/HEAD at a
+	// branch it happened to have checked out; a real remote's names its
+	// default branch, right even when this is that branch (develop).
+	local := originIsLocal(ctx, root)
 	for _, ref := range []string{"origin/HEAD", "origin/main", "origin/master", "main", "master"} {
-		if !isCommit(ref) || (ref == "origin/HEAD" && own[name(ref)]) {
+		if !isCommit(ref) || (local && ref == "origin/HEAD" && own[name(ref)]) {
 			continue
 		}
 		out, err := exec.CommandContext(ctx, "git", "-C", root, "merge-base", "HEAD", ref).Output()
-		if err == nil && ref == "origin/HEAD" && strings.TrimSpace(string(out)) == strings.TrimSpace(string(head)) {
+		if err == nil && local && ref == "origin/HEAD" && strings.TrimSpace(string(out)) == strings.TrimSpace(string(head)) {
 			continue // it holds this branch: not where it branched from
 		}
 		if err == nil {
@@ -256,4 +263,18 @@ func placeCopies(files []string, dir string) (func(), error) {
 		}
 	}
 	return cleanup, nil
+}
+
+// originIsLocal reports an origin that is a directory on this machine.
+func originIsLocal(ctx context.Context, root string) bool {
+	out, err := exec.CommandContext(ctx, "git", "-C", root, "remote", "get-url", "origin").Output()
+	if err != nil {
+		return false
+	}
+	u := strings.TrimSpace(string(out))
+	if strings.HasPrefix(u, "/") || strings.HasPrefix(u, "./") || strings.HasPrefix(u, "../") || strings.HasPrefix(u, "file://") {
+		return true
+	}
+	info, err := os.Stat(u)
+	return err == nil && info.IsDir()
 }
