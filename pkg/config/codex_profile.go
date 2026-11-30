@@ -27,11 +27,11 @@ const (
 	// Codex with ChatGPT sign-in retires it on 2026-10-14.
 	CodexLegacyModel = "gpt-5.5"
 
-	CodexEffortLow    = "low"
-	CodexEffortMedium = "medium"
-	CodexEffortHigh   = "high"
-	CodexEffortXHigh  = "xhigh"
-	CodexEffortMax    = "max"
+	CodexEffortLow    = EffortLow
+	CodexEffortMedium = EffortMedium
+	CodexEffortHigh   = EffortHigh
+	CodexEffortXHigh  = EffortXHigh
+	CodexEffortMax    = EffortMax
 	CodexEffortUltra  = "ultra"
 )
 

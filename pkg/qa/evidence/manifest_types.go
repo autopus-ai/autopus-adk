@@ -14,6 +14,16 @@ const (
 	SchemaVersion   = SchemaVersionV1
 )
 
+// Check statuses: the vocabulary an oracle check result may carry. A
+// manifest's own status adds in_progress. Producers that grade steps the same
+// way (capture steps, report checks) spell their statuses through these.
+const (
+	CheckStatusPassed  = "passed"
+	CheckStatusFailed  = "failed"
+	CheckStatusSkipped = "skipped"
+	CheckStatusBlocked = "blocked"
+)
+
 type Manifest struct {
 	SchemaVersion       string          `json:"schema_version"`
 	QAResultID          string          `json:"qa_result_id"`

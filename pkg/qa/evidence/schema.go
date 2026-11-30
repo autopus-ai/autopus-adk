@@ -48,7 +48,7 @@ func validateOracleResults(manifest Manifest) error {
 			return fmt.Errorf("missing required field oracle_results.checks[%d].type", index)
 		}
 		switch check.Status {
-		case "passed", "failed", "skipped", "blocked":
+		case CheckStatusPassed, CheckStatusFailed, CheckStatusSkipped, CheckStatusBlocked:
 		default:
 			return fmt.Errorf("unsupported oracle_results.checks[%d].status %q", index, check.Status)
 		}

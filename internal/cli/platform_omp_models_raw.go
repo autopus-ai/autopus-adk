@@ -13,6 +13,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/insajin/autopus-adk/pkg/adapter/omp"
+	"github.com/insajin/autopus-adk/pkg/config"
 )
 
 const ompRawCatalogFallbackReason = "catalog_metadata_insufficient"
@@ -163,7 +164,10 @@ func normalizeOMPDisplayThinking(values *[]string) ([]string, error) {
 	if len(*values) == 0 || len(*values) > 6 {
 		return nil, errors.New("invalid native thinking levels")
 	}
-	order := map[string]int{"minimal": 0, "low": 1, "medium": 2, "high": 3, "xhigh": 4, "max": 5}
+	order := map[string]int{
+		config.OMPThinkingMinimal: 0, config.EffortLow: 1, config.EffortMedium: 2,
+		config.EffortHigh: 3, config.EffortXHigh: 4, config.EffortMax: 5,
+	}
 	seen := map[string]bool{}
 	result := append([]string(nil), (*values)...)
 	for _, value := range result {

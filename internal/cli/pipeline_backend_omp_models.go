@@ -122,9 +122,9 @@ func ompPipelineMissingRouteError(agent string, phase pipeline.PhaseID) error {
 // ompPipelinePhaseRoles maps each canonical pipeline phase onto the logical
 // role that owns it, which is also the OMP agent that runs it.
 var ompPipelinePhaseRoles = map[string]pipeline.PhaseID{
-	"planner": pipeline.PhasePlan, "tester": pipeline.PhaseTestScaffold,
-	"executor": pipeline.PhaseImplement, "validator": pipeline.PhaseValidate,
-	"reviewer": pipeline.PhaseReview,
+	config.AgentPlanner: pipeline.PhasePlan, config.AgentTester: pipeline.PhaseTestScaffold,
+	config.AgentExecutor: pipeline.PhaseImplement, config.AgentValidator: pipeline.PhaseValidate,
+	config.AgentReviewer: pipeline.PhaseReview,
 }
 
 func observePipelineOMPVersion(

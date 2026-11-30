@@ -81,10 +81,10 @@ type FailOn string
 const (
 	FailOnNone     FailOn = "none"
 	FailOnSecret   FailOn = "secret"
-	FailOnCritical FailOn = "critical"
-	FailOnHigh     FailOn = "high"
-	FailOnMedium   FailOn = "medium"
-	FailOnLow      FailOn = "low"
+	FailOnCritical FailOn = SeverityCritical
+	FailOnHigh     FailOn = SeverityHigh
+	FailOnMedium   FailOn = SeverityMedium
+	FailOnLow      FailOn = SeverityLow
 )
 
 // ParseFailOn validates a --fail-on value.

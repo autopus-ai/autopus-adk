@@ -1,5 +1,7 @@
 package workflow
 
+import "github.com/insajin/autopus-adk/pkg/config"
+
 // This file guards the JS-injection trust boundary (REQ-011, S6). Phase model
 // and effort strings are interpolated into the generated workflow JS, so they
 // are validated against closed whitelists at the parse boundary. Anything
@@ -31,19 +33,11 @@ func isSafeAgentModel(m string) bool {
 	return m == "" || safeAgentModels[m]
 }
 
-// safeEfforts is the closed set of effort tiers allowed in generated JS.
-var safeEfforts = map[string]bool{
-	"low":    true,
-	"medium": true,
-	"high":   true,
-	"xhigh":  true,
-	"max":    true,
-}
-
-// isSafeEffort reports whether e is a whitelisted effort tier. The empty string
+// isSafeEffort reports whether e is a whitelisted effort tier: the closed
+// quality effort vocabulary, so generated JS never carries anything else. The empty string
 // is allowed because phases without an agent carry no effort.
 func isSafeEffort(e string) bool {
-	return e == "" || safeEfforts[e]
+	return e == "" || config.IsQualityEffort(e)
 }
 
 // isSafeResultType reports whether rt is a whitelisted verdict_source. The

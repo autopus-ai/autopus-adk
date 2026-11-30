@@ -165,8 +165,8 @@ func DefaultFullConfig(projectName string) *HarnessConfig {
 				"ultra": {
 					Description: "리뷰·QA 탐색은 Fable, 프론트엔드·UX 검증은 Opus.",
 					Agents: map[string]string{
-						"reviewer": "fable", "qa-explorer": "fable",
-						"frontend-specialist": "opus", "ux-validator": "opus",
+						AgentReviewer: "fable", AgentQAExplorer: "fable",
+						AgentFrontendSpecialist: "opus", AgentUXValidator: "opus",
 					},
 				},
 				"balanced": {

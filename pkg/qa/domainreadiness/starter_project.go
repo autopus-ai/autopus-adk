@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/insajin/autopus-adk/pkg/qa/lane"
 )
 
 type starterPackage struct {
@@ -88,12 +90,18 @@ func contractStarterScenario(id, domain string, lanes, specs []string) Scenario 
 	}
 }
 
+// guiStarterLanes are the lanes a GUI starter scenario runs in: the browser
+// release lanes and the full QA run.
+func guiStarterLanes() []string {
+	return []string{lane.BrowserStaging, lane.GUIExplore, "full"}
+}
+
 func browserStarterScenario() Scenario {
-	return guiStarterScenario("project-browser-gui-readiness", "browser", []string{"browser-staging", "gui-explore", "full"})
+	return guiStarterScenario("project-browser-gui-readiness", "browser", guiStarterLanes())
 }
 
 func authStarterScenario() Scenario {
-	scenario := guiStarterScenario("project-auth-safe-shell-readiness", "auth", []string{"browser-staging", "gui-explore", "full"})
+	scenario := guiStarterScenario("project-auth-safe-shell-readiness", "auth", guiStarterLanes())
 	scenario.FixtureOrSourceNeed = []string{"seeded non-production auth state or safe-shell auth route evidence"}
 	scenario.ForbiddenActions = appendUniqueString(scenario.ForbiddenActions, "account_creation")
 	scenario.ForbiddenActions = appendUniqueString(scenario.ForbiddenActions, "email_send")
