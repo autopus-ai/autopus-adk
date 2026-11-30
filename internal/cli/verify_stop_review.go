@@ -36,21 +36,35 @@ func reviewStateFor(in stopHookInput, root string) harnessfb.ReviewState {
 	st := currentReviewState(root, in.SessionID, in.TranscriptPath)
 	if st.Known && st.Reviews > 0 && headCommittedAfter(root, st.LastEnd) {
 		// A commit the transcript could not prove (a quiet commit chained
-		// with a push that failed) still moved HEAD: the review was of it.
+		// with a push that failed) is in the reflog: the review was of it.
 		return harnessfb.ReviewState{Known: true}
 	}
 	return st
 }
 
-// headCommittedAfter reports whether HEAD's commit is newer than t. A
-// rejected commit leaves HEAD where it was.
+// headCommittedAfter reports whether this machine made a commit after t:
+// a commit entry of HEAD's reflog, which records when the commit was made
+// here. A pull, merge or cherry-pick is another entry, and a fetched
+// commit's own date is not used; a rejected commit leaves none.
 func headCommittedAfter(root string, t time.Time) bool {
-	out, err := exec.Command("git", "-C", root, "log", "-1", "--format=%ct").Output()
+	out, err := exec.Command("git", "-C", root, "reflog", "-n", "50", "--date=unix", "--format=%gd %gs").Output()
 	if err != nil {
 		return false
 	}
-	sec, err := strconv.ParseInt(strings.TrimSpace(string(out)), 10, 64)
-	return err == nil && time.Unix(sec, 0).After(t)
+	for _, line := range strings.Split(string(out), "\n") {
+		sel, subject, ok := strings.Cut(line, " ")
+		if !ok || !strings.HasPrefix(subject, "commit") {
+			continue
+		}
+		open, end := strings.Index(sel, "@{"), strings.LastIndex(sel, "}")
+		if open < 0 || end <= open+2 {
+			continue
+		}
+		if sec, err := strconv.ParseInt(sel[open+2:end], 10, 64); err == nil && time.Unix(sec, 0).After(t) {
+			return true
+		}
+	}
+	return false
 }
 
 func decideReview(st harnessfb.ReviewState) reviewNeed {

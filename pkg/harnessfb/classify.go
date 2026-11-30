@@ -97,7 +97,7 @@ func writesTree(command, cwd string) bool {
 		t := strings.Trim(command[m[2]:m[3]], `'"`)
 		switch {
 		case t == "" || strings.HasPrefix(t, "&") || strings.HasPrefix(t, "$") || strings.HasPrefix(t, "~") ||
-			strings.HasPrefix(t, "=") || (t[0] >= '0' && t[0] <= '9'):
+			strings.HasPrefix(t, "=") || numeric(t):
 		case strings.HasPrefix(t, "/"):
 			if cwd != "" && strings.HasPrefix(t, strings.TrimSuffix(cwd, "/")+"/") {
 				return true
@@ -217,3 +217,7 @@ func quoted(prefix string) bool {
 	}
 	return open != 0 || strings.LastIndex(prefix, "$((") > strings.LastIndex(prefix, "))")
 }
+
+// numeric is a comparison's operand (> 0, > 1.5), not a file name such as
+// 000963_policies.up.sql.
+func numeric(t string) bool { return strings.Trim(t, "0123456789.") == "" }

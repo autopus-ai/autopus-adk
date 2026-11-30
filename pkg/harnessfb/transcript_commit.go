@@ -11,7 +11,4 @@ var (
 	commitFailed = regexp.MustCompile(`(?i)nothing to commit|nothing added to commit|no changes added|^error|\berror:|fatal:|exit code [1-9]|\[ERROR\]|hook.*(fail|reject)|aborting commit`)
 	// commitMade is git's summary of a commit it made: [branch abc1234] subject.
 	commitMade = regexp.MustCompile(`(?m)^\[[^\]\s]+(?: \(root-commit\))? [0-9a-f]{7,}\] `)
-	// chainedAfterCommit is a command that runs more after git commit.
-	// (or, after a heredoc message, on a later line).
-	chainedAfterCommit = regexp.MustCompile(`(?s)git( -C \S+)?( -c \S+)* commit\b.*?(&&|;|\|\||\n\s*\S)`)
 )

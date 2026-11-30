@@ -35,15 +35,12 @@ func (s *Session) result(b block, at time.Time) {
 		}
 	}
 	if s.Commits[b.ToolUseID] {
-		chained := s.CommitChained[b.ToolUseID]
 		delete(s.Commits, b.ToolUseID)
-		delete(s.CommitChained, b.ToolUseID)
 		// A commit closes a change: a review after it reviews another. Git's
-		// summary line proves one; a lone quiet commit (git commit -q)
-		// succeeded when it printed no failure. A chained one without the
-		// summary is left to the Stop hook, which compares HEAD's commit time
-		// with the last review.
-		if commitMade.MatchString(text) || (!chained && !b.IsError && !commitFailed.MatchString(text)) {
+		// summary line proves one; a quiet commit (git commit -q) succeeded
+		// when the call printed no failure. One whose chained push or PR
+		// create failed is left to the Stop hook, which reads the reflog.
+		if commitMade.MatchString(text) || (!b.IsError && !commitFailed.MatchString(text)) {
 			s.endChange()
 		}
 	}

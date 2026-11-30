@@ -52,9 +52,6 @@ type Session struct {
 	// messages); Commits are git commit calls whose result is not read yet.
 	Teammates map[string]bool `json:"teammates,omitempty"`
 	Commits   map[string]bool `json:"commits,omitempty"`
-	// CommitChained are those commit calls that run more after the commit
-	// (a push, a PR create): a failure in the output may be theirs.
-	CommitChained map[string]bool `json:"commit_chained,omitempty"`
 	// Gen counts the changes ended (commits, user turns); CurReviewers are
 	// the reviewer teammates spawned in the current one.
 	Gen           int             `json:"gen,omitempty"`
@@ -239,12 +236,6 @@ func (s *Session) foldAssistant(rec record) {
 				s.Commits = map[string]bool{}
 			}
 			s.Commits[b.ID] = true
-			if chainedAfterCommit.MatchString(in.Command) {
-				if s.CommitChained == nil {
-					s.CommitChained = map[string]bool{}
-				}
-				s.CommitChained[b.ID] = true
-			}
 		}
 		if b.Name == "Agent" && in.Name != "" && readOnlyAgents[strings.ToLower(in.SubagentType)] {
 			if s.ReadOnlyMates == nil {

@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"testing"
 	"time"
@@ -144,4 +145,41 @@ func TestVerifyStop_EscalatedRoundAfterAReviewOfTheGrowthSkips(t *testing.T) {
 	out := stopWith(t, dir, session, nil)
 	require.Equal(t, "block", out.Decision)
 	assert.Contains(t, out.Reason, "already had its independent review")
+}
+
+// Pulling or cherry-picking after the review is not a commit of the
+// reviewed change: the reflog names them apart, so the review stands.
+func TestVerifyStop_PullOrCherryPickAfterTheReviewKeepsIt(t *testing.T) {
+	git := func(dir string, args ...string) {
+		t.Helper()
+		cmd := exec.Command("git", append([]string{"-c", "user.name=t", "-c", "user.email=t@t"}, args...)...)
+		cmd.Dir = dir
+		out, err := cmd.CombinedOutput()
+		require.NoError(t, err, string(out))
+	}
+	for _, how := range []string{"pull", "cherry-pick"} {
+		t.Run(how, func(t *testing.T) {
+			optInFollowup(t, "")
+			session := "review-kept-" + how
+			t.Cleanup(func() { resetStopState(session); _ = os.Remove(stopStateFile(session, "followup")) })
+			dir := newStopRepo(t, smallStopChange)
+			up := filepath.Join(t.TempDir(), "up")
+			git(dir, "clone", "-q", dir, up)
+			require.NoError(t, os.WriteFile(filepath.Join(up, "README.md"), []byte("upstream\n"), 0o644))
+			git(up, "add", "README.md")
+			git(up, "commit", "-q", "-m", "upstream")
+			time.Sleep(1100 * time.Millisecond) // the review ends after the setup's own commits
+			stubReviewState(t, harnessfb.ReviewState{Known: true, Reviews: 1, Verdict: harnessfb.VerdictApprove, LastEnd: time.Now()})
+			time.Sleep(1100 * time.Millisecond)
+			if how == "pull" {
+				git(dir, "pull", "-q", "--ff-only", up, "HEAD")
+			} else {
+				git(dir, "fetch", "-q", up, "HEAD")
+				git(dir, "cherry-pick", "FETCH_HEAD")
+			}
+			out := stopWith(t, dir, session, nil)
+			require.Equal(t, "block", out.Decision)
+			assert.Contains(t, out.Reason, "already had its independent review")
+		})
+	}
 }
