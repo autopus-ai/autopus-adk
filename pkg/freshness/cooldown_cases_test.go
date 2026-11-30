@@ -31,7 +31,7 @@ func TestVerify2_AllDeprecatedPackageCache(t *testing.T) {
 	t.Setenv("AUTOPUS_DEPS_COOLDOWN_DAYS", "")
 	routes := map[string]rvRoute{
 		"/-/package/gone/dist-tags": {body: `{"latest":"2.0.0"}`},
-		"/gone": {body: fmt.Sprintf(`{"time":{"1.0.0":%q,"2.0.0":%q},"versions":{"1.0.0":{"deprecated":"moved to @x/gone"},"2.0.0":{"deprecated":"moved to @x/gone"}}}`, ago(400*day), ago(300*day))},
+		"/gone":                     {body: fmt.Sprintf(`{"time":{"1.0.0":%q,"2.0.0":%q},"versions":{"1.0.0":{"deprecated":"moved to @x/gone"},"2.0.0":{"deprecated":"moved to @x/gone"}}}`, ago(400*day), ago(300*day))},
 	}
 	srv, mu := rvServer(t, routes)
 	cache := t.TempDir()
