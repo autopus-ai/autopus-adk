@@ -39,7 +39,7 @@ func reuseSpecReviewResult(ctx context.Context, req specReviewReuseRequest) (boo
 	if req.opts.forceReview {
 		return false, req.ledger.markForcedReview()
 	}
-	receiptPath := filepath.Join(req.specDir, "review-receipt.json")
+	receiptPath := filepath.Join(req.specDir, specReviewReceiptFileName)
 	if _, err := os.Stat(receiptPath); err != nil {
 		return false, nil
 	}
@@ -108,7 +108,7 @@ func withSpecReviewEvidence(fp *specReviewFingerprint, specDir string) *specRevi
 		return nil
 	}
 	final := *fp
-	for name, target := range map[string]*string{"review-findings.json": &final.Evidence.ReviewFindings, "review.md": &final.Evidence.ReviewMD} {
+	for name, target := range map[string]*string{spec.FindingsFileName: &final.Evidence.ReviewFindings, spec.ReviewDocName: &final.Evidence.ReviewMD} {
 		if data, err := os.ReadFile(filepath.Join(specDir, name)); err == nil {
 			*target = spec.SHA256Hex(data)
 		}

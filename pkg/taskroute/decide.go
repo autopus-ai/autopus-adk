@@ -183,11 +183,12 @@ func workerScopeContained(workers []Worker, parents []string) bool {
 
 // Extensionless two-segment grants under generic containers denote module
 // directories for classification only; original paths still govern scope/counts.
+// The containers are the ones gates.ClassifyChange treats as too coarse.
 func classificationPaths(paths []string) []string {
 	result := append([]string(nil), paths...)
 	for i, value := range result {
 		parts := strings.Split(value, "/")
-		if len(parts) == 2 && path.Ext(parts[1]) == "" && slices.Contains([]string{"pkg", "internal", "src", "cmd", "app"}, parts[0]) {
+		if len(parts) == 2 && path.Ext(parts[1]) == "" && gates.IsRootedPrefix(parts[0]) {
 			result[i] = value + "/__taskroute_scope__"
 		}
 	}

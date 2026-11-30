@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	frameworkdetect "github.com/insajin/autopus-adk/pkg/detect"
+	"github.com/insajin/autopus-adk/pkg/e2e"
 )
 
 func detectLanguages(dir string) []Language {
@@ -207,7 +208,7 @@ func detectBuildFiles(dir string) []BuildFile {
 		})
 	}
 
-	for _, name := range []string{"docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"} {
+	for _, name := range e2e.ComposeFileNames() {
 		if fileExists(filepath.Join(dir, name)) {
 			buildFiles = append(buildFiles, BuildFile{
 				Path: name,

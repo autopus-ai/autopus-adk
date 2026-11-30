@@ -84,7 +84,7 @@ func (output *boundedOrcaOutput) Write(value []byte) (int, error) {
 
 func orcaProviderEnvironment() []string {
 	values := make(map[string]string)
-	for _, key := range []string{"HOME", "LANG", "LC_ALL", "LOGNAME", "PATH", "SHELL", "TMPDIR", "USER"} {
+	for _, key := range desktopProviderBaseEnv {
 		if value, ok := os.LookupEnv(key); ok {
 			values[key] = value
 		}

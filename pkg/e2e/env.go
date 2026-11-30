@@ -110,7 +110,7 @@ func detectEnvFromProject(dir string) map[string]string {
 	}
 
 	// Parse docker-compose.yml for environment keys.
-	for _, name := range []string{"docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"} {
+	for _, name := range ComposeFileNames() {
 		composePath := filepath.Join(dir, name)
 		if f, err := os.Open(composePath); err == nil {
 			defer f.Close()
@@ -271,4 +271,10 @@ func ResolveEnv(opts EnvResolveOptions) (map[string]string, error) {
 	}
 
 	return env, nil
+}
+
+// ComposeFileNames returns the Docker Compose file names a project may use,
+// in lookup order. pkg/setup imports this package, so it owns the list.
+func ComposeFileNames() []string {
+	return []string{"docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"}
 }
