@@ -23,6 +23,7 @@ func newQACmd() *cobra.Command {
 	cmd.AddCommand(newQAScenarioCmd())
 	cmd.AddCommand(newQAAdaptersCmd())
 	cmd.AddCommand(newQARunCmd())
+	cmd.AddCommand(newQAReplayCmd())
 	cmd.AddCommand(newQACoverageCmd())
 	cmd.AddCommand(newQAReportCmd())
 	cmd.AddCommand(newQAProfileCmd())

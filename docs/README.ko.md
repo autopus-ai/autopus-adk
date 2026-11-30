@@ -222,6 +222,33 @@ hook을 신뢰한 뒤에만 실행합니다. `auto init` 뒤, 그리고 hook을 
 프로젝트 루트부터 cwd까지의 `.codex`를 모두 합치므로, 하위 디렉터리에 ADK를 따로 설치하면 게이트가 두 번 돕니다. OpenCode에서는 `/auto review`와 `/auto qa`(아래의
 플랫폼별 문법)를 직접 실행하세요.
 
+## 실제 입력 재생
+
+에이전트는 명령 분류기나 파서를 자기가 떠올린 예시로 시험하고, 리뷰어도 그렇습니다. 이 하네스의 벤치마크에서 하네스를 쓴 팔과
+쓰지 않은 팔이 같은 사례를 계속 놓쳤습니다. heredoc 커밋 메시지에 `go test`가 적힌 커밋을 막고, `/usr/bin/time go test`,
+`auto qa exec --all`, 줄 이음은 통과시킨 Bash 분류기입니다. 이 기계의 세션이 실행한 Bash 명령 46,990개를 넣자 바로 드러났습니다.
+막은 것 중 2,617개가 heredoc 본문 때문이었습니다.
+
+```bash
+auto qa replay --driver 'go run /tmp/driver.go'          # 이 기계 세션의 Bash 명령
+auto qa replay --driver './replay.sh' --input requests.txt --base v1.4.0
+```
+
+드라이버는 표준 입력으로 한 줄에 JSON 문자열 입력 하나를 받고, 입력마다 판정 한 줄을 같은 순서로 냅니다(`AUTOPUS_REPLAY_TREE`는
+`base` 또는 `head`). `auto qa replay`는 이것을 작업 트리와 base 커밋(기본: 기본 원격 브랜치와의 merge-base)의 파일에서 실행합니다.
+base 파일은 임시 index로 임시 디렉터리에 풀어서 worktree·ref·index를 바꾸지 않고, 추적되는 파일은 모두 들어갑니다. 드라이버는 각
+트리의 현재 디렉터리(또는 `--project-dir`)에서 실행됩니다. merge-base가 없는 얕은 clone에서는 기본 원격 브랜치의 끝을 쓰고 그렇다고
+알립니다. 기본 입력은 `CLAUDE_CONFIG_DIR`(없으면 `~/.claude`)에서 최신 세션부터 읽고, 20만 개를 넘으면 최신 것만 읽었다고 알립니다.
+`--timeout`(기본 10분)은 두 실행을 함께 묶고, 넘으면 드라이버의 프로세스 그룹 전체를 끝냅니다. 판정이 바뀐 입력을 전이(`allow → deny`, 가장 큰 8개. `--transitions`)와
+묶음별로 보입니다. 묶음은 Bash 명령이면 실행하는 프로그램(`cd dir &&`와 대입은 건너뜀), 다른 입력이면 첫 단어, 드라이버가 탭 뒤에
+적으면 그 이름(`deny\tsql`)입니다. 비교는 줄 전체로 하므로 탭 뒤의 이유만 바뀌어도 바뀐 것으로 셉니다. 예시는 한 줄이고 자격 증명 모양(AWS 키, JWT, bearer 토큰, URL과 플래그의 비밀번호)은 가리되
+UUID와 커밋 해시는 두지 않습니다. base에서 드라이버가
+돌지 못하면(새 함수) 이 트리의 판정을 같은 묶음으로 보입니다. Go 드라이버는 저장소 밖에 둬도 됩니다. 모듈 안에서 `go run /tmp/driver.go`로
+실행하면 import를 찾습니다. internal 패키지를 import하는 드라이버는 Go 규칙상 그렇게 못 하므로 `--copy /tmp/driver.go`로 넘기고
+`--driver 'go run ./_autopus_replay_driver'`로 실행합니다. 복사본은 실행 동안만 두 트리에 있다가 지워집니다. 검증 라운드는 변경이 사용자나 세션이 만든 입력을 분류·파싱할 때 리뷰어에게 이것을 돌리게 합니다. 기본 입력은
+이 저장소와 그 worktree에서 세션이 실행한 명령이고(`--all-projects`면 모든 프로젝트), 출력한 예시는 다른 도구 출력처럼 세션에 들어가
+모델 제공자에게 갑니다. 드라이버는 바뀐 코드를 부를 뿐 입력 자체를 실행하지 않아야 합니다.
+
 <a id="qa-hunt"></a>
 ## QA 버그 헌트
 
