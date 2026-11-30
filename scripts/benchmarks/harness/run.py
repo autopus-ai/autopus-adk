@@ -11,9 +11,7 @@ import subprocess
 import time
 
 from observe import parse_events
-from report import build_report, to_markdown
-
-ARMS=('native','reduced','current')
+from report import ARMS, build_report, to_markdown
 
 
 def schedule(tasks):

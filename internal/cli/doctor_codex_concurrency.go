@@ -194,11 +194,8 @@ type codexAgentConcurrencySource struct {
 // reported one, whether it sits in another layer or under the documented
 // agents.max_threads alias in the same table.
 type codexAgentConcurrencySetting struct {
-	origin    string
-	namespace string
-	key       string
-	value     int
-	malformed bool
+	origin string
+	codex.AgentConcurrencySetting
 }
 
 func (s codexAgentConcurrencySource) valueField() string {
@@ -222,11 +219,11 @@ func (s codexAgentConcurrencySource) describeConflicts() string {
 	parts := make([]string, 0, len(s.conflicts))
 	for _, conflict := range s.conflicts {
 		value := codexAgentConcurrencyUnknown
-		if !conflict.malformed {
-			value = strconv.Itoa(conflict.value)
+		if !conflict.Malformed {
+			value = strconv.Itoa(conflict.Value)
 		}
 		parts = append(parts, fmt.Sprintf("%s [%s].%s = %s",
-			conflict.origin, conflict.namespace, conflict.key, value))
+			conflict.origin, conflict.Namespace, conflict.Key, value))
 	}
 	return strings.Join(parts, "; ")
 }
@@ -264,8 +261,7 @@ func loadCodexAgentConcurrency(dir string) (codexAgentConcurrencySource, error) 
 				continue
 			}
 			source.conflicts = append(source.conflicts, codexAgentConcurrencySetting{
-				origin: candidate.origin, namespace: setting.Namespace,
-				key: setting.Key, value: setting.Value, malformed: setting.Malformed,
+				origin: candidate.origin, AgentConcurrencySetting: setting,
 			})
 		}
 	}

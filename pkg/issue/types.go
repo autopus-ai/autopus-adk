@@ -30,11 +30,3 @@ type SubmitResult struct {
 	WasDuplicate bool
 	Action       string // "created", "commented", "skipped"
 }
-
-// Config holds issue reporter configuration from autopus.yaml.
-type Config struct {
-	Repo             string   `yaml:"repo"`
-	Labels           []string `yaml:"labels"`
-	AutoSubmit       bool     `yaml:"auto_submit"`
-	RateLimitMinutes int      `yaml:"rate_limit_minutes"`
-}

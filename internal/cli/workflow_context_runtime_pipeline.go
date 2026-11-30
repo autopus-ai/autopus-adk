@@ -73,12 +73,7 @@ func (authority workflowContextPipelineAuthority) Assemble(
 	if authority.Now != nil {
 		now = authority.Now().UTC()
 	}
-	expectedPolicy := promptlayer.OMPContextPromotionPolicyV1{
-		Profile: policy.Profile, HistoryMode: policy.HistoryMode, MemoryMode: policy.MemoryMode,
-		HistoryTargetTokens: policy.HistoryTargetTokens, Fallback: policy.Fallback,
-		CapabilityPolicy: policy.CapabilityPolicy, RuntimeRootPolicy: policy.RuntimeRootPolicy,
-		MutationScope: policy.MutationScope,
-	}
+	expectedPolicy := policy
 	verified, err := promptlayer.LoadOMPContextEvidenceForExpectationV1(
 		snapshot.ProjectDir,
 		promptlayer.OMPContextEvidenceExpectationV1{
