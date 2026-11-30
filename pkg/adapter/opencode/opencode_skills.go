@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	contentfs "github.com/insajin/autopus-adk/content"
 	"github.com/insajin/autopus-adk/pkg/adapter"
 	"github.com/insajin/autopus-adk/pkg/config"
 	pkgcontent "github.com/insajin/autopus-adk/pkg/content"
@@ -52,52 +51,25 @@ func (a *Adapter) renderWorkflowSkill(spec workflowSpec, cfg *config.HarnessConf
 }
 
 func (a *Adapter) prepareExtendedSkillMappings(cfg *config.HarnessConfig) ([]adapter.FileMapping, error) {
-	catalog, err := pkgcontent.LoadSkillCatalogFromFS(contentfs.FS, "skills")
+	skills, _, err := pkgcontent.CompiledCatalogSkills("opencode", cfg, isWorkflowSkillName)
 	if err != nil {
-		return nil, fmt.Errorf("skill catalog init 실패: %w", err)
-	}
-	transformer, err := pkgcontent.NewSkillTransformerFromFS(contentfs.FS, "skills")
-	if err != nil {
-		return nil, fmt.Errorf("skill transformer init 실패: %w", err)
-	}
-	skills, _, err := transformer.TransformForPlatformWithOptions("opencode", pkgcontent.SkillTransformOptions{
-		ResolveSkillRef: func(name string) string {
-			return pkgcontent.ResolveCatalogSkillRefPath(catalog, name, "opencode", cfg)
-		},
-		AllowSkill: func(meta pkgcontent.SkillMeta) bool {
-			return meta.Visibility != pkgcontent.SkillVisibilityExplicitOnly ||
-				skillCompilerExplicitlySelects(cfg, meta.Name)
-		},
-	})
-	if err != nil {
-		return nil, fmt.Errorf("opencode skill transform 실패: %w", err)
+		return nil, err
 	}
 
 	files := make([]adapter.FileMapping, 0, len(skills))
 	for _, skill := range skills {
-		if isWorkflowSkillName(skill.Name) {
-			continue
-		}
-		entry, ok := catalog.Get(skill.Name)
-		if !ok {
-			continue
-		}
-		state := pkgcontent.ResolveCatalogSkillState(entry, "opencode", cfg)
-		if !state.Compiled || state.TargetPath == "" {
-			continue
-		}
 		description := openCodeSkillDescription(cfg, skill.Description)
 		content := buildMarkdown(
 			fmt.Sprintf("name: %s\ndescription: %q\ncompatibility: opencode", skill.Name, description),
 			skill.Content,
 		)
 		files = append(files, adapter.FileMapping{
-			TargetPath:      filepath.FromSlash(state.TargetPath),
+			TargetPath:      filepath.FromSlash(skill.TargetPath),
 			OverwritePolicy: adapter.OverwriteAlways,
 			Checksum:        adapter.Checksum(content),
 			Content:         []byte(content),
 		})
-		resources, resErr := skillResourceMappings(skill.Name, state.TargetPath, cfg)
+		resources, resErr := skillResourceMappings(skill.Name, skill.TargetPath, cfg)
 		if resErr != nil {
 			return nil, resErr
 		}
@@ -110,22 +82,9 @@ func (a *Adapter) prepareExtendedSkillMappings(cfg *config.HarnessConfig) ([]ada
 // generated skill, so the relative references/<file>.md links inside a
 // compacted skill body resolve on the OpenCode surface.
 func skillResourceMappings(name, targetPath string, cfg *config.HarnessConfig) ([]adapter.FileMapping, error) {
-	resources, err := pkgcontent.RenderSkillResources(name, "opencode", cfg)
+	files, err := pkgcontent.SkillResourceFileMappings(name, "opencode", filepath.Dir(filepath.FromSlash(targetPath)), cfg)
 	if err != nil {
 		return nil, fmt.Errorf("opencode skill resource render %s: %w", name, err)
-	}
-
-	names := pkgcontent.SkillResourceNames(resources)
-	skillDir := filepath.Dir(filepath.FromSlash(targetPath))
-	files := make([]adapter.FileMapping, 0, len(names))
-	for _, rel := range names {
-		data := resources[rel]
-		files = append(files, adapter.FileMapping{
-			TargetPath:      filepath.Join(skillDir, filepath.FromSlash(rel)),
-			OverwritePolicy: adapter.OverwriteAlways,
-			Checksum:        adapter.Checksum(string(data)),
-			Content:         data,
-		})
 	}
 	return files, nil
 }
@@ -140,10 +99,7 @@ func isWorkflowSkillName(name string) bool {
 }
 
 func skillCompilerExplicitlySelects(cfg *config.HarnessConfig, name string) bool {
-	if cfg == nil {
-		return false
-	}
-	return containsString(cfg.Skills.Compiler.ExplicitSkills, name)
+	return pkgcontent.SkillCompilerSelects(cfg, name)
 }
 
 func (a *Adapter) renderWorkflowPrompt(templatePath string, cfg *config.HarnessConfig) (string, error) {

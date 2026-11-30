@@ -2,48 +2,30 @@
 package antigravity
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
-	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
+	"github.com/insajin/autopus-adk/pkg/adapter"
 	"github.com/insajin/autopus-adk/pkg/config"
 )
 
 const (
-	markerBegin = "<!-- AUTOPUS:BEGIN -->"
-	markerEnd   = "<!-- AUTOPUS:END -->"
+	markerBegin = adapter.MarkerBegin
+	markerEnd   = adapter.MarkerEnd
 )
 
-var markerRe = regexp.MustCompile(`(?s)` + regexp.QuoteMeta(markerBegin) + `.*?` + regexp.QuoteMeta(markerEnd))
+var markerRe = adapter.MarkerSectionRe
 
 // injectMarkerSection creates or updates the AUTOPUS marker section in GEMINI.md.
 func (a *Adapter) injectMarkerSection(cfg *config.HarnessConfig) (string, error) {
 	geminiMDPath := filepath.Join(a.root, "GEMINI.md")
 
-	var existing string
-	if data, err := os.ReadFile(geminiMDPath); err == nil {
-		existing = string(data)
-	}
-
 	sectionContent, err := a.engine.RenderString(geminiMDTemplate, cfg)
 	if err != nil {
 		return "", fmt.Errorf("GEMINI.md 템플릿 렌더링 실패: %w", err)
 	}
-
-	newSection := markerBegin + "\n" + sectionContent + "\n" + markerEnd
-
-	if strings.Contains(existing, markerBegin) && strings.Contains(existing, markerEnd) {
-		return replaceMarkerSection(existing, newSection), nil
-	}
-
-	if existing == "" {
-		return newSection + "\n", nil
-	}
-	return existing + "\n\n" + newSection + "\n", nil
+	return adapter.MergeMarkerSection(geminiMDPath, sectionContent, replaceMarkerSection), nil
 }
 
 func replaceMarkerSection(content, newSection string) string {
@@ -54,10 +36,7 @@ func removeMarkerSection(content string) string {
 	return strings.TrimSpace(markerRe.ReplaceAllString(content, "")) + "\n"
 }
 
-func checksum(s string) string {
-	h := sha256.Sum256([]byte(s))
-	return hex.EncodeToString(h[:])
-}
+func checksum(s string) string { return adapter.Checksum(s) }
 
 // geminiMDTemplate is the GEMINI.md AUTOPUS section template.
 //

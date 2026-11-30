@@ -3,12 +3,9 @@ package codex
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"io"
 	"os"
-	"os/exec"
 
 	"github.com/insajin/autopus-adk/pkg/adapter"
 	"github.com/insajin/autopus-adk/pkg/config"
@@ -76,11 +73,7 @@ func New() *Adapter {
 // NewWithRoot creates an adapter rooted at the specified path.
 func NewWithRoot(root string, options ...Option) *Adapter {
 	a := &Adapter{root: root, engine: tmpl.New(), codexFallbackWriter: os.Stderr}
-	for _, option := range options {
-		if option != nil {
-			option(a)
-		}
-	}
+	adapter.ApplyOptions(a, options)
 	return a
 }
 
@@ -93,8 +86,7 @@ func (a *Adapter) SupportsHooks() bool { return true }
 
 // Detect checks whether the codex binary is installed in PATH.
 func (a *Adapter) Detect(_ context.Context) (bool, error) {
-	_, err := exec.LookPath(cliBinary)
-	return err == nil, nil
+	return adapter.DetectBinary(cliBinary)
 }
 
 // Generate prepares all Codex mappings before applying one transaction.
@@ -133,10 +125,7 @@ func (a *Adapter) applyPreparedFiles(
 	return files, nil
 }
 
-func checksum(s string) string {
-	h := sha256.Sum256([]byte(s))
-	return hex.EncodeToString(h[:])
-}
+func checksum(s string) string { return adapter.Checksum(s) }
 
 func codexOwnsRootDoc(cfg *config.HarnessConfig) bool {
 	return cfg == nil || !containsPlatform(cfg.Platforms, "opencode")

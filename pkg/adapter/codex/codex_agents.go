@@ -16,51 +16,19 @@ const agentsTemplateDir = "codex/agents"
 
 // generateAgents renders TOML agent templates and writes to .codex/agents/.
 func (a *Adapter) generateAgents(cfg *config.HarnessConfig) ([]adapter.FileMapping, error) {
-	var files []adapter.FileMapping
-
-	entries, err := templates.FS.ReadDir(agentsTemplateDir)
+	files, err := a.prepareAgentFiles(cfg)
 	if err != nil {
-		return nil, fmt.Errorf("codex agent 템플릿 디렉터리 읽기 실패: %w", err)
+		return nil, err
 	}
-
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".tmpl") {
-			continue
-		}
-
-		name := entry.Name()
-		agentFile := strings.TrimSuffix(name, ".tmpl")
-
-		tmplContent, err := templates.FS.ReadFile(agentsTemplateDir + "/" + name)
-		if err != nil {
-			return nil, fmt.Errorf("codex agent 템플릿 읽기 실패 %s: %w", name, err)
-		}
-
-		rendered, err := a.engine.RenderString(string(tmplContent), a.codexRenderData(cfg))
-		if err != nil {
-			return nil, fmt.Errorf("codex agent 템플릿 렌더링 실패 %s: %w", name, err)
-		}
-		rendered = normalizeCodexHelperPaths(rendered)
-		rendered = normalizeCodexToolingBody(rendered)
-		rendered = normalizeCodexAgentContracts(rendered)
-		rendered = pkgcontent.FilterSkillsReferenceLine(rendered, adapterName, cfg)
-
-		targetPath := filepath.Join(a.root, ".codex", "agents", agentFile)
+	for _, f := range files {
+		targetPath := filepath.Join(a.root, f.TargetPath)
 		if err := os.MkdirAll(filepath.Dir(targetPath), 0755); err != nil {
 			return nil, fmt.Errorf(".codex/agents 디렉터리 생성 실패: %w", err)
 		}
-		if err := os.WriteFile(targetPath, []byte(rendered), 0644); err != nil {
+		if err := os.WriteFile(targetPath, f.Content, 0644); err != nil {
 			return nil, fmt.Errorf("codex agent 파일 쓰기 실패 %s: %w", targetPath, err)
 		}
-
-		files = append(files, adapter.FileMapping{
-			TargetPath:      filepath.Join(".codex", "agents", agentFile),
-			OverwritePolicy: adapter.OverwriteAlways,
-			Checksum:        checksum(rendered),
-			Content:         []byte(rendered),
-		})
 	}
-
 	return files, nil
 }
 

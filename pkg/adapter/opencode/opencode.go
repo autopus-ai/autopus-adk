@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"sync"
 
@@ -15,8 +14,8 @@ import (
 )
 
 const (
-	markerBegin = "<!-- AUTOPUS:BEGIN -->"
-	markerEnd   = "<!-- AUTOPUS:END -->"
+	markerBegin = adapter.MarkerBegin
+	markerEnd   = adapter.MarkerEnd
 	adapterName = "opencode"
 	cliBinary   = "opencode"
 	adapterVer  = "1.0.0"
@@ -41,11 +40,7 @@ func New() *Adapter {
 // NewWithRoot creates an adapter rooted at the specified path.
 func NewWithRoot(root string, options ...Option) *Adapter {
 	a := &Adapter{root: root, engine: tmpl.New()}
-	for _, option := range options {
-		if option != nil {
-			option(a)
-		}
-	}
+	adapter.ApplyOptions(a, options)
 	return a
 }
 
@@ -56,8 +51,7 @@ func (a *Adapter) SupportsHooks() bool { return true }
 
 // Detect checks whether the opencode binary is installed in PATH.
 func (a *Adapter) Detect(_ context.Context) (bool, error) {
-	_, err := exec.LookPath(cliBinary)
-	return err == nil, nil
+	return adapter.DetectBinary(cliBinary)
 }
 
 // Generate creates OpenCode platform files based on the harness config.

@@ -3,17 +3,15 @@ package claude
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
-	"os/exec"
 
+	"github.com/insajin/autopus-adk/pkg/adapter"
 	"github.com/insajin/autopus-adk/pkg/config"
 	tmpl "github.com/insajin/autopus-adk/pkg/template"
 )
 
 const (
-	markerBegin = "<!-- AUTOPUS:BEGIN -->"
-	markerEnd   = "<!-- AUTOPUS:END -->"
+	markerBegin = adapter.MarkerBegin
+	markerEnd   = adapter.MarkerEnd
 	adapterName = "claude-code"
 	cliBinary   = "claude"
 	adapterVer  = "1.0.0"
@@ -53,12 +51,8 @@ func (a *Adapter) SupportsHooks() bool { return true }
 
 // Detect는 PATH에서 claude 바이너리 설치 여부를 확인한다.
 func (a *Adapter) Detect(_ context.Context) (bool, error) {
-	_, err := exec.LookPath(cliBinary)
-	return err == nil, nil
+	return adapter.DetectBinary(cliBinary)
 }
 
 // checksum은 문자열의 SHA256 체크섬을 반환한다.
-func checksum(s string) string {
-	h := sha256.Sum256([]byte(s))
-	return hex.EncodeToString(h[:])
-}
+func checksum(s string) string { return adapter.Checksum(s) }

@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"github.com/insajin/autopus-adk/pkg/adapter"
@@ -16,32 +15,14 @@ import (
 func (a *Adapter) injectMarkerSection(cfg *config.HarnessConfig) (string, error) {
 	claudePath := filepath.Join(a.root, "CLAUDE.md")
 
-	// Read existing file (empty string if not found)
-	var existing string
-	if data, err := os.ReadFile(claudePath); err == nil {
-		existing = string(data)
-	}
-
-	// Render marker section content
 	sectionContent, err := a.engine.RenderString(claudeMDTemplate, cfg)
 	if err != nil {
 		return "", fmt.Errorf("CLAUDE.md 템플릿 렌더링 실패: %w", err)
 	}
-
-	newSection := markerBegin + "\n" + sectionContent + "\n" + markerEnd
-
-	// Replace existing marker section or append
-	if strings.Contains(existing, markerBegin) && strings.Contains(existing, markerEnd) {
-		return replaceMarkerSection(existing, newSection), nil
-	}
-
-	if existing == "" {
-		return newSection + "\n", nil
-	}
-	return existing + "\n\n" + newSection + "\n", nil
+	return adapter.MergeMarkerSection(claudePath, sectionContent, replaceMarkerSection), nil
 }
 
-var markerRe = regexp.MustCompile(`(?s)` + regexp.QuoteMeta(markerBegin) + `.*?` + regexp.QuoteMeta(markerEnd))
+var markerRe = adapter.MarkerSectionRe
 
 // replaceMarkerSection은 기존 마커 섹션을 새 섹션으로 교체한다.
 func replaceMarkerSection(content, newSection string) string {
