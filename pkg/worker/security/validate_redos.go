@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"regexp"
-	"strings"
 	"time"
 )
 
@@ -58,34 +57,7 @@ func (p *SecurityPolicy) ValidateCommandSafe(command, workDir string) (bool, str
 		}
 	}
 
-	// Word-boundary command match
-	commandAllowed := false
-	for _, allowed := range p.AllowedCommands {
-		trimmed := strings.TrimRight(allowed, " ")
-		if command == trimmed || strings.HasPrefix(command, trimmed+" ") {
-			commandAllowed = true
-			break
-		}
-	}
-	if !commandAllowed {
-		return false, "command not in allowed list"
-	}
-
-	// Directory check
-	if len(p.AllowedDirs) > 0 && workDir != "" {
-		dirAllowed := false
-		for _, dir := range p.AllowedDirs {
-			if strings.HasPrefix(workDir, dir+"/") || workDir == dir {
-				dirAllowed = true
-				break
-			}
-		}
-		if !dirAllowed {
-			return false, "working directory not in allowed list"
-		}
-	}
-
-	return true, ""
+	return p.checkAllowed(command, workDir)
 }
 
 // ValidateCommandDenyOnBadPattern denies all commands if any denied pattern
@@ -108,19 +80,10 @@ func (p *SecurityPolicy) ValidateCommandDenyOnBadPattern(command, workDir string
 		}
 	}
 
-	// Word-boundary command match
-	commandAllowed := false
-	for _, allowed := range p.AllowedCommands {
-		trimmed := strings.TrimRight(allowed, " ")
-		if command == trimmed || strings.HasPrefix(command, trimmed+" ") {
-			commandAllowed = true
-			break
-		}
-	}
-	if !commandAllowed {
+	// This variant checks no directory.
+	if !p.commandListed(command) {
 		return false, "command not in allowed list"
 	}
-
 	return true, ""
 }
 
