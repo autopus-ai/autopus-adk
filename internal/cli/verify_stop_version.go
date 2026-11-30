@@ -66,8 +66,14 @@ func versionGate(ctx context.Context, in stopHookInput, dir string) (block *stop
 	defer cancel()
 	latests := newFreshnessClient().LookupAll(lookupCtx, items)
 	var blockers, behind []freshness.Result
-	var unknown []string
+	var unknown, young []string
+	now := time.Now()
 	for i, it := range items {
+		if y, why := cooldownYoung(it, latests[i], now); y != "" {
+			young = append(young, y)
+		} else if why != "" {
+			unknown = append(unknown, itemLabel(it)+" ("+why+")")
+		}
 		r := freshness.Classify(it, latests[i])
 		switch {
 		case r.Status == freshness.StatusMajor && r.LinesBehind > maxBehind:
@@ -79,17 +85,24 @@ func versionGate(ctx context.Context, in stopHookInput, dir string) (block *stop
 		}
 	}
 	warning = versionWarning(in.SessionID, behind, unknown)
-	if len(blockers) == 0 {
+	if len(blockers) == 0 && len(young) == 0 {
 		return nil, warning
 	}
 	where := describeVersionResults(blockers)
-	fingerprint := versionFingerprint(blockers)
+	fingerprint := versionFingerprint(blockers) + "|" + strings.Join(young, "|")
 	if readStopState(in.SessionID, "versions") == fingerprint || countStopBlock(in.SessionID) > verifyStopMaxBlocks {
-		return nil, joinWarnings("auto verify stop: pins still behind the latest stable line:"+where, warning)
+		return nil, joinWarnings("auto verify stop: pins still behind the latest stable line or inside the release cooldown:"+where+
+			cooldownLines(young), warning)
 	}
 	writeStopState(in.SessionID, "versions", fingerprint)
+	if len(blockers) == 0 {
+		return &stopHookOutput{Decision: "block", Reason: "This change pins releases published within the dependency cooldown:" + cooldownLines(young) +
+			"\n\nA malicious release is usually found and pulled within days, so adopt the settled release " +
+			"(`auto deps latest <ecosystem>:<name>` names it; AUTOPUS_DEPS_COOLDOWN_DAYS sets the days, 0 turns this off). If the new " +
+			"release cannot wait (a security fix), end your reply with `version-pin: <name> <reason>`."}, ""
+	}
 	return &stopHookOutput{Decision: "block", Reason: "This change adds or bumps versions a full release line behind the latest stable:\n" +
-		where + "\n\nUse the latest stable line (`auto deps latest <ecosystem>:<name>` looks it up; for a major jump read the " +
+		where + cooldownLines(young) + "\n\nUse the latest stable line (`auto deps latest <ecosystem>:<name>` looks it up; for a major jump read the " +
 		"migration notes and check peer compatibility first). If the older version is deliberate, end your reply with one line " +
 		"per item: `version-pin: <name> <reason>`, or put a `version-pin: <reason>` comment on the manifest line where the " +
 		"format allows comments. The stack-freshness skill has the procedure."}, ""
@@ -171,4 +184,42 @@ func firstN(s []string, n int) []string {
 		return s
 	}
 	return append(slices.Clone(s[:n]), fmt.Sprintf("and %d more", len(s)-n))
+}
+
+// cooldownYoung names a pin of a release inside the dependency cooldown,
+// with the settled release to use instead; why says why it could not be
+// checked (release times unknown). Images and toolchains are not covered.
+func cooldownYoung(it freshness.Item, l freshness.Latest, now time.Time) (young, why string) {
+	switch it.Ecosystem {
+	case freshness.EcoNPM, freshness.EcoPyPI, freshness.EcoCrates, freshness.EcoGo:
+	default:
+		return "", ""
+	}
+	if l.Err != "" || l.CooldownDays == 0 {
+		return "", ""
+	}
+	if l.TimesErr != "" {
+		return "", "release dates unknown, cooldown not checked: " + l.TimesErr
+	}
+	c, ok := freshness.ParseConstraint(it.Spec, it.Ecosystem == freshness.EcoCrates)
+	if !ok {
+		return "", ""
+	}
+	y, known := freshness.Young(l, c.Base.String(), now)
+	if !known || !y {
+		return "", ""
+	}
+	instead := "no release has settled yet"
+	if l.Newest != "" && l.CooldownEnds.IsZero() {
+		instead = "use " + l.Version + " (settled)"
+	}
+	return fmt.Sprintf("%s:%d %s was released within the %d-day cooldown; %s", it.File, it.Line, itemLabel(it),
+		l.CooldownDays, instead), ""
+}
+
+func cooldownLines(young []string) string {
+	if len(young) == 0 {
+		return ""
+	}
+	return "\n- " + strings.Join(firstN(young, maxVersionItemsShown), "\n- ")
 }

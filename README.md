@@ -603,6 +603,17 @@ auto deps outdated --dir ./service --json
 | `toolchain:node` | nodejs.org/dist/index.json; `engines`, `.nvmrc`, and `node:` images are compared with the active LTS |
 | `toolchain:python` | endoflife.date (release cycles) |
 
+Release cooldown: for libraries (`npm:`, `pypi:`, `crates:`, `go:`), "latest" is the newest stable release
+that has been out for 7 days, since a malicious release is usually found and pulled within days. `auto deps
+latest` prints that settled release first and, when a newer one is still inside the cooldown, a `newest` line
+with its date; with no settled release it says when the newest settles. Release times come from the npm
+document's `time`, PyPI's upload times, crates.io's versions and the Go proxy's `.info`; images and toolchains
+are not covered. The Stop hook blocks once on a newly pinned library release inside the cooldown, naming the
+settled one (`version-pin: <name> <reason>` lets a security fix through), and judges "behind" against the
+settled release, so choosing it is never stale. Unknown release times only warn. `AUTOPUS_DEPS_COOLDOWN_DAYS`
+sets the days (0 turns it off; an unreadable value warns and keeps 7). The idea comes from npm's
+`min-release-age`.
+
 Pre-releases are never "latest". `outdated` classifies each pin as `current`, `minor-behind`,
 `major-behind (N)` (N whole release lines; for Go and Python toolchains and `0.x` packages a minor is a line),
 `unknown`, or `skipped`, and always exits 0. Privacy: a Go module matching `GOPRIVATE`, `GONOPROXY`, or

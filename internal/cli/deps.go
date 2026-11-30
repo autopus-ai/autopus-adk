@@ -57,6 +57,9 @@ func newDepsLatestCmd() *cobra.Command {
 			ctx, cancel := context.WithTimeout(cmd.Context(), timeout)
 			defer cancel()
 			latest := newFreshnessClient().Lookup(ctx, item)
+			if _, warn := freshness.CooldownDays(); warn != "" {
+				fmt.Fprintln(cmd.ErrOrStderr(), "auto deps: "+warn)
+			}
 			if asJSON {
 				return writeDepsJSON(cmd.OutOrStdout(), map[string]any{"item": item, "latest": latest})
 			}
@@ -65,6 +68,7 @@ func newDepsLatestCmd() *cobra.Command {
 			}
 			out := cmd.OutOrStdout()
 			fmt.Fprintf(out, "%s %s\n", depsLabel(item), latest.Version)
+			writeCooldown(out, latest)
 			if latest.LTS != "" {
 				fmt.Fprintf(out, "  lts      %s (active LTS: use this line for engines, .nvmrc and images)\n", latest.LTS)
 			}
@@ -191,4 +195,27 @@ func writeDepsJSON(out io.Writer, v any) error {
 	enc := json.NewEncoder(out)
 	enc.SetIndent("", "  ")
 	return enc.Encode(v)
+}
+
+// writeCooldown prints the release times behind the recommendation: the
+// recommended release, the newest one when it is still inside the
+// cooldown, or why the cooldown could not be checked.
+func writeCooldown(out io.Writer, l freshness.Latest) {
+	day := func(t time.Time) string { return t.UTC().Format("2006-01-02") }
+	switch {
+	case l.CooldownDays == 0 || (len(l.Times) == 0 && l.TimesErr == ""):
+		if !l.Released.IsZero() {
+			fmt.Fprintf(out, "  released %s\n", day(l.Released))
+		}
+	case l.TimesErr != "":
+		fmt.Fprintf(out, "  cooldown unknown: release times unavailable (%s); check the release date before adopting it\n", l.TimesErr)
+	case l.Newest != "" && !l.CooldownEnds.IsZero():
+		fmt.Fprintf(out, "  newest   %s released %s, inside the %d-day cooldown; no release has settled yet: wait until %s or pin it with a version-pin reason\n",
+			l.Newest, day(l.NewestAt), l.CooldownDays, day(l.CooldownEnds))
+	case l.Newest != "":
+		fmt.Fprintf(out, "  settled  %s released %s: recommended (out %d days or more)\n", l.Version, day(l.Released), l.CooldownDays)
+		fmt.Fprintf(out, "  newest   %s released %s, inside the %d-day cooldown\n", l.Newest, day(l.NewestAt), l.CooldownDays)
+	default:
+		fmt.Fprintf(out, "  settled  %s released %s: recommended (out %d days or more)\n", l.Version, day(l.Released), l.CooldownDays)
+	}
 }

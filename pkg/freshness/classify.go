@@ -50,6 +50,19 @@ type Latest struct {
 	Source    string    `json:"source,omitempty"`
 	FetchedAt time.Time `json:"fetched_at"`
 	Err       string    `json:"error,omitempty"`
+	// Times are a library's newest stable release times; TimesErr says why
+	// they are unknown. They decide the cooldown.
+	Times    map[string]time.Time `json:"times,omitempty"`
+	TimesErr string               `json:"times_error,omitempty"`
+	// Released is Version's release time. Under a cooldown Version is the
+	// newest settled release; Newest (released NewestAt) is the newest one
+	// when it is still inside the cooldown, and CooldownEnds is when it
+	// settles if no release has.
+	Released     time.Time `json:"released,omitzero"`
+	Newest       string    `json:"newest,omitempty"`
+	NewestAt     time.Time `json:"newest_at,omitzero"`
+	CooldownDays int       `json:"cooldown_days,omitempty"`
+	CooldownEnds time.Time `json:"cooldown_ends,omitzero"`
 }
 
 // Status classifies a pin against the latest stable release.

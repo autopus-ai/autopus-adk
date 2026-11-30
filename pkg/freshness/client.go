@@ -73,18 +73,26 @@ func (c *Client) Lookup(ctx context.Context, it Item) Latest {
 		key += "|" + c.npmBase(it)
 	}
 	now := c.now()
+	days, _ := CooldownDays()
 	if cached, ok := c.readCache(key, now); ok {
-		return cached
+		return cached.applyCooldown(now, days)
 	}
 	if c.Offline {
 		return Latest{Err: "offline and no cached answer", FetchedAt: now}
 	}
 	latest := c.fetch(ctx, kind, name, it)
 	latest.FetchedAt = now
+	if latest.Err == "" && cooled(kind) {
+		if times, err := c.releaseTimes(ctx, kind, name, it); err != nil {
+			latest.TimesErr = err.Error()
+		} else {
+			latest.Times = times
+		}
+	}
 	if latest.Err == "" {
 		c.writeCache(key, latest)
 	}
-	return latest
+	return latest.applyCooldown(now, days)
 }
 
 // LookupAll looks up every distinct item once, Concurrency at a time, and
@@ -186,6 +194,29 @@ func (c *Client) getJSON(ctx context.Context, url string, v any) error {
 		return fmt.Errorf("unreadable response")
 	}
 	return nil
+}
+
+// getText fetches url as text (the Go proxy's version list).
+func (c *Client) getText(ctx context.Context, url string) (string, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("User-Agent", userAgent)
+	client := c.HTTP
+	if client == nil {
+		client = http.DefaultClient
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "", fmt.Errorf("unreachable (%s)", shortNetErr(err))
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode != http.StatusOK {
+		return "", fmt.Errorf("HTTP %d", resp.StatusCode)
+	}
+	b, err := io.ReadAll(io.LimitReader(resp.Body, maxBodyBytes))
+	return string(b), err
 }
 
 func shortNetErr(err error) string {
