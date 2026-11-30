@@ -13,13 +13,13 @@ func (a *Adapter) probeIntegratedModelCatalog(
 	profile config.RoleModelProfileConf,
 ) (OMPModelCatalogProbeResult, error) {
 	settings := []string{
-		config.OMPNativeAgentModelOverridesKey, "retry.fallbackChains", "retry.modelFallback",
+		config.OMPNativeAgentModelOverridesKey, config.OMPRetryFallbackChainsKey, config.OMPRetryModelFallbackKey,
 	}
 	if profile.Safety.ApprovalMode != "" {
-		settings = append(settings, "tools.approvalMode")
+		settings = append(settings, config.OMPToolsApprovalModeKey)
 	}
 	if profile.Safety.IsolationMode != "" {
-		settings = append(settings, "task.isolation.mode")
+		settings = append(settings, config.OMPTaskIsolationModeKey)
 	}
 	sort.Strings(settings)
 	opts := OMPModelCatalogProbeOptions{

@@ -66,12 +66,5 @@ func safeOMPOperatorProbeArgs(args []string) bool {
 		args[keyIndex-1] != "get" || args[keyIndex+1] != "--json" {
 		return false
 	}
-	allowed := map[string]bool{
-		config.OMPNativeAgentModelOverridesKey: true,
-		"retry.fallbackChains":                 true,
-		"retry.modelFallback":                  true,
-		"tools.approvalMode":                   true,
-		"task.isolation.mode":                  true,
-	}
-	return allowed[args[keyIndex]]
+	return config.IsOMPManagedSettingKey(args[keyIndex])
 }

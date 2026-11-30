@@ -4,6 +4,8 @@ import (
 	"regexp"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/insajin/autopus-adk/pkg/detect"
 )
 
 var (
@@ -15,10 +17,10 @@ var (
 )
 
 var managedReviewAdapters = map[string]struct{}{
-	"claude":   {},
-	"codex":    {},
-	"gemini":   {},
-	"opencode": {},
+	detect.ProviderClaude:   {},
+	detect.ProviderCodex:    {},
+	detect.ProviderGemini:   {},
+	detect.ProviderOpenCode: {},
 }
 
 func validateReviewPrepareContract(contract ReviewPrepareContract) error {

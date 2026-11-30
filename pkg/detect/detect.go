@@ -24,12 +24,12 @@ var knownCLIs = []struct {
 	binary     string
 	versionArg string
 }{
-	{"claude-code", "claude", "--version"},
-	{"codex", "codex", "--version"},
-	{"antigravity-cli", "agy", "--version"},
-	{"opencode", "opencode", "--version"},
-	{"cursor", "cursor", "--version"},
-	{"omp", "omp", "--version"},
+	{PlatformClaudeCode, BinaryClaude, "--version"},
+	{PlatformCodex, BinaryCodex, "--version"},
+	{PlatformAntigravityCLI, BinaryAgy, "--version"},
+	{PlatformOpenCode, BinaryOpenCode, "--version"},
+	{PlatformCursor, BinaryCursor, "--version"},
+	{PlatformOMP, BinaryOMP, "--version"},
 }
 
 // cliVersionTimeout은 CLI가 --version에 응답할 상한이다. 배수 유예는 이 패키지가
@@ -59,7 +59,7 @@ func DetectPlatforms() []Platform {
 }
 
 func detectPlatformVersion(name, binary, versionArg string) (string, bool) {
-	if name == "omp" {
+	if name == PlatformOMP {
 		return ProbeOMPIdentity(context.Background(), binary)
 	}
 	return detectBinary(binary, versionArg)
@@ -108,9 +108,9 @@ var knownOrchestraProviders = []struct {
 	name   string
 	binary string
 }{
-	{"claude", "claude"},
-	{"codex", "codex"},
-	{"gemini", "agy"},
+	{ProviderClaude, BinaryClaude},
+	{ProviderCodex, BinaryCodex},
+	{ProviderGemini, BinaryAgy},
 }
 
 // DetectOrchestraProviders checks which orchestra provider binaries are installed.

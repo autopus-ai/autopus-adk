@@ -3,6 +3,7 @@ package cli
 import (
 	"strings"
 
+	"github.com/insajin/autopus-adk/pkg/detect"
 	"github.com/insajin/autopus-adk/pkg/pipeline"
 )
 
@@ -29,7 +30,8 @@ var statusResumeChecks = []string{
 // accepts to the CLI each one runs. A platform outside it never reaches a
 // recommended command.
 var pipelinePlatformBinaries = map[string]string{
-	"claude": "claude", "codex": "codex", "gemini": "agy", "omp": "omp",
+	detect.ProviderClaude: detect.BinaryClaude, detect.ProviderCodex: detect.BinaryCodex,
+	detect.ProviderGemini: detect.BinaryAgy, detect.ProviderOMP: detect.BinaryOMP,
 }
 
 func (r *statusEvidenceReader) assessResume(

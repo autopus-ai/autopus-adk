@@ -36,22 +36,22 @@ const (
 
 	// builtinUltraFallbackTier is the rung an ultra agent takes when neither
 	// the ultra preset nor the caller names a tier for it.
-	builtinUltraFallbackTier = "opus"
+	builtinUltraFallbackTier = QualityTierOpus
 )
 
 var builtinThinkingByTier = map[string]string{
-	"fable":  "max",
-	"opus":   "xhigh",
-	"sonnet": "medium",
-	"haiku":  "low",
+	QualityTierFable:  "max",
+	QualityTierOpus:   "xhigh",
+	QualityTierSonnet: "medium",
+	QualityTierHaiku:  "low",
 }
 
 var builtinLowerTier = map[string]string{
-	"fable": "opus", "opus": "sonnet", "sonnet": "haiku",
+	QualityTierFable: QualityTierOpus, QualityTierOpus: QualityTierSonnet, QualityTierSonnet: QualityTierHaiku,
 }
 
 // builtinTierRank orders relative tiers for the capability default rule.
-var builtinTierRank = map[string]int{"haiku": 0, "sonnet": 1, "opus": 2, "fable": 3}
+var builtinTierRank = map[string]int{QualityTierHaiku: 0, QualityTierSonnet: 1, QualityTierOpus: 2, QualityTierFable: 3}
 
 // RoleModelFamilies returns the canonical anchor family names in stable order.
 func RoleModelFamilies() []string {
@@ -200,10 +200,10 @@ func builtinRoleModelManagedKeys(mode string) map[string]RoleManagedKeyClaimConf
 		OMPNativeAgentModelOverridesKey: {
 			PriorFingerprint: missing, Complete: true,
 		},
-		"retry.fallbackChains": {
+		OMPRetryFallbackChainsKey: {
 			PriorFingerprint: missing, Complete: true, FullArrayOwnership: true,
 		},
-		"retry.modelFallback": {
+		OMPRetryModelFallbackKey: {
 			PriorFingerprint: missing, Complete: true,
 		},
 	}

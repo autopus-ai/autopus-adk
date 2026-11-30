@@ -50,7 +50,25 @@ func NormalizeAgentName(raw string) string {
 // qualityTiers is the relative tier vocabulary every preset is written in,
 // ordered strongest first. Each provider adapter projects it onto its own
 // model ids; nothing outside this file decides what a tier name may be.
-var qualityTiers = []string{"fable", "opus", "sonnet", "haiku"}
+var qualityTiers = []string{QualityTierFable, QualityTierOpus, QualityTierSonnet, QualityTierHaiku}
+
+// The relative quality tier names, one per model family.
+const (
+	QualityTierFable  = "fable"
+	QualityTierOpus   = "opus"
+	QualityTierSonnet = "sonnet"
+	QualityTierHaiku  = "haiku"
+)
+
+// isQualityTier reports whether tier is exactly a vocabulary name.
+func isQualityTier(tier string) bool {
+	for _, known := range qualityTiers {
+		if tier == known {
+			return true
+		}
+	}
+	return false
+}
 
 // QualityTiers returns a detached copy of the tier vocabulary, strongest first.
 func QualityTiers() []string {

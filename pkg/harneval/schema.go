@@ -7,6 +7,8 @@
 // baseline. Nothing in this package calls a model, the network, or a host CLI.
 package harneval
 
+import "github.com/insajin/autopus-adk/pkg/detect"
+
 // Wire-contract schema identifiers.
 const (
 	SetSchemaV1      = "harness_golden_set.v1"
@@ -100,7 +102,7 @@ const (
 const OverridePreCommitArch = "hooks.pre_commit_arch"
 
 // Platforms is the closed platform set in generation order.
-var Platforms = []string{"claude-code", "codex", "antigravity-cli", "opencode", "omp"}
+var Platforms = detect.SupportedPlatforms()
 
 // Manifest is the harness_golden_set.v1 document.
 type Manifest struct {

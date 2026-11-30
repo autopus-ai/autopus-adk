@@ -10,6 +10,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/insajin/autopus-adk/pkg/detect"
 )
 
 // Target names a supported agent CLI.
@@ -17,10 +19,10 @@ type Target string
 
 // Supported targets. gemini runs through the agy binary.
 const (
-	TargetClaude   Target = "claude"
-	TargetCodex    Target = "codex"
-	TargetGemini   Target = "gemini"
-	TargetOpenCode Target = "opencode"
+	TargetClaude   Target = detect.ProviderClaude
+	TargetCodex    Target = detect.ProviderCodex
+	TargetGemini   Target = detect.ProviderGemini
+	TargetOpenCode Target = detect.ProviderOpenCode
 )
 
 // Mode selects the permission posture of a run.

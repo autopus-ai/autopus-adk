@@ -1,15 +1,19 @@
 // Package config provides autopus.yaml schema and migration utilities.
 package config
 
-import "slices"
+import (
+	"slices"
+
+	"github.com/insajin/autopus-adk/pkg/detect"
+)
 
 // defaultProviderEntries holds the canonical default settings for known orchestra providers.
 // @AX:NOTE: [AUTO] hardcoded provider defaults — update when adding new providers or changing CLI flags
 var defaultProviderEntries = map[string]ProviderEntry{
-	"claude": DefaultClaudeProviderEntry(),
-	"codex":  DefaultCodexProviderEntry(),
+	detect.ProviderClaude: DefaultClaudeProviderEntry(),
+	detect.ProviderCodex:  DefaultCodexProviderEntry(),
 	// SPEC-ORCH-021 REQ-014/015: prompt is the value of --print (injected into "" slot).
-	"gemini": DefaultGeminiProviderEntry(),
+	detect.ProviderGemini: DefaultGeminiProviderEntry(),
 }
 
 func defaultProviderEntryForQuality(providerName string, quality QualityConf) (ProviderEntry, bool) {

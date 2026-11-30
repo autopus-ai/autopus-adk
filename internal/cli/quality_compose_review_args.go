@@ -3,6 +3,8 @@ package cli
 import (
 	"slices"
 	"strings"
+
+	"github.com/insajin/autopus-adk/pkg/detect"
 )
 
 // The args model of the review tab's CLI edits (SPEC-REVMODEL-001 CLI Model
@@ -20,9 +22,9 @@ type reviewArgsRow struct {
 }
 
 const (
-	reviewRowClaude = "claude"
-	reviewRowCodex  = "codex"
-	reviewRowAgy    = "agy"
+	reviewRowClaude = detect.BinaryClaude
+	reviewRowCodex  = detect.BinaryCodex
+	reviewRowAgy    = detect.BinaryAgy
 	reviewRowOther  = ""
 )
 

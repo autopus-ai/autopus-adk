@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/insajin/autopus-adk/pkg/config"
+	"github.com/insajin/autopus-adk/pkg/detect"
 	"github.com/insajin/autopus-adk/pkg/processprobe"
 )
 
@@ -22,15 +23,15 @@ type Runtime string
 
 const (
 	// RuntimeClaudeCode is the Anthropic Claude Code CLI.
-	RuntimeClaudeCode Runtime = "claude-code"
+	RuntimeClaudeCode Runtime = detect.PlatformClaudeCode
 	// RuntimeCodex is the OpenAI Codex CLI.
-	RuntimeCodex Runtime = "codex"
+	RuntimeCodex Runtime = detect.PlatformCodex
 	// RuntimeAntigravityCLI is the Google Antigravity CLI.
-	RuntimeAntigravityCLI Runtime = "antigravity-cli"
+	RuntimeAntigravityCLI Runtime = detect.PlatformAntigravityCLI
 	// RuntimeGeminiCLI is kept as a legacy alias for older integrations.
 	RuntimeGeminiCLI Runtime = RuntimeAntigravityCLI
 	// RuntimeOpenCode is the OpenCode CLI.
-	RuntimeOpenCode Runtime = "opencode"
+	RuntimeOpenCode Runtime = detect.PlatformOpenCode
 	// RuntimeUnknown means no supported runtime could be detected.
 	RuntimeUnknown Runtime = "unknown"
 )
@@ -68,11 +69,11 @@ var claudeVersionFn = claudeVersion
 
 // validRuntimes maps the allowed AUTOPUS_PLATFORM values to Runtime constants.
 var validRuntimes = map[string]Runtime{
-	"claude-code":     RuntimeClaudeCode,
-	"codex":           RuntimeCodex,
-	"antigravity-cli": RuntimeAntigravityCLI,
-	"gemini-cli":      RuntimeAntigravityCLI,
-	"opencode":        RuntimeOpenCode,
+	detect.PlatformClaudeCode:     RuntimeClaudeCode,
+	detect.PlatformCodex:          RuntimeCodex,
+	detect.PlatformAntigravityCLI: RuntimeAntigravityCLI,
+	detect.PlatformGeminiCLI:      RuntimeAntigravityCLI,
+	detect.PlatformOpenCode:       RuntimeOpenCode,
 }
 
 // DetectRuntime returns the detected CLI runtime.

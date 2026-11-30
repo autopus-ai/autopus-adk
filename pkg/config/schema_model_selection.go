@@ -34,10 +34,9 @@ func (c *HarnessConfig) validateModelSelectionConfig() error {
 			)
 		}
 	}
-	validModelTiers := map[string]bool{"fable": true, "opus": true, "sonnet": true, "haiku": true}
 	for presetName, preset := range c.Quality.Presets {
 		for agentName, tier := range preset.Agents {
-			if !validModelTiers[tier] {
+			if !isQualityTier(tier) {
 				// The keys are free text from autopus.yaml; %q keeps them printable.
 				return fmt.Errorf("quality.presets[%q].agents[%q]: unknown model tier %q", presetName, agentName, tier)
 			}

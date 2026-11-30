@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/insajin/autopus-adk/pkg/config"
+	"github.com/insajin/autopus-adk/pkg/detect"
 )
 
 // Pin is the rea-agents version the current Autopus release emits.
@@ -22,9 +23,9 @@ var ManagedPins = []string{"6.5.0"}
 type Platform string
 
 const (
-	Claude      Platform = "claude-code"     // .mcp.json mcpServers.rea
-	Antigravity Platform = "antigravity-cli" // .agents/plugins/autopus/mcp_config.json mcpServers.rea
-	Codex       Platform = "codex"           // .codex/config.toml [mcp_servers.rea]
+	Claude      Platform = detect.PlatformClaudeCode     // .mcp.json mcpServers.rea
+	Antigravity Platform = detect.PlatformAntigravityCLI // .agents/plugins/autopus/mcp_config.json mcpServers.rea
+	Codex       Platform = detect.PlatformCodex          // .codex/config.toml [mcp_servers.rea]
 )
 
 // TargetRelPath returns the slash-separated project path of p's REA target

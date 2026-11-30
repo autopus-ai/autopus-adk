@@ -9,6 +9,7 @@ import (
 	"sort"
 
 	"github.com/insajin/autopus-adk/pkg/adapter"
+	"github.com/insajin/autopus-adk/pkg/detect"
 )
 
 type platformLifecycleSnapshot struct {
@@ -20,11 +21,11 @@ type platformLifecycleSnapshot struct {
 
 // Antigravity direct writes and OMP delta-backed config need broad preimages; manifests cover other native adapters.
 var platformLifecycleRootsByPlatform = map[string][]string{
-	"antigravity-cli": {".agents", ".gemini"},
-	"claude-code":     {},
-	"codex":           {},
-	"omp":             {".omp"},
-	"opencode":        {},
+	detect.PlatformAntigravityCLI: {".agents", ".gemini"},
+	detect.PlatformClaudeCode:     {},
+	detect.PlatformCodex:          {},
+	detect.PlatformOMP:            {".omp"},
+	detect.PlatformOpenCode:       {},
 }
 
 var platformLifecycleAllSurfaceRoots = []string{".agents", ".autopus/plugins", ".claude", ".codex", ".gemini", ".omp", ".opencode"}

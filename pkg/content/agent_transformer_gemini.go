@@ -50,12 +50,12 @@ func TransformAgentForGemini(src AgentSource) string {
 // @AX:NOTE [AUTO]: This provider vocabulary allowlist intentionally omits unknown and advisory-only source tools.
 func geminiNativeTools(source string) []string {
 	native := map[string]string{
-		"Read":  "read_file",
-		"Write": "write_file",
-		"Edit":  "edit_file",
-		"Grep":  "grep_search",
-		"Glob":  "find_by_name",
-		"Bash":  "run_command",
+		ToolRead:  "read_file",
+		ToolWrite: "write_file",
+		ToolEdit:  "edit_file",
+		ToolGrep:  "grep_search",
+		ToolGlob:  "find_by_name",
+		ToolBash:  "run_command",
 	}
 	seen := make(map[string]bool, len(native))
 	tools := make([]string, 0, len(native))
