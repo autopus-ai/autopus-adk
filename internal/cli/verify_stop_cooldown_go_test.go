@@ -1,6 +1,6 @@
 package cli
 
-// Verify-mode check (scratch clone only): a young Go backport outside the kept versions.
+// A young Go backport below the newest kept versions is checked by its own .info.
 
 import (
 	"fmt"

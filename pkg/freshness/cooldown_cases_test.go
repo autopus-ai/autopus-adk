@@ -1,6 +1,6 @@
 package freshness
 
-// Verify-mode checks for the PR #396 fix commit (scratch clone only).
+// Cooldown cases from the review of PR #396: pre- and post-releases, deprecated-only packages.
 
 import (
 	"context"

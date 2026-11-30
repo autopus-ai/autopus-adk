@@ -1,6 +1,6 @@
 package freshness
 
-// Review reproductions for PR #396 (scratch clone only, never committed).
+// Cooldown cases from the review of PR #396 (regression tests).
 
 import (
 	"context"
