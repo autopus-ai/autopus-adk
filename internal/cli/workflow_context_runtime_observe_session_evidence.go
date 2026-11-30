@@ -53,12 +53,7 @@ func populateWorkflowContextObserveSessionPolicy(options *workflowContextObserve
 		return errors.New("observe-session selected active policy is unavailable")
 	}
 	options.WorkspaceID = cfg.ProjectName
-	options.PromotionPolicy = promptlayer.OMPContextPromotionPolicyV1{
-		Profile: policy.Profile, HistoryMode: policy.HistoryMode, MemoryMode: policy.MemoryMode,
-		HistoryTargetTokens: policy.HistoryTargetTokens, Fallback: policy.Fallback,
-		CapabilityPolicy: policy.CapabilityPolicy, RuntimeRootPolicy: policy.RuntimeRootPolicy,
-		MutationScope: policy.MutationScope,
-	}
+	options.PromotionPolicy = policy
 	return nil
 }
 

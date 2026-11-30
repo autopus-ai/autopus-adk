@@ -25,16 +25,9 @@ const (
 	WorkflowContextFallbackNone          = "none"
 )
 
-type WorkflowContextEffectivePolicy struct {
-	Profile             string `json:"profile"`
-	HistoryMode         string `json:"history_mode"`
-	MemoryMode          string `json:"memory_mode"`
-	HistoryTargetTokens int    `json:"history_target_tokens"`
-	Fallback            string `json:"fallback"`
-	CapabilityPolicy    string `json:"capability_policy"`
-	RuntimeRootPolicy   string `json:"runtime_root_policy"`
-	MutationScope       string `json:"mutation_scope"`
-}
+// WorkflowContextEffectivePolicy is the selected OMP context profile as the
+// promotion evidence binds it.
+type WorkflowContextEffectivePolicy = promptlayer.OMPContextPromotionPolicyV1
 
 func workflowContextPolicyFromConfig(cfg *config.HarnessConfig) (WorkflowContextEffectivePolicy, bool, error) {
 	if cfg == nil {

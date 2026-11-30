@@ -29,12 +29,7 @@ func workflowContextPromotionSubject(request WorkflowContextRuntimeRequest, bind
 }
 
 func workflowContextPromotionPolicy(request WorkflowContextRuntimeRequest) promptlayer.OMPContextPromotionPolicyV1 {
-	return promptlayer.OMPContextPromotionPolicyV1{
-		Profile: request.Policy.Profile, HistoryMode: request.Policy.HistoryMode, MemoryMode: request.Policy.MemoryMode,
-		HistoryTargetTokens: request.Policy.HistoryTargetTokens, Fallback: request.Policy.Fallback,
-		CapabilityPolicy: request.Policy.CapabilityPolicy, RuntimeRootPolicy: request.Policy.RuntimeRootPolicy,
-		MutationScope: request.Policy.MutationScope,
-	}
+	return request.Policy
 }
 
 func workflowContextPromotionFailureReason(err error) string {

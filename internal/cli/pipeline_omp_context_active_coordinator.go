@@ -251,12 +251,7 @@ func buildPipelineOMPActiveLeaseBinding(
 	if err != nil {
 		return pipelineOMPActiveLeaseBinding{}, time.Time{}, err
 	}
-	evidencePolicy := promptlayer.OMPContextPromotionPolicyV1{
-		Profile: policy.Profile, HistoryMode: policy.HistoryMode, MemoryMode: policy.MemoryMode,
-		HistoryTargetTokens: policy.HistoryTargetTokens, Fallback: policy.Fallback,
-		CapabilityPolicy: policy.CapabilityPolicy, RuntimeRootPolicy: policy.RuntimeRootPolicy,
-		MutationScope: policy.MutationScope,
-	}
+	evidencePolicy := policy
 	evidenceExpiresAt, err := verifyEvidence(
 		candidate, grant, evidencePolicy, receipt, cfg.ProjectName, identity[0], identity[1], now,
 	)
