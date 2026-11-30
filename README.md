@@ -235,13 +235,19 @@ auto qa replay --driver './replay.sh' --input requests.txt --base v1.4.0
 ```
 
 The driver reads one JSON string input per line on stdin and prints one decision per input, in order
-(`AUTOPUS_REPLAY_TREE` is `base` or `head`). `auto qa replay` runs it in the work tree and in the files
-of the base commit (default: the merge-base with the default remote branch), extracted to a temporary
-directory with `git archive`, so no worktree, ref or index changes. It prints the inputs whose
+(`AUTOPUS_REPLAY_TREE` is `base` or `head`), in the current directory (or `--project-dir`) of each tree.
+`auto qa replay` runs it in the work tree and in the files of the base commit (default: the merge-base
+with the default remote branch; in a shallow clone without one, that branch's tip, said so), extracted
+through a temporary index into a temporary directory, so no worktree, ref or index changes and every
+tracked file is there. The default inputs are read from `CLAUDE_CONFIG_DIR` (else `~/.claude`), newest
+session first; past 200,000 the output says it read only the newest. `--timeout` (default 10m) covers
+both runs and kills the driver's whole process group. It prints the inputs whose
 decision changed, by transition (`allow → deny`) and by first program (past `cd dir &&` and
 assignments), with a few one-line examples; long token-like strings are masked. A driver that cannot
 run at the base (the function is new) gives this tree's decisions by the same groups. A Go driver can
-live outside the repository: `go run /tmp/driver.go` in the module resolves its imports. The
+live outside the repository: `go run /tmp/driver.go` in the module resolves its imports. One that
+imports an internal package cannot (Go's rule): pass it with `--copy /tmp/driver.go` and run
+`--driver 'go run ./autopus_replay_driver'`; the copy goes into both trees for the run and is removed after. The
 verification round asks the reviewer to run it when a change classifies or parses inputs users or
 sessions produce. The default inputs are this machine's own transcripts and stay on it.
 

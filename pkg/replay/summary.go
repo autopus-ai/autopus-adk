@@ -8,16 +8,52 @@ import (
 	"strings"
 )
 
-// secretLike is a long run of token characters mixing letters and digits:
-// an API key or token in a recorded command, not printed back.
-var secretLike = regexp.MustCompile(`[A-Za-z0-9_\-]{24,}`)
+var (
+	// tokenRun is a long run of token characters, slashes and pluses
+	// included (an AWS secret key has them).
+	tokenRun = regexp.MustCompile(`[A-Za-z0-9_\-/+=.]{20,}`)
+	// secretPrefix is a credential by its well-known shape: an AWS access
+	// key, a JWT, a bearer token, a password in a URL.
+	secretPrefix = regexp.MustCompile(`\b(AKIA|ASIA)[A-Z0-9]{16}\b|\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9._-]+|(?i)(bearer|token|password|passwd|secret|api[_-]?key)([=: ]+)[^\s'"&]{8,}|://[^/\s:@]+:[^/\s@]+@`)
+)
+
+// secret reports a run that looks like a key rather than a path or a word:
+// letters and digits mixed, both cases or a digit-heavy run, and not a path.
+func secret(m string) bool {
+	if strings.HasPrefix(m, "/") || strings.HasPrefix(m, ".") || strings.Count(m, "/") > 3 {
+		return false // a path
+	}
+	var lower, upper, digit int
+	for _, r := range m {
+		switch {
+		case r >= 'a' && r <= 'z':
+			lower++
+		case r >= 'A' && r <= 'Z':
+			upper++
+		case r >= '0' && r <= '9':
+			digit++
+		}
+	}
+	return digit > 0 && lower+upper > 0 && (lower > 0 && upper > 0 || digit >= 6)
+}
 
 // Sample is an input shown as an example: its first line, cut, with
 // secret-looking strings masked.
 func Sample(s string) string {
 	first, rest, multi := strings.Cut(s, "\n")
-	first = secretLike.ReplaceAllStringFunc(first, func(m string) string {
-		if strings.ContainsAny(m, "0123456789") && strings.IndexFunc(m, isLetter) >= 0 {
+	first = secretPrefix.ReplaceAllStringFunc(first, func(m string) string {
+		if i := strings.Index(m, "://"); i == 0 {
+			return "://[masked]@"
+		}
+		for _, sep := range []string{"=", ": ", ":", " "} {
+			if i := strings.Index(m, sep); i > 0 && !strings.HasPrefix(m, "eyJ") && !strings.HasPrefix(m, "AKIA") && !strings.HasPrefix(m, "ASIA") {
+				return m[:i+len(sep)] + "[masked]"
+			}
+		}
+		return "[masked]"
+	})
+	first = tokenRun.ReplaceAllStringFunc(first, func(m string) string {
+		if secret(m) {
 			return "[masked]"
 		}
 		return m
@@ -30,8 +66,6 @@ func Sample(s string) string {
 	}
 	return first
 }
-
-func isLetter(r rune) bool { return (r >= 'a' && r <= 'z') || (r >= 'A' && r <= 'Z') }
 
 // FirstWord is the program an input starts with: past leading `cd dir &&`
 // steps and NAME=value assignments, the base name of a path.

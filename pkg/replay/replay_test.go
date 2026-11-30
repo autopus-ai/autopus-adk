@@ -1,8 +1,13 @@
 package replay
 
 import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestFirstWord_PastCdAndAssignments(t *testing.T) {
@@ -49,5 +54,57 @@ func TestDistribution_SamplesAreDistinct(t *testing.T) {
 	out := Distribution(in, []string{"refuse", "refuse", "refuse"}, Options{Groups: 5, Samples: 2})
 	if strings.Count(out, "python3 - <<'EOF'") != 1 || !strings.Contains(out, "python3 x.py") {
 		t.Fatalf("distinct samples:\n%s", out)
+	}
+}
+
+func TestSample_MasksCommonSecretShapes(t *testing.T) {
+	for _, secretText := range []string{
+		"aws configure set aws_secret_access_key wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+		"export AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE",
+		"curl -H 'Authorization: Bearer abcdefghijklmnop1234' x",
+		"git clone https://user:hunter2hunter2@github.com/o/r",
+		"echo eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0In0.sig",
+	} {
+		got := Sample(secretText)
+		for _, leak := range []string{"wJalrXUtnFEMI", "AKIAIOSFODNN7EXAMPLE", "abcdefghijklmnop1234", "hunter2hunter2", "eyJhbGciOiJIUzI1NiJ9"} {
+			if strings.Contains(got, leak) {
+				t.Errorf("Sample(%q) = %q leaks %q", secretText, got, leak)
+			}
+		}
+	}
+	if got := Sample("cd /private/tmp/claude-502/scratch && go test ./pkg/replay"); strings.Contains(got, "[masked]") {
+		t.Errorf("a path is not a secret: %q", got)
+	}
+}
+
+func TestBashCommands_ConfigDirAndSymlink(t *testing.T) {
+	real := t.TempDir()
+	proj := filepath.Join(real, "projects", "p")
+	if err := os.MkdirAll(proj, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	line := `{"message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"go test ./..."}}]}}` + "\n"
+	if err := os.WriteFile(filepath.Join(proj, "s.jsonl"), []byte(line+line), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	cfg := filepath.Join(t.TempDir(), "cfg")
+	if err := os.Symlink(real, cfg); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CLAUDE_CONFIG_DIR", cfg)
+	cmds, truncated, err := BashCommands(t.TempDir())
+	if err != nil || truncated || len(cmds) != 1 || cmds[0] != "go test ./..." {
+		t.Fatalf("BashCommands = %v %v %v", cmds, truncated, err)
+	}
+}
+
+func TestRun_TimeoutKillsTheDriversChildren(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 500*time.Millisecond)
+	defer cancel()
+	start := time.Now()
+	_, err := Run(ctx, t.TempDir(), "sh -c 'sleep 30' & wait", "head", []string{"x"})
+	var late *TimeoutError
+	if !errors.As(err, &late) || time.Since(start) > 5*time.Second {
+		t.Fatalf("Run = %v after %v", err, time.Since(start))
 	}
 }

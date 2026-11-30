@@ -5,12 +5,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 )
 
 // Run runs driver (a shell command) in dir with one JSON string input per
@@ -24,12 +24,17 @@ func Run(ctx context.Context, dir, driver, tree string, inputs []string) ([]stri
 		in.WriteByte('\n')
 	}
 	cmd := exec.CommandContext(ctx, "sh", "-c", driver)
+	ownGroup(cmd)
+	cmd.WaitDelay = 2 * time.Second // a child that keeps the pipes open is not waited for
 	cmd.Dir = dir
 	cmd.Stdin = &in
 	cmd.Env = append(os.Environ(), "AUTOPUS_REPLAY_TREE="+tree)
 	var out, errb bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errb
 	if err := cmd.Run(); err != nil {
+		if ctx.Err() != nil {
+			return nil, &TimeoutError{Tree: tree}
+		}
 		lines := strings.SplitN(strings.TrimSpace(errb.String()), "\n", 3)
 		msg := strings.Join(lines[:min(2, len(lines))], " / ")
 		return nil, fmt.Errorf("%w: %s", err, msg)
@@ -54,33 +59,40 @@ func (e *CountError) Error() string {
 	return fmt.Sprintf("the driver printed %d lines for %d inputs: it must print one decision per input line", e.Lines, e.Inputs)
 }
 
+// TimeoutError is a driver that did not finish in the time allowed.
+type TimeoutError struct{ Tree string }
+
+func (e *TimeoutError) Error() string {
+	return "the driver did not finish within --timeout in the " + e.Tree + " tree"
+}
+
 // ExtractTree writes the files of commit ref of the repository at root into
-// a new temporary directory, with git archive: no worktree, ref or index
-// of the repository changes. The caller removes the directory.
+// a new temporary directory through a temporary index (read-tree, then
+// checkout-index): no worktree, ref or index of the repository changes, and
+// unlike git archive every tracked file is there (export-ignore included).
+// The caller removes the directory.
 func ExtractTree(ctx context.Context, root, ref string) (string, error) {
 	dir, err := os.MkdirTemp("", "autopus-replay-base-")
 	if err != nil {
 		return "", err
 	}
-	archive := exec.CommandContext(ctx, "git", "-C", root, "archive", "--format=tar", ref)
-	untar := exec.CommandContext(ctx, "tar", "-x", "-C", dir)
-	pipe, err := archive.StdoutPipe()
+	index := filepath.Join(dir, ".autopus-replay-index")
+	git := func(args ...string) error {
+		cmd := exec.CommandContext(ctx, "git", append([]string{"-C", root}, args...)...)
+		cmd.Env = append(os.Environ(), "GIT_INDEX_FILE="+index)
+		if out, err := cmd.CombinedOutput(); err != nil {
+			return fmt.Errorf("%s: %w %s", strings.Join(args[:min(2, len(args))], " "), err, strings.TrimSpace(string(out)))
+		}
+		return nil
+	}
+	err = git("read-tree", ref)
+	if err == nil {
+		err = git("--work-tree="+dir, "checkout-index", "--all", "--force")
+	}
+	_ = os.Remove(index)
 	if err != nil {
 		_ = os.RemoveAll(dir)
-		return "", err
-	}
-	untar.Stdin = pipe
-	var errb bytes.Buffer
-	archive.Stderr = &errb
-	if err := untar.Start(); err != nil {
-		_ = os.RemoveAll(dir)
-		return "", err
-	}
-	aerr := archive.Run()
-	uerr := untar.Wait()
-	if err := errors.Join(aerr, uerr); err != nil {
-		_ = os.RemoveAll(dir)
-		return "", fmt.Errorf("extract %s: %w %s", ref, err, strings.TrimSpace(errb.String()))
+		return "", fmt.Errorf("extract %s: %w", ref, err)
 	}
 	return filepath.Clean(dir), nil
 }

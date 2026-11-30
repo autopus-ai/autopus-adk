@@ -6,10 +6,12 @@ package replay
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 )
 
@@ -19,41 +21,72 @@ const (
 )
 
 // BashCommands are the distinct Bash commands Claude Code sessions on this
-// machine ran, from the transcripts under home/.claude/projects, in the
-// order first seen.
-func BashCommands(home string) ([]string, error) {
-	root := filepath.Join(home, ".claude", "projects")
+// machine ran, from the transcripts under the Claude config directory
+// (CLAUDE_CONFIG_DIR, else home/.claude), newest session first. truncated
+// is set when the cap stopped the reading before the oldest sessions.
+func BashCommands(home string) (cmds []string, truncated bool, err error) {
+	base := os.Getenv("CLAUDE_CONFIG_DIR")
+	if base == "" {
+		base = filepath.Join(home, ".claude")
+	}
+	root, err := filepath.EvalSymlinks(filepath.Join(base, "projects")) // a linked projects dir
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, false, nil
+		}
+		return nil, false, err
+	}
+	type file struct {
+		path string
+		mod  int64
+	}
+	var files []file
+	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
+		if err == nil && !d.IsDir() && strings.HasSuffix(p, ".jsonl") {
+			if info, ierr := d.Info(); ierr == nil {
+				files = append(files, file{p, info.ModTime().UnixNano()})
+			}
+		}
+		return nil
+	})
+	sort.Slice(files, func(a, b int) bool {
+		if files[a].mod != files[b].mod {
+			return files[a].mod > files[b].mod
+		}
+		return files[a].path < files[b].path
+	})
 	seen := map[string]bool{}
-	var out []string
-	err := filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".jsonl") || len(out) >= maxInputs {
-			return nil
+	for i, f := range files {
+		if len(cmds) >= maxInputs {
+			return cmds, i < len(files), nil
 		}
-		f, err := os.Open(p)
-		if err != nil {
-			return nil
-		}
-		defer f.Close()
-		r := bufio.NewReaderSize(f, 1<<20)
-		for {
-			line, err := r.ReadBytes('\n')
-			if len(line) > 0 && strings.Contains(string(line), `"Bash"`) {
-				for _, c := range bashCommands(line) {
-					if !seen[c] && len(c) <= maxInputBytes {
-						seen[c] = true
-						out = append(out, c)
-					}
+		cmds = readBash(f.path, seen, cmds)
+	}
+	return cmds, false, nil
+}
+
+func readBash(p string, seen map[string]bool, out []string) []string {
+	f, err := os.Open(p)
+	if err != nil {
+		return out
+	}
+	defer f.Close()
+	r := bufio.NewReaderSize(f, 1<<20)
+	for len(out) < maxInputs {
+		line, err := r.ReadBytes('\n')
+		if len(line) > 0 && bytes.Contains(line, []byte(`"Bash"`)) {
+			for _, c := range bashCommands(line) {
+				if !seen[c] && len(c) <= maxInputBytes && len(out) < maxInputs {
+					seen[c] = true
+					out = append(out, c)
 				}
 			}
-			if err != nil {
-				return nil
-			}
 		}
-	})
-	if os.IsNotExist(err) {
-		return nil, nil
+		if err != nil {
+			break
+		}
 	}
-	return out, err
+	return out
 }
 
 // bashCommands are the commands of a transcript record's Bash tool calls.

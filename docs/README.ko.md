@@ -237,10 +237,14 @@ auto qa replay --driver './replay.sh' --input requests.txt --base v1.4.0
 
 드라이버는 표준 입력으로 한 줄에 JSON 문자열 입력 하나를 받고, 입력마다 판정 한 줄을 같은 순서로 냅니다(`AUTOPUS_REPLAY_TREE`는
 `base` 또는 `head`). `auto qa replay`는 이것을 작업 트리와 base 커밋(기본: 기본 원격 브랜치와의 merge-base)의 파일에서 실행합니다.
-base 파일은 `git archive`로 임시 디렉터리에 풀어서 worktree·ref·index를 바꾸지 않습니다. 판정이 바뀐 입력을 전이(`allow → deny`)와
+base 파일은 임시 index로 임시 디렉터리에 풀어서 worktree·ref·index를 바꾸지 않고, 추적되는 파일은 모두 들어갑니다. 드라이버는 각
+트리의 현재 디렉터리(또는 `--project-dir`)에서 실행됩니다. merge-base가 없는 얕은 clone에서는 기본 원격 브랜치의 끝을 쓰고 그렇다고
+알립니다. 기본 입력은 `CLAUDE_CONFIG_DIR`(없으면 `~/.claude`)에서 최신 세션부터 읽고, 20만 개를 넘으면 최신 것만 읽었다고 알립니다.
+`--timeout`(기본 10분)은 두 실행을 함께 묶고, 넘으면 드라이버의 프로세스 그룹 전체를 끝냅니다. 판정이 바뀐 입력을 전이(`allow → deny`)와
 첫 프로그램(`cd dir &&`와 대입은 건너뜀)별로 묶고 한 줄 예시를 몇 개 보이며, 긴 토큰 같은 문자열은 가립니다. base에서 드라이버가
 돌지 못하면(새 함수) 이 트리의 판정을 같은 묶음으로 보입니다. Go 드라이버는 저장소 밖에 둬도 됩니다. 모듈 안에서 `go run /tmp/driver.go`로
-실행하면 import를 찾습니다. 검증 라운드는 변경이 사용자나 세션이 만든 입력을 분류·파싱할 때 리뷰어에게 이것을 돌리게 합니다. 기본 입력은
+실행하면 import를 찾습니다. internal 패키지를 import하는 드라이버는 Go 규칙상 그렇게 못 하므로 `--copy /tmp/driver.go`로 넘기고
+`--driver 'go run ./autopus_replay_driver'`로 실행합니다. 복사본은 실행 동안만 두 트리에 있다가 지워집니다. 검증 라운드는 변경이 사용자나 세션이 만든 입력을 분류·파싱할 때 리뷰어에게 이것을 돌리게 합니다. 기본 입력은
 이 기계의 세션 기록이고 기계 밖으로 나가지 않습니다.
 
 ## QA 버그 헌트
