@@ -1,12 +1,16 @@
 package readiness
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/insajin/autopus-adk/pkg/detect"
+)
 
 var supportedTargets = map[string]struct{}{
-	"codex":    {},
-	"claude":   {},
-	"gemini":   {},
-	"opencode": {},
+	detect.ProviderCodex:    {},
+	detect.ProviderClaude:   {},
+	detect.ProviderGemini:   {},
+	detect.ProviderOpenCode: {},
 }
 
 // @AX:NOTE [AUTO] @AX:SPEC: SPEC-QAMESH-007: repair actions only enable for supported targets with failed deterministic evidence that passed redaction.

@@ -1,6 +1,10 @@
 package content
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/insajin/autopus-adk/pkg/detect"
+)
 
 // coreSkillSet is the reusable-skill surface every install advertises by
 // default. Membership is explicit on purpose: a skill enters this set only
@@ -105,9 +109,9 @@ func visibilityForSkill(name string) string {
 
 func compileTargetsForSkill(name string) []string {
 	if claudeOnlySkillSet[name] {
-		return []string{"claude"}
+		return []string{detect.ProviderClaude}
 	}
-	return []string{"claude", "codex", "gemini", "opencode", "omp"}
+	return []string{detect.ProviderClaude, detect.ProviderCodex, detect.ProviderGemini, detect.ProviderOpenCode, detect.ProviderOMP}
 }
 
 // IsCoreSkill reports whether the canonical skill belongs on the default native

@@ -1,5 +1,7 @@
 package editguard
 
+import "github.com/insajin/autopus-adk/pkg/detect"
+
 // EnforcementState is a platform's state in the edit-guard enforcement matrix
 // (REQ-EG-16).
 type EnforcementState string
@@ -65,8 +67,8 @@ var lanes = [...]Lane{
 
 // laneAliases maps the other adapter spellings of a platform to its lane.
 var laneAliases = map[string]string{
-	"claude":     PlatformClaudeCode,
-	"gemini-cli": PlatformGemini,
+	detect.ProviderClaude:    PlatformClaudeCode,
+	detect.PlatformGeminiCLI: PlatformGemini,
 }
 
 // Lanes returns a copy of the enforcement matrix in publication order.

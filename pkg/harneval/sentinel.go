@@ -8,11 +8,15 @@ import (
 	"sort"
 	"strings"
 	"sync"
+
+	"github.com/insajin/autopus-adk/pkg/detect"
 )
 
 // sentinelBinaries are the host CLIs a generation path could probe. While
 // generation runs, PATH holds only a recording stand-in for each of them.
-var sentinelBinaries = []string{"codex", "opencode", "claude", "agy", "gemini", "omp", "git"}
+var sentinelBinaries = []string{
+	detect.BinaryCodex, detect.BinaryOpenCode, detect.BinaryClaude, detect.BinaryAgy, detect.ProviderGemini, detect.BinaryOMP, "git",
+}
 
 // hostEnvMu serializes the process-wide PATH and HOME swap.
 var hostEnvMu sync.Mutex

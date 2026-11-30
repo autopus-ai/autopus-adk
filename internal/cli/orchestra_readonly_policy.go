@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/insajin/autopus-adk/pkg/config"
+	"github.com/insajin/autopus-adk/pkg/detect"
 	"github.com/insajin/autopus-adk/pkg/orchestra"
 )
 
@@ -42,7 +43,9 @@ func applyCommandReadOnlyPolicy(commandName string, providers []orchestra.Provid
 
 // readOnlyNativeBinaries maps each provider with a read-only projection to the
 // only binary whose flags the projection understands.
-var readOnlyNativeBinaries = map[string]string{"claude": "claude", "codex": "codex", "gemini": "agy"}
+var readOnlyNativeBinaries = map[string]string{
+	detect.ProviderClaude: detect.BinaryClaude, detect.ProviderCodex: detect.BinaryCodex, detect.ProviderGemini: detect.BinaryAgy,
+}
 
 // checkReadOnlyProvider runs every check of the read-only policy without
 // projecting, so callers can reject a provider before any configured binary

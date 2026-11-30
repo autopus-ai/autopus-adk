@@ -1,11 +1,13 @@
 package compress
 
+import "github.com/insajin/autopus-adk/pkg/detect"
+
 // ModelWindows maps provider names to their context window sizes in tokens.
 var ModelWindows = map[string]int{
-	"claude":  200000,
-	"codex":   128000,
-	"gemini":  1000000,
-	"default": 128000,
+	detect.ProviderClaude: 200000,
+	detect.ProviderCodex:  128000,
+	detect.ProviderGemini: 1000000,
+	"default":             128000,
 }
 
 // SummaryMaxTokens is the hard cap for summary size.

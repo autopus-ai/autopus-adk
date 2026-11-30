@@ -6,14 +6,16 @@ import (
 	"log"
 	"sort"
 	"strings"
+
+	"github.com/insajin/autopus-adk/pkg/detect"
 )
 
 // providerSkills maps known provider names to their skill sets.
 var providerSkills = map[string][]string{
-	"claude":   {"coding", "analysis", "review"},
-	"codex":    {"coding", "generation"},
-	"gemini":   {"coding", "analysis", "search"},
-	"opencode": {"coding"},
+	detect.ProviderClaude:   {"coding", "analysis", "review"},
+	detect.ProviderCodex:    {"coding", "generation"},
+	detect.ProviderGemini:   {"coding", "analysis", "search"},
+	detect.ProviderOpenCode: {"coding"},
 }
 
 // defaultProviderSkills is used for unknown providers.

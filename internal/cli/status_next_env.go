@@ -10,6 +10,7 @@ import (
 
 	"github.com/insajin/autopus-adk/internal/cli/tui"
 	"github.com/insajin/autopus-adk/pkg/config"
+	"github.com/insajin/autopus-adk/pkg/detect"
 )
 
 // statusProbe is what status reads from the machine. Status only looks
@@ -29,7 +30,7 @@ func defaultStatusProbe() statusProbe {
 }
 
 // statusAICLIs are the AI CLIs status reports, in the order it lists them.
-var statusAICLIs = []string{"claude", "codex", "agy", "opencode", "omp"}
+var statusAICLIs = []string{detect.BinaryClaude, detect.BinaryCodex, detect.BinaryAgy, detect.BinaryOpenCode, detect.BinaryOMP}
 
 // Desktop states. Desktop is optional: the ADK works standalone.
 const (
@@ -74,7 +75,8 @@ type statusDesktop struct {
 // pipelinePlatformConfigNames maps pipeline platforms to the autopus.yaml
 // platform that installs the same CLI.
 var pipelinePlatformConfigNames = map[string]string{
-	"claude": "claude-code", "codex": "codex", "gemini": "antigravity-cli", "omp": "omp",
+	detect.ProviderClaude: detect.PlatformClaudeCode, detect.ProviderCodex: detect.PlatformCodex,
+	detect.ProviderGemini: detect.PlatformAntigravityCLI, detect.ProviderOMP: detect.PlatformOMP,
 }
 
 const (

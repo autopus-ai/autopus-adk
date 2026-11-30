@@ -7,10 +7,13 @@ import (
 	"github.com/insajin/autopus-adk/pkg/adapter"
 	"github.com/insajin/autopus-adk/pkg/adapter/codex"
 	"github.com/insajin/autopus-adk/pkg/config"
+	"github.com/insajin/autopus-adk/pkg/detect"
 )
 
 // composeTablePlatforms is the fixed column order of the platform columns.
-var composeTablePlatforms = []string{"claude-code", "codex", "omp", "opencode", "antigravity-cli"}
+var composeTablePlatforms = []string{
+	detect.PlatformClaudeCode, detect.PlatformCodex, detect.PlatformOMP, detect.PlatformOpenCode, detect.PlatformAntigravityCLI,
+}
 
 // composeTableTierSource records where a tier cell's value came from, which only
 // changes its notation: the raw value is always the effective tier.

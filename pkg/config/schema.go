@@ -4,6 +4,8 @@ package config
 import (
 	"fmt"
 	"strings"
+
+	"github.com/insajin/autopus-adk/pkg/detect"
 )
 
 // Mode는 설치 모드를 나타낸다.
@@ -340,12 +342,12 @@ func (c *HarnessConfig) IsFullMode() bool {
 }
 
 var validPlatforms = map[string]bool{
-	"claude-code":     true,
-	"codex":           true,
-	"antigravity-cli": true,
-	"opencode":        true,
-	"cursor":          true,
-	"omp":             true,
+	detect.PlatformClaudeCode:     true,
+	detect.PlatformCodex:          true,
+	detect.PlatformAntigravityCLI: true,
+	detect.PlatformOpenCode:       true,
+	detect.PlatformCursor:         true,
+	detect.PlatformOMP:            true,
 }
 
 func isValidPlatform(p string) bool {

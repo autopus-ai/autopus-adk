@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/insajin/autopus-adk/pkg/detect"
 	"github.com/insajin/autopus-adk/pkg/processprobe"
 )
 
@@ -23,17 +24,17 @@ type ProviderStatus struct {
 
 // providerPackages maps npm-installable provider names to their package names.
 var providerPackages = map[string]string{
-	"claude":   "@anthropic-ai/claude-code",
-	"codex":    "@openai/codex",
-	"opencode": "opencode",
+	detect.ProviderClaude:   "@anthropic-ai/claude-code",
+	detect.ProviderCodex:    "@openai/codex",
+	detect.ProviderOpenCode: "opencode",
 }
 
 // providerBinaries is the ordered list of provider names and binaries to detect.
 var providerBinaries = []ProviderStatus{
-	{Name: "claude", Binary: "claude"},
-	{Name: "codex", Binary: "codex"},
-	{Name: "gemini", Binary: "agy"},
-	{Name: "opencode", Binary: "opencode"},
+	{Name: detect.ProviderClaude, Binary: detect.BinaryClaude},
+	{Name: detect.ProviderCodex, Binary: detect.BinaryCodex},
+	{Name: detect.ProviderGemini, Binary: detect.BinaryAgy},
+	{Name: detect.ProviderOpenCode, Binary: detect.BinaryOpenCode},
 }
 
 // DetectProviders checks which CLI providers are installed on the system.

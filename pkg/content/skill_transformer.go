@@ -10,6 +10,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/insajin/autopus-adk/pkg/detect"
 )
 
 // SkillMeta holds parsed frontmatter metadata for platform compatibility checks.
@@ -73,14 +75,14 @@ type parsedSkill struct {
 
 // supportedPlatforms lists the platforms the transformer can target.
 var supportedPlatforms = map[string]bool{
-	"claude":          true,
-	"claude-code":     true,
-	"codex":           true,
-	"gemini":          true,
-	"gemini-cli":      true,
-	"antigravity-cli": true,
-	"opencode":        true,
-	"omp":             true,
+	detect.ProviderClaude:         true,
+	detect.PlatformClaudeCode:     true,
+	detect.PlatformCodex:          true,
+	detect.ProviderGemini:         true,
+	detect.PlatformGeminiCLI:      true,
+	detect.PlatformAntigravityCLI: true,
+	detect.PlatformOpenCode:       true,
+	detect.PlatformOMP:            true,
 }
 
 // NewSkillTransformer creates a transformer by loading all .md files from dir.

@@ -3,6 +3,8 @@ package cli
 import (
 	"fmt"
 	"os/exec"
+
+	"github.com/insajin/autopus-adk/pkg/detect"
 )
 
 // strategyValue is a pflag.Value implementation that validates strategy on Set.
@@ -38,9 +40,9 @@ var pipelinePlatformOrder = []struct {
 	binary   string
 	provider string
 }{
-	{binary: "claude", provider: "claude"},
-	{binary: "codex", provider: "codex"},
-	{binary: "agy", provider: "gemini"},
+	{binary: detect.BinaryClaude, provider: detect.ProviderClaude},
+	{binary: detect.BinaryCodex, provider: detect.ProviderCodex},
+	{binary: detect.BinaryAgy, provider: detect.ProviderGemini},
 }
 
 // Why `auto pipeline run` chose its platform (SPEC-STATUSEVIDENCE-001

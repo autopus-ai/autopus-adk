@@ -11,11 +11,11 @@ type AgentRuntime string
 
 const (
 	AgentRuntimeUnknown        AgentRuntime = "unknown"
-	AgentRuntimeClaudeCode     AgentRuntime = "claude-code"
-	AgentRuntimeCodex          AgentRuntime = "codex"
-	AgentRuntimeAntigravityCLI AgentRuntime = "antigravity-cli"
-	AgentRuntimeOpenCode       AgentRuntime = "opencode"
-	AgentRuntimeOMP            AgentRuntime = "omp"
+	AgentRuntimeClaudeCode     AgentRuntime = PlatformClaudeCode
+	AgentRuntimeCodex          AgentRuntime = PlatformCodex
+	AgentRuntimeAntigravityCLI AgentRuntime = PlatformAntigravityCLI
+	AgentRuntimeOpenCode       AgentRuntime = PlatformOpenCode
+	AgentRuntimeOMP            AgentRuntime = PlatformOMP
 )
 
 // DetectAgentRuntime walks the bounded parent process tree looking for a known
@@ -75,15 +75,15 @@ func agentRuntimeFromProcessArgs(args string) AgentRuntime {
 
 	executable := filepath.Base(strings.Trim(fields[0], `"'`))
 	switch executable {
-	case "codex":
+	case BinaryCodex:
 		return AgentRuntimeCodex
-	case "claude", "claude-code":
+	case BinaryClaude, PlatformClaudeCode:
 		return AgentRuntimeClaudeCode
-	case "agy", "gemini", "gemini-cli":
+	case BinaryAgy, ProviderGemini, PlatformGeminiCLI:
 		return AgentRuntimeAntigravityCLI
-	case "opencode":
+	case BinaryOpenCode:
 		return AgentRuntimeOpenCode
-	case "omp":
+	case BinaryOMP:
 		return AgentRuntimeOMP
 	case "node":
 		return agentRuntimeFromNodeEntrypoint(fields)
