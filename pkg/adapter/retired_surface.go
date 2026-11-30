@@ -1,5 +1,7 @@
 package adapter
 
+import "github.com/insajin/autopus-adk/pkg/config"
+
 // The verification harness stopped generating the planning and
 // implementation surface that v0.50.133 installed. Update prunes those files
 // through each manifest, but Clean and the legacy-shim cleanups still meet
@@ -38,12 +40,9 @@ var RetiredSkillResources = map[string][]string{
 	},
 }
 
-// RetiredAgentNames are the agents no longer generated.
-var RetiredAgentNames = []string{
-	"annotator", "architect", "debugger", "deep-worker", "devops", "executor",
-	"explorer", "perf-engineer", "planner", "reverse-engineer", "security-auditor",
-	"spec-writer", "tester", "validator",
-}
+// RetiredAgentNames are the agents no longer generated: config's legacy
+// agents, the ones a config written by an older release may still name.
+var RetiredAgentNames = config.LegacyAgentNames()
 
 // RetiredRuleNames are the rules no longer installed, without extension.
 var RetiredRuleNames = []string{

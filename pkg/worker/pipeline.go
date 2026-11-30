@@ -6,6 +6,7 @@ import (
 	"log"
 	"strings"
 
+	"github.com/insajin/autopus-adk/pkg/config"
 	"github.com/insajin/autopus-adk/pkg/telemetry"
 	"github.com/insajin/autopus-adk/pkg/worker/adapter"
 	"github.com/insajin/autopus-adk/pkg/worker/budget"
@@ -18,10 +19,10 @@ import (
 type Phase string
 
 const (
-	PhasePlanner  Phase = "planner"
-	PhaseExecutor Phase = "executor"
-	PhaseTester   Phase = "tester"
-	PhaseReviewer Phase = "reviewer"
+	PhasePlanner  Phase = config.AgentPlanner
+	PhaseExecutor Phase = config.AgentExecutor
+	PhaseTester   Phase = config.AgentTester
+	PhaseReviewer Phase = config.AgentReviewer
 )
 
 // PhaseResult holds the output from a single pipeline phase.

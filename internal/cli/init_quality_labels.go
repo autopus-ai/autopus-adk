@@ -46,7 +46,7 @@ func qualityTierSummary(view config.QualityConf) string {
 // orderReviewFirst puts the review roles ahead of the UX roles inside one
 // tier group, the order the harness runs them in.
 func orderReviewFirst(agents []string) []string {
-	rank := map[string]int{"reviewer": 0, "qa-explorer": 1, "frontend-specialist": 2, "ux-validator": 3}
+	rank := map[string]int{config.AgentReviewer: 0, config.AgentQAExplorer: 1, config.AgentFrontendSpecialist: 2, config.AgentUXValidator: 3}
 	ordered := slices.Clone(agents)
 	slices.SortStableFunc(ordered, func(a, b string) int { return rank[a] - rank[b] })
 	return ordered

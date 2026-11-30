@@ -16,7 +16,7 @@ const (
 // accounting, and the OMP agent definitions all key off exactly these names.
 // The verification harness ships only the review, exploratory QA, and UX
 // validation roles.
-var canonicalAgentNames = []string{"frontend-specialist", "qa-explorer", "reviewer", "ux-validator"}
+var canonicalAgentNames = []string{AgentFrontendSpecialist, AgentQAExplorer, AgentReviewer, AgentUXValidator}
 
 // agentNameAliases folds workflow phase-role spelling onto agent file names.
 // Workflow schemas use underscores; agent files and quality presets use hyphens.

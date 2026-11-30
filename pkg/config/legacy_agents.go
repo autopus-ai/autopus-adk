@@ -7,9 +7,9 @@ import "slices"
 // presets and efforts; loading accepts those keys instead of failing, since
 // nothing is generated for them any more.
 var legacyAgentNames = []string{
-	"annotator", "architect", "debugger", "deep-worker", "devops", "executor",
-	"explorer", "perf-engineer", "planner", "reverse-engineer",
-	"security-auditor", "spec-writer", "tester", "validator",
+	AgentAnnotator, AgentArchitect, AgentDebugger, AgentDeepWorker, AgentDevops, AgentExecutor,
+	AgentExplorer, AgentPerfEngineer, AgentPlanner, AgentReverseEngineer,
+	AgentSecurityAuditor, AgentSpecWriter, AgentTester, AgentValidator,
 }
 
 // dispatchedLegacyRoles are the legacy roles the binary still routes work to
@@ -22,8 +22,8 @@ var legacyAgentNames = []string{
 // consumer and no row: a role_model_policy key that names one still resolves
 // through the bundled agent it collapsed onto (OMPNativeAgentForRole).
 var dispatchedLegacyRoles = []string{
-	"annotator", "executor", "explorer", "planner", "reverse-engineer",
-	"security-auditor", "tester", "validator",
+	AgentAnnotator, AgentExecutor, AgentExplorer, AgentPlanner, AgentReverseEngineer,
+	AgentSecurityAuditor, AgentTester, AgentValidator,
 }
 
 // legacyRoleTiers keeps the tier each legacy role had in the last
@@ -35,16 +35,16 @@ var dispatchedLegacyRoles = []string{
 // table those routes would silently drop to the fallback tier.
 var legacyRoleTiers = map[string]map[string]string{
 	"balanced": {
-		"architect": "opus", "debugger": "opus", "deep-worker": "opus", "planner": "opus",
-		"security-auditor": "opus", "spec-writer": "opus", "reverse-engineer": "opus",
-		"annotator": "sonnet", "devops": "sonnet", "executor": "sonnet", "explorer": "sonnet",
-		"perf-engineer": "sonnet", "tester": "sonnet", "validator": "sonnet",
+		AgentArchitect: "opus", AgentDebugger: "opus", AgentDeepWorker: "opus", AgentPlanner: "opus",
+		AgentSecurityAuditor: "opus", AgentSpecWriter: "opus", AgentReverseEngineer: "opus",
+		AgentAnnotator: "sonnet", AgentDevops: "sonnet", AgentExecutor: "sonnet", AgentExplorer: "sonnet",
+		AgentPerfEngineer: "sonnet", AgentTester: "sonnet", AgentValidator: "sonnet",
 	},
 	"ultra": {
-		"architect": "fable", "debugger": "fable", "deep-worker": "fable", "planner": "fable",
-		"security-auditor": "fable", "spec-writer": "fable",
-		"annotator": "opus", "devops": "opus", "executor": "opus", "explorer": "opus",
-		"perf-engineer": "opus", "reverse-engineer": "opus", "tester": "opus", "validator": "opus",
+		AgentArchitect: "fable", AgentDebugger: "fable", AgentDeepWorker: "fable", AgentPlanner: "fable",
+		AgentSecurityAuditor: "fable", AgentSpecWriter: "fable",
+		AgentAnnotator: "opus", AgentDevops: "opus", AgentExecutor: "opus", AgentExplorer: "opus",
+		AgentPerfEngineer: "opus", AgentReverseEngineer: "opus", AgentTester: "opus", AgentValidator: "opus",
 	},
 }
 
@@ -54,6 +54,12 @@ var legacyRoleTiers = map[string]map[string]string{
 // that installs or renders an agent definition uses CanonicalAgentNames.
 func RoleNames() []string {
 	return append(CanonicalAgentNames(), legacyAgentNames...)
+}
+
+// LegacyAgentNames returns a detached copy of the agents older releases
+// generated and this one no longer does.
+func LegacyAgentNames() []string {
+	return append([]string(nil), legacyAgentNames...)
 }
 
 // IsLegacyAgentName reports whether name is an agent an older release
