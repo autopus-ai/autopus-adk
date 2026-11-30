@@ -32,13 +32,7 @@ func newLSPDiagnosticsCmd() *cobra.Command {
 		Use:   "diagnostics <file>",
 		Short: "Get LSP diagnostics for a file",
 		Args:  cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			client, cleanup, err := createLSPClient(".")
-			if err != nil {
-				return err
-			}
-			defer cleanup()
-
+		RunE: withLSPClient(func(client lsp.Commander, args []string) error {
 			diags, err := client.Diagnostics(args[0])
 			if err != nil {
 				return fmt.Errorf("진단 조회 실패: %w", err)
@@ -57,7 +51,7 @@ func newLSPDiagnosticsCmd() *cobra.Command {
 				fmt.Printf("%s:%d:%d [%s] %s\n", d.File, d.Line, d.Col, d.Severity, d.Message)
 			}
 			return nil
-		},
+		}),
 	}
 	cmd.Flags().StringVar(&format, "format", "text", "Output format: text|json")
 	return cmd
@@ -68,13 +62,7 @@ func newLSPRefsCmd() *cobra.Command {
 		Use:   "refs <symbol>",
 		Short: "Find all references to a symbol",
 		Args:  cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			client, cleanup, err := createLSPClient(".")
-			if err != nil {
-				return err
-			}
-			defer cleanup()
-
+		RunE: withLSPClient(func(client lsp.Commander, args []string) error {
 			refs, err := client.References(args[0])
 			if err != nil {
 				return fmt.Errorf("참조 조회 실패: %w", err)
@@ -84,7 +72,7 @@ func newLSPRefsCmd() *cobra.Command {
 				fmt.Printf("%s:%d:%d\n", r.File, r.Line, r.Col)
 			}
 			return nil
-		},
+		}),
 	}
 }
 
@@ -93,20 +81,14 @@ func newLSPRenameCmd() *cobra.Command {
 		Use:   "rename <old> <new>",
 		Short: "Rename a symbol",
 		Args:  cobra.ExactArgs(2),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			client, cleanup, err := createLSPClient(".")
-			if err != nil {
-				return err
-			}
-			defer cleanup()
-
+		RunE: withLSPClient(func(client lsp.Commander, args []string) error {
 			if err := client.Rename(args[0], args[1]); err != nil {
 				return fmt.Errorf("이름 변경 실패: %w", err)
 			}
 
 			fmt.Printf("%s -> %s 이름 변경 완료\n", args[0], args[1])
 			return nil
-		},
+		}),
 	}
 }
 
@@ -115,13 +97,7 @@ func newLSPSymbolsCmd() *cobra.Command {
 		Use:   "symbols <file>",
 		Short: "List symbols in a file",
 		Args:  cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			client, cleanup, err := createLSPClient(".")
-			if err != nil {
-				return err
-			}
-			defer cleanup()
-
+		RunE: withLSPClient(func(client lsp.Commander, args []string) error {
 			syms, err := client.Symbols(args[0])
 			if err != nil {
 				return fmt.Errorf("심볼 조회 실패: %w", err)
@@ -131,7 +107,7 @@ func newLSPSymbolsCmd() *cobra.Command {
 				fmt.Printf("%s (%s) %s:%d\n", s.Name, s.Kind, s.Location.File, s.Location.Line)
 			}
 			return nil
-		},
+		}),
 	}
 }
 
@@ -140,13 +116,7 @@ func newLSPDefinitionCmd() *cobra.Command {
 		Use:   "definition <symbol>",
 		Short: "Find definition of a symbol",
 		Args:  cobra.ExactArgs(1),
-		RunE: func(cmd *cobra.Command, args []string) error {
-			client, cleanup, err := createLSPClient(".")
-			if err != nil {
-				return err
-			}
-			defer cleanup()
-
+		RunE: withLSPClient(func(client lsp.Commander, args []string) error {
 			loc, err := client.Definition(args[0])
 			if err != nil {
 				return fmt.Errorf("정의 조회 실패: %w", err)
@@ -158,12 +128,25 @@ func newLSPDefinitionCmd() *cobra.Command {
 
 			fmt.Printf("%s:%d:%d\n", loc.File, loc.Line, loc.Col)
 			return nil
-		},
+		}),
 	}
 }
 
 // createLSPClient는 현재 프로젝트에 맞는 LSP 클라이언트를 생성한다.
 // 실제 LSP 서버가 없는 경우 모의 클라이언트를 반환한다.
+// withLSPClient runs fn with an LSP client for the current directory and
+// shuts the client down afterwards.
+func withLSPClient(fn func(client lsp.Commander, args []string) error) func(*cobra.Command, []string) error {
+	return func(_ *cobra.Command, args []string) error {
+		client, cleanup, err := createLSPClient(".")
+		if err != nil {
+			return err
+		}
+		defer cleanup()
+		return fn(client, args)
+	}
+}
+
 func createLSPClient(projectDir string) (lsp.Commander, func(), error) {
 	serverCmd, args, err := lsp.DetectServer(projectDir)
 	if err != nil {

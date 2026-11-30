@@ -38,40 +38,9 @@ func saveQualitySupervisorPolicy(dir string, cfg *config.HarnessConfig, policy s
 }
 
 func saveQualityScalar(dir string, cfg *config.HarnessConfig, key, value string) error {
-	path := filepath.Join(dir, "autopus.yaml")
-	data, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
-		data, marshalErr := yaml.Marshal(cfg)
-		if marshalErr != nil {
-			return fmt.Errorf("marshal config: %w", marshalErr)
-		}
-		if writeErr := atomicWriteQualityConfig(path, data); writeErr != nil {
-			return fmt.Errorf("write config: %w", writeErr)
-		}
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("read config: %w", err)
-	}
-	// The retired orchestra keys never ride along (SPEC-PANERM-001 REQ-10).
-	if data, _, err = pruneRetiredConfig(data); err != nil {
-		return err
-	}
-
-	updated, err := updateQualityScalar(data, key, value)
-	if err != nil {
-		return err
-	}
-	if err := verifyQualityLineEdit(data, updated, "quality."+key); err != nil {
-		return err
-	}
-	if err := validateQualityYAML(updated, cfg); err != nil {
-		return err
-	}
-	if err := atomicWriteQualityConfig(path, updated); err != nil {
-		return fmt.Errorf("write config: %w", err)
-	}
-	return nil
+	return persistQualityEdit(dir, cfg, "quality."+key, false, func(data []byte) ([]byte, error) {
+		return updateQualityScalar(data, key, value)
+	})
 }
 
 // @AX:WARN [AUTO]: This YAML-preserving scalar update contains ten format and placement decision branches. @AX:SPEC SPEC-PROVIDER-QUALITY-001
@@ -81,16 +50,10 @@ func updateQualityScalar(data []byte, key, value string) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	var doc yaml.Node
-	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return nil, fmt.Errorf("parse config: %w", err)
+	qualityKey, quality, err := parseQualitySection(data)
+	if err != nil {
+		return nil, err
 	}
-	if len(doc.Content) == 0 || doc.Content[0].Kind != yaml.MappingNode {
-		return nil, fmt.Errorf("config root must be a YAML mapping")
-	}
-
-	root := doc.Content[0]
-	qualityKey, quality := yamlMappingPair(root, "quality")
 	if quality == nil {
 		return appendQualitySection(data, key, encodedValue), nil
 	}

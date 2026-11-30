@@ -45,15 +45,9 @@ func newQAReleaseReadinessCmd() *cobra.Command {
 // runQAReleaseReadiness resolves output mode, runs the orchestration, and emits
 // either the JSON envelope or a concise human summary line.
 func runQAReleaseReadiness(cmd *cobra.Command, opts qaReleaseReadinessOptions) error {
-	jsonMode, err := resolveJSONMode(opts.JSONOut, opts.Format)
+	jsonMode, runtimeProvider, err := resolveQACommandMode(cmd, opts.JSONOut, opts.Format, opts.RuntimeProviders,
+		func() bool { return projectRequiresQARuntimeProvider(opts.ProjectDir) })
 	if err != nil {
-		return err
-	}
-	runtimeProvider, err := parseQARuntimeProvider(cmd, jsonMode, opts.RuntimeProviders)
-	if err != nil {
-		return err
-	}
-	if err := requireQARuntimeProvider(cmd, jsonMode, runtimeProvider, projectRequiresQARuntimeProvider(opts.ProjectDir)); err != nil {
 		return err
 	}
 

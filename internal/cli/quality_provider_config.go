@@ -1,10 +1,7 @@
 package cli
 
 import (
-	"bytes"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -43,43 +40,9 @@ func persistQualityProvider(
 	preset string,
 	remove bool,
 ) error {
-	path := filepath.Join(dir, "autopus.yaml")
-	data, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
-		data, marshalErr := yaml.Marshal(cfg)
-		if marshalErr != nil {
-			return fmt.Errorf("marshal config: %w", marshalErr)
-		}
-		if writeErr := atomicWriteQualityConfig(path, data); writeErr != nil {
-			return fmt.Errorf("write config: %w", writeErr)
-		}
-		return nil
-	}
-	if err != nil {
-		return fmt.Errorf("read config: %w", err)
-	}
-	// Like saveQualityScalar: the retired orchestra keys never ride along.
-	if data, _, err = pruneRetiredConfig(data); err != nil {
-		return err
-	}
-
-	updated, err := updateQualityProvider(data, provider, preset, remove)
-	if err != nil {
-		return err
-	}
-	if err := verifyQualityLineEdit(data, updated, "quality.providers."+provider); err != nil {
-		return err
-	}
-	if err := validateQualityYAML(updated, cfg); err != nil {
-		return err
-	}
-	if bytes.Equal(data, updated) {
-		return nil
-	}
-	if err := atomicWriteQualityConfig(path, updated); err != nil {
-		return fmt.Errorf("write config: %w", err)
-	}
-	return nil
+	return persistQualityEdit(dir, cfg, "quality.providers."+provider, true, func(data []byte) ([]byte, error) {
+		return updateQualityProvider(data, provider, preset, remove)
+	})
 }
 
 // @AX:WARN [AUTO]: This YAML-preserving provider update contains fourteen shape, insertion, replacement, and removal decision branches. @AX:SPEC SPEC-PROVIDER-QUALITY-001
@@ -93,16 +56,10 @@ func updateQualityProvider(data []byte, provider, preset string, remove bool) ([
 			return nil, err
 		}
 	}
-	var doc yaml.Node
-	if err := yaml.Unmarshal(data, &doc); err != nil {
-		return nil, fmt.Errorf("parse config: %w", err)
+	qualityKey, quality, err := parseQualitySection(data)
+	if err != nil {
+		return nil, err
 	}
-	if len(doc.Content) == 0 || doc.Content[0].Kind != yaml.MappingNode {
-		return nil, fmt.Errorf("config root must be a YAML mapping")
-	}
-
-	root := doc.Content[0]
-	qualityKey, quality := yamlMappingPair(root, "quality")
 	if quality == nil {
 		if remove {
 			return data, nil

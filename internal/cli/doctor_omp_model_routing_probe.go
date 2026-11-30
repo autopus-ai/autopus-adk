@@ -14,9 +14,20 @@ import (
 
 const ompModelDoctorProbeOutput = 128 * 1024
 
+// ompModelDoctorExecRunner runs only the bounded OMP probe commands. purpose
+// names the caller in a refusal; empty means the model doctor.
 type ompModelDoctorExecRunner struct {
 	process *omp.OMPModelProbeProcess
 	pinErr  error
+	purpose string
+}
+
+func (runner ompModelDoctorExecRunner) refusal(kind string) error {
+	purpose := runner.purpose
+	if purpose == "" {
+		purpose = "model doctor"
+	}
+	return errors.New("unsafe OMP " + purpose + " " + kind)
 }
 
 func newOMPModelDoctorExecRunner() *ompModelDoctorExecRunner {
@@ -30,7 +41,7 @@ func (runner ompModelDoctorExecRunner) Run(
 	args ...string,
 ) ([]byte, error) {
 	if executable != "omp" || !safeOMPModelDoctorProbeArgs(args) {
-		return nil, errors.New("unsafe OMP model doctor command")
+		return nil, runner.refusal("command")
 	}
 	if runner.pinErr != nil {
 		return nil, runner.pinErr
@@ -46,7 +57,7 @@ func (runner ompModelDoctorExecRunner) RunWithInput(
 ) ([]byte, error) {
 	if executable != "omp" || !bytes.Equal(input, []byte(`{"id":"autopus-model-state","type":"get_state"}`+"\n")) ||
 		!omp.SafeOMPModelSelectorRPCArgs(args) {
-		return nil, errors.New("unsafe OMP model doctor selector command")
+		return nil, runner.refusal("selector command")
 	}
 	if runner.pinErr != nil {
 		return nil, runner.pinErr

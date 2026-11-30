@@ -2,7 +2,6 @@ package cli
 
 import (
 	"fmt"
-	"os"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -22,14 +21,9 @@ func newLearnQueryCmd() *cobra.Command {
 		Use:   "query",
 		Short: "Query relevant learning entries",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			cwd, err := os.Getwd()
+			_, store, err := openLearnStoreInCwd()
 			if err != nil {
-				return fmt.Errorf("get working directory: %w", err)
-			}
-
-			store, err := learn.NewStore(cwd)
-			if err != nil {
-				return fmt.Errorf("open store: %w", err)
+				return err
 			}
 
 			_, skips, err := store.ReadTolerant()

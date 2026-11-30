@@ -3,7 +3,6 @@ package cli
 import (
 	"errors"
 	"fmt"
-	"os"
 
 	"github.com/spf13/cobra"
 
@@ -25,14 +24,9 @@ func newLearnPruneCmd() *cobra.Command {
 			"(SPEC-HARNEVAL-002). When one of those files cannot be read, prune fails with " +
 			"eval_links_unreadable and leaves the store unchanged.",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			cwd, err := os.Getwd()
+			cwd, store, err := openLearnStoreInCwd()
 			if err != nil {
-				return fmt.Errorf("get working directory: %w", err)
-			}
-
-			store, err := learn.NewStore(cwd)
-			if err != nil {
-				return fmt.Errorf("open store: %w", err)
+				return err
 			}
 
 			pruneDays := days

@@ -35,16 +35,10 @@ func newDesignFigmaAuditCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			data, err := renderDesignOutput(format, audit)
-			if err != nil {
-				return err
-			}
-			return writeOrPrint(cmd, output, data)
+			return writeDesignOutput(cmd, format, output, audit)
 		},
 	}
-	cmd.Flags().StringVar(&dir, "dir", "", "project root directory")
-	cmd.Flags().StringVar(&format, "format", "markdown", "output format: markdown or json")
-	cmd.Flags().StringVar(&output, "output", "", "write output to a file instead of stdout")
+	addDesignOutputFlags(cmd, &dir, &format, &output)
 	cmd.Flags().IntVar(&maxRefs, "max-refs", 30, "maximum refs to include")
 	return cmd
 }
@@ -72,16 +66,10 @@ func newDesignFigmaFetchCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			data, err := renderDesignOutput(format, report)
-			if err != nil {
-				return err
-			}
-			return writeOrPrint(cmd, output, data)
+			return writeDesignOutput(cmd, format, output, report)
 		},
 	}
-	cmd.Flags().StringVar(&dir, "dir", "", "project root directory")
-	cmd.Flags().StringVar(&format, "format", "markdown", "output format: markdown or json")
-	cmd.Flags().StringVar(&output, "output", "", "write output to a file instead of stdout")
+	addDesignOutputFlags(cmd, &dir, &format, &output)
 	cmd.Flags().IntVar(&maxRefs, "max-refs", 30, "maximum Figma refs to fetch")
 	cmd.Flags().StringVar(&apiBase, "api-base", design.DefaultFigmaAPIBaseURL, "Figma API base URL")
 	cmd.Flags().IntVar(&depth, "depth", 1, "Figma node tree depth to request")
