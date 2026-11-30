@@ -12,32 +12,13 @@ import (
 )
 
 func (a *Adapter) prepareSkillMappings(cfg *config.HarnessConfig) ([]adapter.FileMapping, error) {
-	workflow, err := a.prepareWorkflowSkillMappings(cfg)
-	if err != nil {
-		return nil, err
-	}
-	extended, err := a.prepareExtendedSkillMappings(cfg)
-	if err != nil {
-		return nil, err
-	}
-	return append(workflow, extended...), nil
+	return adapter.JoinMappings(cfg, a.prepareWorkflowSkillMappings, a.prepareExtendedSkillMappings)
 }
 
 func (a *Adapter) prepareWorkflowSkillMappings(cfg *config.HarnessConfig) ([]adapter.FileMapping, error) {
-	files := make([]adapter.FileMapping, 0, len(workflowSpecs))
-	for _, spec := range workflowSpecs {
-		rendered, err := a.renderWorkflowSkill(spec, cfg)
-		if err != nil {
-			return nil, err
-		}
-		files = append(files, adapter.FileMapping{
-			TargetPath:      filepath.Join(".agents", "skills", spec.Name, "SKILL.md"),
-			OverwritePolicy: adapter.OverwriteAlways,
-			Checksum:        adapter.Checksum(rendered),
-			Content:         []byte(rendered),
-		})
-	}
-	return files, nil
+	return adapter.WorkflowMappings(workflowSpecs,
+		func(spec workflowSpec) (string, error) { return a.renderWorkflowSkill(spec, cfg) },
+		func(spec workflowSpec) string { return filepath.Join(".agents", "skills", spec.Name, "SKILL.md") })
 }
 
 func (a *Adapter) renderWorkflowSkill(spec workflowSpec, cfg *config.HarnessConfig) (string, error) {
@@ -50,52 +31,21 @@ func (a *Adapter) renderWorkflowSkill(spec workflowSpec, cfg *config.HarnessConf
 	return a.renderTemplateAsSkill(cfg, spec)
 }
 
+// prepareExtendedSkillMappings renders the catalog skills for OpenCode, with
+// the reference bodies beside each so the relative references/<file>.md links
+// inside a compacted skill body resolve.
 func (a *Adapter) prepareExtendedSkillMappings(cfg *config.HarnessConfig) ([]adapter.FileMapping, error) {
-	skills, _, err := pkgcontent.CompiledCatalogSkills("opencode", cfg, isWorkflowSkillName)
-	if err != nil {
-		return nil, err
-	}
-
-	files := make([]adapter.FileMapping, 0, len(skills))
-	for _, skill := range skills {
+	return pkgcontent.CatalogSkillMappings("opencode", cfg, isWorkflowSkillName, func(skill pkgcontent.CompiledSkill) (string, error) {
 		description := openCodeSkillDescription(cfg, skill.Description)
-		content := buildMarkdown(
+		return buildMarkdown(
 			fmt.Sprintf("name: %s\ndescription: %q\ncompatibility: opencode", skill.Name, description),
 			skill.Content,
-		)
-		files = append(files, adapter.FileMapping{
-			TargetPath:      filepath.FromSlash(skill.TargetPath),
-			OverwritePolicy: adapter.OverwriteAlways,
-			Checksum:        adapter.Checksum(content),
-			Content:         []byte(content),
-		})
-		resources, resErr := skillResourceMappings(skill.Name, skill.TargetPath, cfg)
-		if resErr != nil {
-			return nil, resErr
-		}
-		files = append(files, resources...)
-	}
-	return files, nil
-}
-
-// skillResourceMappings returns the reference bodies installed beside a
-// generated skill, so the relative references/<file>.md links inside a
-// compacted skill body resolve on the OpenCode surface.
-func skillResourceMappings(name, targetPath string, cfg *config.HarnessConfig) ([]adapter.FileMapping, error) {
-	files, err := pkgcontent.SkillResourceFileMappings(name, "opencode", filepath.Dir(filepath.FromSlash(targetPath)), cfg)
-	if err != nil {
-		return nil, fmt.Errorf("opencode skill resource render %s: %w", name, err)
-	}
-	return files, nil
+		), nil
+	})
 }
 
 func isWorkflowSkillName(name string) bool {
-	for _, spec := range workflowSpecs {
-		if spec.Name == name {
-			return true
-		}
-	}
-	return false
+	return adapter.IsWorkflowName(workflowSpecs, name)
 }
 
 func skillCompilerExplicitlySelects(cfg *config.HarnessConfig, name string) bool {

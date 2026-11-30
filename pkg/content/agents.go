@@ -28,16 +28,6 @@ type AgentDefinition struct {
 	Instructions string `yaml:"-"`
 }
 
-// agentFrontmatter는 마크다운 프론트매터 파싱용 내부 구조체이다.
-type agentFrontmatter struct {
-	Name      string   `yaml:"name"`
-	Role      string   `yaml:"role"`
-	ModelTier string   `yaml:"model_tier"`
-	Category  string   `yaml:"category"`
-	Triggers  []string `yaml:"triggers"`
-	Skills    []string `yaml:"skills"`
-}
-
 // LoadAgents는 디렉토리에서 에이전트 정의 파일을 로드한다.
 func LoadAgents(dir string) ([]AgentDefinition, error) {
 	entries, err := os.ReadDir(dir)
@@ -195,20 +185,13 @@ func parseAgentData(data []byte, filename string) (AgentDefinition, error) {
 		return AgentDefinition{}, fmt.Errorf("프론트매터 파싱 실패: %w", err)
 	}
 
-	var frontmatter agentFrontmatter
-	if err := yaml.Unmarshal([]byte(fm), &frontmatter); err != nil {
+	// The frontmatter keys are AgentDefinition's yaml tags; Instructions is
+	// tagged "-", so only the body below can set it.
+	var agent AgentDefinition
+	if err := yaml.Unmarshal([]byte(fm), &agent); err != nil {
 		return AgentDefinition{}, fmt.Errorf("YAML 파싱 실패: %w", err)
 	}
-
-	agent := AgentDefinition{
-		Name:         frontmatter.Name,
-		Role:         frontmatter.Role,
-		ModelTier:    frontmatter.ModelTier,
-		Category:     frontmatter.Category,
-		Triggers:     frontmatter.Triggers,
-		Skills:       frontmatter.Skills,
-		Instructions: strings.TrimSpace(body),
-	}
+	agent.Instructions = strings.TrimSpace(body)
 
 	if agent.Name == "" {
 		agent.Name = strings.TrimSuffix(filename, ".md")

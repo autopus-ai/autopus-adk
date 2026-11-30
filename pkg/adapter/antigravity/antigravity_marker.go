@@ -38,6 +38,16 @@ func removeMarkerSection(content string) string {
 
 func checksum(s string) string { return adapter.Checksum(s) }
 
+// geminiMDMapping maps the rendered GEMINI.md; only its marker section is ours.
+func geminiMDMapping(geminiMD string) adapter.FileMapping {
+	return adapter.FileMapping{
+		TargetPath:      "GEMINI.md",
+		OverwritePolicy: adapter.OverwriteMarker,
+		Checksum:        checksum(geminiMD),
+		Content:         []byte(geminiMD),
+	}
+}
+
 // geminiMDTemplate is the GEMINI.md AUTOPUS section template.
 //
 // The bare `@path` lines under `## Rules` are imports for Gemini CLI only.

@@ -19,13 +19,7 @@ var markerRe = adapter.MarkerSectionRe
 // the whole section. The platform-independent policy comes from the shared
 // fragments so the two markers cannot drift apart; only the installed path
 // list, execution model, and OpenCode notes are opencode-specific.
-var agentsMDTemplate = `# Autopus-ADK Harness
-
-> 이 섹션은 Autopus-ADK에 의해 자동 생성됩니다. 수동으로 편집하지 마세요.
-
-- **프로젝트**: {{.ProjectName}}
-- **모드**: {{.Mode}}
-- **플랫폼**: {{join ", " .Platforms}}
+var agentsMDTemplate = templates.RootDocHeader + `
 
 ` + templates.RootDocInstalledComponents() + `
 

@@ -198,14 +198,8 @@ func (a *Adapter) prepareFilesAt(
 		return nil, err
 	}
 
-	var files []adapter.FileMapping
-	appendFiles := func(items []adapter.FileMapping, err error) error {
-		if err != nil {
-			return err
-		}
-		files = append(files, items...)
-		return nil
-	}
+	var set adapter.MappingSet
+	appendFiles := set.Add
 
 	// 1. Rules
 	if err := appendFiles(a.prepareRuleMappings()); err != nil {
@@ -242,7 +236,7 @@ func (a *Adapter) prepareFilesAt(
 		if claimErr != nil {
 			return nil, claimErr
 		}
-		files = append(files, claimSet.mappings()...)
+		set.Files = append(set.Files, claimSet.mappings()...)
 	}
 	if modelIntegration != nil {
 		var configMapping adapter.FileMapping
@@ -257,12 +251,12 @@ func (a *Adapter) prepareFilesAt(
 			return nil, finalizeErr
 		}
 		if configMapping.TargetPath != "" {
-			files = append(files, configMapping)
+			set.Files = append(set.Files, configMapping)
 		}
-		files = append(files, runtimeMappings...)
+		set.Files = append(set.Files, runtimeMappings...)
 	}
 
-	return files, nil
+	return set.Files, nil
 }
 
 // ompConfigFileMode is the permission a freshly created .omp/config.yml gets.

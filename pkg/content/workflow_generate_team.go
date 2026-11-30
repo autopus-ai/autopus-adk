@@ -70,21 +70,8 @@ func deriveTeamWorkflowJS(schema workflow.Schema) string {
 
 	var sb strings.Builder
 
-	sb.WriteString(generatedTeamJSHeader)
-	sb.WriteString("\n//\n")
-	sb.WriteString("// route-team deterministic workflow adapter. The manifest (route_team.md +\n")
-	sb.WriteString("// route_team.schema.json) is the source of truth; this file is regenerated.\n\n")
-
-	// meta literal with ordered phase titles.
-	sb.WriteString("export const meta = {\n")
-	sb.WriteString("  name: 'route-team',\n")
-	sb.WriteString("  description: 'Deterministic explicit retained Workflow; not the native claude-code --team substrate.',\n")
-	sb.WriteString("  phases: [\n")
-	for _, p := range schema.Phases {
-		fmt.Fprintf(&sb, "    {title:'%s'},\n", p.ID)
-	}
-	sb.WriteString("  ],\n")
-	sb.WriteString("};\n\n")
+	writeWorkflowJSMeta(&sb, generatedTeamJSHeader, "route-team", "route_team",
+		"Deterministic explicit retained Workflow; not the native claude-code --team substrate.", schema.Phases)
 
 	// Script body preamble: ctx, RT quality override, and SEGMENT selector.
 	// The runtime `args` global is a JSON string, so normalize it to ARGV first.

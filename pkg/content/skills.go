@@ -116,9 +116,15 @@ func ConvertSkillToPlatform(skill SkillDefinition, platform string) (string, err
 
 // convertSkillClaude는 Claude 형식으로 변환한다.
 func convertSkillClaude(skill SkillDefinition) string {
+	return convertSkillWithFrontmatter(skill, skill.Name)
+}
+
+// convertSkillWithFrontmatter renders skill under a YAML frontmatter that
+// names it name.
+func convertSkillWithFrontmatter(skill SkillDefinition, name string) string {
 	var sb strings.Builder
 	sb.WriteString("---\n")
-	sb.WriteString(fmt.Sprintf("name: %s\n", skill.Name))
+	sb.WriteString(fmt.Sprintf("name: %s\n", name))
 	sb.WriteString(fmt.Sprintf("description: %s\n", skill.Description))
 	if len(skill.Triggers) > 0 {
 		sb.WriteString("triggers:\n")
@@ -152,22 +158,8 @@ func convertSkillCodex(skill SkillDefinition) string {
 
 // convertSkillGemini는 Gemini 형식으로 변환한다 (YAML frontmatter 포함).
 func convertSkillGemini(skill SkillDefinition) string {
-	var sb strings.Builder
 	// gemini는 YAML frontmatter 필수
-	sb.WriteString("---\n")
-	sb.WriteString(fmt.Sprintf("name: auto-%s\n", skill.Name))
-	sb.WriteString(fmt.Sprintf("description: %s\n", skill.Description))
-	if len(skill.Triggers) > 0 {
-		sb.WriteString("triggers:\n")
-		for _, t := range skill.Triggers {
-			sb.WriteString(fmt.Sprintf("  - %s\n", t))
-		}
-	}
-	sb.WriteString("---\n\n")
-	if skill.Level2Body != "" {
-		sb.WriteString(skill.Level2Body)
-	}
-	return sb.String()
+	return convertSkillWithFrontmatter(skill, "auto-"+skill.Name)
 }
 
 // LoadFromFS loads skill files from an embedded filesystem.

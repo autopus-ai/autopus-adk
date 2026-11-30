@@ -2,7 +2,6 @@ package omp
 
 import (
 	"context"
-	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -28,20 +27,7 @@ func (a *Adapter) cleanPruneRoots() []string {
 }
 
 func isPruneEligible(path string, roots []string) bool {
-	clean := filepath.ToSlash(filepath.Clean(path))
-	if clean == "." || strings.HasPrefix(clean, "../") || filepath.IsAbs(clean) {
-		return false
-	}
-	if len(roots) == 0 {
-		return true
-	}
-	for _, root := range roots {
-		normalizedRoot := strings.TrimSuffix(filepath.ToSlash(filepath.Clean(root)), "/")
-		if clean == normalizedRoot || strings.HasPrefix(clean, normalizedRoot+"/") {
-			return true
-		}
-	}
-	return false
+	return adapter.IsPruneEligible(path, roots)
 }
 
 func removeEmptyParents(root, dir string) error {
@@ -53,19 +39,8 @@ func removeEmptyParents(root, dir string) error {
 		if !withinWorkspace(cleanRoot, current) {
 			return nil
 		}
-		entries, err := os.ReadDir(current)
-		if err != nil {
-			if os.IsNotExist(err) {
-				current = filepath.Dir(current)
-				continue
-			}
-			return fmt.Errorf("read prune parent %s: %w", current, err)
-		}
-		if len(entries) > 0 {
-			return nil
-		}
-		if err := os.Remove(current); err != nil && !os.IsNotExist(err) {
-			return fmt.Errorf("remove empty parent %s: %w", current, err)
+		if ascend, err := adapter.RemoveEmptyDirLevel(current); err != nil || !ascend {
+			return err
 		}
 		current = filepath.Dir(current)
 	}

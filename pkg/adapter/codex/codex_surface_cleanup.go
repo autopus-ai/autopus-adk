@@ -44,12 +44,7 @@ var codexEmptyPrunePaths = []string{
 }
 
 func (a *Adapter) validateEmptyPruneRoots() error {
-	for _, path := range codexEmptyPrunePaths {
-		if err := adapter.RejectSymlinkComponents(a.root, path); err != nil {
-			return err
-		}
-	}
-	return nil
+	return adapter.RejectSymlinkRoots(a.root, codexEmptyPrunePaths)
 }
 
 func (a *Adapter) pruneEmptyManagedDirs() error {
