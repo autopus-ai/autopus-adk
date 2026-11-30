@@ -50,10 +50,8 @@ func runQAFull(cmd *cobra.Command, opts qaFullOptions) error {
 	if err != nil {
 		return err
 	}
-	if opts.Output != "" {
-		if err := rejectGeneratedQAOutput("output", opts.Output); err != nil {
-			return err
-		}
+	if err := rejectOptionalQAOutput(opts.Output); err != nil {
+		return err
 	}
 	if opts.RunOutputRoot != "" {
 		if err := rejectGeneratedQAOutput("run-output", opts.RunOutputRoot); err != nil {

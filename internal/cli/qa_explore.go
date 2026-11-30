@@ -32,35 +32,12 @@ func runQAExplore(cmd *cobra.Command, opts qaRunOptions) error {
 	if err != nil {
 		return err
 	}
-	if opts.Output != "" {
-		if err := rejectGeneratedQAOutput("output", opts.Output); err != nil {
-			return err
-		}
-	}
-	result, err := qarun.Execute(qarun.Options{
-		ProjectDir: opts.ProjectDir,
-		Profile:    opts.Profile,
-		Lane:       opts.Lane,
-		JourneyID:  opts.JourneyID,
-		AdapterID:  "gui-explore",
-		Output:     opts.Output,
-		DryRun:     opts.DryRun,
-		FeedbackTo: opts.FeedbackTo,
-	})
-	if err != nil {
-		if jsonMode {
-			return writeJSONResultAndExit(cmd, jsonStatusError, err, "qa_explore_failed", result, nil, nil)
-		}
-		writeQARunSummary(cmd, result.Status, result.RunIndexPath, "", opts.ProjectDir)
+	if err := rejectOptionalQAOutput(opts.Output); err != nil {
 		return err
 	}
-	status := jsonStatusOK
-	if result.Status == "warning" {
-		status = jsonStatusWarn
-	}
-	if jsonMode {
-		return writeJSONResult(cmd, status, result, nil, nil)
-	}
-	writeQARunSummary(cmd, result.Status, result.RunIndexPath, "", opts.ProjectDir)
-	return nil
+	// Explore always drives the gui-explore adapter on an unmanaged device
+	// with no desktop runtime provider.
+	opts.AdapterID, opts.ManagedDevice = "gui-explore", false
+	result, err := qarun.Execute(qarunExecuteOptions(opts, ""))
+	return reportQARunResult(cmd, result, err, jsonMode, "qa_explore_failed", "", opts.ProjectDir)
 }

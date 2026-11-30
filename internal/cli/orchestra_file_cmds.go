@@ -25,12 +25,7 @@ func newOrchestraReviewCmd() *cobra.Command {
 		Short: "여러 모델로 코드를 리뷰한다",
 		Long:  "여러 코딩 CLI를 사용하여 지정된 파일을 리뷰하고 결과를 병합합니다.",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			flagStrategy := flagStringIfChanged(cmd, "strategy", strategy)
-			flagProviders := flagStringSliceIfChanged(cmd, "providers", providers)
-			keepRelay, _ := cmd.Flags().GetBool("keep-relay-output")
-			thresholdFlag, _ := cmd.Flags().GetFloat64("threshold")
-			timeoutChanged := cmd.Flags().Changed("timeout")
-			resolvedRounds := resolveRounds(flagStrategy, rounds)
+			in := readOrchestraCommandInputs(cmd, strategy, providers, rounds)
 			resolvedRiskTier, riskInputs, err := resolveReviewRiskTier(riskTier, args)
 			if err != nil {
 				return err
@@ -44,15 +39,15 @@ func newOrchestraReviewCmd() *cobra.Command {
 				return err
 			}
 			flags := OrchestraFlags{
-				KeepRelay:         keepRelay,
+				KeepRelay:         in.keepRelay,
 				NoJudge:           noJudge,
-				TimeoutChanged:    timeoutChanged,
+				TimeoutChanged:    in.timeoutChanged,
 				RiskTier:          resolvedRiskTier,
 				RiskInputs:        riskInputs,
-				ProvidersExplicit: len(flagProviders) > 0,
+				ProvidersExplicit: len(in.providers) > 0,
 				OutputFormat:      outputFormat,
 			}
-			return runOrchestraCommand(cmd.Context(), "review", flagStrategy, flagProviders, timeout, judge, prompt, resolvedRounds, thresholdFlag, flags)
+			return runOrchestraCommand(cmd.Context(), "review", in.strategy, in.providers, timeout, judge, prompt, in.rounds, in.threshold, flags)
 		},
 	}
 
@@ -86,17 +81,12 @@ func newOrchestraSecureCmd() *cobra.Command {
 		Short: "여러 모델로 보안 취약점을 분석한다",
 		Long:  "여러 코딩 CLI를 사용하여 지정된 파일의 보안 취약점을 분석합니다.",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			flagStrategy := flagStringIfChanged(cmd, "strategy", strategy)
-			flagProviders := flagStringSliceIfChanged(cmd, "providers", providers)
-			keepRelay, _ := cmd.Flags().GetBool("keep-relay-output")
-			thresholdFlag, _ := cmd.Flags().GetFloat64("threshold")
-			timeoutChanged := cmd.Flags().Changed("timeout")
-			resolvedRounds := resolveRounds(flagStrategy, rounds)
+			in := readOrchestraCommandInputs(cmd, strategy, providers, rounds)
 			prompt, err := buildSecurePrompt(args)
 			if err != nil {
 				return err
 			}
-			return runOrchestraCommand(cmd.Context(), "secure", flagStrategy, flagProviders, timeout, "", prompt, resolvedRounds, thresholdFlag, OrchestraFlags{KeepRelay: keepRelay, TimeoutChanged: timeoutChanged, OutputFormat: outputFormat})
+			return runOrchestraCommand(cmd.Context(), "secure", in.strategy, in.providers, timeout, "", prompt, in.rounds, in.threshold, OrchestraFlags{KeepRelay: in.keepRelay, TimeoutChanged: in.timeoutChanged, OutputFormat: outputFormat})
 		},
 	}
 
@@ -110,4 +100,27 @@ func newOrchestraSecureCmd() *cobra.Command {
 	addRetiredNoOpFlags(cmd, "no-detach")
 
 	return cmd
+}
+
+// orchestraCommandInputs holds the flag values every orchestra subcommand
+// reads the same way before building its prompt.
+type orchestraCommandInputs struct {
+	strategy       string
+	providers      []string
+	keepRelay      bool
+	threshold      float64
+	timeoutChanged bool
+	rounds         int
+}
+
+func readOrchestraCommandInputs(cmd *cobra.Command, strategy string, providers []string, rounds int) orchestraCommandInputs {
+	in := orchestraCommandInputs{
+		strategy:  flagStringIfChanged(cmd, "strategy", strategy),
+		providers: flagStringSliceIfChanged(cmd, "providers", providers),
+	}
+	in.keepRelay, _ = cmd.Flags().GetBool("keep-relay-output")
+	in.threshold, _ = cmd.Flags().GetFloat64("threshold")
+	in.timeoutChanged = cmd.Flags().Changed("timeout")
+	in.rounds = resolveRounds(in.strategy, rounds)
+	return in
 }

@@ -3,6 +3,7 @@ package cli
 import (
 	"github.com/spf13/cobra"
 
+	"github.com/insajin/autopus-adk/pkg/qa/desktopobserve"
 	qarun "github.com/insajin/autopus-adk/pkg/qa/run"
 )
 
@@ -50,12 +51,16 @@ func runQARun(cmd *cobra.Command, opts qaRunOptions) error {
 	if err != nil {
 		return err
 	}
-	if opts.Output != "" {
-		if err := rejectGeneratedQAOutput("output", opts.Output); err != nil {
-			return err
-		}
+	if err := rejectOptionalQAOutput(opts.Output); err != nil {
+		return err
 	}
-	result, err := qarun.Execute(qarun.Options{
+	result, err := qarun.Execute(qarunExecuteOptions(opts, runtimeProvider))
+	return reportQARunResult(cmd, result, err, jsonMode, "qa_run_failed", result.Lane, opts.ProjectDir)
+}
+
+// qarunExecuteOptions maps the qa run/explore flags onto qarun.Options.
+func qarunExecuteOptions(opts qaRunOptions, runtimeProvider desktopobserve.RuntimeProvider) qarun.Options {
+	return qarun.Options{
 		ProjectDir:      opts.ProjectDir,
 		Profile:         opts.Profile,
 		Lane:            opts.Lane,
@@ -66,12 +71,17 @@ func runQARun(cmd *cobra.Command, opts qaRunOptions) error {
 		ManagedDevice:   opts.ManagedDevice,
 		RuntimeProvider: runtimeProvider,
 		FeedbackTo:      opts.FeedbackTo,
-	})
+	}
+}
+
+// reportQARunResult writes a qa run/explore outcome as JSON or as the text
+// summary; summaryLane is the lane shown in the text summary.
+func reportQARunResult(cmd *cobra.Command, result qarun.Result, err error, jsonMode bool, failureCode, summaryLane, projectDir string) error {
 	if err != nil {
 		if jsonMode {
-			return writeJSONResultAndExit(cmd, jsonStatusError, err, "qa_run_failed", result, nil, nil)
+			return writeJSONResultAndExit(cmd, jsonStatusError, err, failureCode, result, nil, nil)
 		}
-		writeQARunSummary(cmd, result.Status, result.RunIndexPath, result.Lane, opts.ProjectDir)
+		writeQARunSummary(cmd, result.Status, result.RunIndexPath, summaryLane, projectDir)
 		return err
 	}
 	status := jsonStatusOK
@@ -81,6 +91,6 @@ func runQARun(cmd *cobra.Command, opts qaRunOptions) error {
 	if jsonMode {
 		return writeJSONResult(cmd, status, result, nil, nil)
 	}
-	writeQARunSummary(cmd, result.Status, result.RunIndexPath, result.Lane, opts.ProjectDir)
+	writeQARunSummary(cmd, result.Status, result.RunIndexPath, summaryLane, projectDir)
 	return nil
 }

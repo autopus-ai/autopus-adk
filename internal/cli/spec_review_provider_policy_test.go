@@ -51,16 +51,14 @@ func TestExecuteStructuredSpecReviewProvider_CodexExecKeepsPrimaryPane(t *testin
 		responses: []orchestra.ProviderResponse{{Output: `{"verdict":"PASS","summary":"ok","findings":[]}`}},
 	}
 
-	outcome := executeStructuredSpecReviewProvider(
-		context.Background(),
-		orchestra.OrchestraConfig{TimeoutSeconds: 90, Prompt: "review"},
-		pane,
-		&orchestra.OutputParser{},
-		"schema.json",
-		"{}",
-		orchestra.ProviderConfig{Name: "codex", Binary: "codex", Args: []string{"", "exec"}},
-		"parallel",
-	)
+	outcome := structuredSpecReviewRun{
+		cfg:            orchestra.OrchestraConfig{TimeoutSeconds: 90, Prompt: "review"},
+		backend:        pane,
+		parser:         &orchestra.OutputParser{},
+		schemaPath:     "schema.json",
+		embeddedSchema: "{}",
+		mode:           "parallel",
+	}.executeProvider(context.Background(), orchestra.ProviderConfig{Name: "codex", Binary: "codex", Args: []string{"", "exec"}})
 
 	require.Nil(t, outcome.failed)
 	assert.Equal(t, "pane", outcome.resp.ExecutedBackend)
@@ -75,21 +73,19 @@ func TestExecuteStructuredSpecReviewProvider_CodexRepromptKeepsPrimaryPane(t *te
 			{Output: `{"verdict":"PASS","summary":"ok","findings":[]}`},
 		},
 	}
-	outcome := executeStructuredSpecReviewProvider(
-		context.Background(),
-		orchestra.OrchestraConfig{TimeoutSeconds: 90, Prompt: "review"},
-		pane,
-		&orchestra.OutputParser{},
-		"schema.json",
-		`{"type":"object"}`,
-		orchestra.ProviderConfig{
-			Name:       "codex",
-			Binary:     "codex",
-			Args:       []string{"", "exec", "--json"},
-			SchemaFlag: "--output-schema",
-		},
-		"parallel",
-	)
+	outcome := structuredSpecReviewRun{
+		cfg:            orchestra.OrchestraConfig{TimeoutSeconds: 90, Prompt: "review"},
+		backend:        pane,
+		parser:         &orchestra.OutputParser{},
+		schemaPath:     "schema.json",
+		embeddedSchema: `{"type":"object"}`,
+		mode:           "parallel",
+	}.executeProvider(context.Background(), orchestra.ProviderConfig{
+		Name:       "codex",
+		Binary:     "codex",
+		Args:       []string{"", "exec", "--json"},
+		SchemaFlag: "--output-schema",
+	})
 
 	require.Nil(t, outcome.failed)
 	assert.Equal(t, "pane", outcome.resp.ExecutedBackend)
@@ -160,7 +156,7 @@ func TestRunStructuredSpecReviewProvidersParallel_ParentCancelStampsProviderBack
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	outcomes := runStructuredSpecReviewProviders(ctx, cfg, routed, nil, "", "", "parallel")
+	outcomes := structuredSpecReviewRun{cfg: cfg, backend: routed, mode: "parallel"}.runProviders(ctx)
 	require.Len(t, outcomes, 2)
 	require.NotNil(t, outcomes[0].failed)
 	assert.Equal(t, "omp", outcomes[0].failed.ExecutedBackend)
@@ -174,16 +170,14 @@ func TestRunStructuredSpecReviewProvidersParallel_ParentCancelStampsProviderBack
 func TestExecuteStructuredSpecReviewProvider_UsesSelectedBackendForFailureDiagnostics(t *testing.T) {
 	pane := &issue59ReviewBackend{name: "pane", err: errors.New("boom")}
 
-	outcome := executeStructuredSpecReviewProvider(
-		context.Background(),
-		orchestra.OrchestraConfig{TimeoutSeconds: 90, Prompt: "review"},
-		pane,
-		&orchestra.OutputParser{},
-		"schema.json",
-		"{}",
-		orchestra.ProviderConfig{Name: "codex", Binary: "codex", Args: []string{"exec"}},
-		"parallel",
-	)
+	outcome := structuredSpecReviewRun{
+		cfg:            orchestra.OrchestraConfig{TimeoutSeconds: 90, Prompt: "review"},
+		backend:        pane,
+		parser:         &orchestra.OutputParser{},
+		schemaPath:     "schema.json",
+		embeddedSchema: "{}",
+		mode:           "parallel",
+	}.executeProvider(context.Background(), orchestra.ProviderConfig{Name: "codex", Binary: "codex", Args: []string{"exec"}})
 
 	require.NotNil(t, outcome.failed)
 	assert.Equal(t, "pane", outcome.failed.CollectionMode)

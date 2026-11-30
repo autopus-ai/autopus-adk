@@ -78,7 +78,7 @@ func TestEnsureDesktopConfig_PreservesExistingFields(t *testing.T) {
 	assert.Equal(t, 4, cfg.Concurrency, "concurrency must be preserved")
 }
 
-// saveTokenCredentials persists JWT fields to credentials.json.
+// SaveTokenCredentials persists JWT fields to credentials.json.
 func TestSaveTokenCredentials_PersistsJWT(t *testing.T) {
 	withEncryptedCredentialStore(t)
 	_, cleanup := isolatedHome(t)
@@ -89,7 +89,7 @@ func TestSaveTokenCredentials_PersistsJWT(t *testing.T) {
 		RefreshToken: "refresh-tok",
 		ExpiresIn:    3600,
 	}
-	err := saveTokenCredentials(resp, "https://api.autopus.co")
+	err := SaveTokenCredentials(resp, "https://api.autopus.co")
 	require.NoError(t, err)
 
 	snapshot, err := loadCredentialSnapshot()
