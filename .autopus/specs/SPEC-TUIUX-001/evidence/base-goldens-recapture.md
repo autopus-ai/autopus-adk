@@ -520,3 +520,4 @@ RC에 TUIUX 밖의 생성 내용 변경이 더 들어오면 golden은 다시 깨
 - 원인: `content/skills/stack-freshness.md`에 라이브러리 릴리스 cooldown(7일) 설명이 더해졌다.
 - 기록: `TUIUX_WRITE_GOLDENS=1 go test ./internal/cli -run 'TestTUIUXBaseGoldens'`.
 - 차이: NPD 다섯 개에서 `stack-freshness` 본문과 manifest·journal checksum만 바뀐다. stdout golden은 그대로다.
+- 다시 기록(같은 날): 리뷰 지적대로 `go run ./cmd/generate-templates`로 Codex·Gemini 템플릿을 다시 만들고 같은 명령으로 기록했다. 차이에 `.codex/skills/codex-stack-freshness`의 checksum이 더해진다.

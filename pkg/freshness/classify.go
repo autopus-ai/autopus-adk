@@ -54,6 +54,13 @@ type Latest struct {
 	// they are unknown. They decide the cooldown.
 	Times    map[string]time.Time `json:"times,omitempty"`
 	TimesErr string               `json:"times_error,omitempty"`
+	// TimesFull says Times is the package's complete release list trimmed
+	// to the newest by time, the oldest kept being TimesFloor. Withdrawn
+	// are releases the registry withdrew (unpublished, deprecated, yanked),
+	// never recommended.
+	TimesFull  bool            `json:"times_full,omitempty"`
+	TimesFloor time.Time       `json:"times_floor,omitzero"`
+	Withdrawn  map[string]bool `json:"withdrawn,omitempty"`
 	// Released is Version's release time. Under a cooldown Version is the
 	// newest settled release; Newest (released NewestAt) is the newest one
 	// when it is still inside the cooldown, and CooldownEnds is when it

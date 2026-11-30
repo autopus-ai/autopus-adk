@@ -603,7 +603,9 @@ auto deps outdated --dir ./service --json
 배포 시각은 npm 문서의 `time`, PyPI 업로드 시각, crates.io 버전 목록, Go proxy의 `.info`에서 읽고, 이미지와 툴체인은
 대상이 아닙니다. Stop hook은 새로 고정한 라이브러리 버전이 기간 안이면 한 번 막고 정착된 버전을 알려 줍니다
 (`version-pin: <name> <reason>`이면 보안 수정처럼 통과). "뒤처짐" 판정도 정착된 버전을 기준으로 해서 그것을 고른 것은
-막지 않습니다. 배포 시각을 모르면 경고만 합니다. `AUTOPUS_DEPS_COOLDOWN_DAYS`로 일수를 바꾸고(0이면 끔, 잘못된 값은
+막지 않습니다. 레지스트리가 회수한 버전(npm의 unpublish·deprecated, PyPI·crates.io의 yanked)은 권하지 않고, 그 버전을 고정하면
+경고합니다. `numpy<2`처럼 배타적 상한만 있는 범위는 특정 버전을 고정하지 않으니 판정하지 않고, `^19.3.1`·`~=19.3.1`·
+`>=19.3.1`은 적힌 버전으로 판정합니다. 배포 시각을 모르면 정착됐다고 하지 않고 경고만 하며, 그런 답은 캐시하지 않습니다. `AUTOPUS_DEPS_COOLDOWN_DAYS`로 일수를 바꾸고(0이면 끔, 잘못된 값은
 경고하고 7일), 이 아이디어는 npm의 `min-release-age`에서 왔습니다.
 
 pre-release는 "latest"가 되지 않습니다. `outdated`는 각 고정을 `current`, `minor-behind`, `major-behind (N)`(릴리스

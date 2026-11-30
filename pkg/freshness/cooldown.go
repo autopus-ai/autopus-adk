@@ -2,8 +2,8 @@ package freshness
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
-	"net/url"
 	"os"
 	"sort"
 	"strconv"
@@ -16,8 +16,8 @@ import (
 // days of being published.
 const DefaultCooldownDays = 7
 
-// maxReleaseTimes bounds the release times kept per package (the newest
-// stable ones); an older pin is settled whatever its exact date.
+// maxReleaseTimes bounds the release times kept per package: the newest
+// by time, so a release missing from a complete list is older than all.
 const maxReleaseTimes = 40
 
 // CooldownDays is the cooldown from AUTOPUS_DEPS_COOLDOWN_DAYS (0 turns it
@@ -44,84 +44,95 @@ func cooled(kind string) bool {
 	return false
 }
 
+// timeOf is the release time of version v: the key spelled the same, or
+// the same but for a leading v (never a looser match, which would pick one
+// of 2.32.0.20261129 and 2.32.0.20260101 at random).
+func timeOf(times map[string]time.Time, v string) (time.Time, bool) {
+	if t, ok := times[v]; ok {
+		return t, true
+	}
+	bare := strings.TrimPrefix(v, "v")
+	for k, t := range times {
+		if strings.TrimPrefix(k, "v") == bare {
+			return t, true
+		}
+	}
+	return time.Time{}, false
+}
+
 // applyCooldown recommends the newest stable release out for days: when
 // the newest is younger, Version becomes the settled one and Newest keeps
-// the newest. With no settled release, Version stays and CooldownEnds says
-// when the newest settles.
-func (l Latest) applyCooldown(now time.Time, days int) Latest {
+// the newest. Without the newest's release time nothing is claimed
+// settled: TimesErr says why.
+func (l Latest) applyCooldown(kind string, now time.Time, days int) Latest {
+	if !cooled(kind) || l.Err != "" {
+		return l
+	}
 	l.CooldownDays = days
-	if l.Err != "" || len(l.Times) == 0 {
+	if days == 0 || l.TimesErr != "" {
 		return l
 	}
-	l.Released = releaseOf(l.Times, l.Version)
-	if days == 0 || l.Released.IsZero() {
+	released, ok := timeOf(l.Times, l.Version)
+	if !ok {
+		l.TimesErr = "the release time of " + l.Version + " is unknown"
 		return l
 	}
+	l.Released = released
 	cutoff := now.Add(-time.Duration(days) * 24 * time.Hour)
-	if !l.Released.After(cutoff) {
+	if !released.After(cutoff) {
 		return l
 	}
-	l.Newest, l.NewestAt = l.Version, l.Released
-	settled, at := "", time.Time{}
+	l.Newest, l.NewestAt = l.Version, released
 	newest, _ := ParseVersion(l.Version)
+	incompatible := strings.HasSuffix(l.Version, "+incompatible")
+	settled, at := "", time.Time{}
 	for v, t := range l.Times {
 		pv, ok := ParseVersion(v)
-		if !ok || pv.IsPrerelease() || t.After(cutoff) || Compare(pv, newest) > 0 {
+		if !ok || pv.IsPrerelease() || t.After(cutoff) || Compare(pv, newest) > 0 || strings.HasSuffix(v, "+incompatible") != incompatible {
 			continue
 		}
-		if cur, _ := ParseVersion(settled); settled == "" || Compare(pv, cur) > 0 {
+		if cur, _ := ParseVersion(settled); settled == "" || Compare(pv, cur) > 0 || (Compare(pv, cur) == 0 && v > settled) {
 			settled, at = v, t
 		}
 	}
 	if settled == "" {
-		l.CooldownEnds = l.Released.Add(time.Duration(days) * 24 * time.Hour)
+		l.CooldownEnds = released.Add(time.Duration(days) * 24 * time.Hour)
 		return l
 	}
 	l.Version, l.Released = settled, at
 	return l
 }
 
-// releaseOf is the release time of version v in times (zero if unknown).
-func releaseOf(times map[string]time.Time, v string) time.Time {
-	pv, ok := ParseVersion(v)
-	if !ok {
-		return time.Time{}
-	}
-	for k, t := range times {
-		if pk, ok := ParseVersion(k); ok && Compare(pk, pv) == 0 && pk.Pre == pv.Pre {
-			return t
-		}
-	}
-	return time.Time{}
-}
-
 // Young reports whether version v of a package was released within the
-// cooldown: known only when its time, or a newer time past the cutoff, is
-// in latest.Times.
+// cooldown. known is false unless its time is there, or the times are the
+// package's complete list trimmed by time and their oldest is past the
+// cutoff (a release missing from them is older still).
 func Young(latest Latest, v string, now time.Time) (young, known bool) {
-	if latest.CooldownDays == 0 || len(latest.Times) == 0 {
+	if latest.CooldownDays == 0 {
 		return false, false
 	}
 	cutoff := now.Add(-time.Duration(latest.CooldownDays) * 24 * time.Hour)
-	if t := releaseOf(latest.Times, v); !t.IsZero() {
+	if t, ok := timeOf(latest.Times, v); ok {
 		return t.After(cutoff), true
 	}
-	// Not among the newest releases kept: older than one that has settled,
-	// so settled too.
-	pv, ok := ParseVersion(v)
-	if !ok {
-		return false, false
-	}
-	for k, t := range latest.Times {
-		if pk, ok := ParseVersion(k); ok && Compare(pk, pv) > 0 && !t.After(cutoff) {
-			return false, true
-		}
+	if latest.TimesFull && !latest.TimesFloor.IsZero() && !latest.TimesFloor.After(cutoff) {
+		return false, true
 	}
 	return false, false
 }
 
-// keepNewest trims times to the newest stable releases.
-func keepNewest(times map[string]time.Time) map[string]time.Time {
+// Withdrawn reports a release its registry withdrew: unpublished or
+// deprecated on npm, yanked on PyPI or crates.io.
+func Withdrawn(latest Latest, v string) bool {
+	if latest.Withdrawn[v] {
+		return true
+	}
+	return latest.Withdrawn[strings.TrimPrefix(v, "v")] || latest.Withdrawn["v"+v]
+}
+
+// keepNewest trims eligible release times to the newest by time and says
+// how old the oldest kept is (zero when nothing was trimmed).
+func keepNewest(times map[string]time.Time) (map[string]time.Time, time.Time) {
 	type rel struct {
 		v string
 		t time.Time
@@ -134,100 +145,115 @@ func keepNewest(times map[string]time.Time) map[string]time.Time {
 	}
 	sort.Slice(all, func(a, b int) bool { return all[a].t.After(all[b].t) })
 	out := map[string]time.Time{}
+	var floor time.Time
 	for i, r := range all {
 		if i == maxReleaseTimes {
+			floor = all[i-1].t
 			break
 		}
 		out[r.v] = r.t
 	}
-	return out
-}
-
-// releaseTimes are a library's stable release times from its registry.
-func (c *Client) releaseTimes(ctx context.Context, kind, name string, it Item) (map[string]time.Time, error) {
-	times := map[string]time.Time{}
-	switch Ecosystem(kind) {
-	case EcoNPM:
-		var doc struct {
-			Time map[string]string `json:"time"`
-		}
-		if err := c.getJSON(ctx, c.npmBase(it)+"/"+strings.Replace(name, "/", "%2f", 1), &doc); err != nil {
-			return nil, err
-		}
-		for v, s := range doc.Time {
-			if t, err := time.Parse(time.RFC3339, s); err == nil && v != "created" && v != "modified" {
-				times[v] = t
-			}
-		}
-	case EcoPyPI:
-		var doc struct {
-			Releases map[string][]struct {
-				Upload string `json:"upload_time_iso_8601"`
-			} `json:"releases"`
-		}
-		if err := c.getJSON(ctx, c.Endpoints.PyPI+"/pypi/"+url.PathEscape(name)+"/json", &doc); err != nil {
-			return nil, err
-		}
-		for v, files := range doc.Releases {
-			for _, f := range files { // the first file uploaded is the release
-				if t, err := time.Parse(time.RFC3339, f.Upload); err == nil && (times[v].IsZero() || t.Before(times[v])) {
-					times[v] = t
-				}
-			}
-		}
-	case EcoCrates:
-		var doc struct {
-			Versions []struct {
-				Num     string    `json:"num"`
-				Created time.Time `json:"created_at"`
-				Yanked  bool      `json:"yanked"`
-			} `json:"versions"`
-		}
-		if err := c.getJSON(ctx, c.Endpoints.Crates+"/api/v1/crates/"+url.PathEscape(name)+"/versions", &doc); err != nil {
-			return nil, err
-		}
-		for _, v := range doc.Versions {
-			if !v.Yanked {
-				times[v.Num] = v.Created
-			}
-		}
-	case EcoGo:
-		return c.goTimes(ctx, name)
+	if floor.IsZero() && len(all) > 0 {
+		floor = all[len(all)-1].t
 	}
-	return keepNewest(times), nil
+	return out, floor
 }
 
-// goTimes are a Go module's newest stable release times: the proxy lists
-// versions, and each version's .info carries its time.
-func (c *Client) goTimes(ctx context.Context, path string) (map[string]time.Time, error) {
+// npmTimes are an npm package's release times, without the releases it
+// withdrew: unpublished ones (in `time`, not in `versions`) and deprecated
+// ones.
+func (c *Client) npmTimes(ctx context.Context, name string, it Item, l *Latest) error {
+	var doc struct {
+		Time     map[string]string `json:"time"`
+		Versions map[string]struct {
+			Deprecated json.RawMessage `json:"deprecated"`
+		} `json:"versions"`
+	}
+	if err := c.getJSONLimit(ctx, c.npmBase(it)+"/"+strings.Replace(name, "/", "%2f", 1), &doc, maxNPMDocBytes); err != nil {
+		return err
+	}
+	times := map[string]time.Time{}
+	l.Withdrawn = map[string]bool{}
+	for v, s := range doc.Time {
+		t, err := time.Parse(time.RFC3339, s)
+		if err != nil || v == "created" || v == "modified" {
+			continue
+		}
+		meta, published := doc.Versions[v]
+		if dep := strings.TrimSpace(string(meta.Deprecated)); !published || (dep != "" && dep != "false" && dep != `""`) {
+			l.Withdrawn[v] = true
+			continue
+		}
+		times[v] = t
+	}
+	l.Times, l.TimesFloor = keepNewest(times)
+	l.TimesFull = true
+	return nil
+}
+
+// maxNPMDocBytes bounds an npm package document: vite's is 39 MB.
+const maxNPMDocBytes = 128 << 20
+
+// goTimes are a Go module's release times: @latest's, and the .info of the
+// newest stable versions at or below it with the same +incompatible-ness
+// (a v9 +incompatible tag says nothing about a v0 module line), until one
+// a month old is found.
+func (c *Client) goTimes(ctx context.Context, path string, l *Latest) error {
 	proxy, reason := c.goProxy()
 	if proxy == "" || c.goPrivate(path) != "" {
-		return nil, fmt.Errorf("%s", reason)
+		return fmt.Errorf("%s", reason)
 	}
 	base := proxy + "/" + escapeModulePath(path) + "/@v/"
 	body, err := c.getText(ctx, base+"list")
 	if err != nil {
-		return nil, err
+		return err
 	}
-	var vs []Version
-	raw := map[string]string{}
+	latest, _ := ParseVersion(l.Version)
+	incompatible := strings.HasSuffix(l.Version, "+incompatible")
+	var vs []string
 	for _, v := range strings.Fields(body) {
-		if pv, ok := ParseVersion(v); ok && !pv.IsPrerelease() {
-			vs = append(vs, pv)
-			raw[pv.String()] = v
+		pv, ok := ParseVersion(v)
+		if ok && !pv.IsPrerelease() && Compare(pv, latest) <= 0 && strings.HasSuffix(v, "+incompatible") == incompatible {
+			vs = append(vs, v)
 		}
 	}
-	sort.Slice(vs, func(a, b int) bool { return Compare(vs[a], vs[b]) > 0 })
-	times := map[string]time.Time{}
-	for i, pv := range vs {
-		if i == 8 { // enough to pass a week of releases
+	sort.Slice(vs, func(a, b int) bool {
+		pa, _ := ParseVersion(vs[a])
+		pb, _ := ParseVersion(vs[b])
+		return Compare(pa, pb) > 0
+	})
+	month := c.now().Add(-30 * 24 * time.Hour)
+	for i, v := range vs {
+		if i == 8 {
 			break
 		}
-		v := raw[pv.String()]
-		var info struct{ Time time.Time }
-		if err := c.getJSON(ctx, base+v+".info", &info); err == nil && !info.Time.IsZero() {
-			times[v] = info.Time
+		if _, ok := l.Times[v]; ok {
+			continue
+		}
+		t, err := c.GoReleaseTime(ctx, path, v)
+		if err != nil {
+			return fmt.Errorf("the release time of %s: %w", v, err)
+		}
+		l.Times[v] = t
+		if !t.After(month) {
+			break
 		}
 	}
-	return times, nil
+	return nil
+}
+
+// GoReleaseTime is a Go module version's time from the proxy's .info.
+func (c *Client) GoReleaseTime(ctx context.Context, path, v string) (time.Time, error) {
+	proxy, reason := c.goProxy()
+	if proxy == "" || c.goPrivate(path) != "" {
+		return time.Time{}, fmt.Errorf("%s", reason)
+	}
+	var info struct{ Time time.Time }
+	if err := c.getJSON(ctx, proxy+"/"+escapeModulePath(path)+"/@v/"+v+".info", &info); err != nil {
+		return time.Time{}, err
+	}
+	if info.Time.IsZero() {
+		return time.Time{}, fmt.Errorf("no time in the .info")
+	}
+	return info.Time, nil
 }

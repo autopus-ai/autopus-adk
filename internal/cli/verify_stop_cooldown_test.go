@@ -13,7 +13,7 @@ import (
 func useCooldownRegistry(t *testing.T) {
 	t.Helper()
 	now := time.Now().UTC()
-	registryResponses["/react"] = fmt.Sprintf(`{"time":{"created":"2013-05-29T00:00:00Z","19.3.0":%q,"19.3.1":%q}}`,
+	registryResponses["/react"] = fmt.Sprintf(`{"time":{"created":"2013-05-29T00:00:00Z","19.3.0":%q,"19.3.1":%q},"versions":{"19.3.0":{},"19.3.1":{}}}`,
 		now.Add(-30*24*time.Hour).Format(time.RFC3339), now.Add(-3*24*time.Hour).Format(time.RFC3339))
 	t.Cleanup(func() { delete(registryResponses, "/react") })
 	useFixtureRegistry(t, 0)

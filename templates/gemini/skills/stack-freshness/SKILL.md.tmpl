@@ -69,6 +69,12 @@ Context7 MCP가 연결되어 있으면 `resolve-library-id` → `query-docs`로 
 | DB·캐시 이미지 (`postgres`, `mysql`, `redis` …) | 최신 stable 메이저. 관리형 DB와 맞춰야 하면 운영 버전에 고정하고 이유를 남긴다 |
 | 라이브러리 | latest stable. pre-release(`-rc`, `-beta`, `canary`, `next`)는 사용자가 요청할 때만 |
 
+라이브러리(npm, PyPI, crates.io, Go 모듈)의 "latest stable"은 **나온 지 7일이 지난 가장 새 stable**입니다.
+악성 버전은 대개 배포 뒤 며칠 안에 발견되어 회수되기 때문입니다. `auto deps latest`가 이 정착된 버전을 첫 줄에
+보이고, 더 새 버전이 아직 7일이 안 됐으면 `newest` 줄에 따로 적습니다. 그 새 버전을 꼭 써야 하면(기다릴 수 없는
+보안 수정) 5절처럼 `version-pin:`으로 이유를 남깁니다. 기간은 `AUTOPUS_DEPS_COOLDOWN_DAYS`로 바꾸고 0이면 끕니다.
+이미지와 툴체인은 이 대상이 아닙니다.
+
 `>=18` 같은 하한만 있는 범위는 최신을 이미 허용하므로 게이트가 막지 않습니다. 라이브러리가 넓은 지원
 범위를 일부러 선언하는 경우가 이것입니다.
 
@@ -100,6 +106,9 @@ github.com/foo/bar v1.4.0 // version-pin: v1.5가 우리 플러그인 API를 깬
   `testdata/`, `node_modules/`, `vendor/`와 harness 디렉터리는 보지 않는다.
 - 차단: 최신 stable보다 `hooks.version_stop.max_major_behind`(기본 0) 라인을 넘게 뒤처진 항목이 있으면
   한 번 막는다. 같은 항목 집합이면 다음 stop은 경고로 끝난다. minor 뒤처짐은 경고만 한다.
+- cooldown: 이번 턴이 고정한 라이브러리 버전이 나온 지 7일이 안 됐으면 한 번 막고 정착된 버전을 알려 준다.
+  배포 시각을 모르면 경고만 한다. "뒤처짐" 판정의 기준도 정착된 버전이라, cooldown 때문에 한 단계 낮은 버전을
+  고른 것은 막지 않는다.
 - 조회 실패: 오프라인, 사설 레지스트리, 10초 전체 deadline 초과는 경고만 남기고 막지 않는다. 답은 24시간
   캐시한다. `GOPRIVATE`·`GONOPROXY`·`GONOSUMDB`에 걸린 Go 모듈은 공개 proxy로 보내지 않는다.
 - 끄기: `AUTOPUS_VERSION_STOP=off` 또는 `autopus.yaml`의 `hooks.version_stop: false`. 기준을 느슨하게

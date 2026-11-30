@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"time"
 )
 
 // numericTag is a bare release tag such as `17`, `8.0` or `7.4.2`.
@@ -66,11 +67,35 @@ func (c *Client) pypi(ctx context.Context, name string) Latest {
 		Info struct {
 			Version string `json:"version"`
 		} `json:"info"`
+		Releases map[string][]struct {
+			Upload string `json:"upload_time_iso_8601"`
+			Yanked bool   `json:"yanked"`
+		} `json:"releases"`
 	}
 	if err := c.getJSON(ctx, u, &doc); err != nil {
 		return Latest{Err: "pypi: " + err.Error(), Source: u}
 	}
-	return Latest{Version: doc.Info.Version, Source: u}
+	l := Latest{Version: doc.Info.Version, Source: u, Withdrawn: map[string]bool{}}
+	times := map[string]time.Time{}
+	for v, files := range doc.Releases {
+		yanked := len(files) > 0
+		var first time.Time
+		for _, f := range files {
+			yanked = yanked && f.Yanked
+			if t, err := time.Parse(time.RFC3339, f.Upload); err == nil && (first.IsZero() || t.Before(first)) {
+				first = t // the first file uploaded is the release
+			}
+		}
+		switch {
+		case yanked:
+			l.Withdrawn[v] = true
+		case !first.IsZero():
+			times[v] = first
+		}
+	}
+	l.Times, l.TimesFloor = keepNewest(times)
+	l.TimesFull = true
+	return l
 }
 
 func (c *Client) crate(ctx context.Context, name string) Latest {
@@ -79,11 +104,27 @@ func (c *Client) crate(ctx context.Context, name string) Latest {
 		Crate struct {
 			MaxStable string `json:"max_stable_version"`
 		} `json:"crate"`
+		Versions []struct {
+			Num     string    `json:"num"`
+			Created time.Time `json:"created_at"`
+			Yanked  bool      `json:"yanked"`
+		} `json:"versions"`
 	}
 	if err := c.getJSON(ctx, u, &doc); err != nil || doc.Crate.MaxStable == "" {
 		return Latest{Err: "crates.io: " + errText(err, "no stable version"), Source: u}
 	}
-	return Latest{Version: doc.Crate.MaxStable, Source: u}
+	l := Latest{Version: doc.Crate.MaxStable, Source: u, Withdrawn: map[string]bool{}}
+	times := map[string]time.Time{}
+	for _, v := range doc.Versions {
+		if v.Yanked {
+			l.Withdrawn[v.Num] = true
+		} else {
+			times[v.Num] = v.Created
+		}
+	}
+	l.Times, l.TimesFloor = keepNewest(times)
+	l.TimesFull = len(doc.Versions) > 0
+	return l
 }
 
 func (c *Client) goModule(ctx context.Context, path string) Latest {
@@ -95,11 +136,18 @@ func (c *Client) goModule(ctx context.Context, path string) Latest {
 		return Latest{Err: "go: " + reason}
 	}
 	u := proxy + "/" + escapeModulePath(path) + "/@latest"
-	var doc struct{ Version string }
+	var doc struct {
+		Version string
+		Time    time.Time
+	}
 	if err := c.getJSON(ctx, u, &doc); err != nil || doc.Version == "" {
 		return Latest{Err: "go proxy: " + errText(err, "no version"), Source: u}
 	}
-	return Latest{Version: doc.Version, Source: u}
+	l := Latest{Version: doc.Version, Source: u, Times: map[string]time.Time{}}
+	if !doc.Time.IsZero() {
+		l.Times[doc.Version] = doc.Time
+	}
+	return l
 }
 
 func (c *Client) image(ctx context.Context, name string) Latest {

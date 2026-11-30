@@ -29,6 +29,12 @@ var fixtureRoutes = map[string]string{
 	"/-/package/@scope%2fpkg/dist-tags":          "npm-react.json",
 	"/github.com/example/private-thing/@latest":  "go-cobra.json",
 	"/github.com/example/also-private/x/@latest": "go-cobra.json",
+	"/react":                          "npm-react-doc.json",
+	"/@scope%2fpkg":                   "npm-react-doc.json",
+	"/github.com/spf13/cobra/@v/list": "go-cobra-list.txt",
+	"/github.com/spf13/cobra/@v/v1.10.1.info":       "go-cobra-v1.10.1.info",
+	"/github.com/!burnt!sushi/toml/@v/list":         "go-cobra-list.txt",
+	"/github.com/!burnt!sushi/toml/@v/v1.10.1.info": "go-cobra-v1.10.1.info",
 }
 
 type fixtureServer struct {

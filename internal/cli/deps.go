@@ -203,7 +203,7 @@ func writeDepsJSON(out io.Writer, v any) error {
 func writeCooldown(out io.Writer, l freshness.Latest) {
 	day := func(t time.Time) string { return t.UTC().Format("2006-01-02") }
 	switch {
-	case l.CooldownDays == 0 || (len(l.Times) == 0 && l.TimesErr == ""):
+	case l.CooldownDays == 0:
 		if !l.Released.IsZero() {
 			fmt.Fprintf(out, "  released %s\n", day(l.Released))
 		}

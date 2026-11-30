@@ -610,7 +610,10 @@ with its date; with no settled release it says when the newest settles. Release 
 document's `time`, PyPI's upload times, crates.io's versions and the Go proxy's `.info`; images and toolchains
 are not covered. The Stop hook blocks once on a newly pinned library release inside the cooldown, naming the
 settled one (`version-pin: <name> <reason>` lets a security fix through), and judges "behind" against the
-settled release, so choosing it is never stale. Unknown release times only warn. `AUTOPUS_DEPS_COOLDOWN_DAYS`
+settled release, so choosing it is never stale. A release the registry withdrew (unpublished or deprecated on npm, yanked on PyPI or crates.io) is never
+recommended, and pinning one warns. A spec with an exclusive upper bound (`numpy<2`) pins no release and is
+not judged; `^19.3.1`, `~=19.3.1` or `>=19.3.1` are judged by the release they name. Without a release's time
+nothing is called settled: unknown release times only warn, and an answer without them is not cached. `AUTOPUS_DEPS_COOLDOWN_DAYS`
 sets the days (0 turns it off; an unreadable value warns and keeps 7). The idea comes from npm's
 `min-release-age`.
 

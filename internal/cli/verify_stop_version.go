@@ -66,11 +66,12 @@ func versionGate(ctx context.Context, in stopHookInput, dir string) (block *stop
 	defer cancel()
 	latests := newFreshnessClient().LookupAll(lookupCtx, items)
 	var blockers, behind []freshness.Result
-	var unknown, young []string
+	var unknown, young, youngKeys []string
 	now := time.Now()
+	client := newFreshnessClient()
 	for i, it := range items {
-		if y, why := cooldownYoung(it, latests[i], now); y != "" {
-			young = append(young, y)
+		if y, key, why := cooldownYoung(lookupCtx, client, it, latests[i], now); y != "" {
+			young, youngKeys = append(young, y), append(youngKeys, key)
 		} else if why != "" {
 			unknown = append(unknown, itemLabel(it)+" ("+why+")")
 		}
@@ -89,7 +90,7 @@ func versionGate(ctx context.Context, in stopHookInput, dir string) (block *stop
 		return nil, warning
 	}
 	where := describeVersionResults(blockers)
-	fingerprint := versionFingerprint(blockers) + "|" + strings.Join(young, "|")
+	fingerprint := versionFingerprint(blockers) + "|" + strings.Join(youngKeys, ";")
 	if readStopState(in.SessionID, "versions") == fingerprint || countStopBlock(in.SessionID) > verifyStopMaxBlocks {
 		return nil, joinWarnings("auto verify stop: pins still behind the latest stable line or inside the release cooldown:"+where+
 			cooldownLines(young), warning)
@@ -187,34 +188,61 @@ func firstN(s []string, n int) []string {
 }
 
 // cooldownYoung names a pin of a release inside the dependency cooldown,
-// with the settled release to use instead; why says why it could not be
-// checked (release times unknown). Images and toolchains are not covered.
-func cooldownYoung(it freshness.Item, l freshness.Latest, now time.Time) (young, why string) {
+// with what to use instead (young), and its identity for the one block
+// (key); why says what could not be checked or a withdrawn release.
+// Exclusive upper bounds and any-version specs name no release they pin.
+func cooldownYoung(ctx context.Context, client *freshness.Client, it freshness.Item, l freshness.Latest, now time.Time) (young, key, why string) {
 	switch it.Ecosystem {
 	case freshness.EcoNPM, freshness.EcoPyPI, freshness.EcoCrates, freshness.EcoGo:
 	default:
-		return "", ""
+		return "", "", ""
 	}
 	if l.Err != "" || l.CooldownDays == 0 {
-		return "", ""
-	}
-	if l.TimesErr != "" {
-		return "", "release dates unknown, cooldown not checked: " + l.TimesErr
+		return "", "", ""
 	}
 	c, ok := freshness.ParseConstraint(it.Spec, it.Ecosystem == freshness.EcoCrates)
-	if !ok {
-		return "", ""
+	if !ok || c.Kind == freshness.RangeBelow || c.Kind == freshness.RangeAny {
+		return "", "", ""
 	}
-	y, known := freshness.Young(l, c.Base.String(), now)
-	if !known || !y {
-		return "", ""
+	v := specVersion(it.Spec)
+	if v == "" {
+		return "", "", ""
 	}
-	instead := "no release has settled yet"
-	if l.Newest != "" && l.CooldownEnds.IsZero() {
-		instead = "use " + l.Version + " (settled)"
+	if freshness.Withdrawn(l, v) {
+		return "", "", "release " + v + " was withdrawn by its registry (unpublished, deprecated or yanked)"
 	}
-	return fmt.Sprintf("%s:%d %s was released within the %d-day cooldown; %s", it.File, it.Line, itemLabel(it),
-		l.CooldownDays, instead), ""
+	y, known := freshness.Young(l, v, now)
+	if !known && it.Ecosystem == freshness.EcoGo && l.TimesErr == "" {
+		if t, err := client.GoReleaseTime(ctx, it.Name, v); err == nil {
+			y, known = t.After(now.Add(-time.Duration(l.CooldownDays)*24*time.Hour)), true
+		}
+	}
+	if !known {
+		reason := "release date of " + v + " unknown"
+		if l.TimesErr != "" {
+			reason += ": " + l.TimesErr
+		}
+		return "", "", reason + "; cooldown not checked"
+	}
+	if !y {
+		return "", "", ""
+	}
+	instead := "use " + l.Version + " (settled)"
+	if !l.CooldownEnds.IsZero() || l.Version == v {
+		instead = "no release has settled yet"
+	}
+	return fmt.Sprintf("%s:%d %s was released within the %d-day cooldown; %s", it.File, it.Line, itemLabel(it), l.CooldownDays, instead),
+		it.File + "|" + it.Key() + "|" + it.Spec, ""
+}
+
+// specVersion is the version a spec names, as written (`^19.3.1` names
+// 19.3.1, `==1.0.0.post1` names 1.0.0.post1), for an exact release lookup.
+func specVersion(spec string) string {
+	s := strings.TrimSpace(spec)
+	if i := strings.IndexAny(s, ", |"); i >= 0 {
+		s = s[:i]
+	}
+	return strings.TrimLeft(s, "=^~<>! ")
 }
 
 func cooldownLines(young []string) string {

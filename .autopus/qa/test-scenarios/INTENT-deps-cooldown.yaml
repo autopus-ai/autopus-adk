@@ -37,7 +37,7 @@ cases:
                     if p.endswith("/dist-tags"):
                         return self.send(200, json.dumps({"latest": latest}).encode())
                     if p.endswith("/demo-lib") and not cfg.get("no_times"):
-                        doc = {"dist-tags": {"latest": latest}, "time": dict(times, created=ago(9999))}
+                        doc = {"dist-tags": {"latest": latest}, "time": dict(times, created=ago(9999)), "versions": {v: {} for v in times}}
                         return self.send(200, json.dumps(doc).encode())
                     if p.endswith("/@latest"):
                         return self.send(200, json.dumps({"Version": latest, "Time": times.get(latest)}).encode())
