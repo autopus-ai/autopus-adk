@@ -49,11 +49,7 @@ func newMapCmd() *cobra.Command {
 		Short: "Map project structure, repositories, and agent-relevant workspace state",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			dir, err := resolveDirFromArgs(args)
-			if err != nil {
-				return err
-			}
-			jsonMode, err := resolveJSONMode(jsonOutput, format)
+			dir, jsonMode, err := resolveDirAndJSONMode(args, jsonOutput, format)
 			if err != nil {
 				return err
 			}

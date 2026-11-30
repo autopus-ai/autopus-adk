@@ -212,3 +212,19 @@ func isTerminal() bool {
 	}
 	return fi.Mode()&os.ModeCharDevice != 0
 }
+
+// providerNamesOf returns the provider names in configuration order.
+func providerNamesOf(providers []ProviderConfig) []string {
+	names := make([]string, len(providers))
+	for i, p := range providers {
+		names[i] = p.Name
+	}
+	return names
+}
+
+// startProviderHeartbeat returns a tracker for providers that emits progress
+// heartbeats until the returned stop function is called.
+func startProviderHeartbeat(ctx context.Context, providers []ProviderConfig) (*ProgressTracker, func()) {
+	progress := NewProgressTracker(providerNamesOf(providers))
+	return progress, progress.StartHeartbeat(ctx, progressHeartbeatInterval)
+}

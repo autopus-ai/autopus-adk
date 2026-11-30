@@ -17,7 +17,8 @@ const (
 	HitsFile      = ".autopus/runtime/checklist-hits.jsonl"
 )
 
-var errUnsafePath = errors.New("refusing a symlink or non-directory on the write path")
+// ErrUnsafePath refuses a symlink or non-directory found on a write path.
+var ErrUnsafePath = errors.New("refusing a symlink or non-directory on the write path")
 
 // writeFile writes data at rel inside root. Every component is checked with
 // Lstat through an os.Root, so a symlink a change committed in place of a
@@ -43,11 +44,11 @@ func withSafeFile(root, rel string, flag int, use func(*os.File) error) error {
 		return err
 	}
 	defer func() { _ = r.Close() }()
-	if err := ensureDirs(r, path.Dir(rel)); err != nil {
+	if err := EnsureDirs(r, path.Dir(rel)); err != nil {
 		return err
 	}
 	if info, err := r.Lstat(rel); err == nil && !info.Mode().IsRegular() {
-		return fmt.Errorf("%w: %s", errUnsafePath, rel)
+		return fmt.Errorf("%w: %s", ErrUnsafePath, rel)
 	} else if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -62,7 +63,9 @@ func withSafeFile(root, rel string, flag int, use func(*os.File) error) error {
 	return f.Close()
 }
 
-func ensureDirs(r *os.Root, dir string) error {
+// EnsureDirs creates each component of dir inside r, refusing one that is not
+// a real directory, so a symlink is never followed.
+func EnsureDirs(r *os.Root, dir string) error {
 	cur := ""
 	for _, part := range strings.Split(dir, "/") {
 		if part == "" || part == "." {
@@ -78,7 +81,7 @@ func ensureDirs(r *os.Root, dir string) error {
 		case err != nil:
 			return err
 		case !info.IsDir():
-			return fmt.Errorf("%w: %s", errUnsafePath, cur)
+			return fmt.Errorf("%w: %s", ErrUnsafePath, cur)
 		}
 	}
 	return nil
@@ -96,13 +99,14 @@ func readFile(root, rel string) ([]byte, error) {
 		return nil, err
 	}
 	if !info.Mode().IsRegular() {
-		return nil, fmt.Errorf("%w: %s", errUnsafePath, rel)
+		return nil, fmt.Errorf("%w: %s", ErrUnsafePath, rel)
 	}
 	return r.ReadFile(rel)
 }
 
-// listDir names the regular files in rel with the given suffix, sorted.
-func listDir(root, rel, suffix string) ([]string, error) {
+// ListFiles names the regular files in rel inside root with the given suffix,
+// sorted; a missing directory yields none.
+func ListFiles(root, rel, suffix string) ([]string, error) {
 	r, err := os.OpenRoot(root)
 	if err != nil {
 		return nil, err

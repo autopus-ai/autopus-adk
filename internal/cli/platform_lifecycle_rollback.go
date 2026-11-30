@@ -220,18 +220,7 @@ func captureLifecyclePathSnapshot(root, rel string) (harnessConfigSnapshot, erro
 	if err != nil {
 		return harnessConfigSnapshot{}, err
 	}
-	data, err := os.ReadFile(path)
-	if os.IsNotExist(err) {
-		return harnessConfigSnapshot{}, nil
-	}
-	if err != nil {
-		return harnessConfigSnapshot{}, err
-	}
-	info, err := os.Stat(path)
-	if err != nil {
-		return harnessConfigSnapshot{}, err
-	}
-	return harnessConfigSnapshot{data: data, mode: info.Mode().Perm(), exists: true}, nil
+	return captureFileSnapshot(path)
 }
 
 func restoreLifecyclePathSnapshot(root, rel string, snapshot harnessConfigSnapshot) error {

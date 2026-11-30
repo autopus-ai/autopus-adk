@@ -19,15 +19,10 @@ func newOrchestraPlanCmd() *cobra.Command {
 		Long:  "여러 코딩 CLI를 사용하여 기능 구현 계획을 합의 방식으로 수립합니다.",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			flagStrategy := flagStringIfChanged(cmd, "strategy", strategy)
-			flagProviders := flagStringSliceIfChanged(cmd, "providers", providers)
-			keepRelay, _ := cmd.Flags().GetBool("keep-relay-output")
-			thresholdFlag, _ := cmd.Flags().GetFloat64("threshold")
-			timeoutChanged := cmd.Flags().Changed("timeout")
-			resolvedRounds := resolveRounds(flagStrategy, rounds)
-			return runOrchestraCommand(cmd.Context(), "plan", flagStrategy, flagProviders, timeout, "", args[0], resolvedRounds, thresholdFlag, OrchestraFlags{
-				NoPersist: noPersist, KeepRelay: keepRelay,
-				TimeoutChanged: timeoutChanged, OutputFormat: outputFormat,
+			in := readOrchestraCommandInputs(cmd, strategy, providers, rounds)
+			return runOrchestraCommand(cmd.Context(), "plan", in.strategy, in.providers, timeout, "", args[0], in.rounds, in.threshold, OrchestraFlags{
+				NoPersist: noPersist, KeepRelay: in.keepRelay,
+				TimeoutChanged: in.timeoutChanged, OutputFormat: outputFormat,
 			})
 		},
 	}

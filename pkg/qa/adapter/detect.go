@@ -1,11 +1,12 @@
 package adapter
 
 import (
-	"encoding/json"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
+
+	"github.com/insajin/autopus-adk/pkg/qa/project"
 )
 
 type Detection struct {
@@ -25,17 +26,17 @@ func Detect(projectDir string) []Detection {
 	if exists(filepath.Join(projectDir, "go.mod")) {
 		add("go-test")
 	}
-	if pkg, ok := readPackageJSON(filepath.Join(projectDir, "package.json")); ok {
+	if pkg, ok := project.ReadPackageJSON(filepath.Join(projectDir, "package.json")); ok {
 		if hasScript(pkg, "test") || len(pkg.Scripts) > 0 {
 			add("node-script")
 		}
-		if hasDep(pkg, "vitest") || exists(filepath.Join(projectDir, "vitest.config.ts")) || exists(filepath.Join(projectDir, "vitest.config.js")) {
+		if pkg.HasDependency("vitest") || exists(filepath.Join(projectDir, "vitest.config.ts")) || exists(filepath.Join(projectDir, "vitest.config.js")) {
 			add("vitest")
 		}
-		if hasDep(pkg, "jest") {
+		if pkg.HasDependency("jest") {
 			add("jest")
 		}
-		if hasDep(pkg, "@playwright/test") || exists(filepath.Join(projectDir, "playwright.config.ts")) || exists(filepath.Join(projectDir, "playwright.config.js")) {
+		if pkg.HasDependency("@playwright/test") || exists(filepath.Join(projectDir, "playwright.config.ts")) || exists(filepath.Join(projectDir, "playwright.config.js")) {
 			add("playwright")
 		}
 	}
@@ -64,35 +65,8 @@ func WithSetupGaps() []Metadata {
 	return items
 }
 
-type packageJSON struct {
-	Scripts         map[string]string `json:"scripts"`
-	Dependencies    map[string]string `json:"dependencies"`
-	DevDependencies map[string]string `json:"devDependencies"`
-}
-
-func readPackageJSON(path string) (packageJSON, bool) {
-	body, err := os.ReadFile(path)
-	if err != nil {
-		return packageJSON{}, false
-	}
-	var pkg packageJSON
-	if err := json.Unmarshal(body, &pkg); err != nil {
-		return packageJSON{}, false
-	}
-	return pkg, true
-}
-
-func hasScript(pkg packageJSON, name string) bool {
+func hasScript(pkg project.PackageJSON, name string) bool {
 	_, ok := pkg.Scripts[name]
-	return ok
-}
-
-func hasDep(pkg packageJSON, name string) bool {
-	_, ok := pkg.Dependencies[name]
-	if ok {
-		return true
-	}
-	_, ok = pkg.DevDependencies[name]
 	return ok
 }
 

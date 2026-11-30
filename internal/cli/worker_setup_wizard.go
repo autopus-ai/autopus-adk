@@ -185,20 +185,7 @@ func stepDeviceAuth(cmd *cobra.Command, backendURL string) (string, error) {
 		return "", fmt.Errorf("%s", setup.HumanError(err))
 	}
 
-	// Save credentials.
-	creds := map[string]any{
-		"auth_type":     "jwt",
-		"access_token":  tokenResp.AccessToken,
-		"refresh_token": tokenResp.RefreshToken,
-		"backend_url":   backendURL,
-		"created_at":    time.Now().Format(time.RFC3339),
-	}
-	if tokenResp.ExpiresIn > 0 {
-		creds["expires_at"] = time.Now().
-			Add(time.Duration(tokenResp.ExpiresIn) * time.Second).
-			Format(time.RFC3339)
-	}
-	if err := setup.SaveCredentials(creds); err != nil {
+	if err := setup.SaveTokenCredentials(tokenResp, backendURL); err != nil {
 		return "", fmt.Errorf("save credentials: %w", err)
 	}
 

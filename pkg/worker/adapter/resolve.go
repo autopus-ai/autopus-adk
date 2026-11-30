@@ -5,6 +5,8 @@
 package adapter
 
 import (
+	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -98,4 +100,22 @@ func envValue(env []string, key string) string {
 		}
 	}
 	return ""
+}
+
+// newTaskCommand builds the provider CLI command for task: it runs the
+// resolved binary in the task's work directory with the inherited environment
+// plus AUTOPUS_TASK_ID, any extraEnv, the task's own variables, and the tool
+// PATH.
+func newTaskCommand(ctx context.Context, binary string, args []string, task TaskConfig, extraEnv ...string) *exec.Cmd {
+	cmd := exec.CommandContext(ctx, ResolveBinary(binary), args...)
+	cmd.Dir = task.WorkDir
+
+	env := cmd.Environ()
+	env = append(env, fmt.Sprintf("AUTOPUS_TASK_ID=%s", task.TaskID))
+	env = append(env, extraEnv...)
+	for k, v := range task.EnvVars {
+		env = append(env, fmt.Sprintf("%s=%s", k, v))
+	}
+	cmd.Env = EnvironWithToolPath(env)
+	return cmd
 }

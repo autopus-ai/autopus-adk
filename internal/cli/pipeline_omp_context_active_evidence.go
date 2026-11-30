@@ -3,7 +3,6 @@ package cli
 import (
 	"errors"
 	"reflect"
-	"sort"
 	"time"
 
 	"github.com/insajin/autopus-adk/pkg/promptlayer"
@@ -50,8 +49,8 @@ func verifyPipelineOMPActiveRunEvidence(
 		return time.Time{}, err
 	}
 	if len(verified.HistoryRefs) != 0 ||
-		!reflect.DeepEqual(canonicalPipelineOMPActiveCanaryRows(verified.Promotion.Rows),
-			canonicalPipelineOMPActiveCanaryRows(evidence.CanaryRows())) {
+		!reflect.DeepEqual(promptlayer.CanonicalOMPContextCanaryRowsV1(verified.Promotion.Rows),
+			promptlayer.CanonicalOMPContextCanaryRowsV1(evidence.CanaryRows())) {
 		return time.Time{}, errors.New("pipeline: observed run evidence does not match the signed cohort")
 	}
 	expiresAt := verified.Promotion.Attestation.ExpiresAt()
@@ -59,20 +58,4 @@ func verifyPipelineOMPActiveRunEvidence(
 		return time.Time{}, errors.New("pipeline: observed run evidence is stale")
 	}
 	return expiresAt, nil
-}
-
-func canonicalPipelineOMPActiveCanaryRows(
-	rows []promptlayer.OMPContextCanaryRowV1,
-) []promptlayer.OMPContextCanaryRowV1 {
-	ordered := append([]promptlayer.OMPContextCanaryRowV1(nil), rows...)
-	sort.Slice(ordered, func(i, j int) bool {
-		if ordered[i].TaskID != ordered[j].TaskID {
-			return ordered[i].TaskID < ordered[j].TaskID
-		}
-		if ordered[i].Variant != ordered[j].Variant {
-			return ordered[i].Variant < ordered[j].Variant
-		}
-		return ordered[i].Order < ordered[j].Order
-	})
-	return ordered
 }

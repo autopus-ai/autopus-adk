@@ -70,7 +70,7 @@ func candidatePath(id string) string { return path.Join(CandidatesDir, id+".json
 
 // LoadCandidates reads every candidate, sorted by id.
 func LoadCandidates(root string) ([]Candidate, error) {
-	names, err := listDir(root, CandidatesDir, ".json")
+	names, err := ListFiles(root, CandidatesDir, ".json")
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +130,7 @@ func SaveCandidate(root string, c Candidate) error {
 // BaseChecks, this is what a person sees and edits, not what a run applies.
 func WorkingChecks(root string) ([]Check, map[string]string, error) {
 	invalid := map[string]string{}
-	names, err := listDir(root, ChecksDir, ".md")
+	names, err := ListFiles(root, ChecksDir, ".md")
 	if err != nil {
 		return nil, invalid, err
 	}

@@ -89,17 +89,9 @@ func runQAFeedback(cmd *cobra.Command, opts qaFeedbackOptions) error {
 }
 
 func validateQAFeedbackOptions(opts qaFeedbackOptions) error {
-	for name, value := range map[string]string{
+	return requireQAFlagsAndOutput(map[string]string{
 		"to":       opts.Target,
 		"evidence": opts.EvidencePath,
 		"output":   opts.Output,
-	} {
-		if err := requireFlag(name, value); err != nil {
-			return err
-		}
-	}
-	if err := rejectGeneratedQAOutput("output", opts.Output); err != nil {
-		return err
-	}
-	return nil
+	}, opts.Output)
 }

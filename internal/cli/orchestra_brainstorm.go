@@ -32,17 +32,12 @@ judge 모델이 ICE 점수로 아이디어를 통합하고 증폭합니다.`,
 			if cmd.Flags().Changed("yield-rounds") {
 				fmt.Fprintln(cmd.ErrOrStderr(), yieldRoundsRetiredNotice)
 			}
-			flagStrategy := flagStringIfChanged(cmd, "strategy", strategy)
-			flagProviders := flagStringSliceIfChanged(cmd, "providers", providers)
-			keepRelay, _ := cmd.Flags().GetBool("keep-relay-output")
-			thresholdFlag, _ := cmd.Flags().GetFloat64("threshold")
-			timeoutChanged := cmd.Flags().Changed("timeout")
+			in := readOrchestraCommandInputs(cmd, strategy, providers, rounds)
 			prompt := buildBrainstormPrompt(args[0])
 			if contextAware {
 				prompt = prependProjectContext(prompt)
 			}
-			resolvedRounds := resolveRounds(flagStrategy, rounds)
-			return runOrchestraCommand(cmd.Context(), "brainstorm", flagStrategy, flagProviders, timeout, judge, prompt, resolvedRounds, thresholdFlag, OrchestraFlags{KeepRelay: keepRelay, NoJudge: noJudge, ContextAware: contextAware, TimeoutChanged: timeoutChanged, OutputFormat: outputFormat})
+			return runOrchestraCommand(cmd.Context(), "brainstorm", in.strategy, in.providers, timeout, judge, prompt, in.rounds, in.threshold, OrchestraFlags{KeepRelay: in.keepRelay, NoJudge: noJudge, ContextAware: contextAware, TimeoutChanged: in.timeoutChanged, OutputFormat: outputFormat})
 		},
 	}
 

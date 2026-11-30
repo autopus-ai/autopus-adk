@@ -157,6 +157,25 @@ func (s Scenario) HasActions() bool {
 	return false
 }
 
+// CitedRefs lists every acceptance id the scenario cites: its acceptance
+// refs first, then each step's ac, blanks dropped.
+func (s Scenario) CitedRefs() []string {
+	var refs []string
+	for _, ref := range s.AcceptanceRef {
+		if ref = strings.TrimSpace(ref); ref != "" {
+			refs = append(refs, ref)
+		}
+	}
+	for _, screen := range s.Screens {
+		for _, step := range screen.Steps {
+			if ac := strings.TrimSpace(step.Ac); ac != "" {
+				refs = append(refs, ac)
+			}
+		}
+	}
+	return refs
+}
+
 // RoleTarget addresses an element through the accessibility tree. Only
 // role-based addressing exists here: the generated pack declares
 // `selector_strategy: role-first`, and a CSS escape hatch would let compiled

@@ -7,8 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -54,29 +52,9 @@ func runVerifiedExecSmoke(config verifiedExecSmokeConfig) error {
 	if err := configureProcessGroup(command); err != nil {
 		return fmt.Errorf("configure verified OMP smoke process group: %w", err)
 	}
-	stdout := &limitedBuffer{limit: maximumOutput}
-	stderr := &limitedBuffer{limit: maximumOutput}
-	command.Stdout, command.Stderr, command.WaitDelay = stdout, stderr, config.pipeWait
-	command.Cancel = func() error {
-		if command.Process == nil {
-			return os.ErrProcessDone
-		}
-		return killProcessGroup(command.Process.Pid)
-	}
-	runErr := command.Run()
-	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-		return fmt.Errorf("%w after %s", errExecutionTimeout, config.timeout)
-	}
-	if command.Process != nil {
-		if cleanupErr := killProcessGroup(command.Process.Pid); cleanupErr != nil {
-			return fmt.Errorf("clean verified OMP smoke process group: %w", cleanupErr)
-		}
-	}
-	if errors.Is(runErr, exec.ErrWaitDelay) {
-		return fmt.Errorf("%w after %s", errInheritedPipe, config.pipeWait)
-	}
-	if stdout.exceeded || stderr.exceeded {
-		return errOutputLimit
+	stdout, stderr, runErr, err := runIsolatedCommand(ctx, command, config.timeout, config.pipeWait, "verified OMP smoke")
+	if err != nil {
+		return err
 	}
 	if runErr != nil {
 		return fmt.Errorf("verified OMP smoke command failed: %w%s", runErr, stderrDiagnostic(stderr.String()))

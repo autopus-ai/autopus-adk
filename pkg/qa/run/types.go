@@ -71,7 +71,7 @@ type ArtifactPreview struct {
 	Redaction   string `json:"redaction"`
 }
 
-// CandidateJourney is a compiled candidate as the plan lists it.
+// CandidateJourney is a compiled journey candidate as the run plan reports it.
 type CandidateJourney = qacompile.Candidate
 
 type SetupGap struct {

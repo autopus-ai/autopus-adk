@@ -54,7 +54,7 @@ func TestEnsureDeviceAuth_VerificationURIFallback(t *testing.T) {
 }
 
 // TestEnsureDeviceAuth_PollSucceeds_SavesCredentials verifies that when
-// PollForToken returns a token, saveTokenCredentials is called and credentials
+// PollForToken returns a token, SaveTokenCredentials is called and credentials
 // are persisted to the isolated HOME directory.
 func TestEnsureDeviceAuth_PollSucceeds_SavesCredentials(t *testing.T) {
 	homeDir, cleanup := isolatedHome(t)

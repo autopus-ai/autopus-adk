@@ -10,11 +10,19 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/insajin/autopus-adk/pkg/processprobe"
 )
 
 // waitDelay bounds how long Wait blocks on pipes still held by processes the
 // agent left behind after it exited (MCP or language servers).
 const waitDelay = 5 * time.Second
+
+// AgentRunner is the part of Runner that QA generation and intent depend on,
+// so their tests can substitute a scripted agent.
+type AgentRunner interface {
+	Run(ctx context.Context, req Request) (Response, error)
+}
 
 // Runner executes agent plans. Every field is a test seam; nil fields fall
 // back to the process defaults from NewRunner.
@@ -149,7 +157,7 @@ func execProcess(ctx context.Context, argv []string, dir, stdin string) (string,
 	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	killProcessGroupOnCancel(cmd)
+	processprobe.KillProcessGroupOnCancel(cmd)
 	cmd.WaitDelay = waitDelay
 
 	err := cmd.Run()

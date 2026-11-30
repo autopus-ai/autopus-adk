@@ -43,29 +43,10 @@ func RenderTeamDashboard(data TeamDashboardData, maxWidth int) string {
 	}
 
 	var b strings.Builder
-
-	top := "╔" + strings.Repeat("═", width) + "╗"
-	sep := "╠" + strings.Repeat("═", width) + "╣"
-	bot := "╚" + strings.Repeat("═", width) + "╝"
-
-	line := func(text string) string {
-		return fmt.Sprintf("║  %-*s║", width-2, text)
-	}
-
-	// Header
-	b.WriteString(top + "\n")
-	b.WriteString(line("Team Pipeline Dashboard") + "\n")
-	b.WriteString(sep + "\n")
-
-	// Phase section (reuse phaseOrder from dashboard.go)
-	for _, p := range phaseOrder {
-		status, ok := data.Phases[p.key]
-		if !ok {
-			continue
-		}
-		label := fmt.Sprintf("%s: %s", p.name, statusIcon(status))
-		b.WriteString("║ " + label + "\n")
-	}
+	frame := newDashboardFrame(width)
+	sep, line := frame.sep, frame.line
+	// The team view lists teammates instead of per-phase agents.
+	frame.writeHead(&b, "Team Pipeline Dashboard", data.Phases, nil)
 
 	// Teammate section
 	if len(data.Teammates) > 0 {
@@ -93,16 +74,7 @@ func RenderTeamDashboard(data TeamDashboardData, maxWidth int) string {
 		}
 	}
 
-	// Blocker
-	if data.Blocker != "" {
-		b.WriteString(sep + "\n")
-		b.WriteString(line("Blocker: "+data.Blocker) + "\n")
-	}
-
-	// Elapsed
-	b.WriteString(sep + "\n")
-	b.WriteString(line("Elapsed: "+FormatElapsed(data.Elapsed)) + "\n")
-	b.WriteString(bot + "\n")
+	frame.writeTail(&b, data.Blocker, data.Elapsed)
 
 	return b.String()
 }

@@ -52,10 +52,8 @@ func runQARelease(cmd *cobra.Command, opts qaReleaseOptions) error {
 	if err != nil {
 		return err
 	}
-	if opts.Output != "" {
-		if err := rejectGeneratedQAOutput("output", opts.Output); err != nil {
-			return err
-		}
+	if err := rejectOptionalQAOutput(opts.Output); err != nil {
+		return err
 	}
 	command := releaseCommandString(opts, jsonMode)
 	if opts.Roadmap {

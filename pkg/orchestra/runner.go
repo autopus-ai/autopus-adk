@@ -109,12 +109,7 @@ func RunOrchestra(ctx context.Context, cfg OrchestraConfig) (*OrchestraResult, e
 // and per-provider timeout (R2). Error is non-nil only when ALL providers fail.
 func runParallel(ctx context.Context, cfg OrchestraConfig) ([]ProviderResponse, []FailedProvider, error) {
 	results := make([]providerResult, len(cfg.Providers))
-	providerNames := make([]string, len(cfg.Providers))
-	for i, p := range cfg.Providers {
-		providerNames[i] = p.Name
-	}
-	progress := NewProgressTracker(providerNames)
-	stopProgress := progress.StartHeartbeat(ctx, progressHeartbeatInterval)
+	progress, stopProgress := startProviderHeartbeat(ctx, cfg.Providers)
 	defer stopProgress()
 
 	var wg sync.WaitGroup

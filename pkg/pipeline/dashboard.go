@@ -76,52 +76,63 @@ func statusIcon(s PhaseStatus) string {
 // RenderDashboard produces a box-drawing string representation of the pipeline dashboard.
 func RenderDashboard(data DashboardData) string {
 	var b strings.Builder
+	frame := newDashboardFrame(boxWidth)
+	frame.writeHead(&b, "Pipeline Dashboard", data.Phases, data.Agents)
+	frame.writeTail(&b, data.Blocker, data.Elapsed)
+	return b.String()
+}
 
-	top := "╔" + strings.Repeat("═", boxWidth) + "╗"
-	sep := "╠" + strings.Repeat("═", boxWidth) + "╣"
-	bot := "╚" + strings.Repeat("═", boxWidth) + "╝"
+// dashboardFrame holds the box-drawing borders of a dashboard of one width.
+type dashboardFrame struct {
+	width         int
+	top, sep, bot string
+}
 
-	b.WriteString(top + "\n")
-	b.WriteString(boxLine("Pipeline Dashboard") + "\n")
-	b.WriteString(sep + "\n")
+func newDashboardFrame(width int) dashboardFrame {
+	return dashboardFrame{
+		width: width,
+		top:   "╔" + strings.Repeat("═", width) + "╗",
+		sep:   "╠" + strings.Repeat("═", width) + "╣",
+		bot:   "╚" + strings.Repeat("═", width) + "╝",
+	}
+}
 
-	// Render phases in fixed order.
+// line renders text padded inside the frame's side borders.
+func (f dashboardFrame) line(text string) string {
+	return fmt.Sprintf("║  %-*s║", f.width-2, text)
+}
+
+// writeHead writes the title and the phases in fixed order, listing agents
+// under a running phase when any are given.
+func (f dashboardFrame) writeHead(b *strings.Builder, title string, phases map[string]PhaseStatus, agents map[string]string) {
+	b.WriteString(f.top + "\n")
+	b.WriteString(f.line(title) + "\n")
+	b.WriteString(f.sep + "\n")
 	for _, p := range phaseOrder {
-		status, ok := data.Phases[p.key]
+		status, ok := phases[p.key]
 		if !ok {
 			continue
 		}
 		label := fmt.Sprintf("%s: %s", p.name, statusIcon(status))
 		b.WriteString("║ " + label + "\n")
-
-		// Show agents under running phases.
-		if status == PhaseRunning && len(data.Agents) > 0 {
-			agents := sortedKeys(data.Agents)
-			for _, name := range agents {
-				st := data.Agents[name]
-				line := fmt.Sprintf("  %s: %s (%s)", name, p.key, st)
+		if status == PhaseRunning && len(agents) > 0 {
+			for _, name := range sortedKeys(agents) {
+				line := fmt.Sprintf("  %s: %s (%s)", name, p.key, agents[name])
 				b.WriteString("║" + line + "\n")
 			}
 		}
 	}
-
-	// Blocker section.
-	if data.Blocker != "" {
-		b.WriteString(sep + "\n")
-		b.WriteString(boxLine("Blocker: "+data.Blocker) + "\n")
-	}
-
-	// Elapsed time.
-	b.WriteString(sep + "\n")
-	b.WriteString(boxLine("Elapsed: "+FormatElapsed(data.Elapsed)) + "\n")
-	b.WriteString(bot + "\n")
-
-	return b.String()
 }
 
-// boxLine renders text padded inside box-drawing side borders.
-func boxLine(text string) string {
-	return fmt.Sprintf("║  %-*s║", boxWidth-2, text)
+// writeTail writes the blocker, when set, the elapsed time and the bottom border.
+func (f dashboardFrame) writeTail(b *strings.Builder, blocker string, elapsed time.Duration) {
+	if blocker != "" {
+		b.WriteString(f.sep + "\n")
+		b.WriteString(f.line("Blocker: "+blocker) + "\n")
+	}
+	b.WriteString(f.sep + "\n")
+	b.WriteString(f.line("Elapsed: "+FormatElapsed(elapsed)) + "\n")
+	b.WriteString(f.bot + "\n")
 }
 
 // FormatElapsed formats a duration into a human-readable string (e.g., "2m30s").

@@ -132,3 +132,20 @@ func runSignedPairFault(hook func(string) error, step string) error {
 	}
 	return nil
 }
+
+// openRecoveredSignedPairRoot opens the signed output directory, rolls back any
+// interrupted signed-pair transaction in it, and rejects a directory that was
+// replaced meanwhile (changedMessage). The caller owns closing the root.
+func openRecoveredSignedPairRoot(parentPath, changedMessage string) (*os.Root, os.FileInfo, error) {
+	root, parentInfo, err := openSignedPairRoot(parentPath)
+	if err != nil {
+		return nil, nil, err
+	}
+	if err := recoverSignedFileTransactionsRoot(root); err != nil {
+		return nil, nil, errors.Join(err, root.Close())
+	}
+	if !sameSignedPairDirectoryPath(parentPath, parentInfo) {
+		return nil, nil, errors.Join(errors.New(changedMessage), root.Close())
+	}
+	return root, parentInfo, nil
+}

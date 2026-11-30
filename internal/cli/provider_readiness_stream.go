@@ -10,6 +10,8 @@ import (
 	"slices"
 	"sync"
 	"time"
+
+	"github.com/insajin/autopus-adk/pkg/processprobe"
 )
 
 const (
@@ -55,7 +57,7 @@ func startProviderReadinessProcess(ctx context.Context, command providerReadines
 	cmd := exec.CommandContext(ctx, command.Argv[0], command.Argv[1:]...)
 	cmd.Env = command.Env
 	cmd.Dir = command.Dir
-	killReadinessProcessGroupOnCancel(cmd)
+	processprobe.KillProcessGroupOnCancel(cmd)
 	cmd.WaitDelay = readinessProbeWaitDelay
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {

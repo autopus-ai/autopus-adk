@@ -127,7 +127,7 @@ func (e *evaluation) scenario(index int, body string) {
 	case e.taken[s.ID]:
 		reject(CodeIDExists, "scenario id %q already exists; choose a new id", s.ID)
 	default:
-		if ac := e.firstUnknown(scenarioRefs(s)); ac != "" {
+		if ac := e.firstUnknown(s.CitedRefs()); ac != "" {
 			reject(CodeAcUnknown, "ac %q is not a criterion of %s", ac, e.specID)
 			return
 		}
@@ -190,24 +190,6 @@ func (e *evaluation) firstUnknown(refs []string) string {
 		}
 	}
 	return ""
-}
-
-// scenarioRefs lists every acceptance id a scenario cites, refs first.
-func scenarioRefs(s scenario.Scenario) []string {
-	var refs []string
-	for _, ref := range s.AcceptanceRef {
-		if ref = strings.TrimSpace(ref); ref != "" {
-			refs = append(refs, ref)
-		}
-	}
-	for _, screen := range s.Screens {
-		for _, step := range screen.Steps {
-			if ac := strings.TrimSpace(step.Ac); ac != "" {
-				refs = append(refs, ac)
-			}
-		}
-	}
-	return refs
 }
 
 // coverage counts only expect steps for user scenarios: an action step citing a

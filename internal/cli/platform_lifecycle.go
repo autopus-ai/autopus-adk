@@ -150,7 +150,12 @@ func saveConfigWithGenerationRollback(
 }
 
 func captureHarnessConfigSnapshot(root string) (harnessConfigSnapshot, error) {
-	path := filepath.Join(root, "autopus.yaml")
+	return captureFileSnapshot(filepath.Join(root, "autopus.yaml"))
+}
+
+// captureFileSnapshot reads path's bytes and permission bits; a missing file
+// yields the zero snapshot (exists=false).
+func captureFileSnapshot(path string) (harnessConfigSnapshot, error) {
 	data, err := os.ReadFile(path)
 	if os.IsNotExist(err) {
 		return harnessConfigSnapshot{}, nil

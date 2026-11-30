@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/insajin/autopus-adk/pkg/healthband"
+	"github.com/insajin/autopus-adk/pkg/processprobe"
 )
 
 // gh Invocation Table of SPEC-SIGMABAND-001, verified against gh 2.98.0 help:
@@ -79,7 +80,7 @@ func (execBandRunner) Run(ctx context.Context, command bandCommand) error {
 	cmd.Env = command.Env
 	cmd.Stdout = command.Stdout
 	cmd.WaitDelay = bandWaitDelay
-	killReadinessProcessGroupOnCancel(cmd)
+	processprobe.KillProcessGroupOnCancel(cmd)
 	return cmd.Run()
 }
 

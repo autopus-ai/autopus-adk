@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/insajin/autopus-adk/pkg/checklist"
 	"github.com/insajin/autopus-adk/pkg/filelock"
 )
 
@@ -88,7 +89,7 @@ func Observe(ctx context.Context, root, id, transcript string) (Session, error) 
 // LoadSessions reads every session record under root that was active
 // after since.
 func LoadSessions(root string, since time.Time) ([]Metrics, error) {
-	names, err := listFiles(root, SessionsDir, ".json")
+	names, err := checklist.ListFiles(root, SessionsDir, ".json")
 	if err != nil {
 		return nil, err
 	}

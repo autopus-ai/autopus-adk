@@ -1,8 +1,6 @@
 package rulecond
 
 import (
-	"encoding/json"
-	"errors"
 	"io"
 	"sort"
 	"strings"
@@ -24,18 +22,7 @@ type stickyPayload struct {
 // decodeStickyPayload reads a bounded stdin payload and decodes it as JSON. An
 // unreadable or unparseable payload is whole-run benign.
 func decodeStickyPayload(stdin io.Reader) (stickyPayload, error) {
-	var payload stickyPayload
-	if stdin == nil {
-		return payload, errors.New("no stdin")
-	}
-	data, err := io.ReadAll(io.LimitReader(stdin, maxStdinBytes))
-	if err != nil {
-		return payload, err
-	}
-	if err := json.Unmarshal(data, &payload); err != nil {
-		return payload, err
-	}
-	return payload, nil
+	return decodePayload[stickyPayload](stdin)
 }
 
 // readStickyBodies reads each sticky rule body under the sticky body root,

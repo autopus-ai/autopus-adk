@@ -63,18 +63,13 @@ func ErrorCode(err error) string {
 	return CodeFailed
 }
 
-// AgentRunner is the part of agentexec.Runner generation uses.
-type AgentRunner interface {
-	Run(ctx context.Context, req agentexec.Request) (agentexec.Response, error)
-}
-
 // Options configures one generation run. A nil Runner uses agentexec.NewRunner.
 type Options struct {
 	ProjectDir string
 	SpecID     string
 	Target     agentexec.Target
 	Timeout    time.Duration
-	Runner     AgentRunner
+	Runner     agentexec.AgentRunner
 	// Feedback, when set, tells the agent why its previous answer was
 	// rejected; it is appended to the prompt of a retry.
 	Feedback string

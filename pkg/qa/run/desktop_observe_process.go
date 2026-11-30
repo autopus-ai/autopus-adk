@@ -222,6 +222,12 @@ func desktopProviderEnvironment(artifactPath string) []string {
 		"AUTOPUS_Q12_SPIKE_CANDIDATE_ID":   "rust-go",
 		"AUTOPUS_Q12_SUPERVISOR_RECIPE":    desktopSupervisorRecipe,
 	}
+	return withDesktopProviderBaseEnv(values)
+}
+
+// withDesktopProviderBaseEnv adds the inherited base variables that are set to
+// values and returns them as a key-sorted KEY=value environment.
+func withDesktopProviderBaseEnv(values map[string]string) []string {
 	for _, key := range desktopProviderBaseEnv {
 		if value, ok := os.LookupEnv(key); ok {
 			values[key] = value

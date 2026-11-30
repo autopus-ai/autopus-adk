@@ -3,10 +3,7 @@ package run
 import (
 	"bytes"
 	"encoding/json"
-	"fmt"
 	"regexp"
-	"strings"
-	"unicode/utf8"
 
 	"github.com/insajin/autopus-adk/pkg/qa/desktopobserve"
 )
@@ -175,36 +172,5 @@ func decodeOrcaSuccess(raw []byte, target any, resultKeys ...string) (string, er
 }
 
 func decodeOrcaObject(raw []byte, target any, keys ...string) error {
-	if len(raw) == 0 || len(raw) > orcaMaxOutputBytes || !utf8.Valid(raw) {
-		if len(raw) > orcaMaxOutputBytes {
-			return desktopobserve.ErrEnvelopeTooLarge
-		}
-		return desktopobserve.ErrMalformedEnvelope
-	}
-	decoder := json.NewDecoder(bytes.NewReader(raw))
-	decoder.DisallowUnknownFields()
-	if err := rejectDesktopV2DuplicateKeys(decoder); err != nil {
-		return err
-	}
-	decoder = json.NewDecoder(bytes.NewReader(raw))
-	decoder.DisallowUnknownFields()
-	if err := decoder.Decode(target); err != nil {
-		if strings.Contains(err.Error(), "unknown field") {
-			return fmt.Errorf("%w: orca result", desktopobserve.ErrUnknownField)
-		}
-		return desktopobserve.ErrMalformedEnvelope
-	}
-	if err := desktopV2JSONEOF(decoder); err != nil {
-		return err
-	}
-	var object map[string]json.RawMessage
-	if err := json.Unmarshal(raw, &object); err != nil || object == nil || len(object) != len(keys) {
-		return desktopobserve.ErrMissingField
-	}
-	for _, key := range keys {
-		if _, ok := object[key]; !ok {
-			return desktopobserve.ErrMissingField
-		}
-	}
-	return nil
+	return decodeStrictDesktopObject(raw, orcaMaxOutputBytes, "orca result", target, keys...)
 }

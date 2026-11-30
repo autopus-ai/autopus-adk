@@ -43,18 +43,7 @@ func (a *GeminiAdapter) BuildCommand(ctx context.Context, task TaskConfig) *exec
 			"task_id", task.TaskID)
 	}
 
-	cmd := exec.CommandContext(ctx, ResolveBinary("agy"), args...)
-	cmd.Dir = task.WorkDir
-
-	// Build environment: inherit current env plus task-specific vars.
-	env := cmd.Environ()
-	env = append(env, fmt.Sprintf("AUTOPUS_TASK_ID=%s", task.TaskID))
-	for k, v := range task.EnvVars {
-		env = append(env, fmt.Sprintf("%s=%s", k, v))
-	}
-	cmd.Env = EnvironWithToolPath(env)
-
-	return cmd
+	return newTaskCommand(ctx, "agy", args, task)
 }
 
 // geminiResultEvent is the JSON structure of a Gemini-family result line.

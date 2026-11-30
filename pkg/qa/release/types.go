@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/insajin/autopus-adk/pkg/qa/desktopobserve"
+	qarun "github.com/insajin/autopus-adk/pkg/qa/run"
 )
 
 // @AX:NOTE [AUTO] @AX:SPEC: SPEC-QAMESH-004: schema version strings are persisted in release plan, index, roadmap, and blocker matrix JSON.
@@ -213,11 +214,8 @@ type SiblingSpec struct {
 	Relationship string   `json:"relationship"`
 }
 
-type WorkspaceRef struct {
-	WorkspaceID string `json:"workspace_id"`
-	RepoID      string `json:"repo_id"`
-	RepoRoot    string `json:"repo_root"`
-}
+// WorkspaceRef is the run's workspace reference; a release names the same one.
+type WorkspaceRef = qarun.WorkspaceRef
 
 type Index struct {
 	SchemaVersion          string          `json:"schema_version"`

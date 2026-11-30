@@ -26,71 +26,58 @@ func structuredReviewExecutionMode(backend orchestra.ExecutionBackend) string {
 	return "parallel"
 }
 
-func runStructuredSpecReviewProviders(
-	ctx context.Context,
-	cfg orchestra.OrchestraConfig,
-	backend orchestra.ExecutionBackend,
-	parser *orchestra.OutputParser,
-	schemaPath string,
-	embeddedSchema string,
-	mode string,
-) []specReviewStructuredOutcome {
-	if mode == "sequential" {
-		return runStructuredSpecReviewProvidersSequential(ctx, cfg, backend, parser, schemaPath, embeddedSchema, mode)
-	}
-	return runStructuredSpecReviewProvidersParallel(ctx, cfg, backend, parser, schemaPath, embeddedSchema, mode)
+// structuredSpecReviewRun is one structured SPEC review round: the inputs every
+// reviewer provider in the round is executed with.
+type structuredSpecReviewRun struct {
+	cfg            orchestra.OrchestraConfig
+	backend        orchestra.ExecutionBackend
+	parser         *orchestra.OutputParser
+	schemaPath     string
+	embeddedSchema string
+	mode           string
 }
 
-func runStructuredSpecReviewProvidersSequential(
-	ctx context.Context,
-	cfg orchestra.OrchestraConfig,
-	backend orchestra.ExecutionBackend,
-	parser *orchestra.OutputParser,
-	schemaPath string,
-	embeddedSchema string,
-	mode string,
-) []specReviewStructuredOutcome {
-	results := make([]specReviewStructuredOutcome, len(cfg.Providers))
+func (r structuredSpecReviewRun) runProviders(ctx context.Context) []specReviewStructuredOutcome {
+	if r.mode == "sequential" {
+		return r.runSequential(ctx)
+	}
+	return r.runParallel(ctx)
+}
+
+func (r structuredSpecReviewRun) runSequential(ctx context.Context) []specReviewStructuredOutcome {
+	results := make([]specReviewStructuredOutcome, len(r.cfg.Providers))
 	start := time.Now()
-	for i, provider := range cfg.Providers {
+	for i, provider := range r.cfg.Providers {
 		if err := ctx.Err(); err != nil {
-			backendName := specReviewProviderBackendName(backend, provider)
-			results[i] = pendingStructuredReviewTimeoutOutcome(provider, backendName, "queued", cfg.TimeoutSeconds, time.Since(start), err)
+			backendName := specReviewProviderBackendName(r.backend, provider)
+			results[i] = pendingStructuredReviewTimeoutOutcome(provider, backendName, "queued", r.cfg.TimeoutSeconds, time.Since(start), err)
 			logStructuredReviewOutcome(provider.Name, backendName, results[i], time.Since(start))
 			continue
 		}
-		results[i] = executeStructuredSpecReviewProvider(ctx, cfg, backend, parser, schemaPath, embeddedSchema, provider, mode)
+		results[i] = r.executeProvider(ctx, provider)
 	}
 	return results
 }
 
-func runStructuredSpecReviewProvidersParallel(
-	ctx context.Context,
-	cfg orchestra.OrchestraConfig,
-	backend orchestra.ExecutionBackend,
-	parser *orchestra.OutputParser,
-	schemaPath string,
-	embeddedSchema string,
-	mode string,
-) []specReviewStructuredOutcome {
-	results := make([]specReviewStructuredOutcome, len(cfg.Providers))
-	done := make([]bool, len(cfg.Providers))
-	outcomes := make(chan indexedSpecReviewOutcome, len(cfg.Providers))
+func (r structuredSpecReviewRun) runParallel(ctx context.Context) []specReviewStructuredOutcome {
+	results := make([]specReviewStructuredOutcome, len(r.cfg.Providers))
+	done := make([]bool, len(r.cfg.Providers))
+	outcomes := make(chan indexedSpecReviewOutcome, len(r.cfg.Providers))
 	start := time.Now()
 
-	for i, provider := range cfg.Providers {
+	for i, provider := range r.cfg.Providers {
 		go func(idx int, provider orchestra.ProviderConfig) {
-			timeout := specReviewAttemptTimeoutBudget(provider, cfg.TimeoutSeconds)
+			timeout := specReviewAttemptTimeoutBudget(provider, r.cfg.TimeoutSeconds)
 			childCtx, cancel := context.WithTimeout(ctx, timeout)
 			defer cancel()
 			outcomes <- indexedSpecReviewOutcome{
 				index:   idx,
-				outcome: executeStructuredSpecReviewProvider(childCtx, cfg, backend, parser, schemaPath, embeddedSchema, provider, mode),
+				outcome: r.executeProvider(childCtx, provider),
 			}
 		}(i, provider)
 	}
 
-	pending := len(cfg.Providers)
+	pending := len(r.cfg.Providers)
 	for pending > 0 {
 		select {
 		case result := <-outcomes:
@@ -101,12 +88,12 @@ func runStructuredSpecReviewProvidersParallel(
 			done[result.index] = true
 			pending--
 		case <-ctx.Done():
-			for i, provider := range cfg.Providers {
+			for i, provider := range r.cfg.Providers {
 				if done[i] {
 					continue
 				}
-				backendName := specReviewProviderBackendName(backend, provider)
-				results[i] = pendingStructuredReviewTimeoutOutcome(provider, backendName, "provider_execution", cfg.TimeoutSeconds, time.Since(start), ctx.Err())
+				backendName := specReviewProviderBackendName(r.backend, provider)
+				results[i] = pendingStructuredReviewTimeoutOutcome(provider, backendName, "provider_execution", r.cfg.TimeoutSeconds, time.Since(start), ctx.Err())
 				logStructuredReviewOutcome(provider.Name, backendName, results[i], time.Since(start))
 			}
 			// Drain the still-running provider goroutines before returning so they
@@ -147,39 +134,30 @@ func drainInFlightSpecReviewProviders(outcomes <-chan indexedSpecReviewOutcome, 
 	}
 }
 
-func executeStructuredSpecReviewProvider(
-	ctx context.Context,
-	cfg orchestra.OrchestraConfig,
-	backend orchestra.ExecutionBackend,
-	parser *orchestra.OutputParser,
-	schemaPath string,
-	embeddedSchema string,
-	provider orchestra.ProviderConfig,
-	mode string,
-) specReviewStructuredOutcome {
-	timeout := specReviewTimeout(provider, cfg.TimeoutSeconds)
+func (r structuredSpecReviewRun) executeProvider(ctx context.Context, provider orchestra.ProviderConfig) specReviewStructuredOutcome {
+	timeout := specReviewTimeout(provider, r.cfg.TimeoutSeconds)
 	start := time.Now()
-	backendName := specReviewProviderBackendName(backend, provider)
+	backendName := specReviewProviderBackendName(r.backend, provider)
 	fmt.Fprintf(os.Stderr, "SPEC 리뷰 provider 시작: %s (backend=%s, timeout=%s, mode=%s)\n",
-		provider.Name, backendName, timeout, mode)
-	if backend == nil {
+		provider.Name, backendName, timeout, r.mode)
+	if r.backend == nil {
 		outcome := malformedStructuredOutcome(provider.Name, fmt.Errorf("execution backend unavailable"), nil, backendName)
 		decorateStructuredFailure(&outcome, timeout, time.Since(start))
 		logStructuredReviewOutcome(provider.Name, backendName, outcome, time.Since(start))
 		return outcome
 	}
 
-	prompt := specReviewStructuredPrompt(cfg.Prompt, embeddedSchema, shouldInlineStructuredReviewSchema(backend, provider))
+	prompt := specReviewStructuredPrompt(r.cfg.Prompt, r.embeddedSchema, shouldInlineStructuredReviewSchema(r.backend, provider))
 	req := orchestra.ProviderRequest{
 		Provider:   provider.Name,
 		Prompt:     prompt,
-		SchemaPath: schemaPath,
+		SchemaPath: r.schemaPath,
 		Role:       "reviewer",
 		Timeout:    timeout,
 		Config:     provider,
 	}
 
-	resp, execErr := backend.Execute(ctx, req)
+	resp, execErr := r.backend.Execute(ctx, req)
 	elapsed := time.Since(start)
 	if execErr != nil {
 		if ctx.Err() != nil {
@@ -212,8 +190,8 @@ func executeStructuredSpecReviewProvider(
 		logStructuredReviewOutcome(provider.Name, backendName, outcome, elapsed)
 		return outcome
 	}
-	if _, parseErr := parser.ParseReviewer(resp.Output); parseErr != nil {
-		if retryResp, retryErr := repromptStructuredReviewerJSON(ctx, backend, parser, req, resp, parseErr); retryErr == nil {
+	if _, parseErr := r.parser.ParseReviewer(resp.Output); parseErr != nil {
+		if retryResp, retryErr := repromptStructuredReviewerJSON(ctx, r.backend, r.parser, req, resp, parseErr); retryErr == nil {
 			outcome := specReviewStructuredOutcome{resp: *retryResp}
 			logStructuredReviewOutcome(provider.Name, retryResp.ExecutedBackend, outcome, time.Since(start))
 			return outcome

@@ -145,19 +145,29 @@ func safeFileName(value string) string {
 	return out
 }
 
-func pathWithinProjectForRead(projectDir, target string) bool {
-	if projectDir == "" || target == "" {
-		return true
-	}
+// absProjectRootAndTarget returns the symlink-resolved absolute project root
+// and the absolute (unresolved) target; ok is false when either is unusable.
+func absProjectRootAndTarget(projectDir, target string) (root, targetAbs string, ok bool) {
 	root, err := filepath.Abs(projectDir)
 	if err != nil {
-		return false
+		return "", "", false
 	}
 	if resolvedRoot, err := filepath.EvalSymlinks(root); err == nil {
 		root = resolvedRoot
 	}
-	targetAbs, err := filepath.Abs(target)
+	targetAbs, err = filepath.Abs(target)
 	if err != nil {
+		return "", "", false
+	}
+	return root, targetAbs, true
+}
+
+func pathWithinProjectForRead(projectDir, target string) bool {
+	if projectDir == "" || target == "" {
+		return true
+	}
+	root, targetAbs, ok := absProjectRootAndTarget(projectDir, target)
+	if !ok {
 		return false
 	}
 	if resolved, err := filepath.EvalSymlinks(targetAbs); err == nil {
@@ -174,15 +184,8 @@ func pathWithinProjectForWrite(projectDir, target string) bool {
 	if projectDir == "" || target == "" {
 		return true
 	}
-	root, err := filepath.Abs(projectDir)
-	if err != nil {
-		return false
-	}
-	if resolvedRoot, err := filepath.EvalSymlinks(root); err == nil {
-		root = resolvedRoot
-	}
-	targetAbs, err := filepath.Abs(target)
-	if err != nil {
+	root, targetAbs, ok := absProjectRootAndTarget(projectDir, target)
+	if !ok {
 		return false
 	}
 	if _, err := os.Lstat(targetAbs); err == nil {

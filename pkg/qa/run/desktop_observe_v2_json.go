@@ -29,8 +29,15 @@ func desktopV2MessageBody(raw []byte) ([]byte, error) {
 }
 
 func decodeDesktopV2Object(raw []byte, target any, keys ...string) error {
-	if len(raw) == 0 || len(raw) > desktopobserve.MaxEnvelopeBytes || !utf8.Valid(raw) {
-		if len(raw) > desktopobserve.MaxEnvelopeBytes {
+	return decodeStrictDesktopObject(raw, desktopobserve.MaxEnvelopeBytes, "private result", target, keys...)
+}
+
+// decodeStrictDesktopObject decodes one JSON object of at most maxBytes into
+// target, refusing duplicate or unknown keys, trailing data, and any key set
+// other than exactly keys; label names the object in an unknown-field error.
+func decodeStrictDesktopObject(raw []byte, maxBytes int, label string, target any, keys ...string) error {
+	if len(raw) == 0 || len(raw) > maxBytes || !utf8.Valid(raw) {
+		if len(raw) > maxBytes {
 			return desktopobserve.ErrEnvelopeTooLarge
 		}
 		return desktopobserve.ErrMalformedEnvelope
@@ -44,7 +51,7 @@ func decodeDesktopV2Object(raw []byte, target any, keys ...string) error {
 	decoder.DisallowUnknownFields()
 	if err := decoder.Decode(target); err != nil {
 		if strings.Contains(err.Error(), "unknown field") {
-			return fmt.Errorf("%w: private result", desktopobserve.ErrUnknownField)
+			return fmt.Errorf("%w: %s", desktopobserve.ErrUnknownField, label)
 		}
 		return desktopobserve.ErrMalformedEnvelope
 	}

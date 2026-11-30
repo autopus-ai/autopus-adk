@@ -60,19 +60,13 @@ func writeSignedFilesWithFault(
 	if err != nil {
 		return err
 	}
-	root, parentInfo, err := openSignedPairRoot(parentPath)
+	root, parentInfo, err := openRecoveredSignedPairRoot(parentPath, "signed output directory changed")
 	if err != nil {
 		return err
 	}
 	defer func() {
 		returnErr = errors.Join(returnErr, root.Close())
 	}()
-	if err := recoverSignedFileTransactionsRoot(root); err != nil {
-		return err
-	}
-	if !sameSignedPairDirectoryPath(parentPath, parentInfo) {
-		return errors.New("signed output directory changed")
-	}
 	manifestExisted, manifestInfo, err := inspectSignedPairOutput(root, manifestName)
 	if err != nil {
 		return err

@@ -44,7 +44,9 @@ func includePack(pack journey.Pack, opts Options) bool {
 }
 
 func candidatePayloads(candidates []qacompile.Candidate) []CandidateJourney {
-	return append(make([]CandidateJourney, 0, len(candidates)), candidates...)
+	out := make([]CandidateJourney, 0, len(candidates))
+	out = append(out, candidates...)
+	return out
 }
 
 func includeCandidate(candidate qacompile.Candidate, opts Options) bool {

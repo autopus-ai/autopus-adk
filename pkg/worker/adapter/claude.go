@@ -59,21 +59,7 @@ func (a *ClaudeAdapter) BuildCommand(ctx context.Context, task TaskConfig) *exec
 		args = append(args, "--computer-use")
 	}
 
-	cmd := exec.CommandContext(ctx, ResolveBinary("claude"), args...)
-	cmd.Dir = task.WorkDir
-
-	// Build environment: inherit current env plus task-specific vars.
-	env := cmd.Environ()
-	env = append(env,
-		fmt.Sprintf("AUTOPUS_TASK_ID=%s", task.TaskID),
-		"CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1",
-	)
-	for k, v := range task.EnvVars {
-		env = append(env, fmt.Sprintf("%s=%s", k, v))
-	}
-	cmd.Env = EnvironWithToolPath(env)
-
-	return cmd
+	return newTaskCommand(ctx, "claude", args, task, "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1")
 }
 
 // ParseEvent parses a single line of stream-json output into a StreamEvent.
