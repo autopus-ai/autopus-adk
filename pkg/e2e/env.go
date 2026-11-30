@@ -90,23 +90,8 @@ func detectEnvFromProject(dir string) map[string]string {
 	}
 
 	// Parse .env.example
-	envExamplePath := filepath.Join(dir, ".env.example")
-	if f, err := os.Open(envExamplePath); err == nil {
-		defer f.Close()
-		scanner := bufio.NewScanner(f)
-		for scanner.Scan() {
-			line := strings.TrimSpace(scanner.Text())
-			if line == "" || strings.HasPrefix(line, "#") {
-				continue
-			}
-			if idx := strings.IndexByte(line, '='); idx > 0 {
-				key := strings.TrimSpace(line[:idx])
-				val := strings.TrimSpace(line[idx+1:])
-				if key != "" {
-					env[key] = val
-				}
-			}
-		}
+	for key, val := range loadTestEnvFile(filepath.Join(dir, ".env.example")) {
+		env[key] = val
 	}
 
 	// Parse docker-compose.yml for environment keys.
@@ -165,7 +150,8 @@ func applySafeDefaults(env map[string]string) map[string]string {
 	return result
 }
 
-// loadTestEnvFile reads a .autopus/test.env file (KEY=VALUE format) into a map.
+// loadTestEnvFile reads a KEY=VALUE env file (.autopus/test.env, .env.example)
+// into a map; a missing file yields an empty map.
 func loadTestEnvFile(path string) map[string]string {
 	env := make(map[string]string)
 	if path == "" {

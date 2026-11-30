@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"strings"
 	"time"
 
@@ -140,20 +139,5 @@ func runOMPContextCapabilityProbe(parent context.Context, opts OMPContextCapabil
 	if opts.Runner == nil {
 		return nil, "runner_missing"
 	}
-	if parent == nil {
-		parent = context.Background()
-	}
-	ctx, cancel := context.WithTimeout(parent, opts.Timeout)
-	defer cancel()
-	output, err := opts.Runner.Run(ctx, opts.Executable, args...)
-	if len(output) > opts.MaxOutput {
-		return nil, "output_oversized"
-	}
-	if err != nil {
-		if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return nil, "timeout"
-		}
-		return nil, "exit_nonzero"
-	}
-	return output, ""
+	return runBoundedOMPProbe(parent, opts.Runner, opts.Executable, opts.Timeout, opts.MaxOutput, args...)
 }

@@ -148,22 +148,7 @@ func normalizeOMPModelCatalogProbeOptions(opts OMPModelCatalogProbeOptions) OMPM
 }
 
 func runOMPModelCatalogProbe(parent context.Context, opts OMPModelCatalogProbeOptions, args ...string) ([]byte, string) {
-	if parent == nil {
-		parent = context.Background()
-	}
-	ctx, cancel := context.WithTimeout(parent, opts.Timeout)
-	defer cancel()
-	output, err := opts.Runner.Run(ctx, opts.Executable, args...)
-	if len(output) > opts.MaxOutput {
-		return nil, "output_oversized"
-	}
-	if err != nil {
-		if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return nil, "timeout"
-		}
-		return nil, "exit_nonzero"
-	}
-	return output, ""
+	return runBoundedOMPProbe(parent, opts.Runner, opts.Executable, opts.Timeout, opts.MaxOutput, args...)
 }
 
 func probeOMPModelSettings(ctx context.Context, opts OMPModelCatalogProbeOptions) []OMPModelSettingSupport {
@@ -205,4 +190,32 @@ func catalogReasonForProbeFailure(reason string) string {
 	default:
 		return "catalog_invalid"
 	}
+}
+
+// runBoundedOMPProbe runs one omp probe under timeout and returns its output,
+// or the reason it is unusable: output_oversized, timeout or exit_nonzero.
+func runBoundedOMPProbe(
+	parent context.Context,
+	runner OMPModelCatalogRunner,
+	executable string,
+	timeout time.Duration,
+	maxOutput int,
+	args ...string,
+) ([]byte, string) {
+	if parent == nil {
+		parent = context.Background()
+	}
+	ctx, cancel := context.WithTimeout(parent, timeout)
+	defer cancel()
+	output, err := runner.Run(ctx, executable, args...)
+	if len(output) > maxOutput {
+		return nil, "output_oversized"
+	}
+	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) || errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			return nil, "timeout"
+		}
+		return nil, "exit_nonzero"
+	}
+	return output, ""
 }
