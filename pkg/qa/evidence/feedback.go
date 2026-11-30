@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/insajin/autopus-adk/pkg/detect"
 )
 
 type FeedbackResult struct {
@@ -27,10 +29,14 @@ type feedbackTarget struct {
 }
 
 var supportedFeedbackTargets = map[string]feedbackTarget{
-	"codex":    {Flag: "codex", Display: "Codex", Adapter: "codex", CLIBinary: "codex", InstructionDoc: "AGENTS.md"},
-	"claude":   {Flag: "claude", Display: "Claude Code", Adapter: "claude-code", CLIBinary: "claude", InstructionDoc: "CLAUDE.md"},
-	"gemini":   {Flag: "gemini", Display: "Gemini / Antigravity CLI", Adapter: "antigravity-cli", CLIBinary: "agy", InstructionDoc: "GEMINI.md"},
-	"opencode": {Flag: "opencode", Display: "OpenCode", Adapter: "opencode", CLIBinary: "opencode", InstructionDoc: "AGENTS.md"},
+	detect.ProviderCodex: {Flag: detect.ProviderCodex, Display: "Codex", Adapter: detect.PlatformCodex,
+		CLIBinary: detect.BinaryCodex, InstructionDoc: "AGENTS.md"},
+	detect.ProviderClaude: {Flag: detect.ProviderClaude, Display: "Claude Code", Adapter: detect.PlatformClaudeCode,
+		CLIBinary: detect.BinaryClaude, InstructionDoc: "CLAUDE.md"},
+	detect.ProviderGemini: {Flag: detect.ProviderGemini, Display: "Gemini / Antigravity CLI", Adapter: detect.PlatformAntigravityCLI,
+		CLIBinary: detect.BinaryAgy, InstructionDoc: "GEMINI.md"},
+	detect.ProviderOpenCode: {Flag: detect.ProviderOpenCode, Display: "OpenCode", Adapter: detect.PlatformOpenCode,
+		CLIBinary: detect.BinaryOpenCode, InstructionDoc: "AGENTS.md"},
 }
 
 // @AX:ANCHOR [AUTO] @AX:SPEC: SPEC-QAMESH-001: feedback bundle generation is the cross-agent repair prompt contract.

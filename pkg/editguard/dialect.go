@@ -8,16 +8,17 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/insajin/autopus-adk/pkg/detect"
 	"github.com/insajin/autopus-adk/pkg/rulecond"
 )
 
 // Platform ids a registered hook command line passes as --platform. The id is
 // static generated text and never comes from the payload (REQ-EG-17).
 const (
-	PlatformClaudeCode = "claude-code"
-	PlatformOpenCode   = "opencode"
-	PlatformCodex      = "codex"
-	PlatformGemini     = "gemini"
+	PlatformClaudeCode = detect.PlatformClaudeCode
+	PlatformOpenCode   = detect.PlatformOpenCode
+	PlatformCodex      = detect.PlatformCodex
+	PlatformGemini     = detect.ProviderGemini
 )
 
 // DialectFor returns the codec of a platform id. Each codec comes from the

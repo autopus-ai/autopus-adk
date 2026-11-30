@@ -1,5 +1,7 @@
 package config
 
+import "github.com/insajin/autopus-adk/pkg/detect"
+
 const (
 	CodexFrontierModel           = CodexAstraModel
 	CodexCodingModel             = CodexSolModel
@@ -104,7 +106,7 @@ func DefaultFullConfig(projectName string) *HarnessConfig {
 				Strategy: "debate",
 				// SPEC-ORCH-021 REQ-016: include codex so it is not silently dropped from
 				// structured review; matches the orchestra command provider set.
-				Providers:          []string{"claude", "codex", "gemini"},
+				Providers:          DefaultOrchestraProviders(),
 				Judge:              "claude",
 				MaxRevisions:       new(2),
 				AutoCollectContext: true,
@@ -142,17 +144,17 @@ func DefaultFullConfig(projectName string) *HarnessConfig {
 			TimeoutSeconds:  240,
 			Judge:           "claude",
 			Providers: map[string]ProviderEntry{
-				"claude": DefaultClaudeProviderEntry(),
+				detect.ProviderClaude: DefaultClaudeProviderEntry(),
 				// SPEC-ORCH-021 REQ-014/015: prompt is the value of --print (injected into the ""
 				// slot).
-				"gemini": DefaultGeminiProviderEntry(),
-				"codex":  DefaultCodexProviderEntry(),
+				detect.ProviderGemini: DefaultGeminiProviderEntry(),
+				detect.ProviderCodex:  DefaultCodexProviderEntry(),
 			},
 			Commands: map[string]CommandEntry{
 				// review names no providers: it reviews with the review gate's
 				// list (spec.review_gate.providers), the one review list.
 				"review": {Strategy: "debate"},
-				"secure": {Strategy: "consensus", Providers: []string{"claude", "codex", "gemini"}},
+				"secure": {Strategy: "consensus", Providers: DefaultOrchestraProviders()},
 			},
 		},
 		// Ultra keeps the shared tier ladder. Standard balanced placement
@@ -223,4 +225,11 @@ func DefaultFullConfig(projectName string) *HarnessConfig {
 			},
 		},
 	}
+}
+
+// DefaultOrchestraProviders returns the provider list the shipped orchestra
+// defaults carry: the review gate, the secure command, and `auto orchestra`
+// when no configuration names providers.
+func DefaultOrchestraProviders() []string {
+	return []string{detect.ProviderClaude, detect.ProviderCodex, detect.ProviderGemini}
 }

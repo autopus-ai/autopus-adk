@@ -252,7 +252,7 @@ func providerConfigFromEntry(name string, entry config.ProviderEntry) orchestra.
 
 // defaultProviders returns the hardcoded default provider list.
 func defaultProviders() []string {
-	return []string{"claude", "codex", "gemini"}
+	return config.DefaultOrchestraProviders()
 }
 
 // resolveAndValidateThreshold validates the threshold flag and resolves the final value.

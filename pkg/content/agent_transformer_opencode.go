@@ -9,18 +9,18 @@ import (
 )
 
 var openCodeToolMap = map[string]string{
-	"Bash":       "bash",
-	"Edit":       "edit",
-	"Glob":       "glob",
-	"Grep":       "grep",
-	"Read":       "read",
-	"TodoWrite":  "todowrite",
-	"WebFetch":   "webfetch",
-	"WebSearch":  "websearch",
-	"Write":      "edit",
-	"WriteFile":  "edit",
-	"MultiEdit":  "edit",
-	"ApplyPatch": "edit",
+	ToolBash:       "bash",
+	ToolEdit:       "edit",
+	ToolGlob:       "glob",
+	ToolGrep:       "grep",
+	ToolRead:       "read",
+	ToolTodoWrite:  "todowrite",
+	ToolWebFetch:   "webfetch",
+	ToolWebSearch:  "websearch",
+	ToolWrite:      "edit",
+	ToolWriteFile:  "edit",
+	ToolMultiEdit:  "edit",
+	ToolApplyPatch: "edit",
 }
 
 // TransformAgentForOpenCode produces an OpenCode markdown agent definition.

@@ -77,7 +77,7 @@ func compileOMPIntegratedOverlay(
 		return nil, err
 	}
 	claims := append([]OMPManagedKeyClaim{{
-		Path: "retry.modelFallback", Value: ompIntegratedModelFallback(projection),
+		Path: config.OMPRetryModelFallbackKey, Value: ompIntegratedModelFallback(projection),
 		Complete: true, PriorFingerprint: OMPMissingManagedValueFingerprint(),
 	}}, ompIntegratedSafetyClaims(safety)...)
 	merged, err := MergeOMPProjectManagedConfig(OMPProjectManagedInput{
@@ -113,14 +113,14 @@ func ompIntegratedExpectedValues(
 	}
 	values := map[string]any{
 		config.OMPNativeAgentModelOverridesKey: projection.AgentModelOverrides,
-		"retry.fallbackChains":                 fallbacks,
-		"retry.modelFallback":                  ompIntegratedModelFallback(projection),
+		config.OMPRetryFallbackChainsKey:       fallbacks,
+		config.OMPRetryModelFallbackKey:        ompIntegratedModelFallback(projection),
 	}
 	if safety.ApprovalMode != "" {
-		values["tools.approvalMode"] = safety.ApprovalMode
+		values[config.OMPToolsApprovalModeKey] = safety.ApprovalMode
 	}
 	if safety.IsolationMode != "" {
-		values["task.isolation.mode"] = safety.IsolationMode
+		values[config.OMPTaskIsolationModeKey] = safety.IsolationMode
 	}
 	return values
 }
@@ -130,13 +130,13 @@ func ompIntegratedSafetyClaims(safety config.RoleSafetyPolicyConf) []OMPManagedK
 	missing := OMPMissingManagedValueFingerprint()
 	if safety.ApprovalMode != "" {
 		claims = append(claims, OMPManagedKeyClaim{
-			Path: "tools.approvalMode", Value: safety.ApprovalMode,
+			Path: config.OMPToolsApprovalModeKey, Value: safety.ApprovalMode,
 			Complete: true, PriorFingerprint: missing,
 		})
 	}
 	if safety.IsolationMode != "" {
 		claims = append(claims, OMPManagedKeyClaim{
-			Path: "task.isolation.mode", Value: safety.IsolationMode,
+			Path: config.OMPTaskIsolationModeKey, Value: safety.IsolationMode,
 			Complete: true, PriorFingerprint: missing,
 		})
 	}

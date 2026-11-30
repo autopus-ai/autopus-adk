@@ -7,6 +7,33 @@ import "fmt"
 // selector. It replaces the retired autopus_* modelRoles aliases.
 const OMPNativeAgentModelOverridesKey = "task.agentModelOverrides"
 
+// The other OMP settings a project-managed role model profile may own.
+const (
+	OMPRetryFallbackChainsKey = "retry.fallbackChains"
+	OMPRetryModelFallbackKey  = "retry.modelFallback"
+	OMPToolsApprovalModeKey   = "tools.approvalMode"
+	OMPTaskIsolationModeKey   = "task.isolation.mode"
+)
+
+// OMPManagedSettingKeys returns every OMP setting a project-managed profile
+// may claim, the agent model overrides first.
+func OMPManagedSettingKeys() []string {
+	return []string{
+		OMPNativeAgentModelOverridesKey, OMPRetryFallbackChainsKey, OMPRetryModelFallbackKey,
+		OMPToolsApprovalModeKey, OMPTaskIsolationModeKey,
+	}
+}
+
+// IsOMPManagedSettingKey reports whether key is one of OMPManagedSettingKeys.
+func IsOMPManagedSettingKey(key string) bool {
+	for _, managed := range OMPManagedSettingKeys() {
+		if key == managed {
+			return true
+		}
+	}
+	return false
+}
+
 // OMPPolicyAgentRoute is the identity one role_model_policy.agents key carries.
 // Key is the configuration key the route came from, so an operator can be
 // told exactly what to edit. Native names the agent OMP registers and

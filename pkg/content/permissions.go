@@ -42,18 +42,18 @@ var defaultReadOnlyAllow = []string{
 	"Bash(gh issue view:*)",
 	"Bash(gh issue list:*)",
 	"mcp__sequential-thinking__sequentialthinking",
-	"WebSearch",
+	ToolWebSearch,
 
 	// Pipeline: current Claude orchestration tools.
-	"Agent",
-	"AskUserQuestion",
-	"TaskCreate",
-	"TaskGet",
-	"TaskList",
-	"TaskUpdate",
-	"SendMessage",
-	"Workflow",
-	"ToolSearch",
+	ToolAgent,
+	ToolAskUserQuestion,
+	ToolTaskCreate,
+	ToolTaskGet,
+	ToolTaskList,
+	ToolTaskUpdate,
+	ToolSendMessage,
+	ToolWorkflow,
+	ToolToolSearch,
 }
 
 // goDevLoopAllow covers the Go build/test loop. These run project code, which

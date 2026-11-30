@@ -9,6 +9,8 @@ package content
 import (
 	"regexp"
 	"strings"
+
+	"github.com/insajin/autopus-adk/pkg/detect"
 )
 
 var openCodeSkillPathRe = regexp.MustCompile(`\.agents/skills/([a-z0-9-]+)\.md`)
@@ -133,11 +135,11 @@ func NormalizeAgentReferences(body, platform string) string {
 	}
 
 	brandingRule := map[string]string{
-		"claude":   "`.claude/rules/autopus/branding.md`",
-		"codex":    "`AGENTS.md#autopus-branding`",
-		"gemini":   "`.gemini/rules/autopus/branding.md`",
-		"opencode": "`.opencode/rules/autopus/branding.md`",
-		"omp":      "`.omp/rules/autopus-branding.md`",
+		detect.ProviderClaude:   "`.claude/rules/autopus/branding.md`",
+		detect.ProviderCodex:    "`AGENTS.md#autopus-branding`",
+		detect.ProviderGemini:   "`.gemini/rules/autopus/branding.md`",
+		detect.ProviderOpenCode: "`.opencode/rules/autopus/branding.md`",
+		detect.ProviderOMP:      "`.omp/rules/autopus-branding.md`",
 	}[p]
 	if brandingRule == "" {
 		// An unrecognised platform has no known install target, so the source

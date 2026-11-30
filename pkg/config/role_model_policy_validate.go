@@ -187,16 +187,11 @@ func validateRoleManagedKeys(name string, profile RoleModelProfileConf) error {
 	if profile.ConfigMode == RoleModelConfigModeProjectManaged && len(profile.ManagedKeys) == 0 {
 		return fmt.Errorf("role_model_policy.profiles[%s].managed_key_claim_required", name)
 	}
-	allowed := map[string]bool{
-		OMPNativeAgentModelOverridesKey: true,
-		"retry.fallbackChains":          true, "retry.modelFallback": true,
-		"tools.approvalMode": true, "task.isolation.mode": true,
-	}
 	for path, claim := range profile.ManagedKeys {
-		if !allowed[path] || !claim.Complete || !validRoleManagedFingerprint(claim.PriorFingerprint) {
+		if !IsOMPManagedSettingKey(path) || !claim.Complete || !validRoleManagedFingerprint(claim.PriorFingerprint) {
 			return fmt.Errorf("role_model_policy.profiles[%s].managed_key_claim_invalid: %s", name, path)
 		}
-		if path == "retry.fallbackChains" && !claim.FullArrayOwnership {
+		if path == OMPRetryFallbackChainsKey && !claim.FullArrayOwnership {
 			return fmt.Errorf("role_model_policy.profiles[%s].array_ownership_required: %s", name, path)
 		}
 	}

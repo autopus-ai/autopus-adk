@@ -4,6 +4,8 @@ import (
 	"maps"
 	"slices"
 	"sort"
+
+	"github.com/insajin/autopus-adk/pkg/detect"
 )
 
 // retiredOrchestraCommandStrategies names the orchestra commands releases
@@ -17,7 +19,8 @@ var retiredOrchestraCommandStrategies = map[string]string{
 
 // shippedOrchestraCommandProviders is the provider list every shipped command
 // default carried.
-var shippedOrchestraCommandProviders = []string{"claude", "codex", "gemini"}
+// It is frozen history, so it does not follow DefaultOrchestraProviders.
+var shippedOrchestraCommandProviders = []string{detect.ProviderClaude, detect.ProviderCodex, detect.ProviderGemini}
 
 // PruneRetiredOrchestraCommands removes the retired plan and brainstorm
 // command entries that are still exactly what ADK wrote: the shipped

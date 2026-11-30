@@ -38,7 +38,7 @@ type reviewCLIModel struct {
 // with the low–max efforts for every model, Haiku 5.5 included (REQ-RVM-21).
 func reviewClaudeModels() []reviewCLIModel {
 	models := make([]reviewCLIModel, 0, 4)
-	for _, tier := range []string{"fable", "opus", "sonnet", "haiku"} {
+	for _, tier := range config.QualityTiers() {
 		models = append(models, reviewCLIModel{ID: config.ClaudeModelForTier(tier), Efforts: config.QualityEfforts()})
 	}
 	return models

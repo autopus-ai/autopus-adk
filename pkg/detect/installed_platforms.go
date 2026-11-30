@@ -21,7 +21,7 @@ import "context"
 func DetectInstalledPlatforms() []Platform {
 	platforms := make([]Platform, 0, len(knownCLIs))
 	for _, cli := range knownCLIs {
-		if cli.name == "omp" {
+		if cli.name == PlatformOMP {
 			if _, ok := ProbeOMPIdentity(context.Background(), cli.binary); !ok {
 				continue
 			}
