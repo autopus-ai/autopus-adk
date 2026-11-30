@@ -12,6 +12,8 @@
 // dimensions; the bytes stay in the local capture directory.
 package capture
 
+import "github.com/insajin/autopus-adk/pkg/qa/evidence"
+
 // IndexSchemaVersion is the producer contract version. Producers must emit it
 // verbatim; an unknown version is rejected rather than best-effort parsed.
 const IndexSchemaVersion = "qamesh.gui_capture_index.v1"
@@ -171,10 +173,10 @@ type Totals struct {
 
 // Step statuses, matching the evidence check status vocabulary.
 const (
-	StatusPassed  = "passed"
-	StatusFailed  = "failed"
-	StatusSkipped = "skipped"
-	StatusBlocked = "blocked"
+	StatusPassed  = evidence.CheckStatusPassed
+	StatusFailed  = evidence.CheckStatusFailed
+	StatusSkipped = evidence.CheckStatusSkipped
+	StatusBlocked = evidence.CheckStatusBlocked
 )
 
 // Console severities, ordered least to most severe by consoleSeverityRank.
