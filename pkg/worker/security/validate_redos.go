@@ -63,21 +63,9 @@ func (p *SecurityPolicy) ValidateCommandSafe(command, workDir string) (bool, str
 // ValidateCommandDenyOnBadPattern denies all commands if any denied pattern
 // fails to compile (fail-closed behavior).
 func (p *SecurityPolicy) ValidateCommandDenyOnBadPattern(command, workDir string) (bool, string) {
-	if len(p.AllowedCommands) == 0 {
-		return false, "no allowed commands configured (fail-closed)"
-	}
-
-	// Normalize before any pattern matching to prevent null-byte/encoding bypass.
-	command = normalizeForValidation(command)
-
-	for _, pattern := range p.DeniedPatterns {
-		re, err := regexp.Compile(pattern)
-		if err != nil {
-			return false, "invalid denied pattern (deny-all): " + pattern
-		}
-		if re.MatchString(command) {
-			return false, "command matches denied pattern: " + pattern
-		}
+	command, ok, reason := p.screenCommand(command, "invalid denied pattern (deny-all): ")
+	if !ok {
+		return false, reason
 	}
 
 	// This variant checks no directory.

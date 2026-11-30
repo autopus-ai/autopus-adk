@@ -61,16 +61,22 @@ type BuildStage struct {
 func (s *BuildStage) Name() string { return "build" }
 
 func (s *BuildStage) Run(ctx context.Context, workDir string) (*StageResult, error) {
-	if err := validateCommand(s.Command); err != nil {
-		return &StageResult{Name: s.Name(), Status: "fail", Output: err.Error()}, err
+	return runCommandStage(ctx, s.Name(), workDir, s.Command)
+}
+
+// runCommandStage validates and runs command in workDir as the stage name,
+// passing when it exits successfully.
+func runCommandStage(ctx context.Context, name, workDir, command string) (*StageResult, error) {
+	if err := validateCommand(command); err != nil {
+		return &StageResult{Name: name, Status: "fail", Output: err.Error()}, err
 	}
 	start := time.Now()
-	out, err := runCommand(ctx, workDir, s.Command)
+	out, err := runCommand(ctx, workDir, command)
 	dur := time.Since(start)
 	if err != nil {
-		return &StageResult{Name: s.Name(), Status: "fail", Output: out, Duration: dur}, err
+		return &StageResult{Name: name, Status: "fail", Output: out, Duration: dur}, err
 	}
-	return &StageResult{Name: s.Name(), Status: "pass", Output: out, Duration: dur}, nil
+	return &StageResult{Name: name, Status: "pass", Output: out, Duration: dur}, nil
 }
 
 // TestStage runs a test command (e.g., "go test ./...").
@@ -81,16 +87,7 @@ type TestStage struct {
 func (s *TestStage) Name() string { return "test" }
 
 func (s *TestStage) Run(ctx context.Context, workDir string) (*StageResult, error) {
-	if err := validateCommand(s.Command); err != nil {
-		return &StageResult{Name: s.Name(), Status: "fail", Output: err.Error()}, err
-	}
-	start := time.Now()
-	out, err := runCommand(ctx, workDir, s.Command)
-	dur := time.Since(start)
-	if err != nil {
-		return &StageResult{Name: s.Name(), Status: "fail", Output: out, Duration: dur}, err
-	}
-	return &StageResult{Name: s.Name(), Status: "pass", Output: out, Duration: dur}, nil
+	return runCommandStage(ctx, s.Name(), workDir, s.Command)
 }
 
 // ServiceHealthStage polls a health endpoint until it responds 200 OK.

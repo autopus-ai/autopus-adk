@@ -96,16 +96,7 @@ func buildCompactionEvent(phaseName, provider, original, summary string, prune p
 	if omittedToolBodies || omittedPrunedBodies {
 		reasons = append(reasons, ReasonProviderPayloadOmitted)
 	}
-	for _, reason := range redactionReasons {
-		switch reason {
-		case "secret":
-			reasons = append(reasons, ReasonSecretRedacted)
-		case "local_path":
-			reasons = append(reasons, ReasonLocalPathRedacted)
-		case "provider_payload":
-			reasons = append(reasons, ReasonProviderPayloadOmitted)
-		}
-	}
+	reasons = appendRedactionReasons(reasons, redactionReasons)
 	if strings.Contains(summary, "context-budget") {
 		reasons = append(reasons, ReasonContextBudgetBlocker)
 	}
@@ -135,15 +126,9 @@ func buildCompactionEvent(phaseName, provider, original, summary string, prune p
 	}
 }
 
-func buildSoftPruneEvent(phaseName, provider, original, output string, prune pruneDetails) CompactionEvent {
-	redactedOriginal, redactionReasons := redactUnsafeContext(original)
-	safeOriginal, omittedOriginalBodies := omitToolPayloadBodies(redactedOriginal)
-	redactedOutput, _ := redactUnsafeContext(output)
-	safeOutput, omittedOutputBodies := omitToolPayloadBodies(redactedOutput)
-	reasons := append([]string{ReasonSoftPrune}, prune.ReasonCodes...)
-	if omittedOriginalBodies || omittedOutputBodies {
-		reasons = append(reasons, ReasonProviderPayloadOmitted)
-	}
+// appendRedactionReasons appends the compaction reason code for each
+// redaction redactUnsafeContext applied.
+func appendRedactionReasons(reasons, redactionReasons []string) []string {
 	for _, reason := range redactionReasons {
 		switch reason {
 		case "secret":
@@ -154,6 +139,19 @@ func buildSoftPruneEvent(phaseName, provider, original, output string, prune pru
 			reasons = append(reasons, ReasonProviderPayloadOmitted)
 		}
 	}
+	return reasons
+}
+
+func buildSoftPruneEvent(phaseName, provider, original, output string, prune pruneDetails) CompactionEvent {
+	redactedOriginal, redactionReasons := redactUnsafeContext(original)
+	safeOriginal, omittedOriginalBodies := omitToolPayloadBodies(redactedOriginal)
+	redactedOutput, _ := redactUnsafeContext(output)
+	safeOutput, omittedOutputBodies := omitToolPayloadBodies(redactedOutput)
+	reasons := append([]string{ReasonSoftPrune}, prune.ReasonCodes...)
+	if omittedOriginalBodies || omittedOutputBodies {
+		reasons = append(reasons, ReasonProviderPayloadOmitted)
+	}
+	reasons = appendRedactionReasons(reasons, redactionReasons)
 	return CompactionEvent{
 		Type:                EventTypeCompaction,
 		Phase:               phaseName,

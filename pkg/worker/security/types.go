@@ -36,26 +36,33 @@ func normalizeForValidation(cmd string) string {
 // Returns (true, "") if allowed, or (false, reason) if denied.
 // Fail-closed: empty AllowedCommands means deny all.
 func (p *SecurityPolicy) ValidateCommand(command, workDir string) (bool, string) {
-	// Fail-closed: no allowed commands means deny everything.
-	if len(p.AllowedCommands) == 0 {
-		return false, "no allowed commands configured (fail-closed)"
+	command, ok, reason := p.screenCommand(command, "invalid denied pattern: ")
+	if !ok {
+		return false, reason
 	}
+	return p.checkAllowed(command, workDir)
+}
 
-	// Normalize command BEFORE any pattern matching to prevent bypass via null bytes or encoding tricks.
+// screenCommand applies the fail-closed checks every validator starts with:
+// an empty allow list denies everything, the command is normalized BEFORE any
+// pattern matching (so null bytes cannot bypass it), and a denied pattern
+// takes precedence over the allow lists. A denied pattern that does not
+// compile denies with badPatternPrefix. It returns the normalized command.
+func (p *SecurityPolicy) screenCommand(command, badPatternPrefix string) (string, bool, string) {
+	if len(p.AllowedCommands) == 0 {
+		return command, false, "no allowed commands configured (fail-closed)"
+	}
 	command = normalizeForValidation(command)
-
-	// Check against denied patterns first (deny takes precedence).
 	for _, pattern := range p.DeniedPatterns {
 		re, err := regexp.Compile(pattern)
 		if err != nil {
-			return false, "invalid denied pattern: " + pattern
+			return command, false, badPatternPrefix + pattern
 		}
 		if re.MatchString(command) {
-			return false, "command matches denied pattern: " + pattern
+			return command, false, "command matches denied pattern: " + pattern
 		}
 	}
-
-	return p.checkAllowed(command, workDir)
+	return command, true, ""
 }
 
 // checkAllowed applies the allow lists after the denied patterns passed: the
