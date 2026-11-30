@@ -108,21 +108,9 @@ func claudeSkillCatalog(subDir string, cfg *config.HarnessConfig) (*pkgcontent.S
 // references/<file>.md form, so they have to land in the skill's own directory
 // or the link points at nothing.
 func claudeSkillResourceMappings(name, skillDir string, cfg *config.HarnessConfig) ([]adapter.FileMapping, error) {
-	resources, err := pkgcontent.RenderSkillResources(name, "claude", cfg)
+	files, err := pkgcontent.SkillResourceFileMappings(name, "claude", skillDir, cfg)
 	if err != nil {
 		return nil, fmt.Errorf("Claude skill resource render %s: %w", name, err)
-	}
-
-	names := pkgcontent.SkillResourceNames(resources)
-	files := make([]adapter.FileMapping, 0, len(names))
-	for _, rel := range names {
-		data := resources[rel]
-		files = append(files, adapter.FileMapping{
-			TargetPath:      filepath.Join(skillDir, filepath.FromSlash(rel)),
-			OverwritePolicy: adapter.OverwriteAlways,
-			Checksum:        checksum(string(data)),
-			Content:         data,
-		})
 	}
 	return files, nil
 }

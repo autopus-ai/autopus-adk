@@ -172,37 +172,6 @@ func claudeFileMode(path string) os.FileMode {
 	return 0644
 }
 
-// toStringSlice converts an any (typically []any from JSON) to []string.
-func toStringSlice(v any) []string {
-	arr, ok := v.([]any)
-	if !ok {
-		return nil
-	}
-	out := make([]string, 0, len(arr))
-	for _, item := range arr {
-		if s, ok := item.(string); ok {
-			out = append(out, s)
-		}
-	}
-	return out
-}
-
-// mergeUnique appends items from add to base, skipping duplicates.
-func mergeUnique(base, add []string) []string {
-	seen := make(map[string]bool, len(base))
-	for _, s := range base {
-		seen[s] = true
-	}
-	result := append([]string{}, base...)
-	for _, s := range add {
-		if !seen[s] {
-			result = append(result, s)
-			seen[s] = true
-		}
-	}
-	return result
-}
-
 func withoutObsoleteClaudePermissions(values []string) []string {
 	result := make([]string, 0, len(values))
 	for _, value := range values {
@@ -228,3 +197,9 @@ func defaultClaudeCombinedStatusLine() map[string]any {
 		"padding": 1,
 	}
 }
+
+// The JSON settings merge uses the shared helpers.
+var (
+	toStringSlice = adapter.JSONStringSlice
+	mergeUnique   = adapter.MergeUnique
+)

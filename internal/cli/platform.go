@@ -81,23 +81,9 @@ func newPlatformAddCmdWithLookup(dir *string, lookup platformDescriptorLookup) *
 		Short: "Add a platform to autopus.yaml",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			d, err := resolveProjectDir(*dir)
+			d, platform, descriptor, cfg, err := resolvePlatformCommandTarget(*dir, args[0], lookup)
 			if err != nil {
 				return err
-			}
-
-			platform := strings.TrimSpace(args[0])
-			if normalized := config.ProviderToPlatform(platform); normalized != "" {
-				platform = normalized
-			}
-			descriptor, ok := lookup(platform)
-			if !ok {
-				return fmt.Errorf("잘못된 플랫폼 %q", platform)
-			}
-
-			cfg, err := config.LoadPreview(d)
-			if err != nil {
-				return fmt.Errorf("설정 로드 실패: %w", err)
 			}
 			if containsPlatform(cfg.Platforms, platform) {
 				fmt.Fprintf(cmd.OutOrStdout(), "플랫폼 %q는 이미 추가되어 있습니다\n", platform)
@@ -146,23 +132,9 @@ func newPlatformRemoveCmdWithLookup(dir *string, lookup platformDescriptorLookup
 		Short: "Remove a platform from autopus.yaml",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			d, err := resolveProjectDir(*dir)
+			d, platform, descriptor, cfg, err := resolvePlatformCommandTarget(*dir, args[0], lookup)
 			if err != nil {
 				return err
-			}
-
-			platform := strings.TrimSpace(args[0])
-			if normalized := config.ProviderToPlatform(platform); normalized != "" {
-				platform = normalized
-			}
-			descriptor, ok := lookup(platform)
-			if !ok {
-				return fmt.Errorf("잘못된 플랫폼 %q", platform)
-			}
-
-			cfg, err := config.LoadPreview(d)
-			if err != nil {
-				return fmt.Errorf("설정 로드 실패: %w", err)
 			}
 
 			newPlatforms := make([]string, 0, len(cfg.Platforms)-1)
@@ -236,4 +208,30 @@ func resolveDir(dir string) (string, error) {
 		return "", fmt.Errorf("현재 디렉터리를 가져올 수 없음: %w", err)
 	}
 	return d, nil
+}
+
+// resolvePlatformCommandTarget resolves the project directory, normalizes the
+// platform argument (a provider name maps to its platform), admits it through
+// lookup, and loads the project config, for platform add and remove.
+func resolvePlatformCommandTarget(
+	dir, arg string,
+	lookup platformDescriptorLookup,
+) (string, string, platformDescriptor, *config.HarnessConfig, error) {
+	d, err := resolveProjectDir(dir)
+	if err != nil {
+		return "", "", platformDescriptor{}, nil, err
+	}
+	platform := strings.TrimSpace(arg)
+	if normalized := config.ProviderToPlatform(platform); normalized != "" {
+		platform = normalized
+	}
+	descriptor, ok := lookup(platform)
+	if !ok {
+		return "", "", platformDescriptor{}, nil, fmt.Errorf("잘못된 플랫폼 %q", platform)
+	}
+	cfg, err := config.LoadPreview(d)
+	if err != nil {
+		return "", "", platformDescriptor{}, nil, fmt.Errorf("설정 로드 실패: %w", err)
+	}
+	return d, platform, descriptor, cfg, nil
 }

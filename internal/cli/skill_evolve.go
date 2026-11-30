@@ -99,32 +99,16 @@ func newSkillEvolveReplayCmd() *cobra.Command {
 		Short: "Replay deterministic evidence for a quarantined candidate",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			jsonMode, err := resolveJSONMode(opts.JSONOut, opts.Format)
-			if err != nil {
-				return err
-			}
-			candidate, err := loadSkillEvolveCandidate(skillEvolveQuarantineDir(opts), args[0])
-			if err != nil {
-				if jsonMode {
-					return writeJSONResultAndExit(cmd, jsonStatusError, err, "skill_evolve_replay_load_failed", skillevolve.ReplayResult{}, nil, nil)
-				}
-				return err
-			}
-			result, err := skillevolve.ReplayCandidate(cmd.Context(), skillevolve.ReplayOptions{
-				ProjectDir: opts.ProjectDir,
-				Candidate:  candidate,
-			})
-			if err != nil {
-				if jsonMode {
-					return writeJSONResultAndExit(cmd, jsonStatusError, err, "skill_evolve_replay_failed", result, nil, nil)
-				}
-				return err
-			}
-			if jsonMode {
-				return writeJSONResult(cmd, jsonStatusOK, result, nil, nil)
-			}
-			fmt.Fprintf(cmd.OutOrStdout(), "promotion_ready=%t\n", result.PromotionReady)
-			return nil
+			return runSkillEvolveCandidateCmd(cmd, opts, args[0], "replay",
+				func(candidate skillevolve.CandidateBundle) (skillevolve.ReplayResult, error) {
+					return skillevolve.ReplayCandidate(cmd.Context(), skillevolve.ReplayOptions{
+						ProjectDir: opts.ProjectDir,
+						Candidate:  candidate,
+					})
+				},
+				func(result skillevolve.ReplayResult) string {
+					return fmt.Sprintf("promotion_ready=%t\n", result.PromotionReady)
+				})
 		},
 	}
 	addSkillEvolveCommonFlags(cmd, &opts)
@@ -142,34 +126,18 @@ func newSkillEvolvePromoteCmd() *cobra.Command {
 		Short: "Promote a replay-approved candidate into ADK source paths",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			jsonMode, err := resolveJSONMode(opts.JSONOut, opts.Format)
-			if err != nil {
-				return err
-			}
-			candidate, err := loadSkillEvolveCandidate(skillEvolveQuarantineDir(opts), args[0])
-			if err != nil {
-				if jsonMode {
-					return writeJSONResultAndExit(cmd, jsonStatusError, err, "skill_evolve_promote_load_failed", skillevolve.PromotionResult{}, nil, nil)
-				}
-				return err
-			}
-			result, err := skillevolve.PromoteCandidate(cmd.Context(), skillevolve.PromotionOptions{
-				ProjectDir: opts.ProjectDir,
-				Candidate:  candidate,
-				Approval:   skillevolve.HumanApproval{ApprovedBy: approvedBy},
-				Apply:      apply,
-			})
-			if err != nil {
-				if jsonMode {
-					return writeJSONResultAndExit(cmd, jsonStatusError, err, "skill_evolve_promote_failed", result, nil, nil)
-				}
-				return err
-			}
-			if jsonMode {
-				return writeJSONResult(cmd, jsonStatusOK, result, nil, nil)
-			}
-			fmt.Fprintf(cmd.OutOrStdout(), "applied=%t paths=%d\n", result.Applied, len(result.AppliedPaths))
-			return nil
+			return runSkillEvolveCandidateCmd(cmd, opts, args[0], "promote",
+				func(candidate skillevolve.CandidateBundle) (skillevolve.PromotionResult, error) {
+					return skillevolve.PromoteCandidate(cmd.Context(), skillevolve.PromotionOptions{
+						ProjectDir: opts.ProjectDir,
+						Candidate:  candidate,
+						Approval:   skillevolve.HumanApproval{ApprovedBy: approvedBy},
+						Apply:      apply,
+					})
+				},
+				func(result skillevolve.PromotionResult) string {
+					return fmt.Sprintf("applied=%t paths=%d\n", result.Applied, len(result.AppliedPaths))
+				})
 		},
 	}
 	addSkillEvolveCommonFlags(cmd, &opts)
@@ -188,39 +156,58 @@ func newSkillEvolveArchiveCmd() *cobra.Command {
 		Short: "Archive a stale, rejected, or superseded candidate",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			jsonMode, err := resolveJSONMode(opts.JSONOut, opts.Format)
-			if err != nil {
-				return err
-			}
-			candidate, err := loadSkillEvolveCandidate(skillEvolveQuarantineDir(opts), args[0])
-			if err != nil {
-				if jsonMode {
-					return writeJSONResultAndExit(cmd, jsonStatusError, err, "skill_evolve_archive_load_failed", skillevolve.ArchiveResult{}, nil, nil)
-				}
-				return err
-			}
-			result, err := skillevolve.ArchiveCandidate(cmd.Context(), skillevolve.ArchiveOptions{
-				QuarantineDir: skillEvolveQuarantineDir(opts),
-				Candidate:     candidate,
-				Reason:        reason,
-			})
-			if err != nil {
-				if jsonMode {
-					return writeJSONResultAndExit(cmd, jsonStatusError, err, "skill_evolve_archive_failed", result, nil, nil)
-				}
-				return err
-			}
-			if jsonMode {
-				return writeJSONResult(cmd, jsonStatusOK, result, nil, nil)
-			}
-			fmt.Fprintf(cmd.OutOrStdout(), "archived=%s\n", result.ArchivePath)
-			return nil
+			return runSkillEvolveCandidateCmd(cmd, opts, args[0], "archive",
+				func(candidate skillevolve.CandidateBundle) (skillevolve.ArchiveResult, error) {
+					return skillevolve.ArchiveCandidate(cmd.Context(), skillevolve.ArchiveOptions{
+						QuarantineDir: skillEvolveQuarantineDir(opts),
+						Candidate:     candidate,
+						Reason:        reason,
+					})
+				},
+				func(result skillevolve.ArchiveResult) string { return fmt.Sprintf("archived=%s\n", result.ArchivePath) })
 		},
 	}
 	addSkillEvolveCommonFlags(cmd, &opts)
 	cmd.Flags().StringVar(&reason, "reason", "", "Archive reason code")
 	_ = cmd.MarkFlagRequired("reason")
 	return cmd
+}
+
+// runSkillEvolveCandidateCmd loads the quarantined candidate id, runs act on
+// it, and reports the result as the JSON envelope or as the line text renders.
+// A failure is reported under skill_evolve_<action>_load_failed or
+// skill_evolve_<action>_failed.
+func runSkillEvolveCandidateCmd[R any](
+	cmd *cobra.Command,
+	opts skillEvolveCommonOptions,
+	id, action string,
+	act func(skillevolve.CandidateBundle) (R, error),
+	text func(R) string,
+) error {
+	jsonMode, err := resolveJSONMode(opts.JSONOut, opts.Format)
+	if err != nil {
+		return err
+	}
+	candidate, err := loadSkillEvolveCandidate(skillEvolveQuarantineDir(opts), id)
+	if err != nil {
+		if jsonMode {
+			var empty R
+			return writeJSONResultAndExit(cmd, jsonStatusError, err, "skill_evolve_"+action+"_load_failed", empty, nil, nil)
+		}
+		return err
+	}
+	result, err := act(candidate)
+	if err != nil {
+		if jsonMode {
+			return writeJSONResultAndExit(cmd, jsonStatusError, err, "skill_evolve_"+action+"_failed", result, nil, nil)
+		}
+		return err
+	}
+	if jsonMode {
+		return writeJSONResult(cmd, jsonStatusOK, result, nil, nil)
+	}
+	fmt.Fprint(cmd.OutOrStdout(), text(result))
+	return nil
 }
 
 // @AX:WARN [AUTO] @AX:SPEC: SPEC-SKILL-EVOLVE-001: candidate id is used as a quarantine path segment.

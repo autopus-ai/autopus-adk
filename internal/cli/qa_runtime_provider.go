@@ -84,3 +84,27 @@ func runRequiresQARuntimeProvider(opts qaRunOptions) bool {
 	}
 	return false
 }
+
+// resolveQACommandMode resolves the output mode and the runtime provider a QA
+// command takes, then refuses a missing provider when required says the run
+// needs one. required is evaluated only after both parsed.
+func resolveQACommandMode(
+	cmd *cobra.Command,
+	jsonOut bool,
+	format string,
+	providers []string,
+	required func() bool,
+) (bool, desktopobserve.RuntimeProvider, error) {
+	jsonMode, err := resolveJSONMode(jsonOut, format)
+	if err != nil {
+		return false, "", err
+	}
+	provider, err := parseQARuntimeProvider(cmd, jsonMode, providers)
+	if err != nil {
+		return false, "", err
+	}
+	if err := requireQARuntimeProvider(cmd, jsonMode, provider, required()); err != nil {
+		return false, "", err
+	}
+	return jsonMode, provider, nil
+}

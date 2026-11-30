@@ -55,33 +55,40 @@ func (p *SecurityPolicy) ValidateCommand(command, workDir string) (bool, string)
 		}
 	}
 
-	// Check command against allowed commands (word-boundary match).
-	// Supports both "go " (trailing space) and "go" (no trailing space) conventions.
-	commandAllowed := false
+	return p.checkAllowed(command, workDir)
+}
+
+// checkAllowed applies the allow lists after the denied patterns passed: the
+// command must be listed, and a non-empty workDir must sit inside a listed
+// directory when any are configured.
+func (p *SecurityPolicy) checkAllowed(command, workDir string) (bool, string) {
+	if !p.commandListed(command) {
+		return false, "command not in allowed list"
+	}
+	if len(p.AllowedDirs) > 0 && workDir != "" && !p.workDirListed(workDir) {
+		return false, "working directory not in allowed list"
+	}
+	return true, ""
+}
+
+// commandListed reports a word-boundary match against AllowedCommands.
+// Supports both "go " (trailing space) and "go" (no trailing space) conventions.
+func (p *SecurityPolicy) commandListed(command string) bool {
 	for _, allowed := range p.AllowedCommands {
 		trimmed := strings.TrimRight(allowed, " ")
 		if command == trimmed || strings.HasPrefix(command, trimmed+" ") {
-			commandAllowed = true
-			break
+			return true
 		}
 	}
-	if !commandAllowed {
-		return false, "command not in allowed list"
-	}
+	return false
+}
 
-	// Check workDir against allowed directories (with trailing slash).
-	if len(p.AllowedDirs) > 0 && workDir != "" {
-		dirAllowed := false
-		for _, dir := range p.AllowedDirs {
-			if strings.HasPrefix(workDir, dir+"/") || workDir == dir {
-				dirAllowed = true
-				break
-			}
-		}
-		if !dirAllowed {
-			return false, "working directory not in allowed list"
+// workDirListed reports whether workDir is a listed directory or inside one.
+func (p *SecurityPolicy) workDirListed(workDir string) bool {
+	for _, dir := range p.AllowedDirs {
+		if strings.HasPrefix(workDir, dir+"/") || workDir == dir {
+			return true
 		}
 	}
-
-	return true, ""
+	return false
 }

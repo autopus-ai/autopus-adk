@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/insajin/autopus-adk/content"
 	"github.com/insajin/autopus-adk/pkg/adapter"
 	"github.com/insajin/autopus-adk/pkg/config"
 	pkgcontent "github.com/insajin/autopus-adk/pkg/content"
@@ -23,57 +22,29 @@ const codexSkillResourceDir = pkgcontent.SkillResourceDirName
 // renderExtendedSkills transforms embedded content skills for the Codex platform
 // and returns file mappings for .codex/skills/{skill-name}.md.
 func (a *Adapter) renderExtendedSkills(cfg *config.HarnessConfig) ([]adapter.FileMapping, error) {
-	catalog, err := pkgcontent.LoadSkillCatalogFromFS(content.FS, "skills")
+	skills, report, err := pkgcontent.CompiledCatalogSkills("codex", cfg, isCodexWorkflowSkill)
 	if err != nil {
-		return nil, fmt.Errorf("skill catalog init: %w", err)
-	}
-	transformer, err := pkgcontent.NewSkillTransformerFromFS(content.FS, "skills")
-	if err != nil {
-		return nil, fmt.Errorf("skill transformer init: %w", err)
-	}
-
-	skills, report, err := transformer.TransformForPlatformWithOptions("codex", pkgcontent.SkillTransformOptions{
-		ResolveSkillRef: func(name string) string {
-			return pkgcontent.ResolveCatalogSkillRefPath(catalog, name, "codex", cfg)
-		},
-		AllowSkill: func(meta pkgcontent.SkillMeta) bool {
-			return meta.Visibility != pkgcontent.SkillVisibilityExplicitOnly ||
-				skillCompilerExplicitlySelects(cfg, meta.Name)
-		},
-	})
-	if err != nil {
-		return nil, fmt.Errorf("skill transform for codex: %w", err)
+		return nil, err
 	}
 
 	logTransformReport(report)
 
 	var files []adapter.FileMapping
 	for _, s := range skills {
-		if isCodexWorkflowSkill(s.Name) {
-			continue
-		}
-		entry, ok := catalog.Get(s.Name)
-		if !ok {
-			continue
-		}
-		state := pkgcontent.ResolveCatalogSkillState(entry, "codex", cfg)
-		if !state.Compiled || state.TargetPath == "" {
-			continue
-		}
-		resources, resErr := codexSkillResourceMappings(s.Name, state.TargetPath, cfg)
+		resources, resErr := codexSkillResourceMappings(s.Name, s.TargetPath, cfg)
 		if resErr != nil {
 			return nil, resErr
 		}
 		files = append(files, resources...)
 		if hasCodexSkillTemplate(s.Name) &&
-			strings.HasPrefix(filepath.ToSlash(state.TargetPath), ".codex/skills/") {
+			strings.HasPrefix(filepath.ToSlash(s.TargetPath), ".codex/skills/") {
 			continue
 		}
 		content := normalizeCodexExtendedSkill(s.Name, s.Content, cfg)
 		content = normalizeCodexInvocationBody(content)
 		content = normalizeCodexHelperPaths(content)
 		content = normalizeCodexToolingBody(content)
-		relPath := filepath.FromSlash(state.TargetPath)
+		relPath := filepath.FromSlash(s.TargetPath)
 		content = ensureCodexSkillFrontmatter(relPath, s.Name, s.Description, content)
 		files = append(files, adapter.FileMapping{
 			TargetPath:      relPath,
@@ -90,22 +61,9 @@ func (a *Adapter) renderExtendedSkills(cfg *config.HarnessConfig) ([]adapter.Fil
 // generated skill. The caller invokes it before the template hand-off, so a
 // skill whose SKILL.md is owned by a Codex template still gets its references.
 func codexSkillResourceMappings(name, targetPath string, cfg *config.HarnessConfig) ([]adapter.FileMapping, error) {
-	resources, err := pkgcontent.RenderSkillResources(name, "codex", cfg)
+	files, err := pkgcontent.SkillResourceFileMappings(name, "codex", filepath.Dir(filepath.FromSlash(targetPath)), cfg)
 	if err != nil {
 		return nil, fmt.Errorf("codex skill resource render %s: %w", name, err)
-	}
-
-	names := pkgcontent.SkillResourceNames(resources)
-	skillDir := filepath.Dir(filepath.FromSlash(targetPath))
-	files := make([]adapter.FileMapping, 0, len(names))
-	for _, rel := range names {
-		data := resources[rel]
-		files = append(files, adapter.FileMapping{
-			TargetPath:      filepath.Join(skillDir, filepath.FromSlash(rel)),
-			OverwritePolicy: adapter.OverwriteAlways,
-			Checksum:        checksum(string(data)),
-			Content:         data,
-		})
 	}
 	return files, nil
 }
@@ -160,13 +118,5 @@ func logTransformReport(report *pkgcontent.TransformReport) {
 }
 
 func skillCompilerExplicitlySelects(cfg *config.HarnessConfig, name string) bool {
-	if cfg == nil {
-		return false
-	}
-	for _, selected := range cfg.Skills.Compiler.ExplicitSkills {
-		if selected == name {
-			return true
-		}
-	}
-	return false
+	return pkgcontent.SkillCompilerSelects(cfg, name)
 }

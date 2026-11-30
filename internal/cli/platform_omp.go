@@ -69,11 +69,7 @@ func newPlatformOMPModelsCmd(dir *string, deps ompPlatformDependencies) *cobra.C
 		Short: "List the installed exact OMP model catalog",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			jsonMode, err := resolveOMPOutputMode(cmd, jsonOutput, format)
-			if err != nil {
-				return err
-			}
-			root, err := resolveDir(*dir)
+			jsonMode, root, err := resolveOMPCommandTarget(cmd, *dir, jsonOutput, format)
 			if err != nil {
 				return err
 			}
@@ -104,11 +100,7 @@ func newPlatformOMPProfileInitCmd(dir *string, deps ompPlatformDependencies) *co
 		Short: "Propose a deterministic six-capability profile without writing files",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			jsonMode, err := resolveOMPOutputMode(cmd, jsonOutput, format)
-			if err != nil {
-				return err
-			}
-			root, err := resolveDir(*dir)
+			jsonMode, root, err := resolveOMPCommandTarget(cmd, *dir, jsonOutput, format)
 			if err != nil {
 				return err
 			}
@@ -133,11 +125,7 @@ func newPlatformOMPProfileApplyCmd(dir *string, deps ompPlatformDependencies) *c
 		Short: "Select, persist, and activate an OMP model profile",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			jsonMode, err := resolveOMPOutputMode(cmd, jsonOutput, format)
-			if err != nil {
-				return err
-			}
-			root, err := resolveDir(*dir)
+			jsonMode, root, err := resolveOMPCommandTarget(cmd, *dir, jsonOutput, format)
 			if err != nil {
 				return err
 			}
@@ -169,11 +157,7 @@ func newPlatformOMPExplainCmd(dir *string, deps ompPlatformDependencies) *cobra.
 		Short: "Explain effective OMP agent model routing and fallbacks",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			jsonMode, err := resolveOMPOutputMode(cmd, jsonOutput, format)
-			if err != nil {
-				return err
-			}
-			root, err := resolveDir(*dir)
+			jsonMode, root, err := resolveOMPCommandTarget(cmd, *dir, jsonOutput, format)
 			if err != nil {
 				return err
 			}
@@ -185,6 +169,20 @@ func newPlatformOMPExplainCmd(dir *string, deps ompPlatformDependencies) *cobra.
 	}
 	addJSONFlags(cmd, &jsonOutput, &format)
 	return cmd
+}
+
+// resolveOMPCommandTarget resolves the output mode and then the project root
+// every `platform omp` subcommand starts from.
+func resolveOMPCommandTarget(cmd *cobra.Command, dir string, jsonOutput bool, format string) (bool, string, error) {
+	jsonMode, err := resolveOMPOutputMode(cmd, jsonOutput, format)
+	if err != nil {
+		return false, "", err
+	}
+	root, err := resolveDir(dir)
+	if err != nil {
+		return false, "", err
+	}
+	return jsonMode, root, nil
 }
 
 func resolveOMPOutputMode(cmd *cobra.Command, jsonOutput bool, format string) (bool, error) {

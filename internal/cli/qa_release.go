@@ -45,16 +45,11 @@ type qaReleaseOptions struct {
 
 // @AX:NOTE [AUTO] @AX:SPEC: SPEC-QAMESH-004: CLI release command is the user-facing release gate orchestration boundary.
 func runQARelease(cmd *cobra.Command, opts qaReleaseOptions) error {
-	jsonMode, err := resolveJSONMode(opts.JSONOut, opts.Format)
+	jsonMode, runtimeProvider, err := resolveQACommandMode(cmd, opts.JSONOut, opts.Format, opts.RuntimeProviders,
+		func() bool {
+			return !opts.Roadmap && projectRequiresQARuntimeProvider(opts.ProjectDir)
+		})
 	if err != nil {
-		return err
-	}
-	runtimeProvider, err := parseQARuntimeProvider(cmd, jsonMode, opts.RuntimeProviders)
-	if err != nil {
-		return err
-	}
-	required := !opts.Roadmap && projectRequiresQARuntimeProvider(opts.ProjectDir)
-	if err := requireQARuntimeProvider(cmd, jsonMode, runtimeProvider, required); err != nil {
 		return err
 	}
 	if opts.Output != "" {

@@ -45,15 +45,9 @@ func newQAFullCmd() *cobra.Command {
 }
 
 func runQAFull(cmd *cobra.Command, opts qaFullOptions) error {
-	jsonMode, err := resolveJSONMode(opts.JSONOut, opts.Format)
+	jsonMode, runtimeProvider, err := resolveQACommandMode(cmd, opts.JSONOut, opts.Format, opts.RuntimeProviders,
+		func() bool { return projectRequiresQARuntimeProvider(opts.ProjectDir) })
 	if err != nil {
-		return err
-	}
-	runtimeProvider, err := parseQARuntimeProvider(cmd, jsonMode, opts.RuntimeProviders)
-	if err != nil {
-		return err
-	}
-	if err := requireQARuntimeProvider(cmd, jsonMode, runtimeProvider, projectRequiresQARuntimeProvider(opts.ProjectDir)); err != nil {
 		return err
 	}
 	if opts.Output != "" {

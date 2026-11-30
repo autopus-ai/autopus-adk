@@ -200,31 +200,8 @@ func mergeSettingsMaps(existing, newSettings map[string]any) map[string]any {
 	return existing
 }
 
-func toStringSlice(v any) []string {
-	arr, ok := v.([]any)
-	if !ok {
-		return nil
-	}
-	out := make([]string, 0, len(arr))
-	for _, item := range arr {
-		if s, ok := item.(string); ok {
-			out = append(out, s)
-		}
-	}
-	return out
-}
-
-func mergeUnique(base, add []string) []string {
-	seen := make(map[string]bool, len(base))
-	for _, s := range base {
-		seen[s] = true
-	}
-	result := append([]string{}, base...)
-	for _, s := range add {
-		if !seen[s] {
-			result = append(result, s)
-			seen[s] = true
-		}
-	}
-	return result
-}
+// The JSON settings merge uses the shared helpers.
+var (
+	toStringSlice = adapter.JSONStringSlice
+	mergeUnique   = adapter.MergeUnique
+)

@@ -3,7 +3,6 @@ package cli
 import (
 	"errors"
 	"fmt"
-	"os"
 
 	"github.com/spf13/cobra"
 
@@ -81,14 +80,9 @@ func newLearnRecordCmd() *cobra.Command {
 				return err
 			}
 
-			cwd, err := os.Getwd()
+			_, store, err := openLearnStoreInCwd()
 			if err != nil {
-				return fmt.Errorf("get working directory: %w", err)
-			}
-
-			store, err := learn.NewStore(cwd)
-			if err != nil {
-				return fmt.Errorf("open store: %w", err)
+				return err
 			}
 
 			if err := recordFn(store, opts); err != nil {

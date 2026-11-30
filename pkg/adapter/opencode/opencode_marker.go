@@ -2,9 +2,7 @@ package opencode
 
 import (
 	"fmt"
-	"os"
 	"path/filepath"
-	"regexp"
 	"strings"
 
 	"github.com/insajin/autopus-adk/pkg/adapter"
@@ -12,7 +10,7 @@ import (
 	"github.com/insajin/autopus-adk/templates"
 )
 
-var markerRe = regexp.MustCompile(`(?s)` + regexp.QuoteMeta(markerBegin) + `.*?` + regexp.QuoteMeta(markerEnd))
+var markerRe = adapter.MarkerSectionRe
 
 // agentsMDTemplate is the AGENTS.md AUTOPUS section template used when
 // opencode owns the root document. Opencode wins the arbitration whenever it
@@ -65,24 +63,13 @@ func (a *Adapter) prepareAgentsMapping(cfg *config.HarnessConfig) (adapter.FileM
 func (a *Adapter) injectMarkerSection(cfg *config.HarnessConfig) (string, error) {
 	path := filepath.Join(a.root, "AGENTS.md")
 	cfg = ensurePlatformInRootDoc(cfg, "opencode")
-	var existing string
-	if data, err := os.ReadFile(path); err == nil {
-		existing = string(data)
-	}
-
 	section, err := a.engine.RenderString(agentsMDTemplate, cfg)
 	if err != nil {
 		return "", fmt.Errorf("AGENTS.md 템플릿 렌더링 실패: %w", err)
 	}
-	newSection := markerBegin + "\n" + section + "\n" + markerEnd
-
-	if strings.Contains(existing, markerBegin) && strings.Contains(existing, markerEnd) {
-		return markerRe.ReplaceAllStringFunc(existing, func(string) string { return newSection }), nil
-	}
-	if existing == "" {
-		return newSection + "\n", nil
-	}
-	return existing + "\n\n" + newSection + "\n", nil
+	return adapter.MergeMarkerSection(path, section, func(content, newSection string) string {
+		return markerRe.ReplaceAllStringFunc(content, func(string) string { return newSection })
+	}), nil
 }
 
 func containsPlatform(platforms []string, target string) bool {

@@ -149,16 +149,10 @@ func newDesignPackCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			data, err := renderDesignOutput(format, pack)
-			if err != nil {
-				return err
-			}
-			return writeOrPrint(cmd, output, data)
+			return writeDesignOutput(cmd, format, output, pack)
 		},
 	}
-	cmd.Flags().StringVar(&dir, "dir", "", "project root directory")
-	cmd.Flags().StringVar(&format, "format", "markdown", "output format: markdown or json")
-	cmd.Flags().StringVar(&output, "output", "", "write output to a file instead of stdout")
+	addDesignOutputFlags(cmd, &dir, &format, &output)
 	cmd.Flags().IntVar(&maxRefs, "max-refs", 30, "maximum refs to include per category")
 	return cmd
 }
@@ -192,16 +186,10 @@ func newDesignDocsCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			data, err := renderDesignOutput(format, docs)
-			if err != nil {
-				return err
-			}
-			return writeOrPrint(cmd, output, data)
+			return writeDesignOutput(cmd, format, output, docs)
 		},
 	}
-	cmd.Flags().StringVar(&dir, "dir", "", "project root directory")
-	cmd.Flags().StringVar(&format, "format", "markdown", "output format: markdown or json")
-	cmd.Flags().StringVar(&output, "output", "", "write output to a file instead of stdout")
+	addDesignOutputFlags(cmd, &dir, &format, &output)
 	cmd.Flags().IntVar(&maxRefs, "max-refs", 30, "maximum refs to inspect")
 	cmd.Flags().StringSliceVar(&providers, "provider", nil, "design-system docs provider to inspect (repeatable; auto, astryx, shadcn, radix, tailwind, local)")
 	return cmd
@@ -221,6 +209,24 @@ func renderDesignOutput(format string, value markdownJSON) ([]byte, error) {
 	default:
 		return nil, fmt.Errorf("unsupported format %q; use markdown or json", format)
 	}
+}
+
+// writeDesignOutput renders value in format and writes it to output, or to
+// stdout when output is empty.
+func writeDesignOutput(cmd *cobra.Command, format, output string, value markdownJSON) error {
+	data, err := renderDesignOutput(format, value)
+	if err != nil {
+		return err
+	}
+	return writeOrPrint(cmd, output, data)
+}
+
+// addDesignOutputFlags registers the --dir, --format and --output flags every
+// design subcommand takes.
+func addDesignOutputFlags(cmd *cobra.Command, dir, format, output *string) {
+	cmd.Flags().StringVar(dir, "dir", "", "project root directory")
+	cmd.Flags().StringVar(format, "format", "markdown", "output format: markdown or json")
+	cmd.Flags().StringVar(output, "output", "", "write output to a file instead of stdout")
 }
 
 func writeOrPrint(cmd *cobra.Command, output string, data []byte) error {

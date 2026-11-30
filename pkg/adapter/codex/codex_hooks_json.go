@@ -34,17 +34,9 @@ func (d hooksDoc) MarshalJSON() ([]byte, error) {
 
 func (g *hookGroup) UnmarshalJSON(data []byte) error {
 	var known struct {
-		Matcher             string            `json:"matcher,omitempty"`
-		Hooks               json.RawMessage   `json:"hooks"`
-		Type                string            `json:"type,omitempty"`
-		Command             string            `json:"command"`
-		CommandWindows      string            `json:"command_windows,omitempty"`
-		CommandWindowsCamel string            `json:"commandWindows,omitempty"`
-		Timeout             int               `json:"timeout,omitempty"`
-		Env                 map[string]string `json:"env,omitempty"`
-		StatusMessage       string            `json:"statusMessage,omitempty"`
-		Async               *bool             `json:"async,omitempty"`
-		Autopus             bool              `json:"__autopus__,omitempty"`
+		Matcher string          `json:"matcher,omitempty"`
+		Hooks   json.RawMessage `json:"hooks"`
+		hookHandlerJSON
 	}
 	if err := json.Unmarshal(data, &known); err != nil {
 		return err
@@ -64,20 +56,9 @@ func (g *hookGroup) UnmarshalJSON(data []byte) error {
 	}
 
 	if known.Command != "" || known.Type != "" {
-		g.Hooks = hookHandlers{{
-			Type:                known.Type,
-			Command:             known.Command,
-			CommandWindows:      known.CommandWindows,
-			CommandWindowsCamel: known.CommandWindowsCamel,
-			Timeout:             known.Timeout,
-			Env:                 known.Env,
-			StatusMessage:       known.StatusMessage,
-			Async:               known.Async,
-			Extra: jsonExtrasWithout(fields,
-				"matcher", "hooks", "type", "command", "command_windows", "commandWindows",
-				"timeout", "env", "statusMessage", "async", "__autopus__"),
-			Autopus: known.Autopus,
-		}}
+		// A legacy flat entry is one handler written at group level.
+		extra := jsonExtrasWithout(fields, append([]string{"matcher", "hooks"}, hookHandlerKeys...)...)
+		g.Hooks = hookHandlers{known.handler(extra)}
 		return nil
 	}
 
@@ -94,18 +75,43 @@ func (g hookGroup) MarshalJSON() ([]byte, error) {
 	return json.Marshal(fields)
 }
 
-func (h *hookHandler) UnmarshalJSON(data []byte) error {
-	var known struct {
-		Type                string            `json:"type,omitempty"`
-		Command             string            `json:"command"`
-		CommandWindows      string            `json:"command_windows,omitempty"`
-		CommandWindowsCamel string            `json:"commandWindows,omitempty"`
-		Timeout             int               `json:"timeout,omitempty"`
-		Env                 map[string]string `json:"env,omitempty"`
-		StatusMessage       string            `json:"statusMessage,omitempty"`
-		Async               *bool             `json:"async,omitempty"`
-		Autopus             bool              `json:"__autopus__,omitempty"`
+// hookHandlerJSON is the decoded shape of a handler's known keys, shared by
+// nested handlers and legacy flat group entries.
+type hookHandlerJSON struct {
+	Type                string            `json:"type,omitempty"`
+	Command             string            `json:"command"`
+	CommandWindows      string            `json:"command_windows,omitempty"`
+	CommandWindowsCamel string            `json:"commandWindows,omitempty"`
+	Timeout             int               `json:"timeout,omitempty"`
+	Env                 map[string]string `json:"env,omitempty"`
+	StatusMessage       string            `json:"statusMessage,omitempty"`
+	Async               *bool             `json:"async,omitempty"`
+	Autopus             bool              `json:"__autopus__,omitempty"`
+}
+
+// hookHandlerKeys are the JSON keys hookHandlerJSON owns.
+var hookHandlerKeys = []string{
+	"type", "command", "command_windows", "commandWindows", "timeout", "env",
+	"statusMessage", "async", "__autopus__",
+}
+
+func (k hookHandlerJSON) handler(extra map[string]json.RawMessage) hookHandler {
+	return hookHandler{
+		Type:                k.Type,
+		Command:             k.Command,
+		CommandWindows:      k.CommandWindows,
+		CommandWindowsCamel: k.CommandWindowsCamel,
+		Timeout:             k.Timeout,
+		Env:                 k.Env,
+		StatusMessage:       k.StatusMessage,
+		Async:               k.Async,
+		Extra:               extra,
+		Autopus:             k.Autopus,
 	}
+}
+
+func (h *hookHandler) UnmarshalJSON(data []byte) error {
+	var known hookHandlerJSON
 	if err := json.Unmarshal(data, &known); err != nil {
 		return err
 	}
@@ -113,20 +119,7 @@ func (h *hookHandler) UnmarshalJSON(data []byte) error {
 	if err != nil {
 		return err
 	}
-	*h = hookHandler{
-		Type:                known.Type,
-		Command:             known.Command,
-		CommandWindows:      known.CommandWindows,
-		CommandWindowsCamel: known.CommandWindowsCamel,
-		Timeout:             known.Timeout,
-		Env:                 known.Env,
-		StatusMessage:       known.StatusMessage,
-		Async:               known.Async,
-		Extra: jsonExtrasWithout(fields,
-			"type", "command", "command_windows", "commandWindows", "timeout", "env",
-			"statusMessage", "async", "__autopus__"),
-		Autopus: known.Autopus,
-	}
+	*h = known.handler(jsonExtrasWithout(fields, hookHandlerKeys...))
 	return nil
 }
 

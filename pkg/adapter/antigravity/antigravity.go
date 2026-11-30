@@ -5,7 +5,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 
 	contentfs "github.com/insajin/autopus-adk/content"
@@ -52,8 +51,7 @@ func (a *Adapter) SupportsHooks() bool { return true }
 
 // Detect checks whether the agy binary is installed on PATH.
 func (a *Adapter) Detect(_ context.Context) (bool, error) {
-	_, err := exec.LookPath(cliBinary)
-	return err == nil, nil
+	return adapter.DetectBinary(cliBinary)
 }
 
 // Generate creates Antigravity CLI files based on the harness config.

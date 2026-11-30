@@ -18,14 +18,9 @@ func newLearnSummaryCmd() *cobra.Command {
 		Use:   "summary",
 		Short: "Print a learning summary",
 		RunE: func(cmd *cobra.Command, args []string) error {
-			cwd, err := os.Getwd()
+			_, store, err := openLearnStoreInCwd()
 			if err != nil {
-				return fmt.Errorf("get working directory: %w", err)
-			}
-
-			store, err := learn.NewStore(cwd)
-			if err != nil {
-				return fmt.Errorf("open store: %w", err)
+				return err
 			}
 
 			s, err := learn.GenerateSummary(store, topN)
@@ -84,4 +79,18 @@ func newLearnSummaryCmd() *cobra.Command {
 	cmd.Flags().IntVar(&topN, "top", 5, "Number of top patterns to show")
 
 	return cmd
+}
+
+// openLearnStoreInCwd opens the learning store of the working directory and
+// returns that directory with it.
+func openLearnStoreInCwd() (string, *learn.Store, error) {
+	cwd, err := os.Getwd()
+	if err != nil {
+		return "", nil, fmt.Errorf("get working directory: %w", err)
+	}
+	store, err := learn.NewStore(cwd)
+	if err != nil {
+		return "", nil, fmt.Errorf("open store: %w", err)
+	}
+	return cwd, store, nil
 }
