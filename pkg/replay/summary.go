@@ -15,7 +15,7 @@ var (
 	tokenRun  = regexp.MustCompile(`[A-Za-z0-9_\-/+=.]{20,}`)
 	// secretPrefix is a credential by its well-known shape: an AWS access
 	// key, a JWT, a bearer token, a password in a URL.
-	secretPrefix = regexp.MustCompile(`\b(AKIA|ASIA)[A-Z0-9]{16}\b|\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9._-]+|(?i)(bearer|token|password|passwd|pgpassword|secret|api[_-]?key)([=: ]+)[^\s'"&]{6,}|://[^/\s:@]+:[^/\s@]+@|(?:-u|--user)\s+[^\s:]+:\S+|\bmysql\b[^\n]*?\s-p\S+`)
+	secretPrefix = regexp.MustCompile(`\b(AKIA|ASIA)[A-Z0-9]{16}\b|\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9._-]+|(?i:bearer\s+[^\s'"&]{8,})|(?i:(?:token|password|passwd|pgpassword|secret|api[_-]?key)\s*[=:]\s*[^\s'"&]{6,})|://[^/\s:@]+:[^/\s@]+@|(?:-u|--user)\s+[^\s:]+:\S+|\bmysql\b[^\n]*?\s-p\S+`)
 )
 
 // secret reports a run that looks like a key rather than a path or a word:
@@ -164,7 +164,7 @@ func (o Options) write(b *strings.Builder, inputs []keyed) {
 			fmt.Fprintf(b, "    … %d more groups\n", len(gs)-o.Groups)
 			break
 		}
-		fmt.Fprintf(b, "    %s %d\n", g.word, len(g.items))
+		fmt.Fprintf(b, "    %s %d\n", Sample(g.word), len(g.items))
 		shown := map[string]bool{}
 		for _, s := range g.items {
 			if len(shown) == o.Samples {
@@ -187,10 +187,17 @@ func Diff(inputs, base, head []string, o Options) string {
 	by := map[key][]keyed{}
 	changed := 0
 	for i := range inputs {
+		if base[i] == head[i] {
+			continue // the whole line: a reason after the tab is part of the decision
+		}
 		from, _ := Split(base[i])
 		to, g := Split(head[i])
-		if from == to {
-			continue
+		if from == to { // only the reason changed: show both
+			from, to = base[i], strings.SplitN(head[i], "\t", 2)[0]+" ("+g+")"
+			from = strings.Replace(from, "\t", " (", 1)
+			if strings.Contains(base[i], "\t") {
+				from += ")"
+			}
 		}
 		changed++
 		k := key{from, to}

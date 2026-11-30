@@ -244,12 +244,13 @@ session first; past 200,000 the output says it read only the newest. `--timeout`
 both runs and kills the driver's whole process group. It prints the inputs whose
 decision changed, by transition (`allow → deny`, the 8 largest; `--transitions`) and by group: the
 program a Bash command runs (past `cd dir &&` and assignments), the first word of another input, or the
-group the driver prints after a tab (`deny\tsql`). Examples are one line, with credential shapes masked
+group the driver prints after a tab (`deny\tsql`; the whole line is compared, so a changed reason after the
+tab is a change too). Examples are one line, with credential shapes masked
 (AWS keys, JWTs, bearer tokens, passwords in URLs and flags) but not UUIDs or commit hashes. A driver that cannot
 run at the base (the function is new) gives this tree's decisions by the same groups. A Go driver can
 live outside the repository: `go run /tmp/driver.go` in the module resolves its imports. One that
 imports an internal package cannot (Go's rule): pass it with `--copy /tmp/driver.go` and run
-`--driver 'go run ./autopus_replay_driver'`; the copy goes into both trees for the run and is removed after. The
+`--driver 'go run ./_autopus_replay_driver'`; the copy goes into both trees for the run and is removed after. The
 verification round asks the reviewer to run it when a change classifies or parses inputs users or
 sessions produce. The default inputs are the commands sessions ran in this repository and its worktrees (`--all-projects`
 reads every project's); the examples it prints enter the session like any other tool output, so they

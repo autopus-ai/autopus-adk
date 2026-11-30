@@ -41,7 +41,7 @@ func newQAReplayCmd() *cobra.Command {
 			if strings.TrimSpace(driver) == "" {
 				return errors.New("--driver is required: a command that reads one JSON string per line and prints one decision per line")
 			}
-			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM) // a signal ends the drivers and cleans up
+			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM, syscall.SIGHUP) // a signal ends the drivers and cleans up
 			defer stop()
 			if timeout > 0 {
 				var cancel context.CancelFunc
@@ -51,6 +51,9 @@ func newQAReplayCmd() *cobra.Command {
 			dir, err := filepath.Abs(projectDir)
 			if err != nil {
 				return err
+			}
+			if real, err := filepath.EvalSymlinks(dir); err == nil {
+				dir = real // /tmp and the like: the repository's path, for the relative project dir
 			}
 			root := worktreeTop(ctx, dir)
 			rel, err := filepath.Rel(root, dir)
@@ -187,14 +190,24 @@ func replayBase(ctx context.Context, root, base string) (string, string, error) 
 		}
 		return base, "--base", nil
 	}
-	// Not @{upstream}: a feature branch's upstream is its own remote copy.
-	// origin/main before origin/HEAD, which a clone of a local repository
-	// points at whatever branch that repository had checked out.
-	for _, ref := range []string{"origin/main", "origin/master", "origin/HEAD", "main", "master"} {
-		if !isCommit(ref) {
+	// origin/HEAD first (develop in a git-flow repository), skipped when it
+	// names this branch or its upstream (a clone of a local repository
+	// points it at whatever branch that one had checked out) or already
+	// holds HEAD; then main or master.
+	name := func(ref string) string {
+		out, _ := exec.CommandContext(ctx, "git", "-C", root, "rev-parse", "--abbrev-ref", ref).Output()
+		return strings.TrimSpace(string(out))
+	}
+	head, _ := exec.CommandContext(ctx, "git", "-C", root, "rev-parse", "HEAD").Output()
+	own := map[string]bool{name("HEAD"): true, name("@{upstream}"): true, "origin/" + name("HEAD"): true}
+	for _, ref := range []string{"origin/HEAD", "origin/main", "origin/master", "main", "master"} {
+		if !isCommit(ref) || (ref == "origin/HEAD" && own[name(ref)]) {
 			continue
 		}
 		out, err := exec.CommandContext(ctx, "git", "-C", root, "merge-base", "HEAD", ref).Output()
+		if err == nil && ref == "origin/HEAD" && strings.TrimSpace(string(out)) == strings.TrimSpace(string(head)) {
+			continue // it holds this branch: not where it branched from
+		}
 		if err == nil {
 			return strings.TrimSpace(string(out)), "merge-base with " + ref, nil
 		}
@@ -214,7 +227,8 @@ func shortRef(ctx context.Context, root, ref string) string {
 }
 
 // replayCopyDir is where --copy files go in each tree for the run.
-const replayCopyDir = "autopus_replay_driver"
+// The leading underscore keeps `./...` patterns (go vet, go test) out of it.
+const replayCopyDir = "_autopus_replay_driver"
 
 // placeCopies puts the --copy files into dir/replayCopyDir and returns the
 // removal of that directory; it refuses to touch one that already exists.

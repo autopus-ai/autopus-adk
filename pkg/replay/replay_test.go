@@ -148,3 +148,21 @@ func TestRun_InputIsUnescapedJSON(t *testing.T) {
 		t.Fatalf("Run = %q %v", out, err)
 	}
 }
+
+func TestDiff_AReasonAfterTheTabIsAChange(t *testing.T) {
+	out := Diff([]string{"a"}, []string{"deny\trule A"}, []string{"deny\trule B"}, Options{Groups: 5, Samples: 1})
+	if !strings.Contains(out, "changed: 1 of 1 inputs") || !strings.Contains(out, "rule A") || !strings.Contains(out, "rule B") {
+		t.Fatalf("a changed reason is a change:\n%s", out)
+	}
+}
+
+func TestSample_GrepTokenAndPortsStay(t *testing.T) {
+	for _, s := range []string{"grep -rn token internal/cli/verify_stop.go", "mysql -h db -P3306 app"} {
+		if got := Sample(s); strings.Contains(got, "[masked]") {
+			t.Errorf("Sample(%q) = %q", s, got)
+		}
+	}
+	if got := Sample("export GITHUB_TOKEN=ghp_A1b2C3d4E5f6G7h8I9j0"); strings.Contains(got, "ghp_A1b2") {
+		t.Errorf("token value leaked: %q", got)
+	}
+}
