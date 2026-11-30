@@ -13,6 +13,14 @@ import (
 // state differently — installed paths, execution model, native routing — stays
 // in that adapter's own template.
 
+// RootDocHeader opens the AGENTS.md marker section: the title, the
+// generated-file notice, and the project facts the template is rendered with.
+const RootDocHeader = "# Autopus-ADK Harness\n\n" +
+	"> 이 섹션은 Autopus-ADK에 의해 자동 생성됩니다. 수동으로 편집하지 마세요.\n\n" +
+	"- **프로젝트**: {{.ProjectName}}\n" +
+	"- **모드**: {{.Mode}}\n" +
+	"- **플랫폼**: {{join \", \" .Platforms}}"
+
 // RootDocInstalledComponents returns native discovery roots. Detailed generated
 // file inventories remain in each platform's ownership manifest.
 func RootDocInstalledComponents() string {

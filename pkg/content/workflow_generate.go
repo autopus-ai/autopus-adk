@@ -31,6 +31,25 @@ const (
 // missing value. Without it, args.segment is undefined → SEGMENT defaults to 'A'
 // (segment B never runs) and ctx.spec is empty — i.e. the segmented dispatch and
 // SPEC context silently break. ARGV is dispatcher-controlled trusted JSON.
+// writeWorkflowJSMeta writes the generated-file header, the provenance note
+// naming the route's manifest, and the meta literal with ordered phase titles.
+func writeWorkflowJSMeta(sb *strings.Builder, header, route, manifest, description string, phases []workflow.PhaseDef) {
+	sb.WriteString(header)
+	sb.WriteString("\n//\n")
+	fmt.Fprintf(sb, "// %s deterministic workflow adapter. The manifest (%s.md +\n", route, manifest)
+	fmt.Fprintf(sb, "// %s.schema.json) is the source of truth; this file is regenerated.\n\n", manifest)
+
+	sb.WriteString("export const meta = {\n")
+	fmt.Fprintf(sb, "  name: '%s',\n", route)
+	fmt.Fprintf(sb, "  description: '%s',\n", description)
+	sb.WriteString("  phases: [\n")
+	for _, p := range phases {
+		fmt.Fprintf(sb, "    {title:'%s'},\n", p.ID)
+	}
+	sb.WriteString("  ],\n")
+	sb.WriteString("};\n\n")
+}
+
 const workflowArgvNormalizeJS = "const ARGV = (typeof args === 'string') ? (args ? JSON.parse(args) : {}) : (args || {});\n"
 
 // generateWorkflowTemplates derives the claude workflow JS templates from the
@@ -114,21 +133,8 @@ func generateOneRoute(contentDir, templateDir, schemaFile, mdFile, jsTmplName, h
 func deriveWorkflowJS(schema workflow.Schema) string {
 	var sb strings.Builder
 
-	sb.WriteString(generatedJSHeader)
-	sb.WriteString("\n//\n")
-	sb.WriteString("// route-a deterministic workflow adapter. The manifest (route_a.md +\n")
-	sb.WriteString("// route_a.schema.json) is the source of truth; this file is regenerated.\n\n")
-
-	// meta literal with ordered phase titles.
-	sb.WriteString("export const meta = {\n")
-	sb.WriteString("  name: 'route-a',\n")
-	sb.WriteString("  description: 'Deterministic opt-in Route A workflow (planning -> implementation -> gate -> release hygiene).',\n")
-	sb.WriteString("  phases: [\n")
-	for _, p := range schema.Phases {
-		fmt.Fprintf(&sb, "    {title:'%s'},\n", p.ID)
-	}
-	sb.WriteString("  ],\n")
-	sb.WriteString("};\n\n")
+	writeWorkflowJSMeta(&sb, generatedJSHeader, "route-a", "route_a",
+		"Deterministic opt-in Route A workflow (planning -> implementation -> gate -> release hygiene).", schema.Phases)
 
 	// Script body: top-level body with segment guards.
 	// SEGMENT is delivered via args.segment by the dispatcher (args is a JSON

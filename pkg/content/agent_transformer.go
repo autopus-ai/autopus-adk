@@ -43,22 +43,9 @@ func LoadAgentSources(dir string) ([]AgentSource, error) {
 		return nil, fmt.Errorf("read agent source dir %s: %w", dir, err)
 	}
 
-	var sources []AgentSource
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".md") {
-			continue
-		}
-		data, err := os.ReadFile(filepath.Join(dir, entry.Name()))
-		if err != nil {
-			return nil, fmt.Errorf("read agent source %s: %w", entry.Name(), err)
-		}
-		src, err := parseAgentSource(data, entry.Name())
-		if err != nil {
-			return nil, fmt.Errorf("parse agent source %s: %w", entry.Name(), err)
-		}
-		sources = append(sources, src)
-	}
-	return sources, nil
+	return parseAgentSources(entries, func(name string) ([]byte, error) {
+		return os.ReadFile(filepath.Join(dir, name))
+	})
 }
 
 // LoadAgentSourcesFromFS loads agent source files from an embedded filesystem.
@@ -68,12 +55,19 @@ func LoadAgentSourcesFromFS(fsys fs.FS, dir string) ([]AgentSource, error) {
 		return nil, fmt.Errorf("read agent source dir %s: %w", dir, err)
 	}
 
+	return parseAgentSources(entries, func(name string) ([]byte, error) {
+		return fs.ReadFile(fsys, dir+"/"+name)
+	})
+}
+
+// parseAgentSources reads and parses every .md entry with read, in entry order.
+func parseAgentSources(entries []fs.DirEntry, read func(name string) ([]byte, error)) ([]AgentSource, error) {
 	var sources []AgentSource
 	for _, entry := range entries {
 		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".md") {
 			continue
 		}
-		data, err := fs.ReadFile(fsys, dir+"/"+entry.Name())
+		data, err := read(entry.Name())
 		if err != nil {
 			return nil, fmt.Errorf("read agent source %s: %w", entry.Name(), err)
 		}
