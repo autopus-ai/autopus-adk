@@ -11,9 +11,7 @@ import math
 from pathlib import Path
 
 from observe import unique_object, reject_json_constant
-
-
-ARMS = {'native', 'current', 'reduced'}
+from report import ARMS
 
 
 def digest(value):
