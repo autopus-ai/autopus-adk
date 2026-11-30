@@ -1,6 +1,6 @@
 # Release v0.52.0 (A52)
 
-Status: prepared 2026-11-30, not published. A52 is `v0.52.0`. A51 is
+Status: published 2026-11-30 (release `463258852`, tag object `9b62714d`, source `2c791112`; Release run 46407129491 and Upgrade Canary 46411043694 passed on the first attempt, tap `054bdb08`). A52 is `v0.52.0`. A51 is
 `v0.51.10`, immutable release `454371053`; see
 [release-v0.51.10.md](release-v0.51.10.md).
 
