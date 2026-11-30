@@ -28,9 +28,18 @@ var providerNeutralCapabilities = []string{
 	CapabilityDeterministicTransform,
 }
 
+// OMP thinking levels beyond the shared effort vocabulary (EffortLow ..
+// EffortMax), which OMP spells the same way.
+const (
+	OMPThinkingOff     = "off"
+	OMPThinkingNone    = "none"
+	OMPThinkingMinimal = "minimal"
+	OMPThinkingAuto    = "auto"
+)
+
 var ompNativeThinkingLevels = map[string]struct{}{
-	"off": {}, "none": {}, "minimal": {}, "low": {}, "medium": {},
-	"high": {}, "xhigh": {}, "max": {}, "auto": {},
+	OMPThinkingOff: {}, OMPThinkingNone: {}, OMPThinkingMinimal: {}, EffortLow: {}, EffortMedium: {},
+	EffortHigh: {}, EffortXHigh: {}, EffortMax: {}, OMPThinkingAuto: {},
 }
 
 // capabilityBySourceAgent is the SPEC-OMP-005 Policy Contract: every generated

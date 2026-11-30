@@ -1,20 +1,22 @@
 // Package cli implements the effort command types and constants.
 package cli
 
+import "github.com/insajin/autopus-adk/pkg/config"
+
 // EffortValue represents a valid effort enum value.
 type EffortValue string
 
 const (
 	// EffortLow is the lowest effort tier.
-	EffortLow EffortValue = "low"
+	EffortLow EffortValue = config.EffortLow
 	// EffortMedium is the Balanced Sonnet-tier default.
-	EffortMedium EffortValue = "medium"
+	EffortMedium EffortValue = config.EffortMedium
 	// EffortHigh is used by Balanced Opus and Ultra Sonnet tiers.
-	EffortHigh EffortValue = "high"
+	EffortHigh EffortValue = config.EffortHigh
 	// EffortXHigh is a very high effort tier below max.
-	EffortXHigh EffortValue = "xhigh"
+	EffortXHigh EffortValue = config.EffortXHigh
 	// EffortMax is the strongest Claude Code tier for Fable and max-capable Opus models.
-	EffortMax EffortValue = "max"
+	EffortMax EffortValue = config.EffortMax
 	// EffortStripped signals that effort must be omitted (Haiku 4.5; Haiku 5.5 takes effort).
 	EffortStripped EffortValue = ""
 )
