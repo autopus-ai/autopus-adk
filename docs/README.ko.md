@@ -223,6 +223,26 @@ hook을 신뢰한 뒤에만 실행합니다. `auto init` 뒤, 그리고 hook을 
 플랫폼별 문법)를 직접 실행하세요.
 
 <a id="qa-hunt"></a>
+## 실제 입력 재생
+
+에이전트는 명령 분류기나 파서를 자기가 떠올린 예시로 시험하고, 리뷰어도 그렇습니다. 이 하네스의 벤치마크에서 하네스를 쓴 팔과
+쓰지 않은 팔이 같은 사례를 계속 놓쳤습니다. heredoc 커밋 메시지에 `go test`가 적힌 커밋을 막고, `/usr/bin/time go test`,
+`auto qa exec --all`, 줄 이음은 통과시킨 Bash 분류기입니다. 이 기계의 세션이 실행한 Bash 명령 46,990개를 넣자 바로 드러났습니다.
+막은 것 중 2,617개가 heredoc 본문 때문이었습니다.
+
+```bash
+auto qa replay --driver 'go run /tmp/driver.go'          # 이 기계 세션의 Bash 명령
+auto qa replay --driver './replay.sh' --input requests.txt --base v1.4.0
+```
+
+드라이버는 표준 입력으로 한 줄에 JSON 문자열 입력 하나를 받고, 입력마다 판정 한 줄을 같은 순서로 냅니다(`AUTOPUS_REPLAY_TREE`는
+`base` 또는 `head`). `auto qa replay`는 이것을 작업 트리와 base 커밋(기본: 기본 원격 브랜치와의 merge-base)의 파일에서 실행합니다.
+base 파일은 `git archive`로 임시 디렉터리에 풀어서 worktree·ref·index를 바꾸지 않습니다. 판정이 바뀐 입력을 전이(`allow → deny`)와
+첫 프로그램(`cd dir &&`와 대입은 건너뜀)별로 묶고 한 줄 예시를 몇 개 보이며, 긴 토큰 같은 문자열은 가립니다. base에서 드라이버가
+돌지 못하면(새 함수) 이 트리의 판정을 같은 묶음으로 보입니다. Go 드라이버는 저장소 밖에 둬도 됩니다. 모듈 안에서 `go run /tmp/driver.go`로
+실행하면 import를 찾습니다. 검증 라운드는 변경이 사용자나 세션이 만든 입력을 분류·파싱할 때 리뷰어에게 이것을 돌리게 합니다. 기본 입력은
+이 기계의 세션 기록이고 기계 밖으로 나가지 않습니다.
+
 ## QA 버그 헌트
 
 `/auto qa`를 하위 명령 없이 부르거나 자연어로 요청하면 두 단계가 돕니다.

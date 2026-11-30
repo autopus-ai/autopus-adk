@@ -54,6 +54,7 @@ the change, and it sends the agent back when the change does not hold up.
 | Build and test | `auto verify stop`: the toolchains of the changed files only | Every time a Claude Code session tries to stop with a changed tree |
 | User scenarios | `auto qa intent` writes criteria from your request; `auto qa go --no-loop` and `auto qa exec --all` run them on the working tree | On demand with `/auto qa`, or in the full verification round when the change has a user-runnable, security or data-loss surface |
 | Review | The `reviewer` agent on `git diff HEAD` | On demand with `/auto review`, or in every verification round, in the foreground, checking by running the real program |
+| Real-input replay | `auto qa replay --driver '<cmd>'` runs a classifier or parser over real inputs (by default the Bash commands this machine's Claude Code sessions ran) at the base commit and in the work tree, and shows the decisions that changed | In the review, when a change classifies or parses inputs users or sessions produce |
 | QA bug hunt | The `qa-explorer` agent drives the product looking for bugs, policy mismatches and measured inefficiency; `auto qa hunt verify` re-runs each repro | On demand with `/auto qa`, or in the full verification round under the same condition as user scenarios |
 | Fix | The working agent fixes failing scenarios, blockers and confirmed findings, then re-runs the tests | Same round |
 
@@ -218,6 +219,31 @@ the language check reads only the final reply and `auto harness` does not measur
 not Claude Code's). Codex merges every `.codex` layer from the project root to the cwd, so a second ADK install
 in a subdirectory runs the gate twice. On OpenCode, run `/auto review`
 and `/auto qa` (or the platform's equivalent, below) yourself.
+
+## Real-input replay
+
+An agent checks a command classifier or a parser against the examples it thinks of, and its reviewer
+does too. In a benchmark of this harness, both the harness arm and the plain agent kept missing the
+same cases: a Bash classifier that refused a commit whose heredoc message said `go test`, and let
+`/usr/bin/time go test`, `auto qa exec --all` or a line continuation through. Fed the 46,990 distinct
+Bash commands this machine's sessions had run, the same code showed them at once: 2,617 refusals came
+from a heredoc body alone.
+
+```bash
+auto qa replay --driver 'go run /tmp/driver.go'          # Bash commands from this machine's sessions
+auto qa replay --driver './replay.sh' --input requests.txt --base v1.4.0
+```
+
+The driver reads one JSON string input per line on stdin and prints one decision per input, in order
+(`AUTOPUS_REPLAY_TREE` is `base` or `head`). `auto qa replay` runs it in the work tree and in the files
+of the base commit (default: the merge-base with the default remote branch), extracted to a temporary
+directory with `git archive`, so no worktree, ref or index changes. It prints the inputs whose
+decision changed, by transition (`allow → deny`) and by first program (past `cd dir &&` and
+assignments), with a few one-line examples; long token-like strings are masked. A driver that cannot
+run at the base (the function is new) gives this tree's decisions by the same groups. A Go driver can
+live outside the repository: `go run /tmp/driver.go` in the module resolves its imports. The
+verification round asks the reviewer to run it when a change classifies or parses inputs users or
+sessions produce. The default inputs are this machine's own transcripts and stay on it.
 
 ## QA bug hunt
 
