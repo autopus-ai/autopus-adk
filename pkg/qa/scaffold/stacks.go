@@ -1,10 +1,24 @@
 package scaffold
 
-// fastLaneStackOrder fixes the emission order of fast-lane starters. Order is
+// The fast-lane stacks. internal/cli's canary reads the same names and
+// markers, so they are exported here rather than copied there.
+const (
+	StackGo     = "go"
+	StackNode   = "node"
+	StackPython = "python"
+	StackRust   = "rust"
+)
+
+// FastLaneStackOrder returns the emission order of fast-lane starters. Order is
 // pinned rather than derived from directory reads so repeated `auto qa init` runs
 // on one repo declare the same packs in the same sequence; the release gate diffs
-// declared packs, and a shuffling set would read as configuration drift.
-var fastLaneStackOrder = []string{"go", "node", "python", "rust"}
+// declared packs, and a shuffling set would read as configuration drift. Canary
+// stdout is captured as QAMESH evidence in the same order.
+func FastLaneStackOrder() []string {
+	return []string{StackGo, StackNode, StackPython, StackRust}
+}
+
+var fastLaneStackOrder = FastLaneStackOrder()
 
 // dominantStackOrder resolves projectSignals.Stack, the single-stack view kept for
 // consumers that must pick one answer (QA target scoring, CI workflow rendering).
@@ -12,26 +26,37 @@ var fastLaneStackOrder = []string{"go", "node", "python", "rust"}
 // last-write-wins detection produced for every stack combination, so adding fast
 // lanes for the other stacks present cannot shift target scores or rendered
 // workflow steps. Changing this order is a behaviour change, not a cleanup.
-var dominantStackOrder = []string{"node", "go", "python", "rust"}
+var dominantStackOrder = []string{StackNode, StackGo, StackPython, StackRust}
+
+// stackMarkers are the files whose presence signals each stack.
+var stackMarkers = map[string][]string{
+	StackGo:     {"go.mod"},
+	StackNode:   {"package.json"},
+	StackPython: {"pyproject.toml", "requirements.txt", "pytest.ini"},
+	StackRust:   {"Cargo.toml"},
+}
+
+// DetectStacks reports, in FastLaneStackOrder, every stack with a marker for
+// which present (given a slash-separated path relative to the project) is
+// true. Callers decide what present means, such as "a regular file".
+func DetectStacks(present func(rel string) bool) []string {
+	stacks := make([]string, 0, len(stackMarkers))
+	for _, stack := range fastLaneStackOrder {
+		for _, marker := range stackMarkers[stack] {
+			if present(marker) {
+				stacks = append(stacks, stack)
+				break
+			}
+		}
+	}
+	return stacks
+}
 
 // detectStacks reports every stack whose marker files are present. Earlier
 // versions stopped at the first (really: the last) match, which is why a repo
 // could own a green `go test ./...` and still declare no fast lane.
 func detectStacks(projectDir string) []string {
-	stacks := make([]string, 0, len(fastLaneStackOrder))
-	if exists(projectDir, "go.mod") {
-		stacks = append(stacks, "go")
-	}
-	if exists(projectDir, "package.json") {
-		stacks = append(stacks, "node")
-	}
-	if exists(projectDir, "pyproject.toml") || exists(projectDir, "requirements.txt") || exists(projectDir, "pytest.ini") {
-		stacks = append(stacks, "python")
-	}
-	if exists(projectDir, "Cargo.toml") {
-		stacks = append(stacks, "rust")
-	}
-	return stacks
+	return DetectStacks(func(rel string) bool { return exists(projectDir, rel) })
 }
 
 func dominantStack(stacks []string) string {

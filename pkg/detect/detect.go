@@ -195,41 +195,48 @@ func platformInstallCmd(name string) string {
 	}
 }
 
-func darwinInstallCmd(name string) string {
-	cmds := map[string]string{
-		"git":    "brew install git",
-		"node":   "brew install node",
-		"go":     "brew install go",
-		"python": "brew install python",
-		"gh":     "brew install gh",
-	}
-	return cmds[name]
+// wingetFlags keep winget non-interactive:
+// --accept-source-agreements --accept-package-agreements prevent an interactive
+// hang, and --disable-interactivity suppresses prompts (winget 1.6+).
+const wingetFlags = " --accept-source-agreements --accept-package-agreements --disable-interactivity"
+
+// installCommands are one tool's install commands per OS.
+type installCommands struct{ darwin, linux, windows string }
+
+// toolInstallCommands maps a tool name to how each OS installs it.
+var toolInstallCommands = map[string]installCommands{
+	"git": {
+		darwin:  "brew install git",
+		linux:   "sudo apt-get install -y git",
+		windows: "winget install Git.Git" + wingetFlags,
+	},
+	"node": {
+		darwin:  "brew install node",
+		linux:   "sudo apt-get install -y nodejs npm",
+		windows: "winget install OpenJS.NodeJS.LTS" + wingetFlags,
+	},
+	"go": {
+		darwin:  "brew install go",
+		linux:   "sudo snap install go --classic",
+		windows: "winget install GoLang.Go" + wingetFlags,
+	},
+	"python": {
+		darwin:  "brew install python",
+		linux:   "sudo apt-get install -y python3 python3-pip",
+		windows: "winget install Python.Python.3.12" + wingetFlags,
+	},
+	"gh": {
+		darwin:  "brew install gh",
+		linux:   "sudo apt-get install -y gh",
+		windows: "winget install GitHub.cli" + wingetFlags,
+	},
 }
 
-func linuxInstallCmd(name string) string {
-	cmds := map[string]string{
-		"git":    "sudo apt-get install -y git",
-		"node":   "sudo apt-get install -y nodejs npm",
-		"go":     "sudo snap install go --classic",
-		"python": "sudo apt-get install -y python3 python3-pip",
-		"gh":     "sudo apt-get install -y gh",
-	}
-	return cmds[name]
-}
+func darwinInstallCmd(name string) string { return toolInstallCommands[name].darwin }
 
-func windowsInstallCmd(name string) string {
-	// --accept-source-agreements --accept-package-agreements: prevent interactive hang
-	// --disable-interactivity: no prompts (winget 1.6+)
-	const wingetFlags = " --accept-source-agreements --accept-package-agreements --disable-interactivity"
-	cmds := map[string]string{
-		"git":    "winget install Git.Git" + wingetFlags,
-		"node":   "winget install OpenJS.NodeJS.LTS" + wingetFlags,
-		"go":     "winget install GoLang.Go" + wingetFlags,
-		"python": "winget install Python.Python.3.12" + wingetFlags,
-		"gh":     "winget install GitHub.cli" + wingetFlags,
-	}
-	return cmds[name]
-}
+func linuxInstallCmd(name string) string { return toolInstallCommands[name].linux }
+
+func windowsInstallCmd(name string) string { return toolInstallCommands[name].windows }
 
 func antigravityInstallCmd() string {
 	if runtime.GOOS == "windows" {
