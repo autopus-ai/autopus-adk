@@ -69,7 +69,14 @@ If a fix needs a decision only the user can make (product behavior, scope, a pol
 // autonomy rule asks, and then a second time when this round arrived: the
 // second pass was 41-58% of trial wall time and fixed nothing new, so a
 // review already run on the same change counts as this step.
-const followupReview = `1. If an independent review of this same change already ran in this session and the diff changed since only by its fixes, do not start another review: state its result and go on. Otherwise run the reviewer agent on ` + "`git diff HEAD`" + ` (and new files) against what the user asked for, in the foreground: wait for its result in this turn, and do not end the turn while it runs. (Where sub-agents run only in the background, as in Antigravity, end the turn instead and act on the review when its result arrives.) Require differential checking: where the changed code models or parses an external program or format (shell grammar, CLI flags, git, file formats, protocols), the reviewer runs the real program on the same inputs and compares it with the new code. It reports only blockers reproduced by execution (wrong behavior, missing cases, security or data-loss risk), each with file, line and the command that shows it. You and the reviewer run only the narrowest tests that cover the change (` + "`auto verify plan`" + ` prints them); never start a whole package or suite run with a long timeout and poll it: the Stop hook already ran the changed packages, and ` + "`auto verify stop --last`" + ` prints that result.`
+// Pilot C v6, measured again on a quiet machine (2026-11-30), found a
+// second review of the fixes (#390) left the score where v5 had it (31 of
+// 56) and took 18% longer, so a change still gets one review.
+const followupReview = `1. If an independent review of this same change already ran in this session and the diff changed since only by its fixes, do not start another review: state its result and go on. Otherwise run the reviewer agent on ` + reviewHowText
+
+// reviewHowText is how the review runs, shared by the prose policy and the
+// steps the Stop hook chooses from the transcript.
+const reviewHowText = `` + "`git diff HEAD`" + ` (and new files) against what the user asked for, in the foreground: wait for its result in this turn, and do not end the turn while it runs. (Where sub-agents run only in the background, as in Antigravity, end the turn instead and act on the review when its result arrives.) Require differential checking: where the changed code models or parses an external program or format (shell grammar, CLI flags, git, file formats, protocols), the reviewer runs the real program on the same inputs and compares it with the new code. It reports only blockers reproduced by execution (wrong behavior, missing cases, security or data-loss risk), each with file, line and the command that shows it. You and the reviewer run only the narrowest tests that cover the change (` + "`auto verify plan`" + ` prints them); never start a whole package or suite run with a long timeout and poll it: the Stop hook already ran the changed packages, and ` + "`auto verify stop --last`" + ` prints that result.`
 
 const followupFix = ` Apply every confirmed finding, rerun the narrowest tests that cover the fixes (the next stop runs the packages whole), and finish with a short summary of what was checked and fixed. The fixes do not get another review.`
 
@@ -201,7 +208,12 @@ func followupRound(cmd *cobra.Command, in stopHookInput, root string, flag bool,
 	b := verifygate.BehaviorChange(cmd.Context(), root)
 	if tier := nextFollowup(in.SessionID, root, verifygate.Fingerprint(root, b.Paths), b); tier != followupNone {
 		out := followupOutput(b, tier, status, prev.tier == followupLight)
-		out.Reason += parallelHint(cmd.Context(), root)
+		st := reviewStateFor(in, root) // read only when a round is sent
+		need := decideReview(st)
+		if prev.tier == followupLight && need == reviewSettled && st.EditedAfter {
+			need = reviewGrown // escalated: the change grew past what was reviewed
+		}
+		out.Reason = roundReason(out.Reason, need) + parallelHint(cmd.Context(), root)
 		return out
 	}
 	if prev.tier != followupNone {

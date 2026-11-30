@@ -1,0 +1,396 @@
+schema_version: qamesh.test-scenarios.v1
+spec: INTENT-deterministic-review
+cases:
+  - id: first-review-requested-when-change-has-none
+    ac: AC-1
+    kind: happy
+    title: First stop with no review of the change asks for the first independent review
+    given: A git repo whose uncommitted Go change builds and passes tests, and a session record with a user turn and an edit but no independent review
+    when: The agent stops and `auto verify stop` runs for the first time in the session
+    then: The Stop hook blocks, and the round text asks for the first independent review without asking the agent to count reviews itself
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, h.py, $BIN/auto, first]
+        files:
+          h.py: &h |
+            import datetime, json, os, subprocess, sys, time
+            B = sys.argv[1]; SC = sys.argv[2]; W = os.getcwd()
+            T = [0]; I = [0]
+            t0 = datetime.datetime.utcnow() + datetime.timedelta(minutes=1)  # after the fixture commit: HEAD is older than the reviews
+            def env(tag):
+                e = dict(os.environ)
+                h = os.path.join(W, 'home-' + tag); os.makedirs(h, exist_ok=True)
+                e.update(HOME=h, XDG_CACHE_HOME=os.path.join(h, '.cache'),
+                         GOCACHE=os.path.join(W, 'gocache'), GOPATH=os.path.join(W, 'gopath'),
+                         GOTOOLCHAIN='local', GOFLAGS='-mod=mod')
+                return e
+            def git(r, *a):
+                subprocess.run(['git', '-C', r, '-c', 'user.name=qa', '-c', 'user.email=qa@example.invalid', *a],
+                               check=True, capture_output=True)
+            def wf(p, s):
+                with open(p, 'w') as f: f.write(s)
+            def repo(n):
+                r = os.path.join(W, n); os.makedirs(r)
+                wf(os.path.join(r, 'go.mod'), 'module example.com/m\n\ngo 1.21\n')
+                wf(os.path.join(r, 'a.go'), 'package m\n\nfunc A() int { return 1 }\n')
+                wf(os.path.join(r, 'a_test.go'), 'package m\n\nimport "testing"\n\nfunc TestA(t *testing.T) {\n\tif A() < 1 {\n\t\tt.Fatal(A())\n\t}\n}\n')
+                git(r, 'init', '-q'); git(r, 'add', '.'); git(r, 'commit', '-q', '-m', 'init')
+                wf(os.path.join(r, 'a.go'), 'package m\n\nfunc A() int {\n\tx := 1\n\tx++\n\treturn x\n}\n')
+                return r
+            def ts():
+                T[0] += 1
+                return (t0 + datetime.timedelta(seconds=T[0])).strftime('%Y-%m-%dT%H:%M:%SZ')
+            def R(o):
+                o['timestamp'] = ts(); return json.dumps(o)
+            def prompt():
+                return [R({'type': 'user', 'message': {'role': 'user', 'content': 'next task'}})]
+            def edit():
+                I[0] += 1
+                return [R({'type': 'assistant', 'message': {'content': [{'type': 'tool_use', 'id': 'e%d' % I[0], 'name': 'Edit', 'input': {'file_path': 'a.go'}}]}})]
+            def review(v):
+                I[0] += 1; i = 'r%d' % I[0]
+                return [R({'type': 'assistant', 'message': {'content': [{'type': 'tool_use', 'id': i, 'name': 'Agent', 'input': {'subagent_type': 'reviewer'}}]}}),
+                        R({'type': 'user', 'message': {'content': [{'type': 'tool_result', 'tool_use_id': i, 'content': 'Verdict: ' + v}]}})]
+            def commit():
+                return [R({'type': 'assistant', 'message': {'content': [{'type': 'tool_use', 'id': 'c1', 'name': 'Bash', 'input': {'command': 'git commit -m x'}}]}}),
+                        R({'type': 'user', 'message': {'content': [{'type': 'tool_result', 'tool_use_id': 'c1', 'content': '[main 1a2b3c4] x'}]}})]
+            def filler(n):
+                return [R({'type': 'assistant', 'message': {'content': [{'type': 'text', 'text': 'x' * 1000}]}}) for _ in range(n)]
+            def write(p, recs): wf(p, '\n'.join(recs) + '\n')
+            def append(p, recs):
+                with open(p, 'a') as f: f.write('\n'.join(recs) + '\n')
+            def stop(label, r, tr, sid, tag):
+                inp = json.dumps({'session_id': sid, 'cwd': r, 'transcript_path': tr, 'hook_event_name': 'Stop',
+                                  'stop_hook_active': False, 'last_assistant_message': ''})
+                t = time.time()
+                p = subprocess.run([B, 'verify', 'stop'], input=inp, capture_output=True, text=True, cwd=r, env=env(tag), timeout=600)
+                dt = time.time() - t
+                out = p.stdout.strip(); d = 'none'; reason = ''
+                try:
+                    o = json.loads(out.splitlines()[-1]) if out else {}
+                    d = o.get('decision') or 'none'; reason = o.get('reason', '')
+                except Exception:
+                    reason = out
+                print('%s exit=%d decision=%s' % (label, p.returncode, d))
+                print('%s reason=%s' % (label, reason.replace('\n', ' ')))
+                return d, reason, dt
+            r = repo('repo'); tr = os.path.join(W, 't.jsonl'); S = 'qa-' + SC
+            single = {
+                'first': lambda: prompt() + edit(),
+                'approved': lambda: prompt() + edit() + review('APPROVE'),
+                'changes-fixed': lambda: prompt() + edit() + review('REQUEST_CHANGES') + edit(),
+                'changes-unfixed': lambda: prompt() + edit() + review('REQUEST_CHANGES'),
+                'before-turn': lambda: edit() + review('REQUEST_CHANGES') + edit() + review('APPROVE') + prompt() + edit(),
+                'before-commit': lambda: edit() + review('REQUEST_CHANGES') + edit() + review('APPROVE') + commit() + edit(),
+            }
+            if SC in single:
+                write(tr, single[SC]()); stop('stop1', r, tr, S, 'a')
+            elif SC == 'missing':
+                stop('stop1', r, os.path.join(W, 'nope.jsonl'), S, 'a')
+            elif SC == 'unreadable':
+                write(tr, prompt() + edit()); os.chmod(tr, 0); stop('stop1', r, tr, S, 'a')
+            elif SC == 'malformed':
+                wf(tr, 'not json\n{oops\n'); stop('stop1', r, tr, S, 'a')
+            elif SC == 'unknown':
+                wf(tr, '{"kind":"entry","payload":{"x":1}}\n{"kind":"entry","payload":{"x":2}}\n'); stop('stop1', r, tr, S, 'a')
+            elif SC == 'approve-after-round':
+                write(tr, prompt() + edit()); stop('stop1', r, tr, S, 'a')
+                append(tr, review('APPROVE')); stop('stop2', r, tr, S, 'a')
+            elif SC == 'fix-after-round':
+                write(tr, prompt() + edit()); stop('stop1', r, tr, S, 'a')
+                append(tr, review('REQUEST_CHANGES'))
+                wf(os.path.join(r, 'a.go'), 'package m\n\nfunc A() int {\n\tx := 1\n\tx += 1\n\treturn x\n}\n')
+                append(tr, edit()); stop('stop2', r, tr, S, 'a')
+            elif SC == 'large':
+                r2 = repo('repo2')
+                for d in (r, r2):
+                    subprocess.run(['go', 'test', './...'], cwd=d, env=env('warm'), capture_output=True)
+                write(tr, prompt() + edit())
+                big = os.path.join(W, 'big.jsonl'); write(big, filler(30000) + prompt() + edit())
+                ds, rs, tsm = stop('small', r, tr, 'qa-small', 's')
+                dl, rl, tlg = stop('large', r2, big, 'qa-large', 'l')
+                first = 'No independent review of this change has run'
+                print('same_decision=%s' % (ds == dl))
+                print('same_review_step=%s' % ((first in rs) == (first in rl)))
+                print('time_ok=%s' % (tlg <= tsm * 2 + 1.0))
+                print('small_s=%.2f large_s=%.2f' % (tsm, tlg))
+        timeout: 5m
+        expect:
+          exit_code: 0
+          stdout_contains:
+            - "stop1 exit=0 decision=block"
+            - "No independent review of this change has run since the last user turn or commit"
+          stdout_not_contains:
+            - "If an independent review of this same change already ran in this session"
+  - id: approved-unchanged-change-skips-review
+    ac: AC-2
+    kind: happy
+    title: An APPROVE review with no later edit is not reviewed again
+    given: A session record whose current change had one independent review with verdict APPROVE and no edit after it
+    when: The agent stops and the Stop hook issues the verification round
+    then: The round text tells the agent to skip the review and does not ask for another independent review
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, h.py, $BIN/auto, approved]
+        files:
+          h.py: *h
+        timeout: 5m
+        expect:
+          exit_code: 0
+          stdout_contains:
+            - "stop1 exit=0 decision=block"
+          stdout_not_contains:
+            - "Run the reviewer agent"
+            - "run the reviewer agent"
+            - "No independent review of this change has run"
+  - id: reviews-before-user-turn-are-not-counted
+    ac: AC-6
+    kind: happy
+    title: Two reviews before the latest user turn do not count for the new change
+    given: A session record with two independent reviews, then a new user turn and an edit, and no review after that turn
+    when: The agent stops and the Stop hook issues the verification round
+    then: The round text tells the agent to run the first review
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, h.py, $BIN/auto, before-turn]
+        files:
+          h.py: *h
+        timeout: 5m
+        expect:
+          exit_code: 0
+          stdout_contains:
+            - "stop1 exit=0 decision=block"
+            - "No independent review of this change has run since the last user turn or commit"
+  - id: reviews-before-commit-are-not-counted
+    ac: AC-6
+    kind: edge
+    title: Two reviews before the latest successful commit do not count for the new change
+    given: A session record with two independent reviews, then a successful git commit and an edit, and no review after the commit
+    when: The agent stops and the Stop hook issues the verification round
+    then: The round text tells the agent to run the first review
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, h.py, $BIN/auto, before-commit]
+        files:
+          h.py: *h
+        timeout: 5m
+        expect:
+          exit_code: 0
+          stdout_contains:
+            - "stop1 exit=0 decision=block"
+            - "No independent review of this change has run since the last user turn or commit"
+  - id: approve-after-round-does-not-block
+    ac: AC-10
+    kind: happy
+    title: After the round, an APPROVE review with no later edit lets the stop through
+    given: A session that got its verification round on the first stop, and then an independent review returned APPROVE with no edit after it
+    when: The agent stops again
+    then: The Stop hook does not block the stop
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, h.py, $BIN/auto, approve-after-round]
+        files:
+          h.py: *h
+        timeout: 5m
+        expect:
+          exit_code: 0
+          stdout_contains:
+            - "stop1 exit=0 decision=block"
+            - "stop2 exit=0 decision=none"
+  - id: unreadable-record-missing-file-falls-back
+    ac: AC-11
+    kind: happy
+    title: A missing session record file gives the current text instruction without an error
+    given: A passing change and a Stop payload whose transcript_path names a file that does not exist
+    when: The agent stops and the Stop hook runs
+    then: The hook exits without an error and the round text is the current prose instruction in which the agent counts its own reviews
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, h.py, $BIN/auto, missing]
+        files:
+          h.py: *h
+        timeout: 5m
+        expect:
+          exit_code: 0
+          stdout_contains:
+            - "stop1 exit=0"
+            - "If an independent review of this same change already ran in this session"
+          stdout_not_contains:
+            - "No independent review of this change has run"
+            - "This change already had its independent review"
+  - id: unreadable-record-permission-denied-falls-back
+    ac: AC-11
+    kind: edge
+    title: A session record file that cannot be read gives the current text instruction without an error
+    given: A passing change and a session record file whose permissions deny reading
+    when: The agent stops and the Stop hook runs
+    then: The hook exits without an error and the round text is the current prose instruction
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, h.py, $BIN/auto, unreadable]
+        files:
+          h.py: *h
+        timeout: 5m
+        expect:
+          exit_code: 0
+          stdout_contains:
+            - "stop1 exit=0"
+            - "If an independent review of this same change already ran in this session"
+          stdout_not_contains:
+            - "No independent review of this change has run"
+  - id: malformed-record-falls-back
+    ac: AC-12
+    kind: negative
+    title: A session record of malformed lines gives the text-instruction round
+    given: A passing change and a session record whose lines are not valid JSON
+    when: The agent stops and the Stop hook runs
+    then: The hook exits without an error and gives the current text-instruction round instead of a code-decided result
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, h.py, $BIN/auto, malformed]
+        files:
+          h.py: *h
+        timeout: 5m
+        expect:
+          exit_code: 0
+          stdout_contains:
+            - "stop1 exit=0"
+            - "If an independent review of this same change already ran in this session"
+          stdout_not_contains:
+            - "No independent review of this change has run"
+            - "This change already had its independent review"
+  - id: unfamiliar-entry-structure-falls-back
+    ac: AC-12
+    kind: edge
+    title: A session record of valid JSON in an unfamiliar entry structure gives the text-instruction round
+    given: A passing change and a session record whose lines are valid JSON objects with no fields the hook knows
+    when: The agent stops and the Stop hook runs
+    then: The hook exits without an error and gives the current text-instruction round
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, h.py, $BIN/auto, unknown]
+        files:
+          h.py: *h
+        timeout: 5m
+        expect:
+          exit_code: 0
+          stdout_contains:
+            - "stop1 exit=0"
+            - "If an independent review of this same change already ran in this session"
+          stdout_not_contains:
+            - "No independent review of this change has run"
+  - id: large-record-same-time-and-decision
+    ac: AC-13
+    kind: happy
+    title: A ~30 MB session record takes about as long as a small one and gives the same decision
+    given: Two sessions with the same passing change, one with a small record and one with about 30 MB of earlier history before it
+    when: The Stop hook runs on each
+    then: Wall-clock time on the large record is about the same as on the small one and both runs give the same decision
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, h.py, $BIN/auto, large]
+        files:
+          h.py: *h
+        timeout: 10m
+        expect:
+          exit_code: 0
+          stdout_contains:
+            - "same_decision=True"
+            - "same_review_step=True"
+            - "time_ok=True"
+  - id: reviewed-and-fixed-change-gets-no-new-review
+    ac: AC-3
+    kind: happy
+    title: A change reviewed with REQUEST_CHANGES and edited since is not reviewed again
+    given: The current change had one independent review that asked for changes, and the agent edited it after the review
+    when: The verification round arrives
+    then: The round text says the change already had its review and not to start another
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, h.py, $BIN/auto, changes-fixed]
+        files:
+          h.py: *h
+        timeout: 5m
+        expect:
+          exit_code: 0
+          stdout_contains:
+            - "stop1 exit=0 decision=block"
+            - "do not start another"
+          stdout_not_contains:
+            - "Run the reviewer agent"
+            - "run the reviewer agent"
+  - id: review-asked-changes-not-made-says-make-them
+    ac: AC-3
+    kind: edge
+    title: A review that asked for changes with no edit since says to make them first
+    given: The current change had one independent review that asked for changes, and nothing was edited after it
+    when: The verification round arrives
+    then: The round text says to make the requested changes first and does not ask for another review
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, h.py, $BIN/auto, changes-unfixed]
+        files:
+          h.py: *h
+        timeout: 5m
+        expect:
+          exit_code: 0
+          stdout_contains:
+            - "stop1 exit=0"
+            - "make them"
+          stdout_not_contains:
+            - "Run the reviewer agent"
+            - "run the reviewer agent"
+  - id: review-asked-changes-not-made-block-decision
+    ac: AC-3
+    kind: edge
+    title: Whether the hook blocks when the review asked for changes and nothing was edited
+    given: The current change had one independent review that asked for changes, and nothing was edited after it
+    when: The agent stops
+    then: Per the resolved reading, the hook asks for no new review and does not block because nothing changed
+    automation:
+      type: manual
+      reason: AC-3's WHEN says the verification round arrives, which is a block, but the resolved reading says not to block when nothing changed after a REQUEST_CHANGES review; a person must decide which one the first stop of the session must follow before a block/no-block assertion can be written
+  - id: fixes-after-round-do-not-block
+    ac: AC-7
+    kind: happy
+    title: After the round, fixing what the review asked for does not trigger another review block
+    given: A session that got its verification round, whose review asked for changes, and the agent then edited the code to fix them
+    when: The agent stops again
+    then: The Stop hook does not block it for another review
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, h.py, $BIN/auto, fix-after-round]
+        files:
+          h.py: *h
+        timeout: 5m
+        expect:
+          exit_code: 0
+          stdout_contains:
+            - "stop1 exit=0 decision=block"
+            - "stop2 exit=0 decision=none"

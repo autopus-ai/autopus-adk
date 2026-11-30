@@ -160,8 +160,13 @@ ends on an environment problem (a toolchain that could not run) or a test-first 
 
 Either round ends with the agent applying the confirmed findings, re-running the affected tests, and
 summarizing what was checked. The agent waits for the reviewer in the same turn: a pilot lost findings
-when the turn ended while the reviewer still ran. A session gets one round, so fixing the
-round's findings does not start another, with one exception: a session whose light round came early
+when the turn ended while the reviewer still ran. A change gets one independent review, and in Claude
+Code the hook decides from the transcript, not the agent: it counts the reviews of the change under work
+(since the last user turn or commit) and reads the last one's verdict (`APPROVE` or `REQUEST_CHANGES`),
+reading only what the transcript gained since the last stop. The round then says to run the review, to
+make the changes the review asked for first, or to skip the review because one already ran. Where the
+transcript cannot be read (Codex, Antigravity) the round states the same policy in prose. A session gets
+one round, so fixing the round's findings does not start another, with one exception: a session whose light round came early
 (an interactive session growing a feature over several turns) is escalated once to the full round
 when its change grows by another 40 product code lines or gains a product file. The tree a session last stops on after its round is
 recorded, so a later session that only asks a question is not sent round on it; the next session

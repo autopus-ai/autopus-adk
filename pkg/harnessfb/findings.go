@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/insajin/autopus-adk/pkg/secretscan"
 )
@@ -150,31 +151,60 @@ func (s *Session) addFindings(found []Finding) {
 	}
 }
 
-// readReports adds the findings of every reviewer report text carries.
-func (s *Session) readReports(text string) {
+// readReports adds the findings and verdict of every reviewer report text
+// carries. A reviewer teammate's message with a verdict is a finished
+// review (no span closes for it): a new round when none ran yet or the
+// change was edited after the last one, judged before the message moves the
+// review's end. A working teammate's message may come after it edited
+// files; a read-only teammate's, or a status message, does not.
+func (s *Session) readReports(text string, at time.Time) {
+	for _, m := range teammateMessage.FindAllStringSubmatch(text, -1) {
+		body := strings.TrimSpace(m[2])
+		status := strings.HasPrefix(body, "{") && strings.Contains(body, `"type"`)
+		switch {
+		case s.Reviewers[m[1]] && !s.CurReviewers[m[1]] && verdictOf(body) != "":
+			s.Reviews++ // a teammate reviewing a change already ended
+		case s.CurReviewers[m[1]] && verdictOf(body) != "":
+			if s.TurnRevs == 0 || s.LastEdit.After(s.LastReviewEnd) {
+				s.TurnRevs++
+				s.LastVerdict = ""
+			}
+			s.Reviews++
+		case !s.Reviewers[m[1]] && s.Teammates[m[1]] && !s.ReadOnlyMates[m[1]] && !status:
+			s.LastEdit = at
+		}
+	}
 	for _, r := range s.reviewerReports(text) {
-		s.addFindings(reviewFindings(r, s.Cwd, s.Paths))
+		s.addFindings(reviewFindings(r.text, s.Cwd, s.Paths))
+		// Only a finished report of a reviewer of the current change gives
+		// its verdict.
+		if s.CurReviewers[r.from] && completed(text) {
+			s.noteReview(r.text, at)
+		}
 	}
 }
 
 // reviewerReports are the reviewer reports a user-role text carries: a
 // background reviewer's message or notification result, or the messages of
 // reviewer teammates (several can arrive in one record).
-func (s *Session) reviewerReports(text string) []string {
+func (s *Session) reviewerReports(text string) []report {
 	if m := agentMessageFrom.FindStringSubmatch(text); m != nil && s.Reviewers[m[1]] {
-		return []string{text}
+		return []report{{text, m[1]}}
 	}
 	if m := taskID.FindStringSubmatch(text); m != nil && s.Reviewers[m[1]] && strings.Contains(text, "<result>") {
-		return []string{text}
+		return []report{{text, m[1]}}
 	}
-	var out []string
+	var out []report
 	for _, m := range teammateMessage.FindAllStringSubmatch(text, -1) {
 		if s.Reviewers[m[1]] {
-			out = append(out, m[2])
+			out = append(out, report{m[2], m[1]})
 		}
 	}
 	return out
 }
+
+// report is a reviewer's report and who sent it.
+type report struct{ text, from string }
 
 // findingArea is the part of the code a finding is in: the first two
 // directories of its path, or the file itself at the top.
