@@ -12,8 +12,8 @@ import (
 // ompAgentToolMap maps portable ADK tools onto OMP tool names. TodoWrite has
 // no OMP counterpart, and WebFetch folds onto the same web_search tool.
 var ompAgentToolMap = map[string]string{
-	"Read": "read", "Write": "write", "Edit": "edit", "Grep": "grep",
-	"Glob": "glob", "Bash": "bash", "WebSearch": "web_search", "WebFetch": "web_search",
+	ToolRead: "read", ToolWrite: "write", ToolEdit: "edit", ToolGrep: "grep",
+	ToolGlob: "glob", ToolBash: "bash", ToolWebSearch: "web_search", ToolWebFetch: "web_search",
 }
 
 // ompAgentNativeTools are the OMP-native capabilities a role needs on top of
