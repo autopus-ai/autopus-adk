@@ -1,6 +1,10 @@
 package orchestra
 
-import "strings"
+import (
+	"strings"
+
+	"github.com/insajin/autopus-adk/pkg/workerreceipt"
+)
 
 const OrchestraRouteVersion = "orchestra-route.v1"
 
@@ -38,14 +42,9 @@ type ProviderRunReceipt struct {
 	EndedAt      string   `json:"ended_at,omitempty"`
 }
 
-// WorkerRunReceipt is the common multi-agent handoff shape used by platform adapters.
-type WorkerRunReceipt struct {
-	OwnedPaths       []string `json:"owned_paths"`
-	ChangedFiles     []string `json:"changed_files"`
-	Verification     []string `json:"verification"`
-	Blockers         []string `json:"blockers"`
-	NextRequiredStep string   `json:"next_required_step"`
-}
+// WorkerRunReceipt is the common multi-agent handoff shape used by platform
+// adapters: the canonical worker receipt body.
+type WorkerRunReceipt = workerreceipt.Receipt
 
 // OrchestrationRunReceipt is the canonical machine-readable run evidence.
 // @AX:ANCHOR: [AUTO] versioned JSON receipt contract consumed by CLI artifacts and downstream orchestration evidence readers

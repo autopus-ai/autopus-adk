@@ -2,6 +2,7 @@ package run
 
 import (
 	"github.com/insajin/autopus-adk/pkg/qa/adapter"
+	qacompile "github.com/insajin/autopus-adk/pkg/qa/compile"
 	"github.com/insajin/autopus-adk/pkg/qa/desktopobserve"
 	"github.com/insajin/autopus-adk/pkg/qa/mobile"
 )
@@ -70,23 +71,8 @@ type ArtifactPreview struct {
 	Redaction   string `json:"redaction"`
 }
 
-type CandidateJourney struct {
-	JourneyID         string         `json:"journey_id"`
-	StepID            string         `json:"step_id"`
-	Adapter           string         `json:"adapter"`
-	Command           []string       `json:"command,omitempty"`
-	CWD               string         `json:"cwd,omitempty"`
-	Timeout           string         `json:"timeout,omitempty"`
-	EnvAllowlist      []string       `json:"env_allowlist,omitempty"`
-	Artifacts         []string       `json:"artifacts,omitempty"`
-	AcceptanceRefs    []string       `json:"acceptance_refs,omitempty"`
-	Source            string         `json:"source"`
-	InputSource       string         `json:"input_source,omitempty"`
-	PassFailAuthority string         `json:"pass_fail_authority,omitempty"`
-	OracleThresholds  map[string]any `json:"oracle_thresholds,omitempty"`
-	ManualOrDeferred  bool           `json:"manual_or_deferred,omitempty"`
-	ErrorCode         string         `json:"error_code,omitempty"`
-}
+// CandidateJourney is a compiled candidate as the plan lists it.
+type CandidateJourney = qacompile.Candidate
 
 type SetupGap struct {
 	Adapter   string `json:"adapter"`

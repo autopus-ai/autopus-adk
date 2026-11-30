@@ -1,5 +1,7 @@
 package report
 
+import "github.com/insajin/autopus-adk/pkg/qa/capture"
+
 // Report retention classes. A report that inlined raw local screenshots carries
 // pixels that never passed the evidence publication boundary, so the class is
 // part of the projection and is rendered as a banner rather than being implied
@@ -24,16 +26,9 @@ type CaptureView struct {
 	Replay    *CaptureReplayView `json:"replay,omitempty"`
 }
 
-// CaptureTotals mirrors capture.Totals, which the contract already proved equal
-// to the step evidence, so the header numbers need no recomputation here.
-type CaptureTotals struct {
-	Steps           int   `json:"steps"`
-	Actions         int   `json:"actions"`
-	ConsoleErrors   int   `json:"console_errors"`
-	NetworkFailures int   `json:"network_failures"`
-	Screenshots     int   `json:"screenshots"`
-	MediaBytes      int64 `json:"media_bytes"`
-}
+// CaptureTotals is capture.Totals, which the contract already proved equal to
+// the step evidence, so the header numbers need no recomputation here.
+type CaptureTotals = capture.Totals
 
 // CaptureStepView is one filmstrip frame. Bar positions the step inside the
 // journey's own span, independent of the report-wide timeline axis.
