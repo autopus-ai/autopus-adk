@@ -47,39 +47,34 @@ type DoctorReceipt struct {
 	ContextDigest  string `json:"context_digest"`
 }
 
+// PhaseAttemptIdentity names one Backend-authorized phase attempt and its
+// lease. It is embedded first in ExecutionContract and PhasePreparation, so
+// their JSON field order (and so the preparation digest) is unchanged.
+type PhaseAttemptIdentity struct {
+	ContractVersion   string `json:"contract_version"`
+	RequestID         string `json:"request_id"`
+	ExecutionID       string `json:"execution_id"`
+	WorkspaceID       string `json:"workspace_id"`
+	RuntimeInstanceID string `json:"runtime_instance_id"`
+	RepoConnectionID  string `json:"repo_connection_id"`
+	RepoScopeRef      string `json:"repo_scope_ref"`
+	Phase             Phase  `json:"phase"`
+	Attempt           int    `json:"attempt"`
+	LeaseID           string `json:"lease_id"`
+	LeaseExpiresAt    string `json:"lease_expires_at"`
+	CorrelationID     string `json:"correlation_id,omitempty"`
+	LeaseIssuedAt     string `json:"lease_issued_at,omitempty"`
+}
+
 type ExecutionContract struct {
-	ContractVersion         string `json:"contract_version"`
-	RequestID               string `json:"request_id"`
-	ExecutionID             string `json:"execution_id"`
-	WorkspaceID             string `json:"workspace_id"`
-	RuntimeInstanceID       string `json:"runtime_instance_id"`
-	RepoConnectionID        string `json:"repo_connection_id"`
-	RepoScopeRef            string `json:"repo_scope_ref"`
-	Phase                   Phase  `json:"phase"`
-	Attempt                 int    `json:"attempt"`
-	LeaseID                 string `json:"lease_id"`
-	LeaseExpiresAt          string `json:"lease_expires_at"`
-	CorrelationID           string `json:"correlation_id,omitempty"`
-	LeaseIssuedAt           string `json:"lease_issued_at,omitempty"`
+	PhaseAttemptIdentity
 	Objective               string `json:"objective"`
 	ExpectedResultSchema    string `json:"expected_result_schema"`
 	ExecutionContractDigest string `json:"execution_contract_digest"`
 }
 
 type PhasePreparation struct {
-	ContractVersion         string `json:"contract_version"`
-	RequestID               string `json:"request_id"`
-	ExecutionID             string `json:"execution_id"`
-	WorkspaceID             string `json:"workspace_id"`
-	RuntimeInstanceID       string `json:"runtime_instance_id"`
-	RepoConnectionID        string `json:"repo_connection_id"`
-	RepoScopeRef            string `json:"repo_scope_ref"`
-	Phase                   Phase  `json:"phase"`
-	Attempt                 int    `json:"attempt"`
-	LeaseID                 string `json:"lease_id"`
-	LeaseExpiresAt          string `json:"lease_expires_at"`
-	CorrelationID           string `json:"correlation_id,omitempty"`
-	LeaseIssuedAt           string `json:"lease_issued_at,omitempty"`
+	PhaseAttemptIdentity
 	Prompt                  string `json:"prompt"`
 	ExpectedResultSchema    string `json:"expected_result_schema"`
 	ExecutionContractDigest string `json:"execution_contract_digest"`

@@ -1,28 +1,10 @@
 package release
 
 import (
-	"path/filepath"
-	"regexp"
 	"strings"
+
+	qarun "github.com/insajin/autopus-adk/pkg/qa/run"
 )
-
-var sourceRefSegmentRe = regexp.MustCompile(`[^A-Za-z0-9._-]+`)
-
-func workspaceRef(projectDir string) WorkspaceRef {
-	abs, err := filepath.Abs(projectDir)
-	if err != nil {
-		abs = projectDir
-	}
-	repoID := sourceRefSegment(filepath.Base(abs))
-	if repoID == "" || repoID == "." || repoID == string(filepath.Separator) {
-		repoID = "project"
-	}
-	return WorkspaceRef{
-		WorkspaceID: repoID,
-		RepoID:      repoID,
-		RepoRoot:    ".",
-	}
-}
 
 func planSourceRefs(projectDir string, plan Plan) []string {
 	refs := []string{}
@@ -42,11 +24,7 @@ func sourceRefForSpec(projectDir, spec string) string {
 	if strings.TrimSpace(spec) == "" {
 		spec = "SPEC-QAMESH-004"
 	}
-	return "qamesh://source/" + workspaceRef(projectDir).RepoID + "/specs/" + sourceRefSegment(spec)
-}
-
-func sourceRefSegment(value string) string {
-	return strings.Trim(sourceRefSegmentRe.ReplaceAllString(strings.TrimSpace(value), "-"), "-")
+	return "qamesh://source/" + qarun.WorkspaceRefFor(projectDir).RepoID + "/specs/" + qarun.SourceRefSegment(spec)
 }
 
 func appendUniqueStrings(base []string, values ...string) []string {

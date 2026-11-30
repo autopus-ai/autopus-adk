@@ -112,21 +112,13 @@ func runQAEvidence(cmd *cobra.Command, opts qaEvidenceOptions) error {
 }
 
 func validateQAEvidenceOptions(opts qaEvidenceOptions) error {
-	for name, value := range map[string]string{
+	return requireQAFlagsAndOutput(map[string]string{
 		"surface":  opts.Surface,
 		"lane":     opts.Lane,
 		"scenario": opts.Scenario,
 		"input":    opts.Input,
 		"output":   opts.Output,
-	} {
-		if err := requireFlag(name, value); err != nil {
-			return err
-		}
-	}
-	if err := rejectGeneratedQAOutput("output", opts.Output); err != nil {
-		return err
-	}
-	return nil
+	}, opts.Output)
 }
 
 func validateManifestMatchesFlags(manifest qaevidence.Manifest, opts qaEvidenceOptions) error {
@@ -155,4 +147,24 @@ func qaCommandError(cmd *cobra.Command, jsonMode bool, err error, code string, d
 		return writeJSONResultAndExit(cmd, jsonStatusError, err, code, data, nil, nil)
 	}
 	return err
+}
+
+// requireQAFlagsAndOutput checks that every required flag is set and that the
+// output path is not inside a generated QA directory.
+func requireQAFlagsAndOutput(required map[string]string, output string) error {
+	for name, value := range required {
+		if err := requireFlag(name, value); err != nil {
+			return err
+		}
+	}
+	return rejectGeneratedQAOutput("output", output)
+}
+
+// rejectOptionalQAOutput refuses an --output inside a generated QA directory;
+// an unset --output is accepted.
+func rejectOptionalQAOutput(output string) error {
+	if output == "" {
+		return nil
+	}
+	return rejectGeneratedQAOutput("output", output)
 }

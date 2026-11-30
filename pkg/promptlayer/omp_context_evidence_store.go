@@ -94,7 +94,7 @@ func canonicalOMPContextEvidenceStoreV1(document OMPContextEvidenceStoreV1) (OMP
 	if err := validateOMPContextEvidencePolicyV1(document.Policy); err != nil {
 		return OMPContextEvidenceStoreV1{}, err
 	}
-	rows := canonicalOMPContextCanaryRowsV1(document.CanaryRows)
+	rows := CanonicalOMPContextCanaryRowsV1(document.CanaryRows)
 	if len(rows) == 0 || len(rows) > ompContextEvidenceCanaryMaxV1 {
 		return OMPContextEvidenceStoreV1{}, fmt.Errorf("invalid OMP context canary evidence count")
 	}

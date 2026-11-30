@@ -61,12 +61,7 @@ func runDebate(ctx context.Context, cfg OrchestraConfig) ([]ProviderResponse, []
 // rebuttal-phase failures alongside Round 1 failures.
 func runRebuttalRound(ctx context.Context, cfg OrchestraConfig, prevResponses []ProviderResponse) ([]ProviderResponse, []FailedProvider, error) {
 	rebuttalResults := make([]providerResult, len(cfg.Providers))
-	providerNames := make([]string, len(cfg.Providers))
-	for i, p := range cfg.Providers {
-		providerNames[i] = p.Name
-	}
-	progress := NewProgressTracker(providerNames)
-	stopProgress := progress.StartHeartbeat(ctx, progressHeartbeatInterval)
+	progress, stopProgress := startProviderHeartbeat(ctx, cfg.Providers)
 	defer stopProgress()
 
 	var wg sync.WaitGroup

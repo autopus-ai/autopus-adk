@@ -13,19 +13,13 @@ import (
 func recoverSignedFileTransactions(parentPath string) (returnErr error) {
 	signedPairTransactionMutex.Lock()
 	defer signedPairTransactionMutex.Unlock()
-	root, parentInfo, err := openSignedPairRoot(parentPath)
+	root, _, err := openRecoveredSignedPairRoot(parentPath, "signed output directory changed during recovery")
 	if err != nil {
 		return err
 	}
 	defer func() {
 		returnErr = errors.Join(returnErr, root.Close())
 	}()
-	if err := recoverSignedFileTransactionsRoot(root); err != nil {
-		return err
-	}
-	if !sameSignedPairDirectoryPath(parentPath, parentInfo) {
-		return errors.New("signed output directory changed during recovery")
-	}
 	return nil
 }
 

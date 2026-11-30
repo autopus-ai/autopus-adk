@@ -45,25 +45,7 @@ func includePack(pack journey.Pack, opts Options) bool {
 
 func candidatePayloads(candidates []qacompile.Candidate) []CandidateJourney {
 	out := make([]CandidateJourney, 0, len(candidates))
-	for _, candidate := range candidates {
-		out = append(out, CandidateJourney{
-			JourneyID:         candidate.JourneyID,
-			StepID:            candidate.StepID,
-			Adapter:           candidate.Adapter,
-			Command:           candidate.Command,
-			CWD:               candidate.CWD,
-			Timeout:           candidate.Timeout,
-			EnvAllowlist:      candidate.EnvAllowlist,
-			Artifacts:         candidate.Artifacts,
-			AcceptanceRefs:    candidate.AcceptanceRefs,
-			Source:            candidate.Source,
-			InputSource:       candidate.InputSource,
-			PassFailAuthority: candidate.PassFailAuthority,
-			OracleThresholds:  candidate.OracleThresholds,
-			ManualOrDeferred:  candidate.ManualOrDeferred,
-			ErrorCode:         candidate.ErrorCode,
-		})
-	}
+	out = append(out, candidates...)
 	return out
 }
 

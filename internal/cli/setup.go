@@ -129,12 +129,7 @@ func newSetupValidateCmd() *cobra.Command {
 		Short: "Validate documentation against current code state",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			dir, err := resolveDirFromArgs(args)
-			if err != nil {
-				return err
-			}
-
-			jsonMode, err := resolveJSONMode(jsonOutput, format)
+			dir, jsonMode, err := resolveDirAndJSONMode(args, jsonOutput, format)
 			if err != nil {
 				return err
 			}
@@ -217,12 +212,7 @@ func newSetupStatusCmd() *cobra.Command {
 		Short: "Show documentation status",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			dir, err := resolveDirFromArgs(args)
-			if err != nil {
-				return err
-			}
-
-			jsonMode, err := resolveJSONMode(jsonOutput, format)
+			dir, jsonMode, err := resolveDirAndJSONMode(args, jsonOutput, format)
 			if err != nil {
 				return err
 			}

@@ -93,7 +93,7 @@ func candidateRel(id string) string { return path.Join(CandidatesDir, id+".json"
 
 // LoadCandidates reads every candidate under root, sorted by id.
 func LoadCandidates(root string) ([]Candidate, error) {
-	names, err := listFiles(root, CandidatesDir, ".json")
+	names, err := checklist.ListFiles(root, CandidatesDir, ".json")
 	if err != nil {
 		return nil, err
 	}

@@ -95,7 +95,7 @@ func BuildOMPContextPromotionAttestationV1(input OMPContextPromotionAttestationI
 		schemaVersion: OMPContextPromotionAttestationSchemaV1,
 		subjectDigest: hashOMPContextPromotionValueV1(input.Subject),
 		policyDigest:  hashOMPContextPromotionValueV1(input.Policy),
-		canaryDigest:  hashOMPContextPromotionValueV1(canonicalOMPContextCanaryRowsV1(input.Rows)),
+		canaryDigest:  hashOMPContextPromotionValueV1(CanonicalOMPContextCanaryRowsV1(input.Rows)),
 		checkedAt:     checkedAt, expiresAt: checkedAt.Add(input.ValidFor),
 	}
 	attestation.attestationDigest = hashOMPContextPromotionValueV1(struct {
@@ -194,7 +194,9 @@ func validateOMPContextPromotionPolicyV1(policy OMPContextPromotionPolicyV1) err
 	return nil
 }
 
-func canonicalOMPContextCanaryRowsV1(rows []OMPContextCanaryRowV1) []OMPContextCanaryRowV1 {
+// CanonicalOMPContextCanaryRowsV1 returns a copy of rows ordered by task, variant
+// and order, the canonical order used for digests and comparisons.
+func CanonicalOMPContextCanaryRowsV1(rows []OMPContextCanaryRowV1) []OMPContextCanaryRowV1 {
 	ordered := append([]OMPContextCanaryRowV1(nil), rows...)
 	sort.Slice(ordered, func(i, j int) bool {
 		if ordered[i].TaskID != ordered[j].TaskID {

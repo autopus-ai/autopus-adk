@@ -63,18 +63,7 @@ func (a *CodexAdapter) BuildCommand(ctx context.Context, task TaskConfig) *exec.
 			"task_id", task.TaskID)
 	}
 
-	cmd := exec.CommandContext(ctx, ResolveBinary("codex"), args...)
-	cmd.Dir = task.WorkDir
-
-	// Build environment: inherit current env plus task-specific vars.
-	env := cmd.Environ()
-	env = append(env, fmt.Sprintf("AUTOPUS_TASK_ID=%s", task.TaskID))
-	for k, v := range task.EnvVars {
-		env = append(env, fmt.Sprintf("%s=%s", k, v))
-	}
-	cmd.Env = EnvironWithToolPath(env)
-
-	return cmd
+	return newTaskCommand(ctx, "codex", args, task)
 }
 
 func (o CodexTaskOptions) evidenceSafe() bool {

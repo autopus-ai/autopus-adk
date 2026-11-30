@@ -7,41 +7,18 @@ import (
 	"os"
 	"path"
 	"strconv"
-	"strings"
 	"time"
+
+	"github.com/insajin/autopus-adk/pkg/checklist"
 )
 
 // The loop writes from a background process nobody watches, so every write
 // goes through an os.Root and refuses a symlink or non-directory on its
 // path: a link committed in place of a directory or file must not send the
 // write outside the project.
-var errUnsafePath = errors.New("refusing a symlink or non-directory on the write path")
+var errUnsafePath = checklist.ErrUnsafePath
 
 func openRoot(root string) (*os.Root, error) { return os.OpenRoot(root) }
-
-// ensureDirs creates each component of dir inside r, refusing one that is
-// not a real directory.
-func ensureDirs(r *os.Root, dir string) error {
-	cur := ""
-	for _, part := range strings.Split(dir, "/") {
-		if part == "" || part == "." {
-			continue
-		}
-		cur = path.Join(cur, part)
-		info, err := r.Lstat(cur)
-		switch {
-		case errors.Is(err, fs.ErrNotExist):
-			if err := r.Mkdir(cur, 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
-				return err
-			}
-		case err != nil:
-			return err
-		case !info.IsDir():
-			return fmt.Errorf("%w: %s", errUnsafePath, cur)
-		}
-	}
-	return nil
-}
 
 // checkTarget refuses a target that exists and is not a regular file.
 func checkTarget(r *os.Root, rel string) error {
@@ -63,7 +40,7 @@ func writeFile(root, rel string, data []byte) error {
 		return err
 	}
 	defer func() { _ = r.Close() }()
-	if err := ensureDirs(r, path.Dir(rel)); err != nil {
+	if err := checklist.EnsureDirs(r, path.Dir(rel)); err != nil {
 		return err
 	}
 	if err := checkTarget(r, rel); err != nil {
@@ -93,7 +70,7 @@ func appendFile(root, rel string, data []byte) error {
 		return err
 	}
 	defer func() { _ = r.Close() }()
-	if err := ensureDirs(r, path.Dir(rel)); err != nil {
+	if err := checklist.EnsureDirs(r, path.Dir(rel)); err != nil {
 		return err
 	}
 	if err := checkTarget(r, rel); err != nil {
@@ -124,29 +101,6 @@ func readFile(root, rel string) ([]byte, error) {
 	return r.ReadFile(rel)
 }
 
-// listFiles names the regular files in rel with suffix.
-func listFiles(root, rel, suffix string) ([]string, error) {
-	r, err := openRoot(root)
-	if err != nil {
-		return nil, err
-	}
-	defer func() { _ = r.Close() }()
-	entries, err := fs.ReadDir(r.FS(), rel)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	var names []string
-	for _, e := range entries {
-		if e.Type().IsRegular() && strings.HasSuffix(e.Name(), suffix) {
-			names = append(names, e.Name())
-		}
-	}
-	return names, nil
-}
-
 // removeFile removes rel inside root; a missing file is not an error.
 func removeFile(root, rel string) error {
 	r, err := openRoot(root)
@@ -171,5 +125,5 @@ func prepareDir(root, rel string) error {
 		return err
 	}
 	defer func() { _ = r.Close() }()
-	return ensureDirs(r, rel)
+	return checklist.EnsureDirs(r, rel)
 }

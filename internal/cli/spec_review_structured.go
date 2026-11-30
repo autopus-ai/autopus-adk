@@ -55,7 +55,10 @@ func runStructuredSpecReviewOrchestra(ctx context.Context, cfg orchestra.Orchest
 	fmt.Fprintf(os.Stderr, "SPEC 리뷰 백엔드: %s (providers=%d, watchdog=%s, mode=%s)\n",
 		backend.Name(), len(cfg.Providers), formatStructuredReviewTimeout(watchdogSeconds), mode)
 
-	results := runStructuredSpecReviewProviders(ctx, cfg, backend, parser, schemaPath, embeddedSchema, mode)
+	results := structuredSpecReviewRun{
+		cfg: cfg, backend: backend, parser: parser,
+		schemaPath: schemaPath, embeddedSchema: embeddedSchema, mode: mode,
+	}.runProviders(ctx)
 
 	judgeEnabled := strings.TrimSpace(cfg.JudgeProvider) != "" && !cfg.NoJudge
 	responses := make([]orchestra.ProviderResponse, 0, len(results))

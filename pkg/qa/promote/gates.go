@@ -39,7 +39,7 @@ func (p *promoter) promote(c candidate, r *Report) {
 	}
 	body, accepted := c.body, 0
 	if c.kind == KindScenario {
-		if msg := p.missingRefs(c.scenario.Spec, citedRefs(c.scenario), c.scenario.IntentSource == scenario.IntentAcceptance); msg != "" {
+		if msg := p.missingRefs(c.scenario.Spec, c.scenario.CitedRefs(), c.scenario.IntentSource == scenario.IntentAcceptance); msg != "" {
 			skip(CodeAcceptanceRefMissing, "%s", msg)
 			return
 		}
@@ -156,24 +156,6 @@ func createExclusive(path string, body []byte) error {
 		return err
 	}
 	return file.Close()
-}
-
-// citedRefs lists the acceptance ids a scenario cites: refs, then step acs.
-func citedRefs(s scenario.Scenario) []string {
-	var refs []string
-	for _, ref := range s.AcceptanceRef {
-		if ref = strings.TrimSpace(ref); ref != "" {
-			refs = append(refs, ref)
-		}
-	}
-	for _, screen := range s.Screens {
-		for _, step := range screen.Steps {
-			if ac := strings.TrimSpace(step.Ac); ac != "" {
-				refs = append(refs, ac)
-			}
-		}
-	}
-	return refs
 }
 
 // unconfirmed counts steps still awaiting a person. A step that gained an ac is

@@ -69,12 +69,21 @@ func validateVisualReportDir(root *os.Root) error {
 		if err != nil {
 			return err
 		}
-		if info.Mode()&os.ModeSymlink != 0 {
-			return fmt.Errorf("visual report path contains symlink: %s", component)
+		if err := checkVisualReportDirComponent(info, component); err != nil {
+			return err
 		}
-		if !info.IsDir() {
-			return fmt.Errorf("visual report path component is not a directory: %s", component)
-		}
+	}
+	return nil
+}
+
+// checkVisualReportDirComponent refuses a report path component that is a
+// symlink or not a directory.
+func checkVisualReportDirComponent(info os.FileInfo, component string) error {
+	if info.Mode()&os.ModeSymlink != 0 {
+		return fmt.Errorf("visual report path contains symlink: %s", component)
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("visual report path component is not a directory: %s", component)
 	}
 	return nil
 }

@@ -113,32 +113,14 @@ func parseDiscoverFindings(output, provider string, revision int) []ReviewFindin
 // @AX:REASON: three control axes (status update, severity check, category check) are interleaved in one pass; add new severity/category branches with care
 func parseVerifyFindings(output, provider string, revision int, priorFindings []ReviewFinding) []ReviewFinding {
 	// Start with copies of prior findings, updating LastSeenRev
-	updated := make([]ReviewFinding, len(priorFindings))
-	for i, f := range priorFindings {
-		updated[i] = f
-		updated[i].LastSeenRev = revision
-	}
-
-	// Build index by ID for fast lookup
-	idxByID := make(map[string]int, len(updated))
-	for i, f := range updated {
-		idxByID[f.ID] = i
-	}
+	updated, idxByID := carryPriorFindings(priorFindings, revision)
 
 	// Apply FINDING_STATUS updates
 	for _, m := range findingStatusRe.FindAllStringSubmatch(output, -1) {
 		if len(m) >= 3 {
 			id := fmt.Sprintf("F-%s", m[1])
-			statusStr := strings.ToLower(strings.TrimSpace(m[2]))
 			if idx, ok := idxByID[id]; ok {
-				switch statusStr {
-				case "resolved":
-					updated[idx].Status = FindingStatusResolved
-				case "regressed":
-					updated[idx].Status = FindingStatusRegressed
-				default:
-					updated[idx].Status = FindingStatusOpen
-				}
+				updated[idx].Status = verifyFindingStatus(m[2])
 			}
 		}
 	}

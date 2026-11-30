@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestSaveTokenCredentials_WritesExpiry verifies saveTokenCredentials writes
+// TestSaveTokenCredentials_WritesExpiry verifies SaveTokenCredentials writes
 // expires_at when ExpiresIn > 0.
 func TestSaveTokenCredentials_WritesExpiry(t *testing.T) {
 	_, cleanup := isolatedHome(t)
@@ -31,7 +31,7 @@ func TestSaveTokenCredentials_WritesExpiry(t *testing.T) {
 		ExpiresIn:    3600,
 	}
 
-	err := saveTokenCredentials(tokenResp, "https://api.autopus.co")
+	err := SaveTokenCredentials(tokenResp, "https://api.autopus.co")
 	require.NoError(t, err)
 
 	data, readErr := os.ReadFile(credPath)
@@ -60,7 +60,7 @@ func TestSaveTokenCredentials_NoExpiry(t *testing.T) {
 		ExpiresIn:    0,
 	}
 
-	err := saveTokenCredentials(tokenResp, "https://api.autopus.co")
+	err := SaveTokenCredentials(tokenResp, "https://api.autopus.co")
 	require.NoError(t, err)
 
 	data, readErr := os.ReadFile(credPath)

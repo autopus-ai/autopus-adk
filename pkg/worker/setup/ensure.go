@@ -111,7 +111,7 @@ func ensureDeviceAuthMode(ctx context.Context, backendURL string, emitImmediate,
 		return result, nil
 	}
 
-	if err := saveTokenCredentials(tokenResp, backendURL); err != nil {
+	if err := SaveTokenCredentials(tokenResp, backendURL); err != nil {
 		return nil, fmt.Errorf("save credentials: %w", err)
 	}
 
@@ -193,11 +193,11 @@ func tryRefreshCredentials(ctx context.Context, backendURL string) bool {
 		return false
 	}
 
-	return saveTokenCredentials(tokenResp, backendURL) == nil
+	return SaveTokenCredentials(tokenResp, backendURL) == nil
 }
 
-// saveTokenCredentials persists a TokenResponse to credentials.json.
-func saveTokenCredentials(tokenResp *TokenResponse, backendURL string) error {
+// SaveTokenCredentials persists a TokenResponse to credentials.json.
+func SaveTokenCredentials(tokenResp *TokenResponse, backendURL string) error {
 	creds := map[string]any{
 		"auth_type":     "jwt",
 		"access_token":  tokenResp.AccessToken,
