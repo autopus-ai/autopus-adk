@@ -73,10 +73,10 @@ var agentByOMPRole = func() map[string]string {
 }()
 
 var legacyTierCapability = map[string]string{
-	"fable":  CapabilityDeepReasoning,
-	"opus":   CapabilityDeepReasoning,
-	"sonnet": CapabilityCodingToolUse,
-	"haiku":  CapabilityDeterministicTransform,
+	QualityTierFable:  CapabilityDeepReasoning,
+	QualityTierOpus:   CapabilityDeepReasoning,
+	QualityTierSonnet: CapabilityCodingToolUse,
+	QualityTierHaiku:  CapabilityDeterministicTransform,
 }
 
 // OMPProviderNeutralCapabilities returns the canonical v1 capability order.

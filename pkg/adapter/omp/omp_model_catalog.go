@@ -24,17 +24,20 @@ const (
 	defaultOMPModelProbeOutput  = 64 * 1024
 )
 
-var ompRoutingSettingAllowlist = map[string]struct{}{
-	"cycleOrder":                           {},
-	"disabledProviders":                    {},
-	"enabledModels":                        {},
-	"modelRoles":                           {},
-	config.OMPNativeAgentModelOverridesKey: {},
-	"retry.fallbackChains":                 {},
-	"retry.modelFallback":                  {},
-	"task.isolation.mode":                  {},
-	"tools.approvalMode":                   {},
-}
+// ompRoutingSettingAllowlist is every managed setting plus the routing
+// settings the catalog probe only reads.
+var ompRoutingSettingAllowlist = func() map[string]struct{} {
+	allowed := map[string]struct{}{
+		"cycleOrder":        {},
+		"disabledProviders": {},
+		"enabledModels":     {},
+		"modelRoles":        {},
+	}
+	for _, key := range config.OMPManagedSettingKeys() {
+		allowed[key] = struct{}{}
+	}
+	return allowed
+}()
 
 // OMPModelCatalogRunner constrains identity, setting, and model metadata discovery.
 type OMPModelCatalogRunner interface {
