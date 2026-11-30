@@ -16,6 +16,8 @@ Given 이 기계의 Claude Code 세션 기록에 Bash 명령 `git status`가 세
 When 사용자가 `--input` 없이 `auto qa replay --driver '<입력을 그대로 기록하는 드라이버>'`를 실행한다
 Then 출력의 입력 수는 2이고, 드라이버가 받은 입력은 `git status` 한 번과 `go test ./...` 한 번이다
 
+> 2026-11-30 리뷰 반영: 기본 입력은 이 저장소와 그 worktree에서 실행된 명령만이다(기록의 `cwd`). 다른 프로젝트의 명령이 세션 출력으로 모델 제공자에게 가지 않게 하려는 것으로, 모든 프로젝트는 `--all-projects`로 읽는다.
+
 ### AC-4: --input 파일의 각 줄이 입력 하나가 된다
 Given 서로 다른 명령 5줄이 담긴 입력 파일이 있고, 세션 기록에는 다른 명령도 많이 남아 있다
 When 사용자가 `auto qa replay --input <파일> --driver '<드라이버 명령>'`을 실행한다

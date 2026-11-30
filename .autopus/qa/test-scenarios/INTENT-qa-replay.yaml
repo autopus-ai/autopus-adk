@@ -117,7 +117,7 @@ cases:
                 for i, cmds in enumerate(sessions):
                     with open(os.path.join(p, "s%d.jsonl" % i), "w") as f:
                         for c in cmds:
-                            rec = {"type": "assistant", "message": {"content": [
+                            rec = {"type": "assistant", "cwd": R, "message": {"content": [
                                 {"type": "tool_use", "name": "Bash", "input": {"command": c}}]}}
                             f.write(json.dumps(rec) + "\n")
                 return dict(os.environ, HOME=h)
@@ -222,6 +222,9 @@ cases:
             from h import *
             init({})
             env = home(["git status", "git status", "go test ./..."], ["git status"])
+            # A session of another project: not this repository's input.
+            with open(os.path.join(W, "home", ".claude", "projects", "proj", "other.jsonl"), "w") as f:
+                f.write(json.dumps({"type": "assistant", "cwd": "/elsewhere", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": "psql other-project"}}]}}) + "\n")
             replay("--driver", drv("rec.py"), env=env)
             got = [json.loads(l) for l in open(os.path.join(W, "rec-head.txt"))]
             print("recorded-head:", len(got))
@@ -256,7 +259,7 @@ cases:
             env = home(["git status", "git status", "git status", "go test ./..."])
             p = os.path.join(W, "home", ".claude", "projects", "proj", "other.jsonl")
             with open(p, "w") as f:
-                rec = {"type": "assistant", "message": {"content": [
+                rec = {"type": "assistant", "cwd": R, "message": {"content": [
                     {"type": "tool_use", "name": "Read", "input": {"command": "not-a-bash-command"}}]}}
                 f.write(json.dumps(rec) + "\n")
             replay("--driver", drv("rec.py"), env=env)

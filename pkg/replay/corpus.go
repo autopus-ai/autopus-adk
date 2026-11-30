@@ -22,9 +22,10 @@ const (
 
 // BashCommands are the distinct Bash commands Claude Code sessions on this
 // machine ran, from the transcripts under the Claude config directory
-// (CLAUDE_CONFIG_DIR, else home/.claude), newest session first. truncated
-// is set when the cap stopped the reading before the oldest sessions.
-func BashCommands(home string) (cmds []string, truncated bool, err error) {
+// (CLAUDE_CONFIG_DIR, else home/.claude), newest session first; keep, when
+// set, admits a command by the directory it ran in (this project only).
+// truncated is set when the cap stopped the reading before the oldest.
+func BashCommands(home string, keep func(cwd string) bool) (cmds []string, truncated bool, err error) {
 	base := os.Getenv("CLAUDE_CONFIG_DIR")
 	if base == "" {
 		base = filepath.Join(home, ".claude")
@@ -60,12 +61,12 @@ func BashCommands(home string) (cmds []string, truncated bool, err error) {
 		if len(cmds) >= maxInputs {
 			return cmds, i < len(files), nil
 		}
-		cmds = readBash(f.path, seen, cmds)
+		cmds = readBash(f.path, seen, cmds, keep)
 	}
 	return cmds, false, nil
 }
 
-func readBash(p string, seen map[string]bool, out []string) []string {
+func readBash(p string, seen map[string]bool, out []string, keep func(string) bool) []string {
 	f, err := os.Open(p)
 	if err != nil {
 		return out
@@ -75,7 +76,11 @@ func readBash(p string, seen map[string]bool, out []string) []string {
 	for len(out) < maxInputs {
 		line, err := r.ReadBytes('\n')
 		if len(line) > 0 && bytes.Contains(line, []byte(`"Bash"`)) {
-			for _, c := range bashCommands(line) {
+			cmds, cwd := bashCommands(line)
+			if keep != nil && !keep(cwd) {
+				cmds = nil
+			}
+			for _, c := range cmds {
 				if !seen[c] && len(c) <= maxInputBytes && len(out) < maxInputs {
 					seen[c] = true
 					out = append(out, c)
@@ -89,15 +94,17 @@ func readBash(p string, seen map[string]bool, out []string) []string {
 	return out
 }
 
-// bashCommands are the commands of a transcript record's Bash tool calls.
-func bashCommands(line []byte) []string {
+// bashCommands are the commands of a transcript record's Bash tool calls,
+// and the directory the session was in.
+func bashCommands(line []byte) ([]string, string) {
 	var rec struct {
+		Cwd     string `json:"cwd"`
 		Message struct {
 			Content json.RawMessage `json:"content"`
 		} `json:"message"`
 	}
 	if json.Unmarshal(line, &rec) != nil {
-		return nil
+		return nil, ""
 	}
 	var blocks []struct {
 		Type  string `json:"type"`
@@ -107,7 +114,7 @@ func bashCommands(line []byte) []string {
 		} `json:"input"`
 	}
 	if json.Unmarshal(rec.Message.Content, &blocks) != nil {
-		return nil
+		return nil, rec.Cwd
 	}
 	var out []string
 	for _, b := range blocks {
@@ -115,7 +122,7 @@ func bashCommands(line []byte) []string {
 			out = append(out, b.Input.Command)
 		}
 	}
-	return out
+	return out, rec.Cwd
 }
 
 // Lines are a file's lines, one input each (duplicates kept, as the file

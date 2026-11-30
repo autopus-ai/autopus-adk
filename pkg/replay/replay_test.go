@@ -3,6 +3,7 @@ package replay
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
@@ -92,7 +93,7 @@ func TestBashCommands_ConfigDirAndSymlink(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("CLAUDE_CONFIG_DIR", cfg)
-	cmds, truncated, err := BashCommands(t.TempDir())
+	cmds, truncated, err := BashCommands(t.TempDir(), nil)
 	if err != nil || truncated || len(cmds) != 1 || cmds[0] != "go test ./..." {
 		t.Fatalf("BashCommands = %v %v %v", cmds, truncated, err)
 	}
@@ -106,5 +107,44 @@ func TestRun_TimeoutKillsTheDriversChildren(t *testing.T) {
 	var late *TimeoutError
 	if !errors.As(err, &late) || time.Since(start) > 5*time.Second {
 		t.Fatalf("Run = %v after %v", err, time.Since(start))
+	}
+}
+
+func TestDiff_CapsTransitionsAndUsesDriverGroups(t *testing.T) {
+	var in, base, head []string
+	for i := 0; i < 30; i++ {
+		in = append(in, fmt.Sprintf("q%d", i))
+		base = append(base, fmt.Sprintf("v1:%d", i))
+		head = append(head, fmt.Sprintf("v2:%d\tsql", i))
+	}
+	out := Diff(in, base, head, Options{Groups: 5, Samples: 1, Transitions: 3})
+	if strings.Count(out, " → ") != 3 || !strings.Contains(out, "… 27 more transitions (27 inputs)") || !strings.Contains(out, "sql 1") {
+		t.Fatalf("capped:\n%s", out)
+	}
+}
+
+func TestBashCommands_KeepsThisProjectOnly(t *testing.T) {
+	home := t.TempDir()
+	proj := filepath.Join(home, ".claude", "projects", "p")
+	if err := os.MkdirAll(proj, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rec := func(cwd, cmd string) string {
+		return `{"cwd":"` + cwd + `","message":{"content":[{"type":"tool_use","name":"Bash","input":{"command":"` + cmd + `"}}]}}` + "\n"
+	}
+	if err := os.WriteFile(filepath.Join(proj, "s.jsonl"), []byte(rec("/repo/sub", "go test")+rec("/other", "psql secret")), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CLAUDE_CONFIG_DIR", "")
+	cmds, _, err := BashCommands(home, func(cwd string) bool { return strings.HasPrefix(cwd, "/repo") })
+	if err != nil || len(cmds) != 1 || cmds[0] != "go test" {
+		t.Fatalf("this project only: %v %v", cmds, err)
+	}
+}
+
+func TestRun_InputIsUnescapedJSON(t *testing.T) {
+	out, err := Run(context.Background(), t.TempDir(), "cat", "head", []string{"a && b > c"})
+	if err != nil || len(out) != 1 || out[0] != `"a && b > c"` {
+		t.Fatalf("Run = %q %v", out, err)
 	}
 }

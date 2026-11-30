@@ -11,15 +11,19 @@ import (
 var (
 	// tokenRun is a long run of token characters, slashes and pluses
 	// included (an AWS secret key has them).
-	tokenRun = regexp.MustCompile(`[A-Za-z0-9_\-/+=.]{20,}`)
+	uuidOrHex = regexp.MustCompile(`^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[0-9a-f]{7,64})$`)
+	tokenRun  = regexp.MustCompile(`[A-Za-z0-9_\-/+=.]{20,}`)
 	// secretPrefix is a credential by its well-known shape: an AWS access
 	// key, a JWT, a bearer token, a password in a URL.
-	secretPrefix = regexp.MustCompile(`\b(AKIA|ASIA)[A-Z0-9]{16}\b|\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9._-]+|(?i)(bearer|token|password|passwd|secret|api[_-]?key)([=: ]+)[^\s'"&]{8,}|://[^/\s:@]+:[^/\s@]+@`)
+	secretPrefix = regexp.MustCompile(`\b(AKIA|ASIA)[A-Z0-9]{16}\b|\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9._-]+|(?i)(bearer|token|password|passwd|pgpassword|secret|api[_-]?key)([=: ]+)[^\s'"&]{6,}|://[^/\s:@]+:[^/\s@]+@|(?:-u|--user)\s+[^\s:]+:\S+|\bmysql\b[^\n]*?\s-p\S+`)
 )
 
 // secret reports a run that looks like a key rather than a path or a word:
 // letters and digits mixed, both cases or a digit-heavy run, and not a path.
 func secret(m string) bool {
+	if uuidOrHex.MatchString(m) {
+		return false // a session id or a commit, not a credential
+	}
 	if strings.HasPrefix(m, "/") || strings.HasPrefix(m, ".") || strings.Count(m, "/") > 3 {
 		return false // a path
 	}
@@ -106,12 +110,24 @@ type group struct {
 	items []string
 }
 
-// groups are the inputs by first word, largest first.
-func groups(inputs []string) []group {
+type keyed struct{ input, group string }
+
+// groups are the inputs by their group (the driver's, else the program or
+// first word), largest first.
+func (o Options) groups(inputs []keyed) []group {
 	by := map[string][]string{}
-	for _, s := range inputs {
-		w := FirstWord(s)
-		by[w] = append(by[w], s)
+	for _, k := range inputs {
+		w := k.group
+		if w == "" && o.Shell {
+			w = FirstWord(k.input)
+		} else if w == "" {
+			if f := strings.Fields(k.input); len(f) > 0 {
+				w = Sample(f[0])
+			} else {
+				w = "(empty)"
+			}
+		}
+		by[w] = append(by[w], k.input)
 	}
 	out := make([]group, 0, len(by))
 	for w, items := range by {
@@ -126,16 +142,26 @@ func groups(inputs []string) []group {
 	return out
 }
 
-// Options shape a summary: how many first-word groups per decision or
-// transition, and how many examples per group.
+// Options shape a summary: how many transitions or decisions, how many
+// groups under each and how many examples per group. Shell groups inputs
+// by the program they run (Bash commands); otherwise by the first word.
 type Options struct {
-	Groups, Samples int
+	Groups, Samples, Transitions int
+	Shell                        bool
 }
 
-func (o Options) write(b *strings.Builder, inputs []string) {
-	for i, g := range groups(inputs) {
+// Split takes a driver line apart: the decision, and the group the driver
+// names after a tab (empty when it names none).
+func Split(line string) (decision, group string) {
+	d, g, _ := strings.Cut(line, "\t")
+	return d, g
+}
+
+func (o Options) write(b *strings.Builder, inputs []keyed) {
+	gs := o.groups(inputs)
+	for i, g := range gs {
 		if i == o.Groups {
-			fmt.Fprintf(b, "    … %d more first words\n", len(groups(inputs))-o.Groups)
+			fmt.Fprintf(b, "    … %d more groups\n", len(gs)-o.Groups)
 			break
 		}
 		fmt.Fprintf(b, "    %s %d\n", g.word, len(g.items))
@@ -153,19 +179,22 @@ func (o Options) write(b *strings.Builder, inputs []string) {
 }
 
 // Diff summarizes how head's decisions differ from base's: the inputs
-// whose decision changed, by transition (most first), each by first word
-// with examples.
+// whose decision changed, by transition (most first, at most
+// o.Transitions), each by group with examples. Lines may carry a group
+// after a tab; only the decision part is compared.
 func Diff(inputs, base, head []string, o Options) string {
 	type key struct{ from, to string }
-	by := map[key][]string{}
+	by := map[key][]keyed{}
 	changed := 0
 	for i := range inputs {
-		if base[i] == head[i] {
+		from, _ := Split(base[i])
+		to, g := Split(head[i])
+		if from == to {
 			continue
 		}
 		changed++
-		k := key{base[i], head[i]}
-		by[k] = append(by[k], inputs[i])
+		k := key{from, to}
+		by[k] = append(by[k], keyed{inputs[i], g})
 	}
 	keys := make([]key, 0, len(by))
 	for k := range by {
@@ -179,7 +208,15 @@ func Diff(inputs, base, head []string, o Options) string {
 	})
 	var b strings.Builder
 	fmt.Fprintf(&b, "changed: %d of %d inputs\n", changed, len(inputs))
-	for _, k := range keys {
+	for i, k := range keys {
+		if o.Transitions > 0 && i == o.Transitions {
+			rest := 0
+			for _, k := range keys[i:] {
+				rest += len(by[k])
+			}
+			fmt.Fprintf(&b, "  … %d more transitions (%d inputs)\n", len(keys)-i, rest)
+			break
+		}
 		fmt.Fprintf(&b, "  %s → %s: %d\n", Sample(k.from), Sample(k.to), len(by[k]))
 		o.write(&b, by[k])
 	}
@@ -187,11 +224,12 @@ func Diff(inputs, base, head []string, o Options) string {
 }
 
 // Distribution summarizes decisions alone (no base to compare with): the
-// inputs per decision, each by first word with examples.
+// inputs per decision (most first, at most o.Transitions), each by group.
 func Distribution(inputs, head []string, o Options) string {
-	by := map[string][]string{}
-	for i, d := range head {
-		by[d] = append(by[d], inputs[i])
+	by := map[string][]keyed{}
+	for i, line := range head {
+		d, g := Split(line)
+		by[d] = append(by[d], keyed{inputs[i], g})
 	}
 	ds := make([]string, 0, len(by))
 	for d := range by {
@@ -205,7 +243,15 @@ func Distribution(inputs, head []string, o Options) string {
 	})
 	var b strings.Builder
 	fmt.Fprintf(&b, "decisions of %d inputs:\n", len(inputs))
-	for _, d := range ds {
+	for i, d := range ds {
+		if o.Transitions > 0 && i == o.Transitions {
+			rest := 0
+			for _, d := range ds[i:] {
+				rest += len(by[d])
+			}
+			fmt.Fprintf(&b, "  … %d more decisions (%d inputs)\n", len(ds)-i, rest)
+			break
+		}
 		fmt.Fprintf(&b, "  %s: %d\n", Sample(d), len(by[d]))
 		o.write(&b, by[d])
 	}

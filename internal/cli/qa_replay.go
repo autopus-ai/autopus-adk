@@ -6,8 +6,10 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/spf13/cobra"
@@ -18,7 +20,8 @@ import (
 func newQAReplayCmd() *cobra.Command {
 	var driver, input, base, projectDir string
 	var copies []string
-	var groups, samples int
+	var allProjects bool
+	var groups, samples, transitions int
 	var timeout time.Duration
 	cmd := &cobra.Command{
 		Use:   "replay",
@@ -38,7 +41,8 @@ func newQAReplayCmd() *cobra.Command {
 			if strings.TrimSpace(driver) == "" {
 				return errors.New("--driver is required: a command that reads one JSON string per line and prints one decision per line")
 			}
-			ctx := cmd.Context()
+			ctx, stop := signal.NotifyContext(cmd.Context(), os.Interrupt, syscall.SIGTERM) // a signal ends the drivers and cleans up
+			defer stop()
 			if timeout > 0 {
 				var cancel context.CancelFunc
 				ctx, cancel = context.WithTimeout(ctx, timeout)
@@ -53,7 +57,11 @@ func newQAReplayCmd() *cobra.Command {
 			if err != nil || strings.HasPrefix(rel, "..") {
 				rel = "."
 			}
-			inputs, source, err := replayInputs(input)
+			ref, how, err := replayBase(ctx, root, base)
+			if err != nil {
+				return err
+			}
+			inputs, source, err := replayInputs(ctx, input, root, allProjects)
 			if err != nil {
 				return err
 			}
@@ -69,31 +77,31 @@ func newQAReplayCmd() *cobra.Command {
 			if err != nil {
 				return fmt.Errorf("the driver failed in the work tree: %w", err)
 			}
-			ref, how := replayBase(ctx, root, base)
 			w := cmd.OutOrStdout()
 			fmt.Fprintf(w, "auto qa replay: %d inputs from %s; base %s (%s)\n", len(inputs), source, shortRef(ctx, root, ref), how)
-			o := replay.Options{Groups: groups, Samples: samples}
+			o := replay.Options{Groups: groups, Samples: samples, Transitions: transitions, Shell: input == ""}
 			tree, err := replay.ExtractTree(ctx, root, ref)
+			if err != nil {
+				return fmt.Errorf("the base %s could not be extracted: %w", ref, err)
+			}
+			defer func() { _ = os.RemoveAll(tree) }()
+			var old []string
+			if _, err = placeCopies(copies, filepath.Join(tree, rel)); err != nil {
+				return err
+			}
+			old, err = replay.Run(ctx, filepath.Join(tree, rel), driver, "base", inputs)
+			var count *replay.CountError
+			var late *replay.TimeoutError
+			if errors.As(err, &late) {
+				return fmt.Errorf("%w: raise --timeout (the base tree builds from cold)", err)
+			}
+			if errors.As(err, &count) {
+				// It ran but its decisions cannot be matched to the inputs.
+				return fmt.Errorf("the driver at the base: %w", err)
+			}
 			if err == nil {
-				defer func() { _ = os.RemoveAll(tree) }()
-				var old []string
-				if _, err = placeCopies(copies, filepath.Join(tree, rel)); err != nil {
-					return err
-				}
-				old, err = replay.Run(ctx, filepath.Join(tree, rel), driver, "base", inputs)
-				var count *replay.CountError
-				var late *replay.TimeoutError
-				if errors.As(err, &late) {
-					return fmt.Errorf("%w: raise --timeout (the base tree builds from cold)", err)
-				}
-				if errors.As(err, &count) {
-					// It ran but its decisions cannot be matched to the inputs.
-					return fmt.Errorf("the driver at the base: %w", err)
-				}
-				if err == nil {
-					fmt.Fprint(w, replay.Diff(inputs, old, head, o))
-					return nil
-				}
+				fmt.Fprint(w, replay.Diff(inputs, old, head, o))
+				return nil
 			}
 			fmt.Fprintf(w, "base: the driver could not run at the base (%v), so there is nothing to compare; this tree's decisions follow\n", err)
 			fmt.Fprint(w, replay.Distribution(inputs, head, o))
@@ -107,11 +115,13 @@ func newQAReplayCmd() *cobra.Command {
 	cmd.Flags().StringArrayVar(&copies, "copy", nil, "File copied into "+replayCopyDir+"/ of the project directory in both trees for the run (a driver that imports internal packages)")
 	cmd.Flags().IntVar(&groups, "groups", 5, "First-word groups shown per transition")
 	cmd.Flags().IntVar(&samples, "samples", 2, "Examples shown per group")
+	cmd.Flags().IntVar(&transitions, "transitions", 8, "Transitions (or decisions) shown; the rest are counted")
+	cmd.Flags().BoolVar(&allProjects, "all-projects", false, "Read the Bash commands of every project's sessions, not only this repository's")
 	cmd.Flags().DurationVar(&timeout, "timeout", 10*time.Minute, "Time limit for both driver runs")
 	return cmd
 }
 
-func replayInputs(input string) ([]string, string, error) {
+func replayInputs(ctx context.Context, input, root string, all bool) ([]string, string, error) {
 	if input != "" {
 		lines, err := replay.Lines(input)
 		if err != nil {
@@ -123,33 +133,76 @@ func replayInputs(input string) ([]string, string, error) {
 	if err != nil {
 		return nil, "", err
 	}
-	cmds, truncated, err := replay.BashCommands(home)
-	source := "this machine's Claude Code Bash commands"
+	source := "this repository's Claude Code Bash commands"
+	var keep func(string) bool
+	if all {
+		source = "every project's Claude Code Bash commands"
+	} else {
+		trees := repoTrees(ctx, root)
+		keep = func(cwd string) bool {
+			for _, t := range trees {
+				if cwd == t || strings.HasPrefix(cwd, t+string(filepath.Separator)) {
+					return true
+				}
+			}
+			return false
+		}
+	}
+	cmds, truncated, err := replay.BashCommands(home, keep)
 	if truncated {
 		source += fmt.Sprintf(" (the newest sessions only: capped at %d)", len(cmds))
 	}
 	return cmds, source, err
 }
 
-// replayBase is the commit to compare with: the one given, else the
-// merge-base with the default remote branch, else HEAD.
-func replayBase(ctx context.Context, root, base string) (string, string) {
-	if base != "" {
-		return base, "--base"
+// repoTrees are the repository's working trees (main and linked), whose
+// sessions' commands are this project's inputs.
+func repoTrees(ctx context.Context, root string) []string {
+	out, err := exec.CommandContext(ctx, "git", "-C", root, "worktree", "list", "--porcelain").Output()
+	trees := []string{root}
+	if err != nil {
+		return trees
 	}
-	for _, remote := range []string{"origin/HEAD", "origin/main", "origin/master"} {
-		if exec.CommandContext(ctx, "git", "-C", root, "rev-parse", "--verify", "-q", remote+"^{commit}").Run() != nil {
+	for _, line := range strings.Split(string(out), "\n") {
+		if p, ok := strings.CutPrefix(line, "worktree "); ok {
+			if real, err := filepath.EvalSymlinks(p); err == nil {
+				trees = append(trees, real)
+			}
+			trees = append(trees, p)
+		}
+	}
+	return trees
+}
+
+// replayBase is the commit to compare with: the one given (checked to
+// be a commit), else the merge-base with the default remote branch, else
+// with a local main or master, else HEAD; how says which.
+func replayBase(ctx context.Context, root, base string) (string, string, error) {
+	isCommit := func(ref string) bool {
+		return exec.CommandContext(ctx, "git", "-C", root, "rev-parse", "--verify", "-q", "--end-of-options", ref+"^{commit}").Run() == nil
+	}
+	if base != "" {
+		if !isCommit(base) {
+			return "", "", fmt.Errorf("--base %s is not a commit of this repository", base)
+		}
+		return base, "--base", nil
+	}
+	// Not @{upstream}: a feature branch's upstream is its own remote copy.
+	// origin/main before origin/HEAD, which a clone of a local repository
+	// points at whatever branch that repository had checked out.
+	for _, ref := range []string{"origin/main", "origin/master", "origin/HEAD", "main", "master"} {
+		if !isCommit(ref) {
 			continue
 		}
-		out, err := exec.CommandContext(ctx, "git", "-C", root, "merge-base", "HEAD", remote).Output()
+		out, err := exec.CommandContext(ctx, "git", "-C", root, "merge-base", "HEAD", ref).Output()
 		if err == nil {
-			return strings.TrimSpace(string(out)), "merge-base with " + remote
+			return strings.TrimSpace(string(out)), "merge-base with " + ref, nil
 		}
-		// A shallow clone has no merge-base: the remote branch's tip is the
-		// nearest stand-in, named as such.
-		return remote, "tip of " + remote + ": no merge-base (a shallow clone?); pass --base for an exact one"
+		// A shallow clone has no merge-base: the branch's tip is the nearest
+		// stand-in, named as such.
+		return ref, "tip of " + ref + ": no merge-base (a shallow clone?); pass --base for an exact one", nil
 	}
-	return "HEAD", "HEAD: no default remote branch"
+	return "HEAD", "HEAD: no default remote or main branch", nil
 }
 
 func shortRef(ctx context.Context, root, ref string) string {
