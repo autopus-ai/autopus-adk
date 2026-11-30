@@ -31,6 +31,8 @@ const (
 // missing value. Without it, args.segment is undefined → SEGMENT defaults to 'A'
 // (segment B never runs) and ctx.spec is empty — i.e. the segmented dispatch and
 // SPEC context silently break. ARGV is dispatcher-controlled trusted JSON.
+const workflowArgvNormalizeJS = "const ARGV = (typeof args === 'string') ? (args ? JSON.parse(args) : {}) : (args || {});\n"
+
 // writeWorkflowJSMeta writes the generated-file header, the provenance note
 // naming the route's manifest, and the meta literal with ordered phase titles.
 func writeWorkflowJSMeta(sb *strings.Builder, header, route, manifest, description string, phases []workflow.PhaseDef) {
@@ -49,8 +51,6 @@ func writeWorkflowJSMeta(sb *strings.Builder, header, route, manifest, descripti
 	sb.WriteString("  ],\n")
 	sb.WriteString("};\n\n")
 }
-
-const workflowArgvNormalizeJS = "const ARGV = (typeof args === 'string') ? (args ? JSON.parse(args) : {}) : (args || {});\n"
 
 // generateWorkflowTemplates derives the claude workflow JS templates from the
 // manifest sources of truth (route_a + route_team), runs the parity gate per
