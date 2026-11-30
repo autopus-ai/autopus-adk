@@ -140,23 +140,32 @@ func removeEmptyParents(root, dir string) error {
 		current = resolved
 	}
 	for isStrictDescendant(cleanRoot, current) {
-		entries, err := os.ReadDir(current)
-		if err != nil {
-			if os.IsNotExist(err) {
-				current = filepath.Dir(current)
-				continue
-			}
-			return fmt.Errorf("read prune parent %s: %w", current, err)
-		}
-		if len(entries) > 0 {
-			return nil
-		}
-		if err := os.Remove(current); err != nil && !os.IsNotExist(err) {
-			return fmt.Errorf("remove empty parent %s: %w", current, err)
+		if ascend, err := RemoveEmptyDirLevel(current); err != nil || !ascend {
+			return err
 		}
 		current = filepath.Dir(current)
 	}
 	return nil
+}
+
+// RemoveEmptyDirLevel is one step of an upward empty-directory walk: it removes
+// dir when it is empty and reports whether the walk should continue to the
+// parent. A missing dir continues; a non-empty one stops the walk.
+func RemoveEmptyDirLevel(dir string) (bool, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return true, nil
+		}
+		return false, fmt.Errorf("read prune parent %s: %w", dir, err)
+	}
+	if len(entries) > 0 {
+		return false, nil
+	}
+	if err := os.Remove(dir); err != nil && !os.IsNotExist(err) {
+		return false, fmt.Errorf("remove empty parent %s: %w", dir, err)
+	}
+	return true, nil
 }
 
 // isStrictDescendant reports whether path sits strictly below root. The root

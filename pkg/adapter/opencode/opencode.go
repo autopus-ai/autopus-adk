@@ -115,12 +115,7 @@ func (a *Adapter) InstallHooks(_ context.Context, hooks []adapter.HookConfig, _ 
 }
 
 func writeMappings(root string, files []adapter.FileMapping) error {
-	for _, file := range files {
-		if err := writeMapping(root, file); err != nil {
-			return err
-		}
-	}
-	return nil
+	return adapter.EachMapping(files, func(file adapter.FileMapping) error { return writeMapping(root, file) })
 }
 
 func writeMapping(root string, file adapter.FileMapping) error {

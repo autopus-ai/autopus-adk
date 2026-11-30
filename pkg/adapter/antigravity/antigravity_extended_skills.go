@@ -41,12 +41,7 @@ func (a *Adapter) renderExtendedSkills(cfg *config.HarnessConfig) ([]adapter.Fil
 		}
 		// Antigravity convention: each skill gets its own subdirectory
 		relPath := filepath.Join(".gemini", "skills", "autopus", s.Name, "SKILL.md")
-		files = append(files, adapter.FileMapping{
-			TargetPath:      relPath,
-			OverwritePolicy: adapter.OverwriteAlways,
-			Checksum:        checksum(s.Content),
-			Content:         []byte(s.Content),
-		})
+		files = append(files, adapter.GeneratedMapping(relPath, s.Content))
 	}
 
 	return files, nil

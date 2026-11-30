@@ -17,20 +17,14 @@ func (a *Adapter) prepareFiles(_ context.Context, cfg *config.HarnessConfig) ([]
 		return nil, err
 	}
 
-	var files []adapter.FileMapping
-	appendFiles := func(items []adapter.FileMapping, err error) error {
-		if err != nil {
-			return err
-		}
-		files = append(files, items...)
-		return nil
-	}
+	var set adapter.MappingSet
+	appendFiles := set.Add
 
 	agentsMapping, err := a.prepareAgentsMapping(cfg)
 	if err != nil {
 		return nil, err
 	}
-	files = append(files, agentsMapping)
+	set.Files = append(set.Files, agentsMapping)
 
 	if err := appendFiles(a.prepareRuleMappings()); err != nil {
 		return nil, err
@@ -55,7 +49,7 @@ func (a *Adapter) prepareFiles(_ context.Context, cfg *config.HarnessConfig) ([]
 	if err != nil {
 		return nil, err
 	}
-	files = append(files, configMapping)
+	set.Files = append(set.Files, configMapping)
 
-	return a.adaptRuntimeMappings(sanitizeUnsupportedClaudeTeamMappings(files)), nil
+	return a.adaptRuntimeMappings(sanitizeUnsupportedClaudeTeamMappings(set.Files)), nil
 }

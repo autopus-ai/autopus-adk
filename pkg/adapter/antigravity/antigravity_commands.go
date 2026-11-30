@@ -128,12 +128,7 @@ func (a *Adapter) prepareCommandMappings(cfg *config.HarnessConfig) ([]adapter.F
 		}
 
 		relPath := filepath.Join(".gemini", "commands", "auto", outFile)
-		files = append(files, adapter.FileMapping{
-			TargetPath:      relPath,
-			OverwritePolicy: adapter.OverwriteAlways,
-			Checksum:        checksum(rendered),
-			Content:         []byte(rendered),
-		})
+		files = append(files, adapter.GeneratedMapping(relPath, rendered))
 	}
 
 	// Only the plugin copy is discoverable: `.agents/commands` is not one of

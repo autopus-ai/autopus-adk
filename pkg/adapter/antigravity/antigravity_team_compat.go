@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/insajin/autopus-adk/pkg/adapter"
 )
@@ -15,29 +14,16 @@ import (
 // Antigravity files must never expose callable Claude team primitives or a
 // dangling reference to a team skill that is not compiled for this platform.
 func sanitizeUnsupportedClaudeTeamMappings(files []adapter.FileMapping) []adapter.FileMapping {
-	sanitized := make([]adapter.FileMapping, len(files))
-	for i, file := range files {
-		body := string(file.Content)
+	return adapter.RewriteMappings(files, func(file adapter.FileMapping, body string) string {
 		if filepath.ToSlash(file.TargetPath) == ".gemini/settings.json" {
-			body = dedupeAntigravitySettingsPermissions(body)
-		} else {
-			body = sanitizeUnsupportedClaudeTeamSurface(body)
+			return dedupeAntigravitySettingsPermissions(body)
 		}
-		file.Content = []byte(body)
-		file.Checksum = checksum(string(file.Content))
-		sanitized[i] = file
-	}
-	return sanitized
+		return sanitizeUnsupportedClaudeTeamSurface(body)
+	})
 }
 
 func sanitizeUnsupportedClaudeTeamSurface(body string) string {
-	return strings.NewReplacer(
-		"TeamCreate", "unsupported_claude_team_create",
-		"TeamDelete", "unsupported_claude_team_delete",
-		"SendMessage", "unsupported_claude_team_message",
-		"agent-teams/SKILL.md", "unsupported-team-mode.md",
-		"skills/autopus/agent-teams.md", "unsupported-team-mode.md",
-	).Replace(body)
+	return adapter.UnsupportedClaudeTeamSurface(body)
 }
 
 func dedupeAntigravitySettingsPermissions(body string) string {

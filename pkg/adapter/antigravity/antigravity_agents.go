@@ -71,12 +71,7 @@ func (a *Adapter) prepareAgentMappings(cfg *config.HarnessConfig) ([]adapter.Fil
 		// Strip .tmpl extension for the output filename
 		outputName := strings.TrimSuffix(entry.Name(), ".tmpl")
 		relPath := filepath.Join(".gemini", "agents", "autopus", outputName)
-		files = append(files, adapter.FileMapping{
-			TargetPath:      relPath,
-			OverwritePolicy: adapter.OverwriteAlways,
-			Checksum:        checksum(rendered),
-			Content:         []byte(rendered),
-		})
+		files = append(files, adapter.GeneratedMapping(relPath, rendered))
 	}
 
 	return append(files, mirrorAntigravityPluginMappings(files)...), nil

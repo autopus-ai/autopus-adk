@@ -11,20 +11,9 @@ import (
 )
 
 func (a *Adapter) prepareCommandMappings(cfg *config.HarnessConfig) ([]adapter.FileMapping, error) {
-	files := make([]adapter.FileMapping, 0, len(workflowSpecs))
-	for _, spec := range workflowSpecs {
-		rendered, err := a.renderWorkflowCommand(spec, cfg)
-		if err != nil {
-			return nil, err
-		}
-		files = append(files, adapter.FileMapping{
-			TargetPath:      filepath.Join(".omp", "commands", spec.Name+".md"),
-			OverwritePolicy: adapter.OverwriteAlways,
-			Checksum:        adapter.Checksum(rendered),
-			Content:         []byte(rendered),
-		})
-	}
-	return files, nil
+	return adapter.WorkflowMappings(workflowSpecs,
+		func(spec workflowSpec) (string, error) { return a.renderWorkflowCommand(spec, cfg) },
+		func(spec workflowSpec) string { return filepath.Join(".omp", "commands", spec.Name+".md") })
 }
 
 func (a *Adapter) renderWorkflowCommand(spec workflowSpec, _ *config.HarnessConfig) (string, error) {

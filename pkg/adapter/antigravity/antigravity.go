@@ -76,12 +76,7 @@ func (a *Adapter) Generate(_ context.Context, cfg *config.HarnessConfig) (*adapt
 	if err := os.WriteFile(geminiMDPath, []byte(geminiMD), 0644); err != nil {
 		return nil, fmt.Errorf("GEMINI.md 쓰기 실패: %w", err)
 	}
-	files = append(files, adapter.FileMapping{
-		TargetPath:      "GEMINI.md",
-		OverwritePolicy: adapter.OverwriteMarker,
-		Checksum:        checksum(geminiMD),
-		Content:         []byte(geminiMD),
-	})
+	files = append(files, geminiMDMapping(geminiMD))
 
 	pluginFiles, err := prepareAntigravityPluginJSON()
 	if err != nil {

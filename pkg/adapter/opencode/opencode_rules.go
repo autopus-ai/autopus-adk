@@ -1,8 +1,6 @@
 package opencode
 
 import (
-	"fmt"
-	"io/fs"
 	"path/filepath"
 	"strings"
 
@@ -20,33 +18,14 @@ team lifecycle is unavailable here; use the ordinary OpenCode task pipeline.
 `
 
 func (a *Adapter) prepareRuleMappings() ([]adapter.FileMapping, error) {
-	entries, err := contentfs.FS.ReadDir("rules")
-	if err != nil {
-		return nil, fmt.Errorf("rules 디렉터리 읽기 실패: %w", err)
-	}
-
-	files := make([]adapter.FileMapping, 0, len(entries))
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".md") {
-			continue
+	return pkgcontent.EmbeddedRuleMappings(func(name string, data []byte) (string, error) {
+		if name == "deferred-tools.md" {
+			return openCodeDeferredToolsRule, nil
 		}
-		data, readErr := fs.ReadFile(contentfs.FS, pkgcontent.EmbeddedPath("rules", entry.Name()))
-		if readErr != nil {
-			return nil, fmt.Errorf("rule 파일 읽기 실패 %s: %w", entry.Name(), readErr)
-		}
-		content := pkgcontent.ReplacePlatformReferences(string(data), "opencode")
-		if entry.Name() == "deferred-tools.md" {
-			content = openCodeDeferredToolsRule
-		}
-		relPath := filepath.Join(".opencode", "rules", "autopus", entry.Name())
-		files = append(files, adapter.FileMapping{
-			TargetPath:      relPath,
-			OverwritePolicy: adapter.OverwriteAlways,
-			Checksum:        adapter.Checksum(content),
-			Content:         []byte(content),
-		})
-	}
-	return files, nil
+		return pkgcontent.ReplacePlatformReferences(string(data), "opencode"), nil
+	}, func(name string) string {
+		return filepath.Join(".opencode", "rules", "autopus", name)
+	})
 }
 
 // managedRulePaths splits the embedded rules into the instructions OpenCode

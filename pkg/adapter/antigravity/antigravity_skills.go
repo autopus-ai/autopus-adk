@@ -82,12 +82,7 @@ func (a *Adapter) prepareSkillMappings(cfg *config.HarnessConfig) ([]adapter.Fil
 		rendered = expandReverseRouteContract(rendered)
 
 		relPath := filepath.Join(".gemini", "skills", "autopus", skillName, "SKILL.md")
-		files = append(files, adapter.FileMapping{
-			TargetPath:      relPath,
-			OverwritePolicy: adapter.OverwriteAlways,
-			Checksum:        checksum(rendered),
-			Content:         []byte(rendered),
-		})
+		files = append(files, adapter.GeneratedMapping(relPath, rendered))
 	}
 
 	return append(files, mirrorAntigravityPluginMappings(files)...), nil

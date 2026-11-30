@@ -17,34 +17,16 @@ var ompNativeExtendedSkillTemplates = map[string]string{
 }
 
 func (a *Adapter) prepareSkillMappings(cfg *config.HarnessConfig) ([]adapter.FileMapping, error) {
-
-	workflow, err := a.prepareWorkflowSkillMappings(cfg)
-	if err != nil {
-		return nil, err
-	}
-	extended, err := a.prepareExtendedSkillMappings(cfg)
-	if err != nil {
-		return nil, err
-	}
-	return append(workflow, extended...), nil
+	return adapter.JoinMappings(cfg, a.prepareWorkflowSkillMappings, a.prepareExtendedSkillMappings)
 }
 
 func (a *Adapter) prepareWorkflowSkillMappings(cfg *config.HarnessConfig) ([]adapter.FileMapping, error) {
-	files := make([]adapter.FileMapping, 0, len(workflowSpecs))
-	for _, spec := range workflowSpecs {
-		rendered, err := a.renderWorkflowSkill(spec, cfg)
-		if err != nil {
-			return nil, err
-		}
-		outputName := pkgcontent.ResolveCatalogSkillOutputName(spec.Name, "omp")
-		files = append(files, adapter.FileMapping{
-			TargetPath:      filepath.Join(".omp", "skills", outputName, "SKILL.md"),
-			OverwritePolicy: adapter.OverwriteAlways,
-			Checksum:        adapter.Checksum(rendered),
-			Content:         []byte(rendered),
+	return adapter.WorkflowMappings(workflowSpecs,
+		func(spec workflowSpec) (string, error) { return a.renderWorkflowSkill(spec, cfg) },
+		func(spec workflowSpec) string {
+			outputName := pkgcontent.ResolveCatalogSkillOutputName(spec.Name, "omp")
+			return filepath.Join(".omp", "skills", outputName, "SKILL.md")
 		})
-	}
-	return files, nil
 }
 
 func (a *Adapter) renderWorkflowSkill(spec workflowSpec, cfg *config.HarnessConfig) (string, error) {
@@ -91,67 +73,32 @@ func buildMarkdown(frontmatter, body string) string {
 	return fmt.Sprintf("---\n%s\n---\n\n%s\n", strings.TrimSpace(frontmatter), strings.TrimSpace(body))
 }
 
+// prepareExtendedSkillMappings renders the catalog skills for OMP. The OMP body
+// may come from a native template instead of the canonical skill file, but
+// resources are keyed on the skill name, so the substitution never drops them.
 func (a *Adapter) prepareExtendedSkillMappings(cfg *config.HarnessConfig) ([]adapter.FileMapping, error) {
-	skills, _, err := pkgcontent.CompiledCatalogSkills("omp", cfg, isWorkflowSkillName)
-	if err != nil {
-		return nil, err
-	}
-
-	files := make([]adapter.FileMapping, 0, len(skills))
-	for _, skill := range skills {
+	return pkgcontent.CatalogSkillMappings("omp", cfg, isWorkflowSkillName, func(skill pkgcontent.CompiledSkill) (string, error) {
 		body := skill.Content
 		if templatePath, native := ompNativeExtendedSkillTemplates[skill.Name]; native {
 			raw, readErr := templates.FS.ReadFile(templatePath)
 			if readErr != nil {
-				return nil, fmt.Errorf("read OMP native skill %s: %w", skill.Name, readErr)
+				return "", fmt.Errorf("read OMP native skill %s: %w", skill.Name, readErr)
 			}
 			// The template renders against cfg like the workflow skills do.
 			rendered, renderErr := a.engine.RenderString(string(raw), cfg)
 			if renderErr != nil {
-				return nil, fmt.Errorf("render OMP native skill %s: %w", skill.Name, renderErr)
+				return "", fmt.Errorf("render OMP native skill %s: %w", skill.Name, renderErr)
 			}
 			body = pkgcontent.NormalizeOMPSemanticReferences(rendered)
 		}
 		outputName := pkgcontent.ResolveCatalogSkillOutputName(skill.Name, "omp")
 		body = normalizeOMPExecutionOwnerContract(body)
-		content := buildMarkdown(
-			ompSkillFrontmatter(outputName, skill.Description),
-			body,
-		)
-		files = append(files, adapter.FileMapping{
-			TargetPath:      filepath.FromSlash(skill.TargetPath),
-			OverwritePolicy: adapter.OverwriteAlways,
-			Checksum:        adapter.Checksum(content),
-			Content:         []byte(content),
-		})
-		resources, resErr := skillResourceMappings(skill.Name, skill.TargetPath, cfg)
-		if resErr != nil {
-			return nil, resErr
-		}
-		files = append(files, resources...)
-	}
-	return files, nil
-}
-
-// skillResourceMappings returns the reference bodies installed beside a
-// generated skill. The OMP body may come from a native template instead of the
-// canonical skill file, but resources are keyed on the skill name, so the
-// substitution never drops them.
-func skillResourceMappings(name, targetPath string, cfg *config.HarnessConfig) ([]adapter.FileMapping, error) {
-	files, err := pkgcontent.SkillResourceFileMappings(name, "omp", filepath.Dir(filepath.FromSlash(targetPath)), cfg)
-	if err != nil {
-		return nil, fmt.Errorf("omp skill resource render %s: %w", name, err)
-	}
-	return files, nil
+		return buildMarkdown(ompSkillFrontmatter(outputName, skill.Description), body), nil
+	})
 }
 
 func isWorkflowSkillName(name string) bool {
-	for _, spec := range workflowSpecs {
-		if spec.Name == name {
-			return true
-		}
-	}
-	return false
+	return adapter.IsWorkflowName(workflowSpecs, name)
 }
 
 func skillCompilerExplicitlySelects(cfg *config.HarnessConfig, name string) bool {

@@ -6,6 +6,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	pkgcontent "github.com/insajin/autopus-adk/pkg/content"
 )
 
 const openCodeDefaultModel = "openai/gpt-6.1-sol"
@@ -158,19 +160,7 @@ func augmentOpenCodeFlagDocs(body string) string {
 }
 
 func injectAfterFirstHeading(body, block string) string {
-	lines := strings.Split(body, "\n")
-	for i, line := range lines {
-		if strings.HasPrefix(line, "# ") {
-			out := make([]string, 0, len(lines)+4)
-			out = append(out, lines[:i+1]...)
-			out = append(out, "")
-			out = append(out, block)
-			out = append(out, "")
-			out = append(out, lines[i+1:]...)
-			return strings.Join(out, "\n")
-		}
-	}
-	return block + "\n\n" + body
+	return pkgcontent.InjectAfterFirstHeading(body, block)
 }
 
 func uniqueStrings(values ...[]string) []string {

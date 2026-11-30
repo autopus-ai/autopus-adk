@@ -59,7 +59,7 @@ func BuildManifestDiff(old *Manifest, newFiles []FileMapping, pruneRoots []strin
 
 	if old != nil {
 		for path, prev := range old.Files {
-			if _, ok := next[path]; ok || !isPruneEligible(path, pruneRoots) {
+			if _, ok := next[path]; ok || !IsPruneEligible(path, pruneRoots) {
 				continue
 			}
 			diff.Prune = append(diff.Prune, ManifestDiffEntry{Path: path, Action: ManifestActionPrune, OldChecksum: prev.Checksum})
@@ -72,7 +72,9 @@ func BuildManifestDiff(old *Manifest, newFiles []FileMapping, pruneRoots []strin
 	return diff
 }
 
-func isPruneEligible(path string, roots []string) bool {
+// IsPruneEligible reports whether a manifest path may be pruned: it must be a
+// clean workspace-relative path and, when roots are given, sit at or below one.
+func IsPruneEligible(path string, roots []string) bool {
 	clean := filepath.ToSlash(filepath.Clean(path))
 	if clean == "." || strings.HasPrefix(clean, "../") || filepath.IsAbs(clean) {
 		return false
