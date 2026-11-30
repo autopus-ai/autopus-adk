@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"github.com/insajin/autopus-adk/pkg/processprobe"
 )
 
 // waitDelay bounds how long Wait blocks on pipes still held by processes the
@@ -149,7 +151,7 @@ func execProcess(ctx context.Context, argv []string, dir, stdin string) (string,
 	}
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
-	killProcessGroupOnCancel(cmd)
+	processprobe.KillProcessGroupOnCancel(cmd)
 	cmd.WaitDelay = waitDelay
 
 	err := cmd.Run()
