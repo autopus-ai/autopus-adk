@@ -3,7 +3,6 @@ package cli
 import (
 	"fmt"
 	"sort"
-	"strings"
 
 	"github.com/insajin/autopus-adk/pkg/adapter/omp"
 )
@@ -56,11 +55,8 @@ func projectOMPModelRoutingDoctorChecks(report omp.OMPModelDoctorReport) []jsonC
 
 func ompModelDoctorSafeToken(value string) string {
 	value = ompDoctorToken(value)
-	lower := strings.ToLower(value)
-	for _, marker := range []string{"secret", "token", "password", "bearer", "api_key", "api-key", "provider"} {
-		if strings.Contains(lower, marker) {
-			return "redacted"
-		}
+	if omp.HasModelDoctorSecretMarker(value) {
+		return "redacted"
 	}
 	return value
 }

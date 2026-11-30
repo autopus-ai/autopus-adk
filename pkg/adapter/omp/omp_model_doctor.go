@@ -149,13 +149,23 @@ func safeOMPModelDoctorToken(value string) string {
 		}
 		return "redacted"
 	}
+	if HasModelDoctorSecretMarker(value) {
+		return "redacted"
+	}
+	return value
+}
+
+// HasModelDoctorSecretMarker reports whether value, compared case-insensitively,
+// contains a word the model doctor never prints: a secret-like name, or a
+// provider name. The doctor's CLI projection redacts by the same words.
+func HasModelDoctorSecretMarker(value string) bool {
 	lower := strings.ToLower(value)
 	for _, marker := range []string{"secret", "token", "password", "bearer", "api_key", "api-key", "provider"} {
 		if strings.Contains(lower, marker) {
-			return "redacted"
+			return true
 		}
 	}
-	return value
+	return false
 }
 
 func safeOMPModelDoctorReason(value string) string {
