@@ -14,6 +14,9 @@ import (
 // as missing there, while the same directory worked by its real path. The
 // process is already inside the real directory, so naming it by that path
 // crosses no link; an explicit --dir symlink is still refused.
+//
+// Unix only in effect: on Windows os.Getwd asks the system and ignores
+// $PWD, so setting it changes nothing there.
 func useRealWorkingDir() {
 	if os.Getenv("PWD") == "" {
 		return // os.Getwd asks the kernel, which already gives the real path
@@ -22,9 +25,9 @@ func useRealWorkingDir() {
 	if err != nil {
 		return
 	}
-	real, err := filepath.EvalSymlinks(wd)
-	if err != nil || real == wd {
+	resolved, err := filepath.EvalSymlinks(wd)
+	if err != nil || resolved == wd {
 		return
 	}
-	_ = os.Setenv("PWD", real)
+	_ = os.Setenv("PWD", resolved)
 }
