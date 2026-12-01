@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "items": [
     {
       "kind": "duplicate",
@@ -12894,5 +12894,10 @@
         "workspacescope"
       ]
     }
+  ],
+  "tables": [
+    "mem_metadata",
+    "mem_records",
+    "mem_skips"
   ]
 }

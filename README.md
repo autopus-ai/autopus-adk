@@ -140,6 +140,24 @@ baseline is stale and only warns. The hook sees the change against `HEAD`, so de
 the same turn reaches it only through CI: run `auto debt check` there. Turn the ratchet off with `AUTOPUS_DEBT_STOP=off`, or `hooks.debt_stop: false`
 once every `auto` that reads the config knows the key (an older binary refuses unknown keys).
 
+**Same role built again, and half-wired code.** `auto debt` also groups code by the role it plays, whatever
+its names: schedulers (a cron library, a stored schedule table), approval queues (a table of pending and decided
+requests with a decision column), notification paths (a mail, chat or push provider, a webhook POST) and tables of one
+purpose (`notes` and `team_notes`). A role built in two or more places is a `capability` item per
+implementation, ratcheted like the others. `auto debt concepts --draft` writes `.autopus/concepts.yaml` with the
+largest implementation of each role as its proposed owner; once a person confirms an owner (deletes `draft: true`),
+a new implementation outside it blocks the Stop hook and fails `auto debt check` until a comment at it declares
+`autopus:capability <role> replaces=<path>`, `extends=<owner>` or `new`, and the owners are shown to every session in
+`.claude/rules/capabilities.md`. A table the baseline does not list needs the same declaration, written above its
+CREATE TABLE (or the RENAME) in the new migration. A declaration is checked (`extends=` must name the owner,
+`replaces=` an existing implementation, `new` a role that does not exist yet) and one that does not hold blocks too.
+With a baseline written before this version, `auto debt check` and `auto debt baseline` judge roles and tables by the
+lines added since the branch the change started from (`--base <ref>`, or the merge base with `origin/HEAD`); where no
+base can be found, `check` warns that they are not checked and `baseline` needs `--force`. A project adds its
+own roles with `match:` patterns. Functions nothing calls, routes no client requests (another repository's checkout
+counts as a caller through `callers:` in the registry or `--callers`) and tables nothing reads or writes are
+reported by `auto debt`, `auto debt orphans` and `auto debt cleanup`, and never block.
+
 **Verification round (on by default).** Once the build passes, or when no build toolchain covers the
 changed files, the hook measures how much of the
 change can alter what a user runs: changed code lines in product source files, against `HEAD`, in

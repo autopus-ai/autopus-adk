@@ -33,19 +33,25 @@ type fileEntry struct {
 	Markers   []Item
 	Wins      []win // one per code-line position; H is 0 for a window too small to count
 	Physical  int
-	Counted   int     // the size-limit line count, -1 until measured
-	Lists     []shape // value lists, for parallel implementations
-	Types     []shape // record types and their fields
+	Counted   int       // the size-limit line count, -1 until measured
+	Lists     []shape   // value lists, for parallel implementations
+	Types     []shape   // record types and their fields
+	Caps      []capHit  // role evidence in code (capability items)
+	Tables    []tableOp // tables its SQL creates, drops or renames
+	Enums     []string  // enum types whose values are approval states
+	Decls     []capDecl // autopus:capability declarations
 }
 
 type index struct {
 	Version int
+	Roles   string // the registry's custom patterns the entries were read with
 	Files   map[string]*fileEntry
 	dirty   bool
+	custom  []customRole
 }
 
 // indexVersion changes whenever what an entry holds changes.
-const indexVersion = 7
+const indexVersion = 12
 
 // minScanPerCall is how many changed files a scan reads past its deadline.
 var minScanPerCall = 64
@@ -53,6 +59,17 @@ var minScanPerCall = 64
 // maxScanBytes skips files too large to be hand-written code (bundles,
 // fixtures): one would blow the stop's time budget on its own.
 const maxScanBytes = 2 << 20
+
+// maxSQLBytes admits a schema dump: one file holding every table is common,
+// and only its tables are read from it.
+const maxSQLBytes = 32 << 20
+
+func maxBytes(f string) int64 {
+	if strings.HasSuffix(strings.ToLower(f), ".sql") {
+		return maxSQLBytes
+	}
+	return maxScanBytes
+}
 
 // thirdParty are directories of code a project carries but does not write.
 var thirdParty = []string{"vendor/", "node_modules/", "third_party/", "third-party/", "external/"}
@@ -129,7 +146,7 @@ func (x *index) refresh(ctx context.Context, root string, deadline time.Time) ([
 		}
 		live[f] = true
 		fi, err := os.Lstat(filepath.Join(root, filepath.FromSlash(f)))
-		if err != nil || !fi.Mode().IsRegular() || fi.Size() > maxScanBytes || isThirdParty(f) {
+		if err != nil || !fi.Mode().IsRegular() || fi.Size() > maxBytes(f) || isThirdParty(f) {
 			if _, had := x.Files[f]; had {
 				delete(x.Files, f)
 				x.dirty = true
@@ -145,7 +162,7 @@ func (x *index) refresh(ctx context.Context, root string, deadline time.Time) ([
 				continue
 			}
 			scanned++
-			e = scanFile(root, f, fi)
+			e = scanFile(root, f, fi, x.custom)
 			x.Files[f] = e
 			x.dirty = true
 		}
@@ -166,7 +183,7 @@ func (x *index) refresh(ctx context.Context, root string, deadline time.Time) ([
 	return files, nil
 }
 
-func scanFile(root, f string, fi os.FileInfo) *fileEntry {
+func scanFile(root, f string, fi os.FileInfo, custom []customRole) *fileEntry {
 	e := &fileEntry{Size: fi.Size(), Mod: fi.ModTime().UnixNano(), Counted: -1}
 	product := verifygate.IsProductSource(root, f)
 	if !product && !verifygate.IsMaintainedCode(root, f) {
@@ -179,6 +196,7 @@ func scanFile(root, f string, fi os.FileInfo) *fileEntry {
 	e.Product = true
 	lines := strings.Split(string(data), "\n")
 	e.Markers = markers(f, lines)
+	capabilityEvidence(e, f, data, lines, product, custom)
 	if !product {
 		return e // markers only: no size limit or duplicate measure for this language
 	}

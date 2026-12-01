@@ -82,6 +82,10 @@ func (i Item) String() string {
 			also = append(also[:3:3], fmt.Sprintf("%d more", len(i.Also)-3))
 		}
 		s += fmt.Sprintf(": %s, also at %s", i.Text, strings.Join(also, ", "))
+	case KindCapability:
+		s += fmt.Sprintf(" %s; %d other implementation(s)", i.Text, len(i.Also))
+	case KindTable, KindOrphan, KindDeclaration:
+		s += " " + i.Text
 	}
 	return s
 }
@@ -182,6 +186,9 @@ type Options struct {
 	// Deadline bounds the reading of changed files (zero means none);
 	// past it the scan returns ErrIncomplete and keeps what it read.
 	Deadline time.Time
+	// Baseline, when set, lets a declaration name an implementation or a
+	// table the same change removed.
+	Baseline *Baseline
 }
 
 // Scan measures every debt item of root; maxLines is the declared size
@@ -194,11 +201,7 @@ func Scan(ctx context.Context, root string, maxLines int) ([]Item, error) {
 // repeated scan reads only what changed.
 func ScanWith(ctx context.Context, root string, opt Options) ([]Item, error) {
 	maxLines := opt.MaxLines
-	x := loadIndex(root)
-	files, err := x.refresh(ctx, root, opt.Deadline)
-	if errors.Is(err, ErrIncomplete) {
-		x.save(root) // keep what was read for the next scan
-	}
+	x, files, reg, regErr, err := openIndex(ctx, root, opt.Deadline)
 	if err != nil {
 		return nil, err
 	}
@@ -232,6 +235,17 @@ func ScanWith(ctx context.Context, root string, opt Options) ([]Item, error) {
 	}
 	items = append(items, duplicates(files, x.Files)...)
 	items = append(items, parallels(files, x.Files)...)
+	kn := knownFrom(opt.Baseline)
+	byRole := gather(files, x.Files, x.custom)
+	relabel(byRole, reg)
+	items = append(items, capabilityItems(byRole, reg, kn)...)
+	items = append(items, tableItems(files, x.Files, kn, roleTables(byRole))...)
+	if regErr != nil {
+		// A broken registry must not switch the ratchet off: the other
+		// kinds run without it, and the registry itself blocks.
+		items = append(items, Item{Kind: KindDeclaration, Key: string(KindDeclaration) + "\x00" + ConceptsPath + "\x00" + digest(regErr.Error()),
+			File: ConceptsPath, Line: 1, Lines: 1, Text: regErr.Error()})
+	}
 	sort.SliceStable(items, func(a, b int) bool {
 		if items[a].File != items[b].File {
 			return items[a].File < items[b].File
@@ -239,6 +253,30 @@ func ScanWith(ctx context.Context, root string, opt Options) ([]Item, error) {
 		return items[a].Line < items[b].Line
 	})
 	return items, nil
+}
+
+// openIndex loads the registry and brings root's index up to date. Past
+// deadline it keeps what it read and returns ErrIncomplete. A registry that
+// cannot be used is returned apart (regErr), with an empty one in its place.
+func openIndex(ctx context.Context, root string, deadline time.Time) (*index, []string, Concepts, error, error) {
+	reg, regErr := LoadConcepts(root)
+	custom, err := reg.customRoles()
+	if err != nil {
+		reg, custom, regErr = Concepts{}, nil, err
+	}
+	if regErr != nil {
+		reg = Concepts{}
+	}
+	x := loadIndex(root)
+	if d := rolesDigest(custom); x.Roles != d {
+		x.Roles, x.Files, x.dirty = d, map[string]*fileEntry{}, true
+	}
+	x.custom = custom
+	files, err := x.refresh(ctx, root, deadline)
+	if errors.Is(err, ErrIncomplete) {
+		x.save(root) // keep what was read for the next scan
+	}
+	return x, files, reg, regErr, err
 }
 
 // markers are the untracked debt markers of one file. A marker's key is

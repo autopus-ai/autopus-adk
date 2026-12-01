@@ -1,0 +1,85 @@
+# Technical debt (`auto debt`)
+
+Debt is measured as items code can count, so a change that adds one is caught the same way every time; a committed
+baseline records what a project already carries, and only items it lacks are new. Moved from
+[harness-feedback.md](harness-feedback.md).
+
+## Ratchet
+
+Acceptance criteria: `.autopus/specs/INTENT-debt-ratchet/`. Agents keep adding code; the user asked for debt to be
+removed continuously, by a ratchet plus a weekly cleanup.
+
+| Decision | Why |
+| --- | --- |
+| Debt is three item kinds code can count in any language: untracked markers, files near the size limit, repeated code runs | A count is the same every time; a model judging "debt" is not. Dead code is left to each language's linter (golangci `unused` here). |
+| Markers are identified by their text and counted; a duplicate is known when its windows are a subset of a baseline duplicate's or it spans the same files | Moving a line or a file must not make debt new, nor may editing one copy or extracting part of a run (the cleanup flow would otherwise need `--force`); deleting one marker and adding another must still count. |
+| A committed baseline; a rewrite refuses new items without `--force` | The baseline only shrinks on its own, and a deliberate addition shows up in review as a baseline diff. |
+| The Stop hook blocks only for items in the files the change touched; debt elsewhere warns that the baseline is stale | Review of #392: a baseline is stale between cleanups, and blocking every session for a teammate's merge sends agents to unrelated files. |
+| A block repeats only for an item not blocked before in the session, at most twice, on its own counter; it waits while a background agent edits | Removing one of two blocked items must not block again (AC-11), and debt must not use up the build failures' block budget. |
+| Imports, `vendor/`-style directories and files over 2 MiB are left out | Import lists repeat in every file; third-party code is not the project's debt; one bundle file blew the time budget. |
+| A per-file index keyed by size and mtime, 64-bit window hashes, and a 0.8 s budget per stop | A full scan took 10 s on this repository and 15 s on a large monorepo; with the index a stop takes 0.13 s and 0.3 s. A first scan finishes over several stops and does not block until then. |
+| Weekly cleanup is a command that orders items by lines involved, not a scheduler | Every project schedules differently (CI cron, a Claude Code routine); the instruction and the baseline update are what ADK owns. |
+
+Limits: the duplicate measure compares normalized lines, so renamed copies are not found. The hook sees the change
+against `HEAD`, so debt committed within the turn is caught only by `auto debt check` in CI. Near-limit is measured
+only where `architecture.max_file_lines` is declared (an undeclared ceiling is advisory). The diff walk shared with the
+credential gate reads lines of any length; a scanner stopped at a 1 MiB line used to drop every later file.
+
+## Parallel implementations (kind `parallel`)
+
+Acceptance criteria: `.autopus/specs/INTENT-debt-parallel/`. The user found agents building a feature's own path instead of
+extending the existing one: four role lists, three prompt assembly paths, four or more approval queues. Copy-paste
+detection does not see these: the copies are written fresh.
+
+| Decision | Why |
+| --- | --- |
+| Three signals code can compute: lists sharing ≥3 values and half of the smaller list, types sharing ≥70% of ≥4 fields across directories, and the same non-generic exported type name in two directories | On this repository they find the agent role list in 20 places (mostly tables keyed by role), the provider list in 21, the effort levels in 21, the desktop-observe wire types copying the canonical model, and `Candidate` in seven packages (techstack, checklist, harnessfb, harneval/intake, skillpolicy, diskspace, procreap) — the approval queues, one of them added by this harness's own `auto harness`. |
+| Each list or type in a group is its own item, keyed by its file and content, naming the others | The ratchet blocks a new copy on added lines; an edited known list (same file, half its values kept) is the same debt. |
+| The verification round names parallel copies on added lines, known ones included, for the reviewer | Whether a match is the same concept is judgement; code supplies the candidates. |
+| A copy in another language is a `mirror` item: never blocks, never recorded in the baseline, shown to the reviewer with "generate both from one definition" | The user's choice: it cannot extend the original, but the drift between languages is real; whether to generate both from one schema is an architecture judgement. |
+| Types and plain-name enums are read in Python, Rust, Java, Kotlin, C# and Swift by pattern | The user's choice; a parser library (tree-sitter) would need cgo and weigh down the release. |
+| Generic names (Options, Config, Result, Props, and ecosystem conventions such as Django's Migration, .NET's Program, SwiftUI's ContentView ...) are built in, not configurable, and compared case-insensitively; the name signal covers exported types only | The user's choice for the first version; an unexported type cannot be reused from another package. |
+| An item's key is its kind and content, counted against the baseline; a copy in the same file is new when the file has more like it than at HEAD | Moving a list keeps it known; a second list next to the original is still a copy. |
+| Each item names only the places it overlaps directly; the baseline keeps no places | Chaining joined unrelated lists (54 in one group) and grew the baseline with the square of a group (122KB to 804KB). |
+| A map counts its keys when its values are of one kind (a table such as role colors or role models) and not when they mix kinds, the map holds any value, or (Go) the keyed literal is not opened by a map type — `fiber.Map`, `gin.H`, an elided element (a record); a baseline item excuses one current item, taken back by an edited original from an old-content copy; lists and types match within one language family; the name signal covers every named type and interface, the shape signal only types of four or more fields | JSON-schema objects and role-to-model maps are records; a TypeScript mirror of a Go type cannot extend it. |
+
+Limits: Go structs and interfaces are read by syntax tree; TypeScript, Python, Rust, Java, Kotlin, C# and Swift
+types and enums by pattern (a declaration with no body ends at its ';' or the next declaration; Swift enum members are its `case` lines; a nested class or an unusual declaration can be missed); other languages get only the
+list signal. Lists sharing only common words (low/medium/high, HTTP methods) still block once; the block says such an
+overlap is not a second implementation, and a repository-frequency weight was not added because it would change
+results with the repository's size. Prompt assembly paths are functions, not lists or types, and are found only when they share a type name.
+
+## Same role built again, and half-wired code (kinds `capability`, `new-table`, `bad-declaration`, `orphan`)
+
+Acceptance criteria: `.autopus/specs/INTENT-capability-debt/`. Same-shape measures miss the same *role* built under
+other names and shapes. A Go + TypeScript product repository analysed by hand had ten or more approval queues, five
+notification send paths, seven schedulers, two skill stores, two goal tables and about 560 routes left from a former
+web client that nothing calls, each new copy half-wired while the old ones stayed.
+
+| Decision | Why |
+| --- | --- |
+| A role is recognised by deterministic signatures, no model. A scheduler is a cron library's scheduling side in a package (Go, Node; a job library's enqueue or worker side is not one) or a stored schedule: a table with a cron, recurrence or schedule expression, or with a next- or last-run column together with an interval, a job reference or a worker's claim (`lease_until`, `claimed_until`); definition tables (templates, presets, catalogs) are not. An approval queue is a table with a state column, a decision column (`decided_by`, `approver_*`, `reviewed_at` ...) and pending/decided states (in its text, an enum type, or an `approval` name); a table that records decisions (history, log, audit, event, proof, receipt, attestation) is not one. A notification path is a provider SDK import (mail, chat, push), a provider endpoint in a file that makes HTTP requests, or a POST to a webhook-named URL. Tables of one purpose share all of one name's words as the other's tail (`notes` / `team_notes`), are not its child (no `<name>_id`) and share three non-generic columns | Each signature describes what the code does. In-process ticker loops are left out: in the measured repository they were 33 files in 10 packages, mostly heartbeats and sweeps. |
+| One implementation is a unit: a send path per file, a scheduler per package, a TypeScript one per file, a table by the name it was created with (a rename keeps it); Go and TypeScript approval types count only where no schema defines tables | Paths are what a person moves on purpose; a type name changes with a refactor and made an untouched file "new". Without the schema rule the row types and DTOs doubled every queue. |
+| An item per implementation outside the role's confirmed owner (without an owner, every implementation of a role built twice), keyed by the role without its group label and the unit; every implementation is also recorded as a role unit | The existing ratchet applies: known duplicates are the baseline, one more is one new item, removing one shrinks the baseline. A role growing from one implementation to two reports only the added one; adding a table to a group of one purpose renames nothing (a group takes the name of a confirmed registry role whose owner it holds). |
+| A comment `autopus:capability <role> replaces=<x>\|extends=<owner>\|new` right above the implementation accounts for it, and is checked: only in a comment of the file's language; `extends=` must name the confirmed owner; `replaces=` an implementation of the role (or one the same change removed); `new` is refused for a role that has an owner and for a name that is an existing role. One that does not hold is a `bad-declaration` item naming the valid choices | Language-neutral, visible in review, and lives with the code it explains; an unchecked declaration was a way around every rule. A role declared `new` is listed by `auto debt concepts`, but no session rule names it until a person confirms it in the registry. |
+| Every table is recorded in the baseline (`tables`, one name each); a table the baseline lacks blocks until declared above its CREATE TABLE, or above the RENAME in the new migration | AC-12. An applied migration is never edited (checksum tools), so a renamed table keeps its identity instead. The down section of a single-file migration (goose, dbmate, sql-migrate) and temporary tables are not the schema. |
+| A baseline written before roles and tables (version 2) knows none of them. `auto debt check` and `auto debt baseline` then judge them by the lines added since the base the change started from (`--base`, or the merge base with origin/HEAD, origin/main, main ...), as the Stop hook judges the work tree; without a base, `check` warns that they are not checked and `baseline` refuses without `--force` | The upgrade must neither break every project's CI nor let a change slip a new queue in while the baseline is rewritten. |
+| The registry is its own file, `.autopus/concepts.yaml`, not a section of `autopus.yaml` | `autopus.yaml` is configuration ADK generates and rewrites; the registry is a person's decision per role. `auto debt concepts --draft` proposes the largest implementation in code (or, for a role that is only tables, the largest table) as owner, the rest as candidates, with `draft: true`; over a registry with a confirmed role or a comment it writes `.autopus/concepts.draft.yaml` instead, and never writes through a link. A project's own roles add `match:` imports, line patterns or table patterns. |
+| A registry that cannot be used (two owners, none, a pattern that does not compile) is a blocking item; every other measure still runs | Otherwise an agent could switch the ratchet off by editing the registry. |
+| A new role implementation, a new table or a declaration that does not hold blocks the Stop hook at every stop until resolved, and `auto debt check` exits 1; the block offers only the code fixes, not `auto debt baseline --force` | Q1. Recording a duplicate is a person's decision in review, not the way out for the agent the block stops. |
+| The confirmed owners are written to `.claude/rules/capabilities.md` (and `.omp/rules/` where it exists), re-synced after each session, and only where git ignores the file | AC-16. A generated rule tracked by `git add -A` stops updating; ADK projects ignore `/.claude/`. |
+| Half-wired code is a report (`auto debt`, `auto debt orphans`, the cleanup brief), never a block, and is not computed in the Stop hook | Q3. It reads every file. Uncalled functions and types are compared by name across non-test code (methods, entry points, framework files and test-helper packages are left out). Routes (net/http, chi, gin, echo, fiber with same-file group prefixes; Express-style servers; Next.js `route` files and `pages/api`) are called when a string literal in non-test code names their tail; `callers:` in the registry adds another repository's checkout, and one missing on this machine is a warning. A table is unused only when nothing outside the migrations names it outside a comment, no Go or TypeScript type maps to it by name, and no migration seeds it. |
+
+Measured on that repository (Go + TypeScript, about 15k files), with the members checked by hand:
+
+| Role | Found | Known | Precision |
+| --- | --- | --- | --- |
+| Approval queues | 18 | 10 or more | about 72–89% of the 18 are queues awaiting a decision |
+| Schedulers | 6 | 7 | 6 of 6 are schedulers; the seventh is not found |
+| Notification paths | 6 | 5 | all six use a mail or chat provider; three are files of one email service, counted per file |
+| Goal tables | 2 | 2 | both |
+| Skill stores | 2 | 2 | the count matches; one member differs from the hand count |
+| Uncalled routes | 583 | about 560 | about 95% or more, with the other client repository as a caller root (749 without it) |
+
+A warm `auto debt` scan costs the same as before (about 0.8 s on it, 0.3 s on this repository); the first full index
+takes a little longer, spread over stops by the budget. The half-wired report takes about 6 s there.

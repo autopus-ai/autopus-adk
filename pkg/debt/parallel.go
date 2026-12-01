@@ -272,3 +272,19 @@ func family(file string) string {
 	}
 	return path.Ext(file)
 }
+
+func abs(n int) int {
+	if n < 0 {
+		return -n
+	}
+	return n
+}
+
+// parallelKind is the list, type or name part of a parallel item's key.
+func parallelKind(key string) string {
+	parts := strings.SplitN(key, "\x00", 3)
+	if len(parts) < 2 {
+		return ""
+	}
+	return parts[1]
+}
