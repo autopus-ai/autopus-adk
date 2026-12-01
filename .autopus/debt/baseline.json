@@ -16832,6 +16832,17 @@
     },
     {
       "kind": "vacuous-test",
+      "key": "vacuous-test\u0000install_signing_posix_test.go\u0000TestPOSIXInstallerSignalSnapshotRejectsReusedPIDIdentity",
+      "file": "install_signing_posix_test.go",
+      "line": 73,
+      "lines": 30,
+      "text": "TestPOSIXInstallerSignalSnapshotRejectsReusedPIDIdentity: asserts only empty, zero or no error on Signal, and no test or helper of this package shows it returning something",
+      "ends": [
+        102
+      ]
+    },
+    {
+      "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/cli_coverage2_platform_arch_test.go\u0000TestLSPCmd_DiagnosticsCurrentDir",
       "file": "internal/cli/cli_coverage2_platform_arch_test.go",
       "line": 112,
@@ -17404,6 +17415,17 @@
     },
     {
       "kind": "vacuous-test",
+      "key": "vacuous-test\u0000pkg/config/omp_context_policy_validation_test.go\u0000TestValidateOMPContextPolicy_CanonicalEntryPoint",
+      "file": "pkg/config/omp_context_policy_validation_test.go",
+      "line": 51,
+      "lines": 7,
+      "text": "TestValidateOMPContextPolicy_CanonicalEntryPoint: asserts only empty, zero or no error on ValidateOMPContextPolicy, and no test or helper of this package shows it returning something",
+      "ends": [
+        57
+      ]
+    },
+    {
+      "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/content/activator_context_test.go\u0000TestDetectMarkers_noMarkers",
       "file": "pkg/content/activator_context_test.go",
       "line": 115,
@@ -17415,6 +17437,28 @@
     },
     {
       "kind": "vacuous-test",
+      "key": "vacuous-test\u0000pkg/content/activator_test.go\u0000TestFormatActivationNotice_Empty",
+      "file": "pkg/content/activator_test.go",
+      "line": 161,
+      "lines": 6,
+      "text": "TestFormatActivationNotice_Empty: asserts only empty, zero or no error on FormatActivationNotice, and no test or helper of this package shows it returning something",
+      "ends": [
+        166
+      ]
+    },
+    {
+      "kind": "vacuous-test",
+      "key": "vacuous-test\u0000pkg/content/skill_resources_coverage_test.go\u0000TestSkillResourceRelPaths_RejectsNonSegmentNames",
+      "file": "pkg/content/skill_resources_coverage_test.go",
+      "line": 27,
+      "lines": 7,
+      "text": "TestSkillResourceRelPaths_RejectsNonSegmentNames: asserts only empty, zero or no error on SkillResourceRelPaths, and no test or helper of this package shows it returning something",
+      "ends": [
+        33
+      ]
+    },
+    {
+      "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/design/context_test.go\u0000TestParseSourceOfTruth_InvalidOrMissingFrontmatter",
       "file": "pkg/design/context_test.go",
       "line": 89,
@@ -17422,6 +17466,17 @@
       "text": "TestParseSourceOfTruth_InvalidOrMissingFrontmatter: asserts only empty, zero or no error on parseSourceOfTruth, and no test or helper of this package shows it returning something",
       "ends": [
         94
+      ]
+    },
+    {
+      "kind": "vacuous-test",
+      "key": "vacuous-test\u0000pkg/design/coverage_gap_test.go\u0000TestCollectDeclaredSourceRef_GlobSkipped",
+      "file": "pkg/design/coverage_gap_test.go",
+      "line": 225,
+      "lines": 9,
+      "text": "TestCollectDeclaredSourceRef_GlobSkipped: asserts only empty, zero or no error on collectDeclaredSourceRef, and no test or helper of this package shows it returning something",
+      "ends": [
+        233
       ]
     },
     {
@@ -17536,6 +17591,17 @@
     },
     {
       "kind": "vacuous-test",
+      "key": "vacuous-test\u0000pkg/memindex/driver/driver_test.go\u0000TestProbeFTS5",
+      "file": "pkg/memindex/driver/driver_test.go",
+      "line": 10,
+      "lines": 5,
+      "text": "TestProbeFTS5: asserts only empty, zero or no error on ProbeFTS5, and no test or helper of this package shows it returning something",
+      "ends": [
+        14
+      ]
+    },
+    {
+      "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/orchestra/provider_validation_test.go\u0000TestValidateOrchestraProviderConfig_AllowsMixedCaseCustomNames",
       "file": "pkg/orchestra/provider_validation_test.go",
       "line": 44,
@@ -17620,6 +17686,28 @@
       "text": "TestCleanupTeammatePanes_EmptyLogPath: asserts nothing",
       "ends": [
         119
+      ]
+    },
+    {
+      "kind": "vacuous-test",
+      "key": "vacuous-test\u0000pkg/qa/regen/redact_apply_test.go\u0000TestSynthesizedPacks_AssertSafeText",
+      "file": "pkg/qa/regen/redact_apply_test.go",
+      "line": 56,
+      "lines": 12,
+      "text": "TestSynthesizedPacks_AssertSafeText: asserts only empty, zero or no error on AssertSafeText, and no test or helper of this package shows it returning something",
+      "ends": [
+        67
+      ]
+    },
+    {
+      "kind": "vacuous-test",
+      "key": "vacuous-test\u0000pkg/qa/releasereadiness/unit_test.go\u0000TestMissingBinary_UnknownAndNoBinaries",
+      "file": "pkg/qa/releasereadiness/unit_test.go",
+      "line": 126,
+      "lines": 9,
+      "text": "TestMissingBinary_UnknownAndNoBinaries: asserts only empty, zero or no error on missingBinary, and no test or helper of this package shows it returning something",
+      "ends": [
+        134
       ]
     },
     {
@@ -17752,6 +17840,17 @@
       "text": "TestTransport_Close_Idempotent: asserts only empty, zero or no error on Close, and no test or helper of this package shows it returning something",
       "ends": [
         117
+      ]
+    },
+    {
+      "kind": "vacuous-test",
+      "key": "vacuous-test\u0000pkg/worker/compress/compressor_test.go\u0000TestNewDefaultCompressor_NegativeKeep",
+      "file": "pkg/worker/compress/compressor_test.go",
+      "line": 64,
+      "lines": 6,
+      "text": "TestNewDefaultCompressor_NegativeKeep: asserts only empty, zero or no error on NewDefaultCompressor, and no test or helper of this package shows it returning something",
+      "ends": [
+        69
       ]
     },
     {
@@ -17983,6 +18082,17 @@
       "text": "TestMultiWorkspace_RemoveNonexistent: asserts nothing",
       "ends": [
         149
+      ]
+    },
+    {
+      "kind": "vacuous-test",
+      "key": "vacuous-test\u0000scripts/companion-release/canaryhelper/helper_test.go\u0000TestChownTreeClearsSetIDBits",
+      "file": "scripts/companion-release/canaryhelper/helper_test.go",
+      "line": 180,
+      "lines": 20,
+      "text": "TestChownTreeClearsSetIDBits: asserts only empty, zero or no error on Mode, Stat, and no test or helper of this package shows it returning something",
+      "ends": [
+        199
       ]
     }
   ],

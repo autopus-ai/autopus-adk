@@ -96,7 +96,7 @@ func vacuousGo(file string, src []byte, lines []string) *vacFile {
 		out.HelperArgs = append(out.HelperArgs, r.helperArgs...)
 		isTest := strings.HasPrefix(fn.Name.Name, "Test") && fn.Name.Name != "TestMain"
 		if !isTest {
-			if len(r.positive) > 0 || r.fails {
+			if r.checksSomething() {
 				out.PosHelpers = append(out.PosHelpers, fn.Name.Name)
 			}
 			continue

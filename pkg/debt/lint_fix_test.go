@@ -83,6 +83,23 @@ func TestLint_VacuousEscapesAndControls(t *testing.T) {
 	assert.ElementsMatch(t, []string{"p/a_test.go:14", "p/a_test.go:23"}, lintItems(t, root, KindVacuous))
 	write(t, root, "p/b_test.go", helper)
 	assert.ElementsMatch(t, []string{"p/a_test.go:14"}, lintItems(t, root, KindVacuous), "Sum's positive control is in a helper in b_test.go")
+
+	// An if-guarded t.Fatal checks a result only when its condition compares
+	// one with an expected value; `err != nil` alone is a NoError.
+	calc := head + "func TestCalc(t *testing.T) {\n\tgot, err := Calc([]int{1, 2})\n\tif err != nil {\n\t\tt.Fatal(err)\n\t}\n" +
+		"\tif got != 3 {\n\t\tt.Fatalf(\"got %d\", got)\n\t}\n}\n"
+	write(t, root, "q/c_test.go", calc)
+	assert.NotContains(t, lintItems(t, root, KindVacuous), "q/c_test.go:9", "got != 3 checks the result")
+	write(t, root, "q/c_test.go", strings.Replace(calc, "\tif got != 3 {\n\t\tt.Fatalf(\"got %d\", got)\n\t}\n", "\t_ = got\n", 1))
+	assert.Contains(t, lintItems(t, root, KindVacuous), "q/c_test.go:9", "only `if err != nil { t.Fatal }` is left")
+	for _, guard := range []string{"len(got) != 0", "got != nil", "len(got) > 0"} {
+		write(t, root, "q/c_test.go", strings.Replace(calc, "got != 3", guard, 1))
+		assert.Contains(t, lintItems(t, root, KindVacuous), "q/c_test.go:9", guard+" checks for nothing")
+	}
+	for _, guard := range []string{"len(got) != 2", "got == 0", "!reflect.DeepEqual(got, 3)", "got == nil"} {
+		write(t, root, "q/c_test.go", strings.Replace(calc, "got != 3", guard, 1))
+		assert.NotContains(t, lintItems(t, root, KindVacuous), "q/c_test.go:9", guard+" checks a result")
+	}
 }
 
 // C3 (TypeScript): Cypress should, Testing Library getBy against a
