@@ -4,7 +4,7 @@
 .autopus/
 .autopus/claude-code-manifest.json f483c9b0392ef14ec48793da45fd94d9d5c2dc4160e3853b624da0a29a00fcbc
 .autopus/claude-code-permissions.json 1f67bb93d7f5d12c791be89828931e8f7ef57710c2ead761fe38e38f7361a296
-.autopus/codex-manifest.json 6021aff9a2f7441299da9e28fb548a146e5f3726d9d85f77b2fe387785a249c7
+.autopus/codex-manifest.json 2054f84345fe324a7bf79bc5455a4359db2e2a80817f5a74c9d038a96820742f
 .autopus/context/
 .autopus/context/constraints.yaml d8b3a0714389a30b7aca1986fbb71235900e14c9dddfe50fdbbb758698d0b26e
 .autopus/plugins/

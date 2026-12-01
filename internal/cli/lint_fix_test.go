@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/insajin/autopus-adk/pkg/adapter"
 	"github.com/insajin/autopus-adk/pkg/debt"
 )
 
@@ -125,4 +126,29 @@ func TestDebtReport_ListsSafeHelpers(t *testing.T) {
 		found = found || it.Kind == debt.KindSafeHelper
 	}
 	assert.True(t, found)
+}
+
+// The checklist block written into a root document an adapter just
+// created is recorded in that adapter's manifest, so the next `auto
+// update` finds the checksum it would write and changes nothing.
+func TestSyncChecklist_RerecordsRootDocChecksums(t *testing.T) {
+	dir := newStopRepo(t, "")
+	doc := "# Project\n\n<!-- AUTOPUS:BEGIN -->\nadapter section\n<!-- AUTOPUS:END -->\n"
+	writeFile(t, dir, "AGENTS.md", doc)
+	m := adapter.NewManifest("codex")
+	m.Files["AGENTS.md"] = adapter.ManifestFile{Checksum: adapter.Checksum(doc), Policy: adapter.OverwriteMarker}
+	m.Files["other.md"] = adapter.ManifestFile{Checksum: "kept", Policy: adapter.OverwriteAlways}
+	require.NoError(t, m.Save(dir))
+	syncChecklist(context.Background(), dir)
+	data, err := os.ReadFile(filepath.Join(dir, "AGENTS.md"))
+	require.NoError(t, err)
+	require.Contains(t, string(data), "AUTOPUS:CHECKLIST:BEGIN")
+	got, err := adapter.LoadManifest(dir, "codex")
+	require.NoError(t, err)
+	assert.Equal(t, adapter.Checksum(string(data)), got.Files["AGENTS.md"].Checksum)
+	assert.Equal(t, "kept", got.Files["other.md"].Checksum)
+	before, _ := os.ReadFile(filepath.Join(dir, ".autopus/codex-manifest.json"))
+	syncChecklist(context.Background(), dir)
+	after, _ := os.ReadFile(filepath.Join(dir, ".autopus/codex-manifest.json"))
+	assert.Equal(t, string(before), string(after), "a second sync rewrites nothing")
 }

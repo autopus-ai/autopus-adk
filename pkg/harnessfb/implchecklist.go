@@ -110,8 +110,25 @@ func SyncChecklist(root, worktree string) error {
 	if info, err := os.Lstat(filepath.Join(worktree, ".omp")); err == nil && info.IsDir() {
 		errs = append(errs, SyncOwnedRule(worktree, ChecklistFiles[1], "", ompChecklist+content))
 	}
-	for _, doc := range checklistDocs {
-		errs = append(errs, SyncDocBlock(worktree, doc, checklistBegin, checklistEnd, ChecklistText(nil)))
-	}
+	_, err := SyncChecklistDocs(worktree)
+	errs = append(errs, err)
 	return errors.Join(errs...)
+}
+
+// SyncChecklistDocs writes the checklist block into the adapter-managed
+// root documents only and returns the documents it changed. An adapter
+// records each root document's checksum in its manifest, so `auto update`
+// calls it before the adapters run, and records the new checksum of a
+// document it changed after them (one an adapter created in this run).
+func SyncChecklistDocs(worktree string) ([]string, error) {
+	var changed []string
+	var errs []error
+	for _, doc := range checklistDocs {
+		before, _ := ReadFile(worktree, doc)
+		errs = append(errs, SyncDocBlock(worktree, doc, checklistBegin, checklistEnd, ChecklistText(nil)))
+		if after, err := ReadFile(worktree, doc); err == nil && string(after) != string(before) {
+			changed = append(changed, doc)
+		}
+	}
+	return changed, errors.Join(errs...)
 }

@@ -23,7 +23,13 @@ func syncContextRule(ctx context.Context, dir string) {
 // problem is a warning for the caller to print; it never stops the command.
 func syncChecklist(ctx context.Context, dir string) []string {
 	var warnings []string
-	if err := harnessfb.SyncChecklist(harnessfb.ProjectRoot(ctx, dir), worktreeTop(ctx, dir)); err != nil {
+	wt := worktreeTop(ctx, dir)
+	if changed, _ := harnessfb.SyncChecklistDocs(wt); len(changed) > 0 {
+		if err := rerecordRootDocs(wt, changed); err != nil {
+			warnings = append(warnings, "implementation checklist: "+err.Error())
+		}
+	}
+	if err := harnessfb.SyncChecklist(harnessfb.ProjectRoot(ctx, dir), wt); err != nil {
 		warnings = append(warnings, "implementation checklist: "+err.Error())
 	}
 	if w := recordFirstBaseline(ctx, dir); w != "" {

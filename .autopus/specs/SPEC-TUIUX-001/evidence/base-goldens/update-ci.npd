@@ -86,7 +86,7 @@
 .autopus/backup/<TS>/transaction/codex/.agents/plugins/
 .autopus/backup/<TS>/transaction/codex/.agents/plugins/marketplace.json 7bac9f0f7c15eecf46023308f334e2122d112d03aa7b498f9e01adabd48ac03c
 .autopus/backup/<TS>/transaction/codex/.autopus/
-.autopus/backup/<TS>/transaction/codex/.autopus/codex-manifest.json abaac0146107222a0a13ec4faf3936e27e31cee8b32f2eb93fa9f5e10d82ef3f
+.autopus/backup/<TS>/transaction/codex/.autopus/codex-manifest.json d03d2ddfd7ac1470f874292fe6fe9ba3bcae59bd2b42b0c245012714e8254f78
 .autopus/backup/<TS>/transaction/codex/.autopus/plugins/
 .autopus/backup/<TS>/transaction/codex/.autopus/plugins/auto/
 .autopus/backup/<TS>/transaction/codex/.autopus/plugins/auto/.codex-plugin/

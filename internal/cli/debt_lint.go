@@ -5,8 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"strings"
 
+	"github.com/insajin/autopus-adk/pkg/adapter"
 	"github.com/insajin/autopus-adk/pkg/debt"
 )
 
@@ -66,4 +69,34 @@ func debtBlockReason(where string, mine []debt.Item, undeclared bool) string {
 		"(or reference its issue, e.g. TODO(#123), when it must wait). A parallel item that shares only common words (low/medium/high, " +
 		"HTTP methods) with another is not a second implementation. If one is deliberate, say why in your reply and record it with " +
 		"`auto debt baseline --force`; the baseline is committed, so a person sees it in review."
+}
+
+// rerecordRootDocs records, in every platform manifest that tracks them,
+// the new checksum of root documents the checklist block just changed: an
+// adapter wrote them earlier in this run, and a stale checksum would make
+// the next `auto update` rewrite its manifest.
+func rerecordRootDocs(root string, docs []string) error {
+	paths, _ := filepath.Glob(filepath.Join(root, ".autopus", "*-manifest.json"))
+	var errs []error
+	for _, p := range paths {
+		platform := strings.TrimSuffix(filepath.Base(p), "-manifest.json")
+		m, err := adapter.LoadManifest(root, platform)
+		if err != nil || m == nil {
+			continue
+		}
+		dirty := false
+		for _, doc := range docs {
+			f, ok := m.Files[doc]
+			data, err := os.ReadFile(filepath.Join(root, doc))
+			if !ok || err != nil {
+				continue
+			}
+			f.Checksum, dirty = adapter.Checksum(string(data)), true
+			m.Files[doc] = f
+		}
+		if dirty {
+			errs = append(errs, m.Save(root))
+		}
+	}
+	return errors.Join(errs...)
 }

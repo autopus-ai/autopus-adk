@@ -529,3 +529,4 @@ RC에 TUIUX 밖의 생성 내용 변경이 더 들어오면 golden은 다시 깨
 - 차이: NPD 다섯 개에 그 파일 한 줄이 더해졌다. stdout golden은 그대로다.
 - 검증: `TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput`·`TestInitReview_*`가 통과한다.
 - 다시 기록(리뷰 반영): 체크리스트 문구가 바뀌고, adapter가 관리하는 AGENTS.md에 체크리스트 블록(`AUTOPUS:CHECKLIST`)이 들어간다. 같은 명령으로 기록했고, 차이는 체크리스트와 AGENTS.md checksum, update 흐름의 codex manifest·journal·AGENTS.md backup이다. stdout golden은 그대로다.
+- 다시 기록(PR #413 CI): 두 번째 `auto update`가 codex manifest를 다시 쓰던 문제를 고쳤다. update는 adapter보다 먼저 체크리스트 블록을 root 문서에 넣고, 이번 실행에서 adapter가 만든 문서에 블록을 넣으면 그 manifest의 checksum을 다시 기록한다. 같은 명령으로 기록했고 차이는 NPD 다섯 개의 codex manifest(와 update 흐름의 backup 사본) checksum이다. stdout golden은 그대로다.

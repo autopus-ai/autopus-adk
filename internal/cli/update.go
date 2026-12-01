@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/insajin/autopus-adk/pkg/config"
+	"github.com/insajin/autopus-adk/pkg/harnessfb"
 )
 
 // @AX:WARN: [AUTO] newUpdateCmd has at least eight if branches.
@@ -231,6 +232,9 @@ func newUpdateCmd() *cobra.Command {
 			var platformErrors []string
 			codexUpdated := false
 
+			// The checklist block goes into the root documents before the
+			// adapters merge their sections and record the checksums.
+			_, _ = harnessfb.SyncChecklistDocs(worktreeTop(ctx, dir))
 			reportUpdateTargets(cmd.OutOrStdout(), cfg.Platforms, addedPlatforms)
 			for _, p := range cfg.Platforms {
 				fmt.Fprintf(cmd.OutOrStdout(), "  → Updating %s...\n", updatePlatformLabel(p))
