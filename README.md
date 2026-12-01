@@ -54,6 +54,8 @@ the change, and it sends the agent back when the change does not hold up.
 | Build and test | `auto verify stop`: the toolchains of the changed files only | Every time a Claude Code session tries to stop with a changed tree |
 | User scenarios | `auto qa intent` writes criteria from your request; `auto qa go --no-loop` and `auto qa exec --all` run them on the working tree | On demand with `/auto qa`, or in the full verification round when the change has a user-runnable, security or data-loss surface |
 | Review | The `reviewer` agent on `git diff HEAD` | On demand with `/auto review`, or in every verification round, in the foreground, checking by running the real program |
+| Mutation check | `auto verify mutate` breaks the changed Go lines and runs the changed tests; survivors are lines they do not prove (report only) | After the build and tests pass in the Stop hook, within its budget; on demand |
+| Hostile environments | `auto verify hostile` runs the changed commands in a shallow clone, a linked worktree, a symlinked path, without gh, with an empty HOME and offline, and reports results that differ (report only) | On demand |
 | Real-input replay | `auto qa replay --driver '<cmd>'` runs a classifier or parser over real inputs (by default the Bash commands this machine's Claude Code sessions ran) at the base commit and in the work tree, and shows the decisions that changed | In the review, when a change classifies or parses inputs users or sessions produce |
 | QA bug hunt | The `qa-explorer` agent drives the product looking for bugs, policy mismatches and measured inefficiency; `auto qa hunt verify` re-runs each repro | On demand with `/auto qa`, or in the full verification round under the same condition as user scenarios |
 | Fix | The working agent fixes failing scenarios, blockers and confirmed findings, then re-runs the tests | Same round |
@@ -237,6 +239,46 @@ the language check reads only the final reply and `auto harness` does not measur
 not Claude Code's). Codex merges every `.codex` layer from the project root to the cwd, so a second ADK install
 in a subdirectory runs the gate twice. On OpenCode, run `/auto review`
 and `/auto qa` (or the platform's equivalent, below) yourself.
+
+## Mutation check and hostile environments
+
+Tests written by the agent that made a change tend to check its own assumptions: they pass, and an independent
+review still finds real defects. Two report-only checks show where the tests prove nothing. Neither fails a run;
+both hand what they find to the person and the reviewer. Design notes: [docs/design/verify-mutation.md](docs/design/verify-mutation.md).
+
+**`auto verify mutate`** breaks the Go lines the work tree adds or edits (against `--base`, default `HEAD`), one
+small edit at a time: flip a comparison, negate a condition, swap `&&` and `||`, return the zero value, skip an
+`if err != nil { return ... }`, flip a `0`/`1` constant. Each mutant is laid over the work tree with
+`go test -overlay` (the work tree is never written) and only the changed `Test` functions run. A mutant they still
+pass is printed with its `file:line` and the edit: the changed tests do not prove that line, and a test that only
+checks "none", "0" or "passed" shows up here. Unchanged lines are never mutated. Changed Go code with no changed test
+reaching its package is reported as "no changed test proves this change"; other languages are reported as not
+supported yet. A line carrying `autopus:equivalent-mutant <reason>` (or with that comment alone on the line above)
+is skipped, for a mutant no test can tell apart. The count, time and parallelism are bounded
+(`verify.mutation.max`, `.budget`, `.parallel`; defaults 40 mutants, 5 minutes, 2 at once), sampled across every
+changed file and line first.
+
+After the build and tests pass, the Stop hook runs the same check within what its budget has left (at most
+`verify.mutation.stop_budget`, default 3 minutes) and adds the survivors to the verification round's message, which
+tells the reviewer to read those lines first; `auto verify stop --last` prints them again. Turn the step off with
+`verify.mutation.stop: false` or `AUTOPUS_MUTATION_STOP=off`.
+
+**`auto verify hostile`** finds the cobra commands whose code, or any function they reach, the change touched, builds
+the CLI once and runs each with read-only arguments (`--help`, plus `--dry-run` and `--no-record` when the command
+declares them) in seven places: the normal checkout, a shallow clone (`git clone --depth 1`, the CI default), a linked
+worktree, a path reached through a symlink, `PATH` without `gh` and git extensions, an empty `HOME`, and offline
+(every proxy variable pointing at a closed port). The exit code and the output, with paths, timestamps and durations
+normalized, are compared with the normal checkout and every difference is printed with the scenario and the first
+differing line. Commands the change did not touch are not run. A project can declare commands, arguments and the
+paths that touch them in `verify.hostile.commands`, and the main package in `verify.hostile.main`.
+
+```yaml
+verify:
+  mutation: {max: 40, budget: 5m, stop_budget: 3m}
+  hostile:
+    commands:
+      - {name: "status", args: ["--dry-run"], paths: ["internal/status/**"]}
+```
 
 ## Real-input replay
 

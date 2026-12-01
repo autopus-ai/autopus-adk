@@ -54,6 +54,8 @@ $37는 하한입니다. 작은 Go 변경 4건(n=4)이라 벤치마크가 아니�
 | 빌드·테스트 | `auto verify stop`: 바뀐 파일이 속한 toolchain만 | Claude Code 세션이 바뀐 작업 트리를 둔 채 끝나려 할 때마다 |
 | 사용자 시나리오 | `auto qa intent`가 요청에서 수락 기준을 쓰고, `auto qa go --no-loop`와 `auto qa exec --all`이 작업 트리에서 실행 | `/auto qa`로 직접, 또는 사용자가 실행할 수 있거나 보안·데이터 손실에 닿는 변경의 full 검증 라운드에서 |
 | 리뷰 | `reviewer` 에이전트가 `git diff HEAD`를 검토 | `/auto review`로 직접, 또는 모든 검증 라운드에서(포그라운드, 실제 프로그램을 실행해 대조) |
+| Mutation 검사 | `auto verify mutate`가 바뀐 Go 줄을 망가뜨리고 바뀐 테스트를 돌림. 살아남은 변이는 테스트가 증명하지 못한 줄(보고만 함) | Stop hook에서 빌드·테스트가 통과한 뒤 남은 예산 안에서, 또는 직접 |
+| 적대적 환경 | `auto verify hostile`이 바뀐 명령을 얕은 clone, linked worktree, 심볼릭 링크 경로, gh 없음, 빈 HOME, 오프라인에서 돌리고 결과가 다른 곳을 보고(보고만 함) | 직접 |
 | QA 버그 헌트 | `qa-explorer` 에이전트가 제품을 조작하며 버그·정책 불일치·측정된 비효율을 찾고, `auto qa hunt verify`가 repro를 다시 돌림 | `/auto qa`로 직접, 또는 사용자 시나리오와 같은 조건의 full 검증 라운드에서 |
 | 수정 | 작업하던 에이전트가 실패한 시나리오, blocker, 확인된 finding을 고치고 테스트를 다시 돌림 | 같은 라운드 |
 
@@ -236,6 +238,44 @@ hook을 신뢰한 뒤에만 실행합니다. `auto init` 뒤, 그리고 hook을 
 언어 검사는 마지막 응답만 보고, `auto harness`는 그 세션을 재지 않습니다(세션 기록 형식이 Claude Code와 다릅니다). Codex는
 프로젝트 루트부터 cwd까지의 `.codex`를 모두 합치므로, 하위 디렉터리에 ADK를 따로 설치하면 게이트가 두 번 돕니다. OpenCode에서는 `/auto review`와 `/auto qa`(아래의
 플랫폼별 문법)를 직접 실행하세요.
+
+## Mutation 검사와 적대적 환경
+
+변경을 만든 에이전트가 쓴 테스트는 자기 가정만 확인하기 쉽습니다. 테스트는 다 통과하는데 독립 리뷰가 실제 결함을
+찾습니다. 두 가지 보고 전용 검사가 테스트가 아무것도 증명하지 못하는 곳을 보여 줍니다. 둘 다 실행을 실패시키지
+않고, 찾은 것을 사람과 리뷰어에게 넘깁니다. 설계 기록: [design/verify-mutation.md](design/verify-mutation.md).
+
+**`auto verify mutate`**는 작업 트리가 (`--base`, 기본 `HEAD`에 대해) 추가하거나 고친 Go 줄을 한 번에 하나씩
+조금 망가뜨립니다. 비교 뒤집기, 조건 부정, `&&`와 `||` 바꾸기, 반환값을 zero value로 바꾸기,
+`if err != nil { return ... }` 건너뛰기, 상수 `0`/`1` 바꾸기입니다. 각 변이는 `go test -overlay`로 작업 트리 위에
+겹쳐지고(작업 트리는 쓰지 않습니다) 바뀐 `Test` 함수만 실행됩니다. 그 테스트가 여전히 통과하는 변이는
+`file:line`과 변경 내용으로 출력됩니다. 바뀐 테스트가 그 줄을 증명하지 못한다는 뜻이고, "없음", "0", "통과"만
+확인하는 테스트가 여기서 드러납니다. 바뀌지 않은 줄은 변이하지 않습니다. 패키지에 닿는 바뀐 테스트가 없는 Go 변경은
+"이 변경을 증명하는 바뀐 테스트가 없음"으로 보고하고, 다른 언어는 아직 지원하지 않는다고 알립니다. 어떤 테스트로도
+구별할 수 없는 변이라면 그 줄에 `autopus:equivalent-mutant <이유>` 주석을 달거나(바로 윗줄에 그 주석만 있어도
+됩니다) 건너뜁니다. 개수, 시간, 동시 실행 수에는 상한이 있고(`verify.mutation.max`, `.budget`, `.parallel`; 기본
+40개, 5분, 2개), 바뀐 파일과 줄을 고르게 먼저 뽑습니다.
+
+빌드와 테스트가 통과하면 Stop hook이 남은 예산 안에서(최대 `verify.mutation.stop_budget`, 기본 3분) 같은 검사를
+돌리고, 살아남은 변이를 검증 라운드 메시지에 붙입니다. 그 메시지는 리뷰어가 그 줄부터 읽게 합니다.
+`auto verify stop --last`로 다시 볼 수 있습니다. 끄려면 `verify.mutation.stop: false` 또는
+`AUTOPUS_MUTATION_STOP=off`를 씁니다.
+
+**`auto verify hostile`**은 변경이 코드나 그 코드가 닿는 함수를 건드린 cobra 명령을 찾아 CLI를 한 번 빌드하고,
+읽기 전용 인자(`--help`, 명령이 선언했다면 `--dry-run`과 `--no-record`)로 일곱 곳에서 실행합니다. 일반 checkout,
+얕은 clone(`git clone --depth 1`, CI 기본값), linked worktree, 심볼릭 링크로 들어간 경로, `gh`와 git 확장이 없는
+`PATH`, 빈 `HOME`, 오프라인(모든 proxy 변수가 닫힌 포트를 가리킴)입니다. 경로, 시각, 소요 시간을 정규화한 출력과
+종료 코드를 일반 checkout과 비교하고, 다른 곳마다 시나리오와 처음 달라진 줄을 출력합니다. 변경이 건드리지 않은
+명령은 실행하지 않습니다. 프로젝트는 `verify.hostile.commands`에 명령, 인자, 그 명령을 건드린 것으로 볼 경로를,
+`verify.hostile.main`에 main 패키지를 선언할 수 있습니다.
+
+```yaml
+verify:
+  mutation: {max: 40, budget: 5m, stop_budget: 3m}
+  hostile:
+    commands:
+      - {name: "status", args: ["--dry-run"], paths: ["internal/status/**"]}
+```
 
 ## 실제 입력 재생
 

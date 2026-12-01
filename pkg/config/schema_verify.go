@@ -22,6 +22,10 @@ type VerifyConf struct {
 	AutoFix         bool   `yaml:"auto_fix"`
 	MaxFixAttempts  int    `yaml:"max_fix_attempts"`
 	Capture         string `yaml:"capture,omitempty"`
+	// Mutation bounds the mutation check of changed Go lines.
+	Mutation MutationConf `yaml:"mutation,omitempty"`
+	// Hostile configures the hostile-environment scenario set.
+	Hostile HostileConf `yaml:"hostile,omitempty"`
 }
 
 // CaptureMode resolves the declared capture mode. An empty value means the
@@ -45,7 +49,7 @@ func (v VerifyConf) IsNoCapture() bool {
 func (v VerifyConf) Validate() error {
 	switch v.Capture {
 	case "", VerifyCaptureScreenshot, VerifyCaptureNoCapture:
-		return nil
+		return validateVerifyChecks(v)
 	default:
 		return fmt.Errorf("verify: capture %q must be %q or %q",
 			v.Capture, VerifyCaptureScreenshot, VerifyCaptureNoCapture)

@@ -240,7 +240,14 @@ func judgeRun(cmd *cobra.Command, in stopHookInput, root string, changed []strin
 		}
 		resetStopBlocks(in.SessionID)
 		writeStopState(in.SessionID, "pass", fingerprint)
-		return followupRound(cmd, in, root, followup, statusPassed)
+		// Report only: the note rides on the round, so the reviewer it
+		// starts gets the survivors, and on `auto verify stop --last`.
+		note := mutationStopNote(cmd.Context(), root, budget-time.Since(started))
+		out := followupRound(cmd, in, root, followup, statusPassed)
+		if note != "" {
+			out = withBudgetNote(out, note)
+		}
+		return out
 	}
 	summary := fmt.Sprintf("Verification failed: `%s` (%s).\n%s", shortCommand(failure.Step.Argv), failure.Reason, failure.Output)
 	if failure.Hung {
