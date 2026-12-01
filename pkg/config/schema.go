@@ -94,6 +94,7 @@ type HarnessConfig struct {
 	Workflow         WorkflowConf         `yaml:"workflow,omitempty"`
 	HealthBand       HealthBandConf       `yaml:"health_band,omitempty"`
 	Disk             DiskConf             `yaml:"disk,omitempty"`
+	Lint             LintConf             `yaml:"lint,omitempty"`
 	// MachineOps turns on the helpers for a machine many agent sessions
 	// share: the disk gate, the automatic disk reclaim, and the disk-triage
 	// and ci-optimize skills. Unset is on, so a project written before the
@@ -132,6 +133,15 @@ type ExecutorProfileConf struct {
 	Default   string                            `yaml:"default,omitempty"`
 	CustomDir string                            `yaml:"custom_dir,omitempty"`
 	Override  map[string]map[string]interface{} `yaml:"override,omitempty"`
+}
+
+// LintConf configures the change-stage checks `auto debt check` runs.
+type LintConf struct {
+	// SafeWriteHelpers are the project's safe write helpers: names shown in
+	// the advice, and paths (a file or directory) whose code may write
+	// files raw. Without one, and without an `autopus:safe-write-helper`
+	// comment in the code, raw writes are not checked.
+	SafeWriteHelpers []string `yaml:"safe_write_helpers,omitempty"`
 }
 
 // ArchitectureConf는 ARCHITECTURE.md 설정이다.

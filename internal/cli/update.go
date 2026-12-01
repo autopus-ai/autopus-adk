@@ -276,6 +276,7 @@ func newUpdateCmd() *cobra.Command {
 				fmt.Fprintf(cmd.OutOrStdout(), "  • %s\n", statusLineSummary)
 			}
 			// Approved project context facts reach the regenerated surfaces.
+			syncChecklist(ctx, dir)
 			for _, w := range refreshContext(ctx, dir) {
 				fmt.Fprintf(cmd.OutOrStdout(), "  경고: %s\n", w)
 			}

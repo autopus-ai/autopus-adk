@@ -13,18 +13,27 @@ import (
 const KindRoleUnit Kind = "role-unit"
 
 // baselineVersion 3 records capability items, role units and the known
-// tables.
-const baselineVersion = 3
+// tables; 4 raw writes and vacuous tests.
+const baselineVersion = 4
 
-// Current reports a baseline that measured roles and tables. One written
-// before knows none of them: a check against it must judge roles and
-// tables by the lines a change adds (see Unknown's inChange).
+// Current reports a baseline that measured every kind. One written before
+// a kind existed knows none of its items: a check against it judges that
+// kind by the lines a change adds (see Unknown's inChange).
 func (b Baseline) Current() bool { return b.Version >= baselineVersion }
 
-// measures reports whether the baseline recorded items of kind k.
-func (b Baseline) measures(k Kind) bool {
-	return b.Current() || (k != KindCapability && k != KindTable && k != KindDeclaration)
+// sinceVersion is the baseline version that first recorded a kind.
+func sinceVersion(k Kind) int {
+	switch k {
+	case KindCapability, KindTable, KindDeclaration:
+		return 3
+	case KindUnsafeWrite, KindVacuous:
+		return 4
+	}
+	return 0
 }
+
+// measures reports whether the baseline recorded items of kind k.
+func (b Baseline) measures(k Kind) bool { return b.Version >= sinceVersion(k) }
 
 // withTables expands the baseline's table names and role units into items.
 func (b Baseline) withTables() Baseline {
@@ -66,14 +75,26 @@ func knownUnit(it Item, known map[string]bool) bool {
 
 // ErrUnjudged refuses to record roles and tables over an older baseline
 // when nothing says which of them the change added.
-var ErrUnjudged = errors.New("the baseline predates roles and tables, and no base to compare the change with was found: " +
+var ErrUnjudged = errors.New("the baseline predates some measured kinds (roles, tables, raw writes, vacuous tests), and no base to compare the change with was found: " +
 	"pass --base <ref> (the branch the change started from) so new ones are refused, or --force to record them all")
 
 func rolesOrTables(items []Item) bool {
 	for _, it := range items {
-		if it.Kind == KindCapability || it.Kind == KindTable || it.Kind == KindDeclaration {
+		if sinceVersion(it.Kind) > 0 {
 			return true
 		}
 	}
 	return false
+}
+
+// addedOnly are the items a change added, for a kind the baseline never
+// measured: none when nothing says what the change added.
+func addedOnly(items []Item, inChange InChange) []Item {
+	var out []Item
+	for _, it := range items {
+		if inChange != nil && inChange(it) {
+			out = append(out, it)
+		}
+	}
+	return out
 }

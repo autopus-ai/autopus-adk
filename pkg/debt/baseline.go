@@ -65,7 +65,7 @@ func Unknown(items []Item, base Baseline, inChange InChange) []Item {
 	setLines := map[string]int{}
 	for _, b := range base.Items {
 		switch b.Kind {
-		case KindMarker:
+		case KindMarker, KindUnsafeWrite, KindVacuous:
 			markerCount[b.Key]++
 		case KindDuplicate:
 			for _, w := range b.Wins {
@@ -87,7 +87,7 @@ func Unknown(items []Item, base Baseline, inChange InChange) []Item {
 	var dups, pars []Item
 	for _, it := range items {
 		switch it.Kind {
-		case KindMarker:
+		case KindMarker, KindUnsafeWrite, KindVacuous:
 			byText[it.Key] = append(byText[it.Key], it)
 		case KindDuplicate:
 			dups = append(dups, it)
@@ -125,6 +125,10 @@ func Unknown(items []Item, base Baseline, inChange InChange) []Item {
 	// half its members kept) is still the same debt.
 	out = append(out, unmatchedParallels(pars, parBase)...)
 	for key, same := range byText {
+		if !base.measures(same[0].Kind) {
+			out = append(out, addedOnly(same, inChange)...)
+			continue
+		}
 		extra := len(same) - markerCount[key]
 		if extra <= 0 {
 			continue

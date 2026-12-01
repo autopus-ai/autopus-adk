@@ -207,6 +207,7 @@ func newInitCmd() *cobra.Command {
 			if _, err := updateGitignore(dir); err != nil {
 				return fmt.Errorf(".gitignore 업데이트 실패: %w", err)
 			}
+			syncChecklist(cmd.Context(), dir)
 
 			// Step 5: Summary
 			tui.Step(out, 5, 5, "Summary")

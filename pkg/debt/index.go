@@ -28,18 +28,21 @@ type win struct {
 }
 
 type fileEntry struct {
-	Size, Mod int64
-	Product   bool
-	Markers   []Item
-	Wins      []win // one per code-line position; H is 0 for a window too small to count
-	Physical  int
-	Counted   int       // the size-limit line count, -1 until measured
-	Lists     []shape   // value lists, for parallel implementations
-	Types     []shape   // record types and their fields
-	Caps      []capHit  // role evidence in code (capability items)
-	Tables    []tableOp // tables its SQL creates, drops or renames
-	Enums     []string  // enum types whose values are approval states
-	Decls     []capDecl // autopus:capability declarations
+	Size, Mod  int64
+	Product    bool
+	Markers    []Item
+	Wins       []win // one per code-line position; H is 0 for a window too small to count
+	Physical   int
+	Counted    int       // the size-limit line count, -1 until measured
+	Lists      []shape   // value lists, for parallel implementations
+	Types      []shape   // record types and their fields
+	Caps       []capHit  // role evidence in code (capability items)
+	Tables     []tableOp // tables its SQL creates, drops or renames
+	Enums      []string  // enum types whose values are approval states
+	Decls      []capDecl // autopus:capability declarations
+	Writes     []Item    // raw file writes (unsafe-write candidates)
+	SafeHelper bool      // the file declares itself a safe write helper
+	Vacuous    []Item    // a test file's vacuous tests
 }
 
 type index struct {
@@ -51,7 +54,7 @@ type index struct {
 }
 
 // indexVersion changes whenever what an entry holds changes.
-const indexVersion = 12
+const indexVersion = 18
 
 // minScanPerCall is how many changed files a scan reads past its deadline.
 var minScanPerCall = 64
@@ -166,7 +169,7 @@ func (x *index) refresh(ctx context.Context, root string, deadline time.Time) ([
 			x.Files[f] = e
 			x.dirty = true
 		}
-		if e.Product {
+		if e.Product || len(e.Vacuous) > 0 {
 			files = append(files, f)
 		}
 	}
@@ -187,6 +190,9 @@ func scanFile(root, f string, fi os.FileInfo, custom []customRole) *fileEntry {
 	e := &fileEntry{Size: fi.Size(), Mod: fi.ModTime().UnixNano(), Counted: -1}
 	product := verifygate.IsProductSource(root, f)
 	if !product && !verifygate.IsMaintainedCode(root, f) {
+		if verifygate.IsTest(f) {
+			e.Vacuous = vacuousTests(root, f)
+		}
 		return e
 	}
 	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
@@ -201,6 +207,7 @@ func scanFile(root, f string, fi os.FileInfo, custom []customRole) *fileEntry {
 		return e // markers only: no size limit or duplicate measure for this language
 	}
 	e.Physical = len(lines)
+	e.Writes, e.SafeHelper = unsafeWrites(f, lines)
 	for _, l := range lists(f, lines) {
 		if len(l.Members) <= maxListMembers {
 			e.Lists = append(e.Lists, l)

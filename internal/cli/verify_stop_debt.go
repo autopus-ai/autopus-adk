@@ -92,7 +92,7 @@ func debtGate(ctx context.Context, in stopHookInput, root string, changed []stri
 		touched[f] = true
 	}
 	items, err := debt.ScanWith(ctx, root, debt.Options{MaxLines: debtMaxLines(root),
-		SizeOf: func(f string) bool { return touched[f] }, Deadline: time.Now().Add(debtStopBudget), Baseline: &base})
+		SizeOf: func(f string) bool { return touched[f] }, Deadline: time.Now().Add(debtStopBudget), Baseline: &base, SafeWriteHelpers: debtSafeWriters(root)})
 	if err != nil {
 		return nil, "" // still indexing, or git could not list the tree: no verdict this stop
 	}
@@ -142,7 +142,7 @@ func debtGate(ctx context.Context, in stopHookInput, root string, changed []stri
 	for _, it := range mine {
 		fresh = fresh || !seen[debtID(it)]
 		// A new role implementation or table blocks until it is declared.
-		undeclared = undeclared || it.Kind == debt.KindCapability || it.Kind == debt.KindTable || it.Kind == debt.KindDeclaration
+		undeclared = undeclared || kindHint(it.Kind) != ""
 	}
 	where := describeDebt(mine)
 	n, _ := strconv.Atoi(readStopState(session, "debt-blocks"))
@@ -299,7 +299,7 @@ func counterpart(it debt.Item, added verifygate.Added) bool {
 // is for a person, not for the agent the block stops.
 func debtBlockReason(where string, mine []debt.Item, undeclared bool) string {
 	if undeclared {
-		return "This change builds a role or a table again, or declares one that does not hold: " + where + ".\n\n" + declareHint(mine)
+		return "This change adds code a check refuses until it is fixed or declared: " + where + ".\n\n" + declareHint(mine)
 	}
 	return "This change adds technical debt the baseline (" + debt.BaselinePath + ") does not have: " + where + ".\n\n" +
 		"Remove each one before finishing: call one shared function instead of repeating a block, extend the existing list or type " +

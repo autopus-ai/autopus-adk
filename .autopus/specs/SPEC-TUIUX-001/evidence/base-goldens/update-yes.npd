@@ -188,6 +188,7 @@
 .claude/rules/autopus/autonomy.md 654048316168a8bef1bf5e0e7c49949632c3baab3c39740fb88010ce7457a4e6
 .claude/rules/autopus/file-size-limit.md c4250d144ef919d17b6edb7ee3f28b9bfa4902bfb5e5fdf0c0e13f0c9a29751c
 .claude/rules/autopus/language-policy.md 7da1d2d97e862b6250d06bbbdba503cccb2faa38b6fc59585a25ea91c5e593c3
+.claude/rules/implementation-checklist.md 8fa3183ae4c93d70fb90b92cb7ca631b4e7fd2eebd2b594e006de539bc178ec4
 .claude/settings.json 32421403cf6c0f9ec6d5c730ab70a5835c00f74b5120b3796b2f1e34259b422b
 .claude/skills/
 .claude/skills/auto-doctor/

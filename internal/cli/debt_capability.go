@@ -191,16 +191,35 @@ func printOrphans(w io.Writer, items []debt.Item, limit int) {
 // declareHint tells how to clear new capability and table items: name what
 // the new code replaces or extends, or that it is a new role.
 func declareHint(items []debt.Item) string {
+	var hints []string
+	seen := map[string]bool{}
 	for _, it := range items {
-		switch it.Kind {
-		case debt.KindCapability, debt.KindTable, debt.KindDeclaration:
-			return "Use the role's owner (`auto debt concepts` names it) instead of building another. If this one must stay, " +
-				"say what it is in a comment right above it (for a table, above its CREATE TABLE or RENAME in the new migration; " +
-				"never edit an applied one): `autopus:capability <role> replaces=<implementation or table>` (it takes that one's " +
-				"place: remove it in the same change or next), `autopus:capability <role> extends=<owner>` (the confirmed owner), " +
-				"or `autopus:capability <name> new` for something that is not an existing role (a person confirms it in " +
-				debt.ConceptsPath + "). A declaration that does not hold is reported with the valid choices."
+		h := kindHint(it.Kind)
+		if h != "" && !seen[h] {
+			seen[h] = true
+			hints = append(hints, h)
 		}
+	}
+	return strings.Join(hints, "\n\n")
+}
+
+// kindHint is the fix for one kind that blocks until fixed or declared.
+func kindHint(k debt.Kind) string {
+	switch k {
+	case debt.KindCapability, debt.KindTable, debt.KindDeclaration:
+		return "Use the role's owner (`auto debt concepts` names it) instead of building another. If this one must stay, " +
+			"say what it is in a comment right above it (for a table, above its CREATE TABLE or RENAME in the new migration; " +
+			"never edit an applied one): `autopus:capability <role> replaces=<implementation or table>` (it takes that one's " +
+			"place: remove it in the same change or next), `autopus:capability <role> extends=<owner>` (the confirmed owner), " +
+			"or `autopus:capability <name> new` for something that is not an existing role (a person confirms it in " +
+			debt.ConceptsPath + "). A declaration that does not hold is reported with the valid choices."
+	case debt.KindUnsafeWrite:
+		return "Write, rename and remove files through the project's safe write helper (named above): it refuses a symbolic " +
+			"link on the path and a file git tracks or a person wrote. Where a raw call is right (a temporary directory the code " +
+			"just created), say why on the line or the line above: `autopus:allow unsafe-write <reason>`."
+	case debt.KindVacuous:
+		return "A test that checks only for nothing passes just as well when the code is broken: add, in the same file, a case " +
+			"where the same function returns something and assert it (a positive control), or assert what the test is for."
 	}
 	return ""
 }

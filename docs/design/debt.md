@@ -83,3 +83,24 @@ Measured on that repository (Go + TypeScript, about 15k files), with the members
 
 A warm `auto debt` scan costs the same as before (about 0.8 s on it, 0.3 s on this repository); the first full index
 takes a little longer, spread over stops by the budget. The half-wired report takes about 6 s there.
+
+## Review lessons before implementation, and lint for the mechanical ones (kinds `unsafe-write`, `vacuous-test`)
+
+Acceptance criteria: `.autopus/specs/INTENT-review-lessons-lint/`. Independent reviews kept finding the same four
+defect classes after the implementer's tests passed: writes that follow symbolic links out of the repository,
+overwriting tracked or human-written files, misreading another program's format, and vacuous checks.
+
+| Decision | Why |
+| --- | --- |
+| Every session reads an implementation checklist, `.claude/rules/implementation-checklist.md` (and `.omp/rules/` where it exists): the four classes, then the review areas this project's sessions repeated (`auto harness` review-area patterns, with the approved lesson) | The model judges; the checklist is in front of it before it writes code. `auto init`, `auto update` and the Stop hook's background observe write it; a project with no lessons gets the four classes, and a missing or unreadable lesson store is never an error. It is a generated file with the ownership marker, so a tracked or edited copy is left alone. |
+| A raw file write, rename or removal (Go `os.WriteFile`/`Create`/`OpenFile` with a write flag/`Rename`/`Remove*`; Node `fs` writes, named imports included; Python `open(..., 'w')`, `shutil.rmtree`, `os.remove`, `Path.write_text`; Rust `fs::write`/`remove_*`/`File::create`) in product code is an `unsafe-write` item, only in a project that declares a safe write helper | A project without a helper has nothing to point to: it gets the lesson only. A helper is declared by an `autopus:safe-write-helper` comment in its file (ADK: `pkg/harnessfb/fs.go`, `pkg/checklist/fs.go`) or by `lint.safe_write_helpers` paths in `autopus.yaml`; the helper's own files may write raw. `autopus:allow unsafe-write <reason>` on the line or the line above allows one with a reason. |
+| A Go or TypeScript test that asserts nothing, or only "empty / zero / nil / no error" about a function no test in the same file shows returning something, is a `vacuous-test` item | A "none" check passes as well when the code is broken. Tests read by the Go parser (TypeScript by pattern); a test handing `t` to a helper, a compile-time check (`var _ I = ...`), a race test (goroutines), a helper process (`os.Exit`) and a skipped test are not flagged, and `NoError` on `Stat`/`ReadFile` is a presence check. |
+| Both kinds ratchet like the others and block the Stop hook at every stop until fixed or allowed; existing ones are recorded in the baseline (version 4). Over an older baseline they are judged by the lines a change adds, as roles and tables are | The user chose to block new violations only. |
+| `harnessfb.WriteOwned` refuses a symbolic link (`refusing a symlink ...`), a file git tracks and a file without the ownership marker (`ErrNotOwned`), leaving each as it was | The safe helper the lint points to must itself hold the two rules it stands for. |
+| Misreading external formats stays a lesson: a change to YAML, a Makefile, a migration or CI configuration never fails the check by itself | Whether code reads a format right cannot be decided by pattern; running the real program on the fixtures can. |
+
+Measured on this repository when the lint arrived: 481 raw writes and 174 vacuous tests, recorded in the baseline
+(`.autopus/debt/kept.md`). In a sample of 15 raw writes every one was a raw call (some write temporary directories,
+which the allow comment covers). In a sample of 15 vacuous tests all matched the rule, and about 11 were vacuous by
+a reader's judgement too; the others were deliberate negative tests (redaction, idempotence, an adversarial input)
+whose positive control lives in another file, which the file-local rule cannot see.

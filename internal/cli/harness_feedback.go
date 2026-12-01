@@ -107,6 +107,7 @@ func newHarnessObserveCmd() *cobra.Command {
 			// A worktree made after the last approval gets the rules too.
 			if cwd, err := os.Getwd(); err == nil {
 				_ = harnessfb.SyncRules(root, worktreeTop(ctx, cwd))
+				_ = harnessfb.SyncChecklist(root, worktreeTop(ctx, cwd)) // before the next session writes code
 				syncContextRule(ctx, cwd)
 				harvestSession(ctx, cwd, observed)
 				_ = debt.SyncRules(ctx, worktreeTop(ctx, cwd)) // the role owners a session sees first

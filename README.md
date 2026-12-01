@@ -158,6 +158,16 @@ own roles with `match:` patterns. Functions nothing calls, routes no client requ
 counts as a caller through `callers:` in the registry or `--callers`) and tables nothing reads or writes are
 reported by `auto debt`, `auto debt orphans` and `auto debt cleanup`, and never block.
 
+**Review lessons and lint.** Every session reads `.claude/rules/implementation-checklist.md` before it writes
+code: the four defect classes reviews keep finding after tests pass (writes that follow symbolic links, overwriting
+tracked or human-written files, misreading another program's format, vacuous checks) and the review areas this
+project's sessions repeated. `auto init`, `auto update` and the Stop hook keep it current. Where a project declares a
+safe write helper (an `autopus:safe-write-helper` comment in its file, or `lint.safe_write_helpers` in
+`autopus.yaml`), a raw file write, rename or removal elsewhere is an `unsafe-write` item; a Go or TypeScript test that
+asserts nothing, or only "none" about a function no test shows returning something, is a `vacuous-test` item. Both
+block the Stop hook and `auto debt check` until fixed or, for a write, allowed with `autopus:allow unsafe-write
+<reason>`; existing ones go to the baseline.
+
 **Verification round (on by default).** Once the build passes, or when no build toolchain covers the
 changed files, the hook measures how much of the
 change can alter what a user runs: changed code lines in product source files, against `HEAD`, in

@@ -180,6 +180,15 @@ POST), 같은 목적의 테이블(`notes`와 `team_notes`)입니다. 한 역할�
 `callers:`나 `--callers`로 호출자에 넣습니다), 아무도 읽거나 쓰지 않는 테이블은 `auto debt`, `auto debt orphans`, `auto debt cleanup`이
 보고만 하고 막지 않습니다.
 
+**리뷰 교훈과 lint.** 모든 세션은 코드를 쓰기 전에 `.claude/rules/implementation-checklist.md`를 읽습니다. 테스트가 통과한
+뒤에도 리뷰가 거듭 찾는 네 가지 결함(심볼릭 링크를 따라가는 쓰기, git이 추적하거나 사람이 쓴 파일 덮어쓰기, 다른 프로그램의 형식
+오해, 공허한 검사)과 이 프로젝트의 세션에서 리뷰 지적이 반복된 영역이 들어 있습니다. `auto init`, `auto update`, Stop hook이 이
+파일을 최신으로 유지합니다. 프로젝트가 안전한 쓰기 헬퍼를 선언하면(그 파일의 `autopus:safe-write-helper` 주석이나 `autopus.yaml`의
+`lint.safe_write_helpers`) 다른 곳의 원시 파일 쓰기·이름 바꾸기·삭제는 `unsafe-write` 항목이 됩니다. 아무것도 단언하지 않거나,
+같은 파일의 어떤 테스트도 결과를 내는 것을 보이지 않는 함수에 대해 "없음"만 단언하는 Go·TypeScript 테스트는 `vacuous-test`
+항목입니다. 둘 다 고칠 때까지(쓰기는 `autopus:allow unsafe-write <이유>`로 허용할 때까지) Stop hook과 `auto debt check`를 막고,
+이미 있던 것은 기준선에 기록합니다.
+
 **버전 확인.** 에이전트는 현재 버전이 아니라 학습 때 기억한 버전(`postgres:13`, `"react": "^18"`, `go 1.22`,
 `node:20-alpine`)을 고정합니다. 빌드를 돌리기 전에, 이번 턴이 바꾸거나 새로 만든 manifest(`go.mod`, `package.json`,
 `requirements*.txt`, `pyproject.toml`, `Cargo.toml`, `.nvmrc`, `.python-version`, `.tool-versions`, Dockerfile, YAML의

@@ -521,3 +521,10 @@ RC에 TUIUX 밖의 생성 내용 변경이 더 들어오면 golden은 다시 깨
 - 기록: `TUIUX_WRITE_GOLDENS=1 go test ./internal/cli -run 'TestTUIUXBaseGoldens'`.
 - 차이: NPD 다섯 개에서 `stack-freshness` 본문과 manifest·journal checksum만 바뀐다. stdout golden은 그대로다.
 - 다시 기록(같은 날): 리뷰 지적대로 `go run ./cmd/generate-templates`로 Codex·Gemini 템플릿을 다시 만들고 같은 명령으로 기록했다. 차이에 `.codex/skills/codex-stack-freshness`의 checksum이 더해진다.
+
+## 2026-12-01: 구현 체크리스트 규칙 파일 (feat/review-lessons-lint)
+
+- 원인: `auto init`과 `auto update`가 `.claude/rules/implementation-checklist.md`(소유 표식이 붙은 생성 규칙)를 쓴다.
+- 기록: `TUIUX_WRITE_GOLDENS=1 go test ./internal/cli -run '^(TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput|TestInitReview_S6ShowsTheSettingsBeforeAnyWrite)$'`.
+- 차이: NPD 다섯 개에 그 파일 한 줄이 더해졌다. stdout golden은 그대로다.
+- 검증: `TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput`·`TestInitReview_*`가 통과한다.

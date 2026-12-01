@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/insajin/autopus-adk/pkg/harnessfb"
 	"github.com/insajin/autopus-adk/pkg/projctx"
 )
 
@@ -13,6 +14,13 @@ func syncContextRule(ctx context.Context, dir string) {
 	if store, err := projctx.Open(ctx, dir); err == nil {
 		_ = store.SyncRule(store.Root)
 	}
+}
+
+// syncChecklist writes the implementation checklist the next session
+// reads before it writes code; a project with no lessons gets the built-in
+// defect classes, and a failure never stops the command.
+func syncChecklist(ctx context.Context, dir string) {
+	_ = harnessfb.SyncChecklist(harnessfb.ProjectRoot(ctx, dir), worktreeTop(ctx, dir))
 }
 
 // refreshContext brings fact labels, rule files and owned root-document
