@@ -26,7 +26,7 @@ func sinceVersion(k Kind) int {
 	switch k {
 	case KindCapability, KindTable, KindDeclaration:
 		return 3
-	case KindUnsafeWrite, KindVacuous:
+	case KindUnsafeWrite, KindVacuous, KindSafeHelper:
 		return 4
 	}
 	return 0

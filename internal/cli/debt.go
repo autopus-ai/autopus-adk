@@ -107,6 +107,7 @@ func printDebt(w io.Writer, root string, items []debt.Item) {
 	for _, it := range shown {
 		fmt.Fprintln(w, "- "+it.String())
 	}
+	printHelpers(w, items)
 	printCapabilities(w, items)
 	printOrphans(w, items, 20)
 }

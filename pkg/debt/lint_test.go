@@ -21,7 +21,7 @@ func lintRepo(t *testing.T, files map[string]string) string {
 	return root
 }
 
-const safeHelper = "package safe\n\n// autopus:safe-write-helper\nimport \"os\"\n\nfunc Write(p string, b []byte) error { return os.WriteFile(p, b, 0o644) }\n"
+const safeHelper = "package safe\n\n// autopus:safe-write-helper every write here refuses links and files it does not own\nimport \"os\"\n\nfunc Write(p string, b []byte) error { return os.WriteFile(p, b, 0o644) }\n"
 
 func lintItems(t *testing.T, root string, k Kind, helpers ...string) []string {
 	t.Helper()
@@ -59,7 +59,7 @@ func TestLint_UnsafeWrites(t *testing.T) {
 			assert.Contains(t, it.Text, "use the safe write helper (safe/fs.go)")
 		}
 	}
-	write(t, root, "safe/fs.go", strings.Replace(safeHelper, "// autopus:safe-write-helper\n", "", 1))
+	write(t, root, "safe/fs.go", strings.Replace(safeHelper, "// autopus:safe-write-helper every write here refuses links and files it does not own\n", "", 1))
 	assert.Empty(t, lintItems(t, root, KindUnsafeWrite), "no helper declared: the lesson only")
 	assert.Contains(t, lintItems(t, root, KindUnsafeWrite, "safe"), "app/save.go:6", "a configured helper path declares one")
 	assert.NotContains(t, lintItems(t, root, KindUnsafeWrite, "safe"), "safe/fs.go:6")

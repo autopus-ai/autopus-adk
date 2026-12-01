@@ -528,3 +528,4 @@ RC에 TUIUX 밖의 생성 내용 변경이 더 들어오면 golden은 다시 깨
 - 기록: `TUIUX_WRITE_GOLDENS=1 go test ./internal/cli -run '^(TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput|TestInitReview_S6ShowsTheSettingsBeforeAnyWrite)$'`.
 - 차이: NPD 다섯 개에 그 파일 한 줄이 더해졌다. stdout golden은 그대로다.
 - 검증: `TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput`·`TestInitReview_*`가 통과한다.
+- 다시 기록(리뷰 반영): 체크리스트 문구가 바뀌고, adapter가 관리하는 AGENTS.md에 체크리스트 블록(`AUTOPUS:CHECKLIST`)이 들어간다. 같은 명령으로 기록했고, 차이는 체크리스트와 AGENTS.md checksum, update 흐름의 codex manifest·journal·AGENTS.md backup이다. stdout golden은 그대로다.

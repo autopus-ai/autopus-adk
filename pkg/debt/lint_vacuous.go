@@ -5,6 +5,8 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"path"
+	"regexp"
 	"sort"
 	"strings"
 )
@@ -14,6 +16,8 @@ import (
 // error-free while no test in its file shows the same function returning
 // something. A check of "none" passes just as well when the code is broken.
 const KindVacuous Kind = "vacuous-test"
+
+var allowVacuousRe = regexp.MustCompile(`^[\s/*#!-]*autopus:allow\s+vacuous-test\s+\S`)
 
 // negativeAsserts pass on an empty, zero or missing result.
 var negativeAsserts = map[string]bool{"Empty": true, "Zero": true, "NoError": true, "Nil": true, "False": true,
@@ -36,88 +40,164 @@ type goAssertion struct {
 	subject  string
 }
 
-// vacuousGo are the vacuous tests of a Go test file.
-func vacuousGo(file string, src []byte) []Item {
+// vacTest is a test that may be vacuous, as one file shows it: it asserts
+// nothing (Subjects empty), or only "nothing" about the functions in
+// Subjects. Whether another test of the package shows one of them
+// returning something is settled when the package's files are joined.
+type vacTest struct {
+	Name      string
+	Line, End int
+	Subjects  []string
+	Allowed   bool // `autopus:allow vacuous-test <reason>` above it
+}
+
+// helperArg is a call handing t to a helper, with the functions whose
+// results it hands over.
+type helperArg struct {
+	Helper   string
+	Subjects []string
+}
+
+// vacFile is what a test file says about vacuous tests: its candidates,
+// the functions its assertions show returning something, the helpers it
+// calls with t and the helpers it defines that assert something positive.
+// TypeScript files are settled on their own (Items).
+type vacFile struct {
+	Tests      []vacTest
+	Positive   []string
+	HelperArgs []helperArg
+	PosHelpers []string
+	Items      []Item
+}
+
+// vacuousGo reads a Go test file's tests.
+func vacuousGo(file string, src []byte, lines []string) *vacFile {
 	fset := token.NewFileSet()
 	f, err := parser.ParseFile(fset, file, src, parser.SkipObjectResolution)
 	if err != nil {
 		return nil
 	}
-	type test struct {
-		name    string
-		line    int
-		asserts []goAssertion
-		other   bool // a call handing t to a helper, or t.Error/Fatal: something may fail
-	}
-	var tests []test
+	_, comments := maskSource("go", lines)
+	out := &vacFile{}
 	positive := map[string]bool{}
 	for _, d := range f.Decls {
 		fn, ok := d.(*ast.FuncDecl)
-		if !ok || fn.Recv != nil || fn.Body == nil || !strings.HasPrefix(fn.Name.Name, "Test") || fn.Name.Name == "TestMain" {
+		if !ok || fn.Recv != nil || fn.Body == nil {
 			continue
 		}
 		tv := testingParam(fn)
 		if tv == "" {
 			continue
 		}
-		tt := test{name: fn.Name.Name, line: fset.Position(fn.Pos()).Line, other: compileOrRace(fn.Body, tv)}
-		calls := assignedCalls(fn.Body)
-		ast.Inspect(fn.Body, func(n ast.Node) bool {
-			call, ok := n.(*ast.CallExpr)
-			if !ok {
-				return true
+		r := readGoTest(fn, tv)
+		for _, s := range r.positive {
+			positive[s] = true
+		}
+		out.HelperArgs = append(out.HelperArgs, r.helperArgs...)
+		isTest := strings.HasPrefix(fn.Name.Name, "Test") && fn.Name.Name != "TestMain"
+		if !isTest {
+			if len(r.positive) > 0 || r.fails {
+				out.PosHelpers = append(out.PosHelpers, fn.Name.Name)
 			}
-			sel, ok := call.Fun.(*ast.SelectorExpr)
-			recv := ""
-			if ok {
-				if id, isID := sel.X.(*ast.Ident); isID {
-					recv = id.Name
-				}
+			continue
+		}
+		if r.other || r.fails {
+			continue
+		}
+		t := vacTest{Name: fn.Name.Name, Line: fset.Position(fn.Pos()).Line, End: fset.Position(fn.End()).Line}
+		t.Allowed = allowVacuous(comments, t.Line)
+		known := true
+		for _, a := range r.asserts {
+			if !a.negative || a.subject == "" {
+				known = false
+				break
 			}
-			switch {
-			case ok && recv == tv && strings.HasPrefix(sel.Sel.Name, "Skip"):
-				tt.other = true // a skipped test is not a check
-			case ok && recv == tv && (strings.HasPrefix(sel.Sel.Name, "Error") || strings.HasPrefix(sel.Sel.Name, "Fatal") || strings.HasPrefix(sel.Sel.Name, "Fail")):
-				tt.other = true
-			case ok && recv != tv && (negativeAsserts[sel.Sel.Name] || assertMethods[sel.Sel.Name]):
-				a := classify(sel.Sel.Name, call.Args, calls)
-				tt.asserts = append(tt.asserts, a)
-				if !a.negative && a.subject != "" {
-					positive[a.subject] = true
-				}
-			case passesT(call.Args, tv):
-				tt.other = true
-			}
-			return true
-		})
-		tests = append(tests, tt)
+			t.Subjects = append(t.Subjects, a.subject)
+		}
+		if known {
+			out.Tests = append(out.Tests, t)
+		}
 	}
-	var out []Item
-	for _, t := range tests {
-		reason := ""
-		switch {
-		case t.other:
-		case len(t.asserts) == 0:
-			reason = "asserts nothing"
-		default:
-			var subjects []string
-			all := true
-			for _, a := range t.asserts {
-				if !a.negative || a.subject == "" || positive[a.subject] {
-					all = false
-					break
+	out.Positive = sortedKeys(positive)
+	return out
+}
+
+// allowVacuous reports an allow comment on a test's first line or the
+// line above it.
+func allowVacuous(comments []string, line int) bool {
+	for _, i := range []int{line - 1, line - 2} {
+		if i >= 0 && i < len(comments) && allowVacuousRe.MatchString(comments[i]) {
+			return true
+		}
+	}
+	return false
+}
+
+// vacuousItems joins each package's test files: a candidate is vacuous
+// when it asserts nothing, or when no test or helper of its package shows
+// any of its functions returning something.
+func vacuousItems(files []string, entries map[string]*fileEntry) []Item {
+	type pkg struct {
+		positive map[string]bool
+		helpers  map[string]bool
+		args     []helperArg
+	}
+	pkgs := map[string]*pkg{}
+	for _, f := range files {
+		v := entries[f].Vac
+		if v == nil {
+			continue
+		}
+		p := pkgs[path.Dir(f)]
+		if p == nil {
+			p = &pkg{positive: map[string]bool{}, helpers: map[string]bool{}}
+			pkgs[path.Dir(f)] = p
+		}
+		for _, s := range v.Positive {
+			p.positive[s] = true
+		}
+		for _, h := range v.PosHelpers {
+			p.helpers[h] = true
+		}
+		p.args = append(p.args, v.HelperArgs...)
+	}
+	for _, p := range pkgs {
+		for _, a := range p.args {
+			if p.helpers[a.Helper] {
+				for _, s := range a.Subjects {
+					p.positive[s] = true
 				}
-				subjects = append(subjects, a.subject)
-			}
-			if all {
-				sort.Strings(subjects)
-				reason = fmt.Sprintf("asserts only empty, zero or no error on %s, and no test in this file shows it returning something",
-					strings.Join(dedupe(subjects), ", "))
 			}
 		}
-		if reason != "" {
-			out = append(out, Item{Kind: KindVacuous, Key: string(KindVacuous) + "\x00" + file + "\x00" + t.name,
-				File: file, Line: t.line, Lines: 1, Text: t.name + ": " + reason})
+	}
+	var out []Item
+	for _, f := range files {
+		v := entries[f].Vac
+		if v == nil {
+			continue
+		}
+		out = append(out, v.Items...)
+		p := pkgs[path.Dir(f)]
+		for _, t := range v.Tests {
+			reason := "asserts nothing"
+			if len(t.Subjects) > 0 {
+				hit := false
+				for _, s := range t.Subjects {
+					hit = hit || p.positive[s]
+				}
+				if hit {
+					continue
+				}
+				subjects := append([]string(nil), t.Subjects...)
+				sort.Strings(subjects)
+				reason = fmt.Sprintf("asserts only empty, zero or no error on %s, and no test or helper of this package shows it returning something",
+					strings.Join(dedupe(subjects), ", "))
+			}
+			if t.Allowed {
+				continue
+			}
+			out = append(out, Item{Kind: KindVacuous, Key: string(KindVacuous) + "\x00" + f + "\x00" + t.Name,
+				File: f, Line: t.Line, Lines: t.End - t.Line + 1, Text: t.Name + ": " + reason, Ends: []int{t.End}})
 		}
 	}
 	return out

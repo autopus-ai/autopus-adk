@@ -17,10 +17,19 @@ func syncContextRule(ctx context.Context, dir string) {
 }
 
 // syncChecklist writes the implementation checklist the next session
-// reads before it writes code; a project with no lessons gets the built-in
-// defect classes, and a failure never stops the command.
-func syncChecklist(ctx context.Context, dir string) {
-	_ = harnessfb.SyncChecklist(harnessfb.ProjectRoot(ctx, dir), worktreeTop(ctx, dir))
+// reads before it writes code (a project with no lessons gets the built-in
+// defect classes) and records the first debt baseline where there is none,
+// so the checks the checklist names work from the first session. A
+// problem is a warning for the caller to print; it never stops the command.
+func syncChecklist(ctx context.Context, dir string) []string {
+	var warnings []string
+	if err := harnessfb.SyncChecklist(harnessfb.ProjectRoot(ctx, dir), worktreeTop(ctx, dir)); err != nil {
+		warnings = append(warnings, "implementation checklist: "+err.Error())
+	}
+	if w := recordFirstBaseline(ctx, dir); w != "" {
+		warnings = append(warnings, w)
+	}
+	return warnings
 }
 
 // refreshContext brings fact labels, rule files and owned root-document

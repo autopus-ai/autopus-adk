@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 )
 
@@ -67,6 +68,9 @@ var ErrNotOwned = errors.New("not overwriting an existing file ADK did not gener
 // (checklist.ErrUnsafePath), or the existing file is tracked by git or
 // written by a person (ErrNotOwned); the existing file is left as it is.
 func WriteOwned(worktree, rel, content string) error {
+	if err := linkedParent(worktree, rel); err != nil {
+		return err
+	}
 	data, err := readFile(worktree, rel)
 	switch {
 	case err == nil && !markedOurs(string(data)):
@@ -79,8 +83,11 @@ func WriteOwned(worktree, rel, content string) error {
 	return syncOwned(worktree, rel, content)
 }
 
+// tracked reports whether git tracks rel, compared without case: on a
+// case-insensitive file system gen/out.md is the tracked Gen/Out.md.
 func tracked(worktree, rel string) bool {
-	return exec.CommandContext(context.Background(), "git", "-C", worktree, "ls-files", "--error-unmatch", "--", rel).Run() == nil
+	return exec.CommandContext(context.Background(), "git", "-C", worktree, "ls-files", "--error-unmatch", "--",
+		":(icase,literal)"+rel).Run() == nil
 }
 
 // SyncOwnedRule writes content (with the ownership marker) to the generated
@@ -125,4 +132,17 @@ func worktrees(root string) []string {
 		return []string{root}
 	}
 	return list
+}
+
+// linkedParent refuses rel when a directory on its way is a symbolic link,
+// naming it, before os.Root would refuse it as an escape.
+func linkedParent(worktree, rel string) error {
+	parts := strings.Split(filepath.ToSlash(filepath.Clean(rel)), "/")
+	for i := 1; i < len(parts); i++ {
+		dir := filepath.Join(append([]string{worktree}, parts[:i]...)...)
+		if info, err := os.Lstat(dir); err == nil && info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("%w: %s", errUnsafePath, filepath.ToSlash(filepath.Join(parts[:i]...)))
+		}
+	}
+	return nil
 }

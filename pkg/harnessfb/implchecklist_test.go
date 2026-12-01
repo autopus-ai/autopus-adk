@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -50,9 +51,60 @@ func TestSyncChecklist_WritesOwnedRule(t *testing.T) {
 	assert.True(t, os.IsNotExist(err), "no .omp/: no omp rule")
 
 	require.NoError(t, os.WriteFile(filepath.Join(dir, ChecklistFiles[0]), []byte("mine\n"), 0o644))
-	require.NoError(t, SyncChecklist(dir, dir))
+	err = SyncChecklist(dir, dir)
+	require.ErrorIs(t, err, ErrNotOwned, "init and update report a person's file they would not replace")
 	data, _ = os.ReadFile(filepath.Join(dir, ChecklistFiles[0]))
 	assert.Equal(t, "mine\n", string(data))
+}
+
+// C4, C5: omp loads the checklist rule (alwaysApply); Codex, OpenCode and
+// Antigravity read it from the adapter-managed root documents, whose
+// person-written parts and mode are kept; a document no adapter manages is
+// left alone.
+func TestSyncChecklist_OtherPlatforms(t *testing.T) {
+	dir := gitTree(t)
+	require.NoError(t, os.Mkdir(filepath.Join(dir, ".omp"), 0o755))
+	managed := "# Mine\n\n<!-- AUTOPUS:BEGIN -->\nadapter\n<!-- AUTOPUS:END -->\n\nmore of mine\n"
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte(managed), 0o640))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "GEMINI.md"), []byte("# A person's notes\n"), 0o644))
+	require.NoError(t, SyncChecklist(dir, dir))
+
+	omp, err := os.ReadFile(filepath.Join(dir, ChecklistFiles[1]))
+	require.NoError(t, err)
+	assert.True(t, strings.HasPrefix(string(omp), "---\ndescription:"))
+	assert.Contains(t, string(omp), "alwaysApply: true")
+	agents, _ := os.ReadFile(filepath.Join(dir, "AGENTS.md"))
+	assert.Contains(t, string(agents), "<!-- AUTOPUS:CHECKLIST:BEGIN -->")
+	assert.Contains(t, string(agents), "Vacuous checks")
+	assert.True(t, strings.HasPrefix(string(agents), "# Mine\n"))
+	assert.Contains(t, string(agents), "more of mine")
+	info, _ := os.Stat(filepath.Join(dir, "AGENTS.md"))
+	assert.Equal(t, os.FileMode(0o640), info.Mode().Perm())
+	gemini, _ := os.ReadFile(filepath.Join(dir, "GEMINI.md"))
+	assert.Equal(t, "# A person's notes\n", string(gemini))
+
+	require.NoError(t, SyncChecklist(dir, dir))
+	again, _ := os.ReadFile(filepath.Join(dir, "AGENTS.md"))
+	assert.Equal(t, string(agents), string(again), "a second sync changes nothing")
+}
+
+// C11: a tracked file in another case is tracked; a symlinked parent is
+// refused as a symlink.
+func TestWriteOwned_CaseAndParentLinks(t *testing.T) {
+	dir := gitTree(t)
+	require.NoError(t, WriteOwned(dir, "Gen/Out.md", "ours\n"))
+	out, err := exec.Command("git", "-C", dir, "add", "Gen/Out.md").CombinedOutput()
+	require.NoError(t, err, string(out))
+	assert.True(t, tracked(dir, "gen/out.md"))
+	assert.False(t, tracked(dir, "gen/other.md"))
+
+	outside := t.TempDir()
+	require.NoError(t, os.Symlink(outside, filepath.Join(dir, "linked")))
+	err = WriteOwned(dir, "linked/new.md", "x\n")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "symlink")
+	_, statErr := os.Stat(filepath.Join(outside, "new.md"))
+	assert.True(t, os.IsNotExist(statErr))
 }
 
 // AC-4, AC-5: the safe write refuses a symlink, a tracked file and a

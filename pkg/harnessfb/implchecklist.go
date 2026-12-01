@@ -1,6 +1,7 @@
 package harnessfb
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -18,7 +19,7 @@ var ChecklistFiles = []string{".claude/rules/implementation-checklist.md", ".omp
 type DefectClass struct {
 	Name  string
 	Check string // what to do before calling the work done
-	Lint  bool   // `auto debt check` catches the mechanical part
+	Lint  string // what `auto debt check` and the Stop hook block, if anything
 }
 
 // DefectClasses are the built-in classes, shown in every project: each
@@ -26,15 +27,20 @@ type DefectClass struct {
 var DefectClasses = []DefectClass{
 	{"Writes that follow symbolic links", "Write, rename and delete files only through the project's safe write helper " +
 		"(an os.Root-style API that refuses a symlink anywhere on the path and keeps the file's mode); try a symlinked " +
-		"target and a symlinked parent directory yourself.", true},
+		"target and a symlinked parent directory yourself.",
+		"`auto debt check` and the Stop hook block a new raw file write, rename or removal, but only in a project that " +
+			"declares its safe write helper: a comment `autopus:safe-write-helper <reason>` in the helper's file, or its path " +
+			"under `lint.safe_write_helpers` in autopus.yaml. A raw call that must stay says why: `autopus:allow unsafe-write <reason>`."},
 	{"Overwriting tracked or human-written files", "Never overwrite or delete a file git tracks or a person wrote: " +
-		"generated files carry an ownership marker, and a file without one is left alone (write next to it instead).", false},
+		"generated files carry an ownership marker, and a file without one is left alone (write next to it instead).", ""},
 	{"Misreading external formats", "When code reads or writes YAML, Makefiles, SQL migrations, CI configuration, " +
 		"shell, git output or another program's format, run the real program on your fixtures and compare; a fixture " +
-		"you did not run proves nothing.", false},
+		"you did not run proves nothing.", ""},
 	{"Vacuous checks", "Every \"none / 0 / no error / passes\" assertion needs a positive control in the same setup " +
 		"showing the thing is reported when present; a check that re-runs the detector it checks always passes. " +
-		"Break the implementation once and watch the test fail.", true},
+		"Break the implementation once and watch the test fail.",
+		"`auto debt check` and the Stop hook block a new Go or TypeScript test that asserts nothing, or only that a function " +
+			"returns nothing while no test shows it returning something; a deliberate one says why: `autopus:allow vacuous-test <reason>`."},
 }
 
 // ChecklistText is the implementation checklist: the built-in classes, then
@@ -48,8 +54,8 @@ func ChecklistText(cands []Candidate) string {
 		"one before calling the work done.\n\n")
 	for i, c := range DefectClasses {
 		fmt.Fprintf(&b, "%d. **%s.** %s", i+1, c.Name, c.Check)
-		if c.Lint {
-			b.WriteString(" `auto debt check` blocks the mechanical part.")
+		if c.Lint != "" {
+			b.WriteString(" " + c.Lint)
 		}
 		b.WriteString("\n")
 	}
@@ -71,26 +77,41 @@ func ChecklistText(cands []Candidate) string {
 	return b.String()
 }
 
+// The checklist's other surfaces: an alwaysApply rule for omp, and a block
+// in the root documents the adapters manage for Codex, OpenCode (AGENTS.md)
+// and Antigravity (GEMINI.md). The root documents are committed, so they
+// carry the built-in classes only, not this project's review areas.
+const (
+	checklistBegin = "<!-- AUTOPUS:CHECKLIST:BEGIN -->"
+	checklistEnd   = "<!-- AUTOPUS:CHECKLIST:END -->"
+	ompChecklist   = `---
+description: Defects independent reviews keep finding after the tests pass; check each before calling work done
+alwaysApply: true
+---
+
+`
+)
+
+var checklistDocs = []string{"AGENTS.md", "GEMINI.md"}
+
 // SyncChecklist writes the implementation checklist into worktree's
-// generated rule files (the omp one only where .omp/ exists). A rule file
-// git tracks or a person edited is left alone. Missing or unreadable
+// surfaces: the Claude Code rule, the omp rule where .omp/ exists, and the
+// adapter-managed root documents. A Claude rule git tracks or a person
+// wrote is refused with ErrNotOwned (the caller reports it); a root
+// document block a person edited is left alone. Missing or unreadable
 // lessons leave the built-in classes; they are never an error.
 func SyncChecklist(root, worktree string) error {
 	cands, _ := LoadCandidates(root)
 	content := ChecklistText(cands)
 	var errs []error
-	for i, rel := range ChecklistFiles {
-		if i > 0 {
-			if _, err := os.Stat(filepath.Join(worktree, ".omp")); err != nil {
-				continue
-			}
-		}
-		if err := SyncOwnedRule(worktree, rel, "", content); err != nil {
-			errs = append(errs, err)
-		}
+	if err := WriteOwned(worktree, ChecklistFiles[0], content); err != nil {
+		errs = append(errs, err)
 	}
-	if len(errs) > 0 {
-		return errs[0]
+	if info, err := os.Lstat(filepath.Join(worktree, ".omp")); err == nil && info.IsDir() {
+		errs = append(errs, SyncOwnedRule(worktree, ChecklistFiles[1], "", ompChecklist+content))
 	}
-	return nil
+	for _, doc := range checklistDocs {
+		errs = append(errs, SyncDocBlock(worktree, doc, checklistBegin, checklistEnd, ChecklistText(nil)))
+	}
+	return errors.Join(errs...)
 }

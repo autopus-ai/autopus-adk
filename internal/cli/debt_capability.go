@@ -218,8 +218,13 @@ func kindHint(k debt.Kind) string {
 			"link on the path and a file git tracks or a person wrote. Where a raw call is right (a temporary directory the code " +
 			"just created), say why on the line or the line above: `autopus:allow unsafe-write <reason>`."
 	case debt.KindVacuous:
-		return "A test that checks only for nothing passes just as well when the code is broken: add, in the same file, a case " +
-			"where the same function returns something and assert it (a positive control), or assert what the test is for."
+		return "A test that checks only for nothing passes just as well when the code is broken: add, in the same package, a case " +
+			"where the same function returns something and assert it (a positive control), or assert what the test is for. " +
+			"A test that must stay as it is says why in a comment on its line or the line above: `autopus:allow vacuous-test <reason>`."
+	case debt.KindSafeHelper:
+		return "Declaring a file a safe write helper exempts every write in it, so it is a person's decision: the declaration " +
+			"needs its reason (`autopus:safe-write-helper <why this file may write raw>`), and a person records a new one in the " +
+			"baseline with `auto debt baseline` after review. Otherwise remove the declaration and use the existing helper."
 	}
 	return ""
 }

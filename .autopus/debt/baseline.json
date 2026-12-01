@@ -12895,6 +12895,22 @@
       ]
     },
     {
+      "kind": "safe-write-helper",
+      "key": "safe-write-helper\u0000pkg/checklist/fs.go",
+      "file": "pkg/checklist/fs.go",
+      "line": 21,
+      "lines": 1,
+      "text": "declares pkg/checklist/fs.go a safe write helper: the project's writes go through this file's"
+    },
+    {
+      "kind": "safe-write-helper",
+      "key": "safe-write-helper\u0000pkg/harnessfb/fs.go",
+      "file": "pkg/harnessfb/fs.go",
+      "line": 15,
+      "lines": 1,
+      "text": "declares pkg/harnessfb/fs.go a safe write helper: the project's writes go through this file's"
+    },
+    {
       "kind": "unsafe-write",
       "key": "unsafe-write\u0000cmd/harneval-oracle/main.go\u0000748044f3e70529b5",
       "file": "cmd/harneval-oracle/main.go",
@@ -13400,6 +13416,14 @@
     },
     {
       "kind": "unsafe-write",
+      "key": "unsafe-write\u0000internal/cli/quality_config.go\u0000a9ebd865550debcc",
+      "file": "internal/cli/quality_config.go",
+      "line": 21,
+      "lines": 1,
+      "text": "os.Rename; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+    },
+    {
+      "kind": "unsafe-write",
       "key": "unsafe-write\u0000internal/cli/rea_target.go\u00006bf5be7dc92e1270",
       "file": "internal/cli/rea_target.go",
       "line": 104,
@@ -13525,6 +13549,14 @@
       "line": 120,
       "lines": 1,
       "text": "os.OpenFile(filepath.Join(stopStateDir, stopStateName(sessio\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+    },
+    {
+      "kind": "unsafe-write",
+      "key": "unsafe-write\u0000internal/cli/verify_playwright.go\u0000fa4e5fe26fea2380",
+      "file": "internal/cli/verify_playwright.go",
+      "line": 28,
+      "lines": 1,
+      "text": "os.RemoveAll); use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13685,6 +13717,14 @@
       "line": 212,
       "lines": 1,
       "text": "os.Rename(tempPath, path); err != nil {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+    },
+    {
+      "kind": "unsafe-write",
+      "key": "unsafe-write\u0000internal/cli/workflow_context_runtime_verified_exec_rpc_smoke.go\u0000cbdef778272600e9",
+      "file": "internal/cli/workflow_context_runtime_verified_exec_rpc_smoke.go",
+      "line": 36,
+      "lines": 1,
+      "text": "os.RemoveAll,; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -14648,6 +14688,14 @@
     },
     {
       "kind": "unsafe-write",
+      "key": "unsafe-write\u0000pkg/healthband/store_compact.go\u000090cb35d65491f7c4",
+      "file": "pkg/healthband/store_compact.go",
+      "line": 16,
+      "lines": 1,
+      "text": "os.Rename; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+    },
+    {
+      "kind": "unsafe-write",
       "key": "unsafe-write\u0000pkg/healthband/store_compact.go\u0000bf45a9d55d5e9696",
       "file": "pkg/healthband/store_compact.go",
       "line": 138,
@@ -15504,6 +15552,14 @@
     },
     {
       "kind": "unsafe-write",
+      "key": "unsafe-write\u0000pkg/selfupdate/replacer.go\u000031bc30ed22332df6",
+      "file": "pkg/selfupdate/replacer.go",
+      "line": 49,
+      "lines": 1,
+      "text": "os.Rename,; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+    },
+    {
+      "kind": "unsafe-write",
       "key": "unsafe-write\u0000pkg/selfupdate/replacer.go\u00003845665fd62a3b91",
       "file": "pkg/selfupdate/replacer.go",
       "line": 186,
@@ -15512,11 +15568,27 @@
     },
     {
       "kind": "unsafe-write",
+      "key": "unsafe-write\u0000pkg/selfupdate/replacer.go\u000040d3321b00722b2f",
+      "file": "pkg/selfupdate/replacer.go",
+      "line": 57,
+      "lines": 1,
+      "text": "os.RemoveAll,; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+    },
+    {
+      "kind": "unsafe-write",
       "key": "unsafe-write\u0000pkg/selfupdate/replacer.go\u0000755c53a7c03542a1",
       "file": "pkg/selfupdate/replacer.go",
       "line": 53,
       "lines": 1,
       "text": "os.OpenFile(path, os.O_RDWR, 0); use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+    },
+    {
+      "kind": "unsafe-write",
+      "key": "unsafe-write\u0000pkg/selfupdate/replacer_commit_windows.go\u00002e4acee9f59b1106",
+      "file": "pkg/selfupdate/replacer_commit_windows.go",
+      "line": 16,
+      "lines": 1,
+      "text": "os.Remove,; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -16160,6 +16232,14 @@
     },
     {
       "kind": "unsafe-write",
+      "key": "unsafe-write\u0000scripts/benchmarks/harness/golden_blackbox.py\u0000dfc00778cdf67ec1",
+      "file": "scripts/benchmarks/harness/golden_blackbox.py",
+      "line": 227,
+      "lines": 1,
+      "text": "open(directory / (digest + '.json'), 'xb') as sink:; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+    },
+    {
+      "kind": "unsafe-write",
       "key": "unsafe-write\u0000scripts/benchmarks/harness/golden_blackbox.py\u0000e94b55b806a9c46c",
       "file": "scripts/benchmarks/harness/golden_blackbox.py",
       "line": 56,
@@ -16504,6 +16584,14 @@
     },
     {
       "kind": "unsafe-write",
+      "key": "unsafe-write\u0000scripts/benchmarks/harness/run.py\u0000eb1ae69dfacfbbe6",
+      "file": "scripts/benchmarks/harness/run.py",
+      "line": 29,
+      "lines": 1,
+      "text": ".open('wb') as stdout,err.open('wb') as stderr:; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+    },
+    {
+      "kind": "unsafe-write",
       "key": "unsafe-write\u0000scripts/benchmarks/harness/run.py\u0000f75eab96cb6f6cb9",
       "file": "scripts/benchmarks/harness/run.py",
       "line": 116,
@@ -16744,1395 +16832,1158 @@
     },
     {
       "kind": "vacuous-test",
-      "key": "vacuous-test\u0000internal/cli/cli_coverage2_platform_arch_test.go\u0000TestArchCmd_EnforceWithValidation",
-      "file": "internal/cli/cli_coverage2_platform_arch_test.go",
-      "line": 77,
-      "lines": 1,
-      "text": "TestArchCmd_EnforceWithValidation: asserts only empty, zero or no error on Chdir, Execute, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/cli_coverage2_platform_arch_test.go\u0000TestLSPCmd_DiagnosticsCurrentDir",
       "file": "internal/cli/cli_coverage2_platform_arch_test.go",
       "line": 112,
-      "lines": 1,
-      "text": "TestLSPCmd_DiagnosticsCurrentDir: asserts nothing"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000internal/cli/cli_coverage2_platform_arch_test.go\u0000TestPlatformAddCmd_AlreadyExistsOutput",
-      "file": "internal/cli/cli_coverage2_platform_arch_test.go",
-      "line": 13,
-      "lines": 1,
-      "text": "TestPlatformAddCmd_AlreadyExistsOutput: asserts only empty, zero or no error on Execute, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000internal/cli/cli_coverage2_platform_arch_test.go\u0000TestPlatformListCmd_ResolveDir",
-      "file": "internal/cli/cli_coverage2_platform_arch_test.go",
-      "line": 59,
-      "lines": 1,
-      "text": "TestPlatformListCmd_ResolveDir: asserts only empty, zero or no error on Chdir, Execute, Getwd, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000internal/cli/cli_coverage2_platform_arch_test.go\u0000TestPlatformRemoveCmd_ClaudeCode",
-      "file": "internal/cli/cli_coverage2_platform_arch_test.go",
-      "line": 43,
-      "lines": 1,
-      "text": "TestPlatformRemoveCmd_ClaudeCode: asserts only empty, zero or no error on Execute, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000internal/cli/cli_coverage2_platform_arch_test.go\u0000TestPlatformRemoveCmd_WithCleanup",
-      "file": "internal/cli/cli_coverage2_platform_arch_test.go",
-      "line": 28,
-      "lines": 1,
-      "text": "TestPlatformRemoveCmd_WithCleanup: asserts only empty, zero or no error on Execute, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000internal/cli/cli_coverage2_platform_arch_test.go\u0000TestSpecCmd_ValidateNoSpec",
-      "file": "internal/cli/cli_coverage2_platform_arch_test.go",
-      "line": 96,
-      "lines": 1,
-      "text": "TestSpecCmd_ValidateNoSpec: asserts only empty, zero or no error on Chdir, Execute, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000internal/cli/cli_coverage2_test.go\u0000TestUpdateCmd_AllPlatforms",
-      "file": "internal/cli/cli_coverage2_test.go",
-      "line": 15,
-      "lines": 1,
-      "text": "TestUpdateCmd_AllPlatforms: asserts only empty, zero or no error on Execute, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000internal/cli/cli_coverage2_test.go\u0000TestUpdateCmd_CodexPlatform",
-      "file": "internal/cli/cli_coverage2_test.go",
-      "line": 153,
-      "lines": 1,
-      "text": "TestUpdateCmd_CodexPlatform: asserts only empty, zero or no error on Execute, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000internal/cli/cli_coverage2_test.go\u0000TestUpdateCmd_GeminiPlatform",
-      "file": "internal/cli/cli_coverage2_test.go",
-      "line": 138,
-      "lines": 1,
-      "text": "TestUpdateCmd_GeminiPlatform: asserts only empty, zero or no error on Execute, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000internal/cli/cli_coverage2_test.go\u0000TestUpdateCmd_MultiplePlatformsOutput",
-      "file": "internal/cli/cli_coverage2_test.go",
-      "line": 30,
-      "lines": 1,
-      "text": "TestUpdateCmd_MultiplePlatformsOutput: asserts only empty, zero or no error on Execute, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000internal/cli/cli_coverage2_tooling_test.go\u0000TestDoctorCmd_AllPlatforms",
-      "file": "internal/cli/cli_coverage2_tooling_test.go",
-      "line": 13,
-      "lines": 1,
-      "text": "TestDoctorCmd_AllPlatforms: asserts only empty, zero or no error on Execute, and no test in this file shows it returning something"
+      "lines": 10,
+      "text": "TestLSPCmd_DiagnosticsCurrentDir: asserts nothing",
+      "ends": [
+        121
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/cli_coverage2_tooling_test.go\u0000TestLoreCmd_ConstraintsWithEntries",
       "file": "internal/cli/cli_coverage2_tooling_test.go",
       "line": 73,
-      "lines": 1,
-      "text": "TestLoreCmd_ConstraintsWithEntries: asserts nothing"
+      "lines": 8,
+      "text": "TestLoreCmd_ConstraintsWithEntries: asserts nothing",
+      "ends": [
+        80
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/cli_coverage2_tooling_test.go\u0000TestLoreCmd_DirectivesOutput",
       "file": "internal/cli/cli_coverage2_tooling_test.go",
       "line": 83,
-      "lines": 1,
-      "text": "TestLoreCmd_DirectivesOutput: asserts nothing"
+      "lines": 8,
+      "text": "TestLoreCmd_DirectivesOutput: asserts nothing",
+      "ends": [
+        90
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/cli_coverage2_tooling_test.go\u0000TestLoreCmd_RejectedOutput",
       "file": "internal/cli/cli_coverage2_tooling_test.go",
       "line": 93,
-      "lines": 1,
-      "text": "TestLoreCmd_RejectedOutput: asserts nothing"
+      "lines": 8,
+      "text": "TestLoreCmd_RejectedOutput: asserts nothing",
+      "ends": [
+        100
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/cli_coverage2_tooling_test.go\u0000TestSkillListCmd_DefaultDir",
       "file": "internal/cli/cli_coverage2_tooling_test.go",
       "line": 39,
-      "lines": 1,
-      "text": "TestSkillListCmd_DefaultDir: asserts nothing"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000internal/cli/cli_coverage2_tooling_test.go\u0000TestSkillListCmd_EmptyDir",
-      "file": "internal/cli/cli_coverage2_tooling_test.go",
-      "line": 28,
-      "lines": 1,
-      "text": "TestSkillListCmd_EmptyDir: asserts only empty, zero or no error on Execute, and no test in this file shows it returning something"
+      "lines": 8,
+      "text": "TestSkillListCmd_DefaultDir: asserts nothing",
+      "ends": [
+        46
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/cli_extra_lore_test.go\u0000TestLoreCmd_ContextInvalidDir",
       "file": "internal/cli/cli_extra_lore_test.go",
       "line": 14,
-      "lines": 1,
-      "text": "TestLoreCmd_ContextInvalidDir: asserts nothing"
+      "lines": 10,
+      "text": "TestLoreCmd_ContextInvalidDir: asserts nothing",
+      "ends": [
+        23
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/cli_extra_lore_test.go\u0000TestLoreCmd_StaleCommand",
       "file": "internal/cli/cli_extra_lore_test.go",
       "line": 118,
-      "lines": 1,
-      "text": "TestLoreCmd_StaleCommand: asserts nothing"
+      "lines": 10,
+      "text": "TestLoreCmd_StaleCommand: asserts nothing",
+      "ends": [
+        127
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/cli_extra_lsp_skill_test.go\u0000TestLSPDiagnosticsCmd_InGoProject",
       "file": "internal/cli/cli_extra_lsp_skill_test.go",
       "line": 31,
-      "lines": 1,
-      "text": "TestLSPDiagnosticsCmd_InGoProject: asserts nothing"
+      "lines": 11,
+      "text": "TestLSPDiagnosticsCmd_InGoProject: asserts nothing",
+      "ends": [
+        41
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/cli_lore_lsp_test.go\u0000TestDocsCmd_WithLibrary",
       "file": "internal/cli/cli_lore_lsp_test.go",
       "line": 187,
-      "lines": 1,
-      "text": "TestDocsCmd_WithLibrary: asserts nothing"
+      "lines": 9,
+      "text": "TestDocsCmd_WithLibrary: asserts nothing",
+      "ends": [
+        195
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/cli_lore_lsp_test.go\u0000TestLSPCmd_DefinitionCommand",
       "file": "internal/cli/cli_lore_lsp_test.go",
       "line": 111,
-      "lines": 1,
-      "text": "TestLSPCmd_DefinitionCommand: asserts nothing"
+      "lines": 8,
+      "text": "TestLSPCmd_DefinitionCommand: asserts nothing",
+      "ends": [
+        118
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/cli_lore_lsp_test.go\u0000TestLSPCmd_DiagnosticsJSONFormat",
       "file": "internal/cli/cli_lore_lsp_test.go",
       "line": 60,
-      "lines": 1,
-      "text": "TestLSPCmd_DiagnosticsJSONFormat: asserts nothing"
+      "lines": 9,
+      "text": "TestLSPCmd_DiagnosticsJSONFormat: asserts nothing",
+      "ends": [
+        68
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/cli_lore_lsp_test.go\u0000TestLSPCmd_DiagnosticsTextFormat",
       "file": "internal/cli/cli_lore_lsp_test.go",
       "line": 71,
-      "lines": 1,
-      "text": "TestLSPCmd_DiagnosticsTextFormat: asserts nothing"
+      "lines": 8,
+      "text": "TestLSPCmd_DiagnosticsTextFormat: asserts nothing",
+      "ends": [
+        78
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/cli_lore_lsp_test.go\u0000TestLSPCmd_RefsCommand",
       "file": "internal/cli/cli_lore_lsp_test.go",
       "line": 81,
-      "lines": 1,
-      "text": "TestLSPCmd_RefsCommand: asserts nothing"
+      "lines": 8,
+      "text": "TestLSPCmd_RefsCommand: asserts nothing",
+      "ends": [
+        88
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/cli_lore_lsp_test.go\u0000TestLSPCmd_RenameCommand",
       "file": "internal/cli/cli_lore_lsp_test.go",
       "line": 91,
-      "lines": 1,
-      "text": "TestLSPCmd_RenameCommand: asserts nothing"
+      "lines": 8,
+      "text": "TestLSPCmd_RenameCommand: asserts nothing",
+      "ends": [
+        98
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/cli_lore_lsp_test.go\u0000TestLSPCmd_SymbolsCommand",
       "file": "internal/cli/cli_lore_lsp_test.go",
       "line": 101,
-      "lines": 1,
-      "text": "TestLSPCmd_SymbolsCommand: asserts nothing"
+      "lines": 8,
+      "text": "TestLSPCmd_SymbolsCommand: asserts nothing",
+      "ends": [
+        108
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/cli_lore_lsp_test.go\u0000TestLoreCmd_ConstraintsInGitRepo",
       "file": "internal/cli/cli_lore_lsp_test.go",
       "line": 11,
-      "lines": 1,
-      "text": "TestLoreCmd_ConstraintsInGitRepo: asserts nothing"
+      "lines": 11,
+      "text": "TestLoreCmd_ConstraintsInGitRepo: asserts nothing",
+      "ends": [
+        21
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/cli_lore_lsp_test.go\u0000TestLoreCmd_DirectivesInGitRepo",
       "file": "internal/cli/cli_lore_lsp_test.go",
       "line": 33,
-      "lines": 1,
-      "text": "TestLoreCmd_DirectivesInGitRepo: asserts nothing"
+      "lines": 7,
+      "text": "TestLoreCmd_DirectivesInGitRepo: asserts nothing",
+      "ends": [
+        39
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/cli_lore_lsp_test.go\u0000TestLoreCmd_RejectedInGitRepo",
       "file": "internal/cli/cli_lore_lsp_test.go",
       "line": 24,
-      "lines": 1,
-      "text": "TestLoreCmd_RejectedInGitRepo: asserts nothing"
+      "lines": 7,
+      "text": "TestLoreCmd_RejectedInGitRepo: asserts nothing",
+      "ends": [
+        30
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/cli_lore_lsp_test.go\u0000TestLoreCmd_StaleDefault",
       "file": "internal/cli/cli_lore_lsp_test.go",
       "line": 42,
-      "lines": 1,
-      "text": "TestLoreCmd_StaleDefault: asserts nothing"
+      "lines": 7,
+      "text": "TestLoreCmd_StaleDefault: asserts nothing",
+      "ends": [
+        48
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/cli_lore_lsp_test.go\u0000TestLoreCmd_StaleShortDays",
       "file": "internal/cli/cli_lore_lsp_test.go",
       "line": 51,
-      "lines": 1,
-      "text": "TestLoreCmd_StaleShortDays: asserts nothing"
+      "lines": 7,
+      "text": "TestLoreCmd_StaleShortDays: asserts nothing",
+      "ends": [
+        57
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/cli_lore_lsp_test.go\u0000TestSearchCmd_MultiWordQuery",
       "file": "internal/cli/cli_lore_lsp_test.go",
       "line": 198,
-      "lines": 1,
-      "text": "TestSearchCmd_MultiWordQuery: asserts nothing"
+      "lines": 8,
+      "text": "TestSearchCmd_MultiWordQuery: asserts nothing",
+      "ends": [
+        205
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/cli_lsp_error_test.go\u0000TestDocsCmd_InvalidLibrary2",
       "file": "internal/cli/cli_lsp_error_test.go",
       "line": 87,
-      "lines": 1,
-      "text": "TestDocsCmd_InvalidLibrary2: asserts nothing"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000internal/cli/config_notice_test.go\u0000TestStderrIsTerminal_RejectsBuffersAndPipes",
-      "file": "internal/cli/config_notice_test.go",
-      "line": 126,
-      "lines": 1,
-      "text": "TestStderrIsTerminal_RejectsBuffersAndPipes: asserts only empty, zero or no error on Pipe, stderrIsTerminal, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000internal/cli/coverage_gap_setup_test.go\u0000TestSetupGenerateCmd_NoDocsDir",
-      "file": "internal/cli/coverage_gap_setup_test.go",
-      "line": 33,
-      "lines": 1,
-      "text": "TestSetupGenerateCmd_NoDocsDir: asserts only empty, zero or no error on Chdir, RunE, and no test in this file shows it returning something"
+      "lines": 9,
+      "text": "TestDocsCmd_InvalidLibrary2: asserts nothing",
+      "ends": [
+        95
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/coverage_gap_setup_test.go\u0000TestSetupUpdateCmd_NoDocsDir",
       "file": "internal/cli/coverage_gap_setup_test.go",
       "line": 111,
-      "lines": 1,
-      "text": "TestSetupUpdateCmd_NoDocsDir: asserts nothing"
+      "lines": 10,
+      "text": "TestSetupUpdateCmd_NoDocsDir: asserts nothing",
+      "ends": [
+        120
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/coverage_gap_setup_test.go\u0000TestSetupValidateCmd_NoDocsDir",
       "file": "internal/cli/coverage_gap_setup_test.go",
       "line": 90,
-      "lines": 1,
-      "text": "TestSetupValidateCmd_NoDocsDir: asserts nothing"
+      "lines": 10,
+      "text": "TestSetupValidateCmd_NoDocsDir: asserts nothing",
+      "ends": [
+        99
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/coverage_gap_telemetry_test.go\u0000TestBuildConfig_Maximize",
       "file": "internal/cli/coverage_gap_telemetry_test.go",
       "line": 37,
-      "lines": 1,
-      "text": "TestBuildConfig_Maximize: asserts nothing"
+      "lines": 7,
+      "text": "TestBuildConfig_Maximize: asserts nothing",
+      "ends": [
+        43
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/coverage_gap_test.go\u0000TestPrintLoreEntries_Empty",
       "file": "internal/cli/coverage_gap_test.go",
       "line": 46,
-      "lines": 1,
-      "text": "TestPrintLoreEntries_Empty: asserts nothing"
+      "lines": 6,
+      "text": "TestPrintLoreEntries_Empty: asserts nothing",
+      "ends": [
+        51
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/coverage_gap_test.go\u0000TestPrintLoreEntries_WithEntries",
       "file": "internal/cli/coverage_gap_test.go",
       "line": 54,
-      "lines": 1,
-      "text": "TestPrintLoreEntries_WithEntries: asserts nothing"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000internal/cli/docs_extra_test.go\u0000TestDocsFetchCmd_AutoDetect_WithGoMod",
-      "file": "internal/cli/docs_extra_test.go",
-      "line": 43,
-      "lines": 1,
-      "text": "TestDocsFetchCmd_AutoDetect_WithGoMod: asserts only empty, zero or no error on WriteFile, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000internal/cli/docs_extra_test.go\u0000TestDocsFetchCmd_AutoDetect_WithPackageJSON",
-      "file": "internal/cli/docs_extra_test.go",
-      "line": 74,
-      "lines": 1,
-      "text": "TestDocsFetchCmd_AutoDetect_WithPackageJSON: asserts only empty, zero or no error on WriteFile, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000internal/cli/docs_extra_test.go\u0000TestDocsFetchCmd_AutoDetect_WithPyProject",
-      "file": "internal/cli/docs_extra_test.go",
-      "line": 96,
-      "lines": 1,
-      "text": "TestDocsFetchCmd_AutoDetect_WithPyProject: asserts only empty, zero or no error on WriteFile, and no test in this file shows it returning something"
+      "lines": 23,
+      "text": "TestPrintLoreEntries_WithEntries: asserts nothing",
+      "ends": [
+        76
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/docs_extra_test.go\u0000TestDocsFetchCmd_WithMultipleLibraries",
       "file": "internal/cli/docs_extra_test.go",
       "line": 142,
-      "lines": 1,
-      "text": "TestDocsFetchCmd_WithMultipleLibraries: asserts nothing"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000internal/cli/docs_fetch_test.go\u0000TestDocsFetchCmd_AutoDetect",
-      "file": "internal/cli/docs_fetch_test.go",
-      "line": 69,
-      "lines": 1,
-      "text": "TestDocsFetchCmd_AutoDetect: asserts only empty, zero or no error on Execute, and no test in this file shows it returning something"
+      "lines": 14,
+      "text": "TestDocsFetchCmd_WithMultipleLibraries: asserts nothing",
+      "ends": [
+        155
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/doctor_drift_source_test.go\u0000TestCollectSourceDrift_NonSourceRepo_NoChecks",
       "file": "internal/cli/doctor_drift_source_test.go",
       "line": 86,
-      "lines": 1,
-      "text": "TestCollectSourceDrift_NonSourceRepo_NoChecks: asserts only empty, zero or no error on collectSourceDrift, and no test in this file shows it returning something"
+      "lines": 6,
+      "text": "TestCollectSourceDrift_NonSourceRepo_NoChecks: asserts only empty, zero or no error on collectSourceDrift, and no test or helper of this package shows it returning something",
+      "ends": [
+        91
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/doctor_test.go\u0000TestDoctorCmd_DetectsMissingFiles",
       "file": "internal/cli/doctor_test.go",
       "line": 33,
-      "lines": 1,
-      "text": "TestDoctorCmd_DetectsMissingFiles: asserts nothing"
+      "lines": 14,
+      "text": "TestDoctorCmd_DetectsMissingFiles: asserts nothing",
+      "ends": [
+        46
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/orchestra_test.go\u0000TestRunOrchestraCommand_InvalidStrategy",
       "file": "internal/cli/orchestra_test.go",
       "line": 277,
-      "lines": 1,
-      "text": "TestRunOrchestraCommand_InvalidStrategy: asserts only empty, zero or no error on IsValid, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000internal/cli/permission_test.go\u0000TestPermissionCmd_NoSubcommand",
-      "file": "internal/cli/permission_test.go",
-      "line": 94,
-      "lines": 1,
-      "text": "TestPermissionCmd_NoSubcommand: asserts only empty, zero or no error on Execute, and no test in this file shows it returning something"
+      "lines": 15,
+      "text": "TestRunOrchestraCommand_InvalidStrategy: asserts only empty, zero or no error on IsValid, and no test or helper of this package shows it returning something",
+      "ends": [
+        291
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/pipeline_omp_context_active_refusal_test.go\u0000TestManualCompact_AcceptsRefusalAfterThePreCompactionACK",
       "file": "internal/cli/pipeline_omp_context_active_refusal_test.go",
       "line": 44,
-      "lines": 1,
-      "text": "TestManualCompact_AcceptsRefusalAfterThePreCompactionACK: asserts only empty, zero or no error on manualCompact, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000internal/cli/quality_compose_form_test.go\u0000TestComposeOutputTerminal_PipeAndBufferAreNotTerminals",
-      "file": "internal/cli/quality_compose_form_test.go",
-      "line": 65,
-      "lines": 1,
-      "text": "TestComposeOutputTerminal_PipeAndBufferAreNotTerminals: asserts only empty, zero or no error on Pipe, composeOutputTerminal, and no test in this file shows it returning something"
+      "lines": 31,
+      "text": "TestManualCompact_AcceptsRefusalAfterThePreCompactionACK: asserts only empty, zero or no error on manualCompact, and no test or helper of this package shows it returning something",
+      "ends": [
+        74
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/rea_save_verify_test.go\u0000TestSpliceReaKey_NeedsOneRootMapping",
       "file": "internal/cli/rea_save_verify_test.go",
       "line": 45,
-      "lines": 1,
-      "text": "TestSpliceReaKey_NeedsOneRootMapping: asserts only empty, zero or no error on spliceReaKey, and no test in this file shows it returning something"
+      "lines": 7,
+      "text": "TestSpliceReaKey_NeedsOneRootMapping: asserts only empty, zero or no error on spliceReaKey, and no test or helper of this package shows it returning something",
+      "ends": [
+        51
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/react_apply_coverage_test.go\u0000TestExtractReportSummary_NoHeadersYieldsEmpty",
       "file": "internal/cli/react_apply_coverage_test.go",
       "line": 145,
-      "lines": 1,
-      "text": "TestExtractReportSummary_NoHeadersYieldsEmpty: asserts only empty, zero or no error on extractReportSummary, and no test in this file shows it returning something"
+      "lines": 5,
+      "text": "TestExtractReportSummary_NoHeadersYieldsEmpty: asserts only empty, zero or no error on extractReportSummary, and no test or helper of this package shows it returning something",
+      "ends": [
+        149
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/react_band_localpatch_location_test.go\u0000TestBandPolicyGit_PatchPolicyCommandsAgainstAllowlist",
       "file": "internal/cli/react_band_localpatch_location_test.go",
       "line": 126,
-      "lines": 1,
-      "text": "TestBandPolicyGit_PatchPolicyCommandsAgainstAllowlist: asserts only empty, zero or no error on CheckGitCommand, and no test in this file shows it returning something"
+      "lines": 14,
+      "text": "TestBandPolicyGit_PatchPolicyCommandsAgainstAllowlist: asserts only empty, zero or no error on CheckGitCommand, and no test or helper of this package shows it returning something",
+      "ends": [
+        139
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/spec_review_context_scope_test.go\u0000TestPrepareSpecReviewContextDelivery_MixedProvidersPreserveLegacyPath",
       "file": "internal/cli/spec_review_context_scope_test.go",
       "line": 64,
-      "lines": 1,
-      "text": "TestPrepareSpecReviewContextDelivery_MixedProvidersPreserveLegacyPath: asserts only empty, zero or no error on prepareSpecReviewContextDelivery, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000internal/cli/update_design_test.go\u0000TestUpdateCmd_DoesNotCreateDesignWhenDisabled",
-      "file": "internal/cli/update_design_test.go",
-      "line": 38,
-      "lines": 1,
-      "text": "TestUpdateCmd_DoesNotCreateDesignWhenDisabled: asserts only empty, zero or no error on Execute, Join, WriteFile, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000internal/cli/verify_integration_test.go\u0000TestRunVerify_CustomViewport",
-      "file": "internal/cli/verify_integration_test.go",
-      "line": 107,
-      "lines": 1,
-      "text": "TestRunVerify_CustomViewport: asserts only empty, zero or no error on Chdir, Getwd, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000internal/cli/verify_integration_test.go\u0000TestRunVerify_EnabledNoFrontendFiles",
-      "file": "internal/cli/verify_integration_test.go",
-      "line": 48,
-      "lines": 1,
-      "text": "TestRunVerify_EnabledNoFrontendFiles: asserts only empty, zero or no error on Chdir, Getwd, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000internal/cli/verify_integration_test.go\u0000TestRunVerify_ReportOnlyDisablesFix",
-      "file": "internal/cli/verify_integration_test.go",
-      "line": 79,
-      "lines": 1,
-      "text": "TestRunVerify_ReportOnlyDisablesFix: asserts only empty, zero or no error on Chdir, Getwd, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000internal/cli/verify_language_note_test.go\u0000TestTurnReplies_SkipsSyntheticMessages",
-      "file": "internal/cli/verify_language_note_test.go",
-      "line": 131,
-      "lines": 1,
-      "text": "TestTurnReplies_SkipsSyntheticMessages: asserts only empty, zero or no error on WriteFile, turnReplies, and no test in this file shows it returning something"
+      "lines": 12,
+      "text": "TestPrepareSpecReviewContextDelivery_MixedProvidersPreserveLegacyPath: asserts only empty, zero or no error on prepareSpecReviewContextDelivery, and no test or helper of this package shows it returning something",
+      "ends": [
+        75
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000internal/cli/worker_commands_coverage_test.go\u0000TestNewWorkerStartCmd_DaemonFlagDefaultsOff",
       "file": "internal/cli/worker_commands_coverage_test.go",
       "line": 217,
-      "lines": 1,
-      "text": "TestNewWorkerStartCmd_DaemonFlagDefaultsOff: asserts only empty, zero or no error on GetBool, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/adapter/antigravity/antigravity_coverage_test.go\u0000TestInstallHooks_InvalidExistingJSON",
-      "file": "pkg/adapter/antigravity/antigravity_coverage_test.go",
-      "line": 134,
-      "lines": 1,
-      "text": "TestInstallHooks_InvalidExistingJSON: asserts only empty, zero or no error on InstallHooks, MkdirAll, WriteFile, and no test in this file shows it returning something"
+      "lines": 6,
+      "text": "TestNewWorkerStartCmd_DaemonFlagDefaultsOff: asserts only empty, zero or no error on GetBool, and no test or helper of this package shows it returning something",
+      "ends": [
+        222
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/adapter/antigravity/antigravity_extended_skills_test.go\u0000TestLogTransformReport_Nil",
       "file": "pkg/adapter/antigravity/antigravity_extended_skills_test.go",
       "line": 26,
-      "lines": 1,
-      "text": "TestLogTransformReport_Nil: asserts nothing"
+      "lines": 4,
+      "text": "TestLogTransformReport_Nil: asserts nothing",
+      "ends": [
+        29
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/adapter/antigravity/antigravity_extended_skills_test.go\u0000TestLogTransformReport_WithData",
       "file": "pkg/adapter/antigravity/antigravity_extended_skills_test.go",
       "line": 31,
-      "lines": 1,
-      "text": "TestLogTransformReport_WithData: asserts nothing"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/adapter/antigravity/antigravity_extra_test.go\u0000TestAntigravityAdapter_CleanRemovesFiles",
-      "file": "pkg/adapter/antigravity/antigravity_extra_test.go",
-      "line": 27,
-      "lines": 1,
-      "text": "TestAntigravityAdapter_CleanRemovesFiles: asserts only empty, zero or no error on Clean, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/adapter/antigravity/antigravity_extra_test.go\u0000TestAntigravityAdapter_Clean_NonExistent",
-      "file": "pkg/adapter/antigravity/antigravity_extra_test.go",
-      "line": 44,
-      "lines": 1,
-      "text": "TestAntigravityAdapter_Clean_NonExistent: asserts only empty, zero or no error on Clean, and no test in this file shows it returning something"
+      "lines": 9,
+      "text": "TestLogTransformReport_WithData: asserts nothing",
+      "ends": [
+        39
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/adapter/antigravity/antigravity_extra_test.go\u0000TestAntigravityAdapter_Version",
       "file": "pkg/adapter/antigravity/antigravity_extra_test.go",
       "line": 18,
-      "lines": 1,
-      "text": "TestAntigravityAdapter_Version: asserts nothing"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/adapter/antigravity/antigravity_lifecycle_cov_test.go\u0000TestClean_NoGeminiMD",
-      "file": "pkg/adapter/antigravity/antigravity_lifecycle_cov_test.go",
-      "line": 90,
-      "lines": 1,
-      "text": "TestClean_NoGeminiMD: asserts only empty, zero or no error on Clean, and no test in this file shows it returning something"
+      "lines": 7,
+      "text": "TestAntigravityAdapter_Version: asserts nothing",
+      "ends": [
+        24
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/adapter/antigravity/antigravity_settings_test.go\u0000TestAntigravityGenerateSettings",
       "file": "pkg/adapter/antigravity/antigravity_settings_test.go",
       "line": 17,
-      "lines": 1,
-      "text": "TestAntigravityGenerateSettings: asserts only empty, zero or no error on Unmarshal, and no test in this file shows it returning something"
+      "lines": 18,
+      "text": "TestAntigravityGenerateSettings: asserts only empty, zero or no error on Unmarshal, and no test or helper of this package shows it returning something",
+      "ends": [
+        34
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/adapter/antigravity/antigravity_test.go\u0000TestAntigravityAdapter_Detect_NotInstalled",
       "file": "pkg/adapter/antigravity/antigravity_test.go",
       "line": 35,
-      "lines": 1,
-      "text": "TestAntigravityAdapter_Detect_NotInstalled: asserts only empty, zero or no error on Detect, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/adapter/antigravity/antigravity_test.go\u0000TestAntigravityAdapter_InstallHooks_NoOp",
-      "file": "pkg/adapter/antigravity/antigravity_test.go",
-      "line": 148,
-      "lines": 1,
-      "text": "TestAntigravityAdapter_InstallHooks_NoOp: asserts only empty, zero or no error on InstallHooks, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/adapter/antigravity/antigravity_test.go\u0000TestAntigravityAdapter_Validate_AfterGenerate",
-      "file": "pkg/adapter/antigravity/antigravity_test.go",
-      "line": 155,
-      "lines": 1,
-      "text": "TestAntigravityAdapter_Validate_AfterGenerate: asserts only empty, zero or no error on Validate, and no test in this file shows it returning something"
+      "lines": 8,
+      "text": "TestAntigravityAdapter_Detect_NotInstalled: asserts only empty, zero or no error on Detect, and no test or helper of this package shows it returning something",
+      "ends": [
+        42
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/adapter/antigravity/antigravity_update_test.go\u0000TestRemoveMarkerSection",
       "file": "pkg/adapter/antigravity/antigravity_update_test.go",
       "line": 164,
-      "lines": 1,
-      "text": "TestRemoveMarkerSection: asserts only empty, zero or no error on removeMarkerSection, and no test in this file shows it returning something"
+      "lines": 5,
+      "text": "TestRemoveMarkerSection: asserts only empty, zero or no error on removeMarkerSection, and no test or helper of this package shows it returning something",
+      "ends": [
+        168
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/adapter/antigravity/ultra_efficiency_coverage_test.go\u0000TestUltraEfficiencyCoverage_NonSkillFileIsNotAnAutoRouteTarget",
       "file": "pkg/adapter/antigravity/ultra_efficiency_coverage_test.go",
       "line": 41,
-      "lines": 1,
-      "text": "TestUltraEfficiencyCoverage_NonSkillFileIsNotAnAutoRouteTarget: asserts only empty, zero or no error on isAutoRouteSkillTarget, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/adapter/claude/claude_extra_test.go\u0000TestClaudeAdapter_Clean_NonExistent",
-      "file": "pkg/adapter/claude/claude_extra_test.go",
-      "line": 43,
-      "lines": 1,
-      "text": "TestClaudeAdapter_Clean_NonExistent: asserts only empty, zero or no error on Clean, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/adapter/claude/claude_router_test.go\u0000TestRouter_Validate_ChecksAutoMDFile",
-      "file": "pkg/adapter/claude/claude_router_test.go",
-      "line": 129,
-      "lines": 1,
-      "text": "TestRouter_Validate_ChecksAutoMDFile: asserts only empty, zero or no error on Validate, and no test in this file shows it returning something"
+      "lines": 4,
+      "text": "TestUltraEfficiencyCoverage_NonSkillFileIsNotAnAutoRouteTarget: asserts only empty, zero or no error on isAutoRouteSkillTarget, and no test or helper of this package shows it returning something",
+      "ends": [
+        44
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/adapter/claude/claude_test.go\u0000TestClaudeAdapter_Detect_NotInstalled",
       "file": "pkg/adapter/claude/claude_test.go",
       "line": 41,
-      "lines": 1,
-      "text": "TestClaudeAdapter_Detect_NotInstalled: asserts only empty, zero or no error on Detect, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/adapter/codex/codex_coverage_test.go\u0000TestInstallGitHooks",
-      "file": "pkg/adapter/codex/codex_coverage_test.go",
-      "line": 49,
-      "lines": 1,
-      "text": "TestInstallGitHooks: asserts only empty, zero or no error on installGitHooks, and no test in this file shows it returning something"
+      "lines": 8,
+      "text": "TestClaudeAdapter_Detect_NotInstalled: asserts only empty, zero or no error on Detect, and no test or helper of this package shows it returning something",
+      "ends": [
+        48
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/adapter/codex/codex_coverage_test.go\u0000TestLogTransformReport_Nil",
       "file": "pkg/adapter/codex/codex_coverage_test.go",
       "line": 32,
-      "lines": 1,
-      "text": "TestLogTransformReport_Nil: asserts nothing"
+      "lines": 4,
+      "text": "TestLogTransformReport_Nil: asserts nothing",
+      "ends": [
+        35
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/adapter/codex/codex_coverage_test.go\u0000TestLogTransformReport_WithData",
       "file": "pkg/adapter/codex/codex_coverage_test.go",
       "line": 37,
-      "lines": 1,
-      "text": "TestLogTransformReport_WithData: asserts nothing"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/adapter/codex/codex_extra_test.go\u0000TestCodexAdapter_CleanRemovesFiles",
-      "file": "pkg/adapter/codex/codex_extra_test.go",
-      "line": 29,
-      "lines": 1,
-      "text": "TestCodexAdapter_CleanRemovesFiles: asserts only empty, zero or no error on Clean, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/adapter/codex/codex_extra_test.go\u0000TestCodexAdapter_Clean_NonExistent",
-      "file": "pkg/adapter/codex/codex_extra_test.go",
-      "line": 46,
-      "lines": 1,
-      "text": "TestCodexAdapter_Clean_NonExistent: asserts only empty, zero or no error on Clean, and no test in this file shows it returning something"
+      "lines": 9,
+      "text": "TestLogTransformReport_WithData: asserts nothing",
+      "ends": [
+        45
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/adapter/codex/codex_extra_test.go\u0000TestCodexAdapter_Version",
       "file": "pkg/adapter/codex/codex_extra_test.go",
       "line": 19,
-      "lines": 1,
-      "text": "TestCodexAdapter_Version: asserts nothing"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/adapter/codex/codex_split_surface_test.go\u0000TestAdapter_Update_SplitCompilerWritesCodexPluginSkillFrontmatter",
-      "file": "pkg/adapter/codex/codex_split_surface_test.go",
-      "line": 12,
-      "lines": 1,
-      "text": "TestAdapter_Update_SplitCompilerWritesCodexPluginSkillFrontmatter: asserts only empty, zero or no error on Generate, and no test in this file shows it returning something"
+      "lines": 8,
+      "text": "TestCodexAdapter_Version: asserts nothing",
+      "ends": [
+        26
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/adapter/codex/codex_test.go\u0000TestCodexAdapter_Detect_NotInstalled",
       "file": "pkg/adapter/codex/codex_test.go",
       "line": 36,
-      "lines": 1,
-      "text": "TestCodexAdapter_Detect_NotInstalled: asserts only empty, zero or no error on Detect, and no test in this file shows it returning something"
+      "lines": 8,
+      "text": "TestCodexAdapter_Detect_NotInstalled: asserts only empty, zero or no error on Detect, and no test or helper of this package shows it returning something",
+      "ends": [
+        43
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/adapter/codex/codex_test.go\u0000TestCodexAdapter_InstallHooks_NoOp",
       "file": "pkg/adapter/codex/codex_test.go",
       "line": 175,
-      "lines": 1,
-      "text": "TestCodexAdapter_InstallHooks_NoOp: asserts only empty, zero or no error on InstallHooks, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/adapter/codex/codex_test.go\u0000TestCodexAdapter_Validate_AfterGenerate",
-      "file": "pkg/adapter/codex/codex_test.go",
-      "line": 183,
-      "lines": 1,
-      "text": "TestCodexAdapter_Validate_AfterGenerate: asserts only empty, zero or no error on Validate, and no test in this file shows it returning something"
+      "lines": 7,
+      "text": "TestCodexAdapter_InstallHooks_NoOp: asserts only empty, zero or no error on InstallHooks, and no test or helper of this package shows it returning something",
+      "ends": [
+        181
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/adapter/integration_test.go\u0000TestE2EUpdatePreservation_Gemini",
       "file": "pkg/adapter/integration_test.go",
       "line": 140,
-      "lines": 1,
-      "text": "TestE2EUpdatePreservation_Gemini: asserts only empty, zero or no error on Validate, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/adapter/omp/omp_model_doctor_error_coverage_test.go\u0000TestOMPModelDoctorProjectionMatches_RejectsAmbiguousAgentIdentity",
-      "file": "pkg/adapter/omp/omp_model_doctor_error_coverage_test.go",
-      "line": 96,
-      "lines": 1,
-      "text": "TestOMPModelDoctorProjectionMatches_RejectsAmbiguousAgentIdentity: asserts only empty, zero or no error on CanonicalOMPModelResolutionReceipt, ompModelDoctorProjectionMatches, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/adapter/omp/omp_model_integration_builtin_test.go\u0000TestOMPModelIntegration_NoProfileIgnoresQualityPresets",
-      "file": "pkg/adapter/omp/omp_model_integration_builtin_test.go",
-      "line": 201,
-      "lines": 1,
-      "text": "TestOMPModelIntegration_NoProfileIgnoresQualityPresets: asserts only empty, zero or no error on newBuiltinTierIntegrationRunner, prepareModelIntegration, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/adapter/omp/omp_security_test.go\u0000TestOMPDetect_NilContextIsSafe",
-      "file": "pkg/adapter/omp/omp_security_test.go",
-      "line": 110,
-      "lines": 1,
-      "text": "TestOMPDetect_NilContextIsSafe: asserts only empty, zero or no error on Detect, and no test in this file shows it returning something"
+      "lines": 18,
+      "text": "TestE2EUpdatePreservation_Gemini: asserts only empty, zero or no error on Validate, and no test or helper of this package shows it returning something",
+      "ends": [
+        157
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/adapter/opencode/opencode_test.go\u0000TestAdapter_Detect_NoError",
       "file": "pkg/adapter/opencode/opencode_test.go",
       "line": 37,
-      "lines": 1,
-      "text": "TestAdapter_Detect_NoError: asserts only empty, zero or no error on Detect, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/adapter/opencode/opencode_test.go\u0000TestAdapter_Validate_AfterGenerate",
-      "file": "pkg/adapter/opencode/opencode_test.go",
-      "line": 159,
-      "lines": 1,
-      "text": "TestAdapter_Validate_AfterGenerate: asserts only empty, zero or no error on Validate, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/checklist/review_regress_test.go\u0000TestPropose_EvidenceWithoutExits",
-      "file": "pkg/checklist/review_regress_test.go",
-      "line": 106,
-      "lines": 1,
-      "text": "TestPropose_EvidenceWithoutExits: asserts only empty, zero or no error on Propose, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/checklist/review_regress_test.go\u0000TestRun_NoCommitsNoChecks",
-      "file": "pkg/checklist/review_regress_test.go",
-      "line": 97,
-      "lines": 1,
-      "text": "TestRun_NoCommitsNoChecks: asserts only empty, zero or no error on Run, and no test in this file shows it returning something"
+      "lines": 6,
+      "text": "TestAdapter_Detect_NoError: asserts only empty, zero or no error on Detect, and no test or helper of this package shows it returning something",
+      "ends": [
+        42
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/content/activator_context_test.go\u0000TestDetectMarkers_noMarkers",
       "file": "pkg/content/activator_context_test.go",
       "line": 115,
-      "lines": 1,
-      "text": "TestDetectMarkers_noMarkers: asserts nothing"
+      "lines": 7,
+      "text": "TestDetectMarkers_noMarkers: asserts nothing",
+      "ends": [
+        121
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/design/context_test.go\u0000TestParseSourceOfTruth_InvalidOrMissingFrontmatter",
       "file": "pkg/design/context_test.go",
       "line": 89,
-      "lines": 1,
-      "text": "TestParseSourceOfTruth_InvalidOrMissingFrontmatter: asserts only empty, zero or no error on parseSourceOfTruth, and no test in this file shows it returning something"
+      "lines": 6,
+      "text": "TestParseSourceOfTruth_InvalidOrMissingFrontmatter: asserts only empty, zero or no error on parseSourceOfTruth, and no test or helper of this package shows it returning something",
+      "ends": [
+        94
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/design/visual_gate_v2_test.go\u0000TestBuildVisualGateReportRedactsPrivateAssertionBaselinePath",
       "file": "pkg/design/visual_gate_v2_test.go",
       "line": 99,
-      "lines": 1,
-      "text": "TestBuildVisualGateReportRedactsPrivateAssertionBaselinePath: asserts only empty, zero or no error on Marshal, and no test in this file shows it returning something"
+      "lines": 22,
+      "text": "TestBuildVisualGateReportRedactsPrivateAssertionBaselinePath: asserts only empty, zero or no error on Marshal, and no test or helper of this package shows it returning something",
+      "ends": [
+        120
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/detect/detect_test.go\u0000TestCheckParentRuleConflicts_TempDir",
       "file": "pkg/detect/detect_test.go",
       "line": 115,
-      "lines": 1,
-      "text": "TestCheckParentRuleConflicts_TempDir: asserts nothing"
+      "lines": 9,
+      "text": "TestCheckParentRuleConflicts_TempDir: asserts nothing",
+      "ends": [
+        123
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/e2e/edge_cases_test.go\u0000TestExtractCobra_NonexistentDir_ReturnsEmpty",
       "file": "pkg/e2e/edge_cases_test.go",
       "line": 116,
-      "lines": 1,
-      "text": "TestExtractCobra_NonexistentDir_ReturnsEmpty: asserts nothing"
+      "lines": 8,
+      "text": "TestExtractCobra_NonexistentDir_ReturnsEmpty: asserts nothing",
+      "ends": [
+        123
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/e2e/env_coverage_test.go\u0000TestLoadTestEnvFile_EmptyPath",
       "file": "pkg/e2e/env_coverage_test.go",
       "line": 74,
-      "lines": 1,
-      "text": "TestLoadTestEnvFile_EmptyPath: asserts only empty, zero or no error on loadTestEnvFile, and no test in this file shows it returning something"
+      "lines": 6,
+      "text": "TestLoadTestEnvFile_EmptyPath: asserts only empty, zero or no error on loadTestEnvFile, and no test or helper of this package shows it returning something",
+      "ends": [
+        79
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/e2e/env_coverage_test.go\u0000TestLoadTestEnvFile_NonExistentFile",
       "file": "pkg/e2e/env_coverage_test.go",
       "line": 82,
-      "lines": 1,
-      "text": "TestLoadTestEnvFile_NonExistentFile: asserts only empty, zero or no error on loadTestEnvFile, and no test in this file shows it returning something"
+      "lines": 6,
+      "text": "TestLoadTestEnvFile_NonExistentFile: asserts only empty, zero or no error on loadTestEnvFile, and no test or helper of this package shows it returning something",
+      "ends": [
+        87
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/experiment/simplicity_test.go\u0000TestCalculateSimplicity_BaselineZero",
       "file": "pkg/experiment/simplicity_test.go",
       "line": 87,
-      "lines": 1,
-      "text": "TestCalculateSimplicity_BaselineZero: asserts nothing"
+      "lines": 15,
+      "text": "TestCalculateSimplicity_BaselineZero: asserts nothing",
+      "ends": [
+        101
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/freshness/cooldown_review_test.go\u0000TestReview_RangeAndPseudoSpecs",
       "file": "pkg/freshness/cooldown_review_test.go",
       "line": 274,
-      "lines": 1,
-      "text": "TestReview_RangeAndPseudoSpecs: asserts nothing"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/harneval/intake/safepath_unix_test.go\u0000TestWriteSupported_OnUnix_ReturnsNil",
-      "file": "pkg/harneval/intake/safepath_unix_test.go",
-      "line": 133,
-      "lines": 1,
-      "text": "TestWriteSupported_OnUnix_ReturnsNil: asserts only empty, zero or no error on writeSupported, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/healthband/gitpolicy_config_test.go\u0000TestParseGitConfigListing_RefusesAnythingButWholeEntries",
-      "file": "pkg/healthband/gitpolicy_config_test.go",
-      "line": 111,
-      "lines": 1,
-      "text": "TestParseGitConfigListing_RefusesAnythingButWholeEntries: asserts only empty, zero or no error on parseGitConfigListing, and no test in this file shows it returning something"
+      "lines": 9,
+      "text": "TestReview_RangeAndPseudoSpecs: asserts nothing",
+      "ends": [
+        282
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/lsp/client_test.go\u0000TestNewClient_InvalidCommand",
       "file": "pkg/lsp/client_test.go",
       "line": 13,
-      "lines": 1,
-      "text": "TestNewClient_InvalidCommand: asserts nothing"
+      "lines": 12,
+      "text": "TestNewClient_InvalidCommand: asserts nothing",
+      "ends": [
+        24
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/lsp/commands_test.go\u0000TestMockClient_Rename",
       "file": "pkg/lsp/commands_test.go",
       "line": 69,
-      "lines": 1,
-      "text": "TestMockClient_Rename: asserts only empty, zero or no error on Rename, and no test in this file shows it returning something"
+      "lines": 7,
+      "text": "TestMockClient_Rename: asserts only empty, zero or no error on Rename, and no test or helper of this package shows it returning something",
+      "ends": [
+        75
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/lsp/lsp_extra_mock_test.go\u0000TestMockClient_RenameAlwaysSucceeds",
       "file": "pkg/lsp/lsp_extra_mock_test.go",
       "line": 108,
-      "lines": 1,
-      "text": "TestMockClient_RenameAlwaysSucceeds: asserts only empty, zero or no error on Rename, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/lsp/lsp_extra_mock_test.go\u0000TestMockClient_SymbolsEmpty",
-      "file": "pkg/lsp/lsp_extra_mock_test.go",
-      "line": 54,
-      "lines": 1,
-      "text": "TestMockClient_SymbolsEmpty: asserts only empty, zero or no error on Symbols, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/orchestra/debate_round_policy_test.go\u0000TestConsensusReached_ConfigurableThreshold",
-      "file": "pkg/orchestra/debate_round_policy_test.go",
-      "line": 51,
-      "lines": 1,
-      "text": "TestConsensusReached_ConfigurableThreshold: asserts only empty, zero or no error on consensusReached, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/orchestra/debate_round_policy_test.go\u0000TestConsensusReached_Different",
-      "file": "pkg/orchestra/debate_round_policy_test.go",
-      "line": 25,
-      "lines": 1,
-      "text": "TestConsensusReached_Different: asserts only empty, zero or no error on consensusReached, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/orchestra/debate_round_policy_test.go\u0000TestConsensusReached_EmptyOutput",
-      "file": "pkg/orchestra/debate_round_policy_test.go",
-      "line": 41,
-      "lines": 1,
-      "text": "TestConsensusReached_EmptyOutput: asserts only empty, zero or no error on consensusReached, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/orchestra/debate_round_policy_test.go\u0000TestConsensusReached_SingleProvider",
-      "file": "pkg/orchestra/debate_round_policy_test.go",
-      "line": 35,
-      "lines": 1,
-      "text": "TestConsensusReached_SingleProvider: asserts only empty, zero or no error on consensusReached, and no test in this file shows it returning something"
+      "lines": 22,
+      "text": "TestMockClient_RenameAlwaysSucceeds: asserts only empty, zero or no error on Rename, and no test or helper of this package shows it returning something",
+      "ends": [
+        129
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/orchestra/provider_validation_test.go\u0000TestValidateOrchestraProviderConfig_AllowsMixedCaseCustomNames",
       "file": "pkg/orchestra/provider_validation_test.go",
       "line": 44,
-      "lines": 1,
-      "text": "TestValidateOrchestraProviderConfig_AllowsMixedCaseCustomNames: asserts only empty, zero or no error on validateOrchestraProviderConfig, and no test in this file shows it returning something"
+      "lines": 9,
+      "text": "TestValidateOrchestraProviderConfig_AllowsMixedCaseCustomNames: asserts only empty, zero or no error on validateOrchestraProviderConfig, and no test or helper of this package shows it returning something",
+      "ends": [
+        52
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/orchestra/retired_result_fields_test.go\u0000TestRetiredPaneOnlyFieldsStayRemoved",
       "file": "pkg/orchestra/retired_result_fields_test.go",
       "line": 15,
-      "lines": 1,
-      "text": "TestRetiredPaneOnlyFieldsStayRemoved: asserts only empty, zero or no error on FieldByName, and no test in this file shows it returning something"
+      "lines": 16,
+      "text": "TestRetiredPaneOnlyFieldsStayRemoved: asserts only empty, zero or no error on FieldByName, and no test or helper of this package shows it returning something",
+      "ends": [
+        30
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/orchestra/usage_envelope_test.go\u0000TestUnwrapProviderEnvelope_BlankOutputIsEmptyNotEnvelopeError",
       "file": "pkg/orchestra/usage_envelope_test.go",
       "line": 198,
-      "lines": 1,
-      "text": "TestUnwrapProviderEnvelope_BlankOutputIsEmptyNotEnvelopeError: asserts only empty, zero or no error on unwrapProviderEnvelope, and no test in this file shows it returning something"
+      "lines": 8,
+      "text": "TestUnwrapProviderEnvelope_BlankOutputIsEmptyNotEnvelopeError: asserts only empty, zero or no error on unwrapProviderEnvelope, and no test or helper of this package shows it returning something",
+      "ends": [
+        205
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/pipeline/learn_hook_test.go\u0000TestLearnHookCoverageGap_NilStore",
       "file": "pkg/pipeline/learn_hook_test.go",
       "line": 56,
-      "lines": 1,
-      "text": "TestLearnHookCoverageGap_NilStore: asserts nothing"
+      "lines": 4,
+      "text": "TestLearnHookCoverageGap_NilStore: asserts nothing",
+      "ends": [
+        59
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/pipeline/learn_hook_test.go\u0000TestLearnHookExecutorError_NilStore",
       "file": "pkg/pipeline/learn_hook_test.go",
       "line": 177,
-      "lines": 1,
-      "text": "TestLearnHookExecutorError_NilStore: asserts nothing"
+      "lines": 4,
+      "text": "TestLearnHookExecutorError_NilStore: asserts nothing",
+      "ends": [
+        180
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/pipeline/learn_hook_test.go\u0000TestLearnHookGateFail_NilStore",
       "file": "pkg/pipeline/learn_hook_test.go",
       "line": 21,
-      "lines": 1,
-      "text": "TestLearnHookGateFail_NilStore: asserts nothing"
+      "lines": 5,
+      "text": "TestLearnHookGateFail_NilStore: asserts nothing",
+      "ends": [
+        25
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/pipeline/learn_hook_test.go\u0000TestLearnHookReviewIssue_NilStore",
       "file": "pkg/pipeline/learn_hook_test.go",
       "line": 116,
-      "lines": 1,
-      "text": "TestLearnHookReviewIssue_NilStore: asserts nothing"
+      "lines": 4,
+      "text": "TestLearnHookReviewIssue_NilStore: asserts nothing",
+      "ends": [
+        119
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/pipeline/team_pane_test.go\u0000TestCleanupTeammatePanes_EmptyLogPath",
       "file": "pkg/pipeline/team_pane_test.go",
       "line": 114,
-      "lines": 1,
-      "text": "TestCleanupTeammatePanes_EmptyLogPath: asserts nothing"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/qa/evidence/desktop_observation_test.go\u0000TestDesktopObservationEvidence_V1DesktopContractUnchanged",
-      "file": "pkg/qa/evidence/desktop_observation_test.go",
-      "line": 118,
-      "lines": 1,
-      "text": "TestDesktopObservationEvidence_V1DesktopContractUnchanged: asserts only empty, zero or no error on Validate, and no test in this file shows it returning something"
+      "lines": 6,
+      "text": "TestCleanupTeammatePanes_EmptyLogPath: asserts nothing",
+      "ends": [
+        119
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/qa/report/capture_timeline_coverage_test.go\u0000TestCaptureSpanRejectsNonAdvancingWindows",
       "file": "pkg/qa/report/capture_timeline_coverage_test.go",
       "line": 82,
-      "lines": 1,
-      "text": "TestCaptureSpanRejectsNonAdvancingWindows: asserts only empty, zero or no error on captureSpan, and no test in this file shows it returning something"
+      "lines": 11,
+      "text": "TestCaptureSpanRejectsNonAdvancingWindows: asserts only empty, zero or no error on captureSpan, and no test or helper of this package shows it returning something",
+      "ends": [
+        92
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/qa/run/desktop_observe_orca_identity_adversarial_test.go\u0000TestOrcaTargets_ForeignBundleIDMatchesNothing",
       "file": "pkg/qa/run/desktop_observe_orca_identity_adversarial_test.go",
       "line": 131,
-      "lines": 1,
-      "text": "TestOrcaTargets_ForeignBundleIDMatchesNothing: asserts only empty, zero or no error on decodeOrcaApps, and no test in this file shows it returning something"
+      "lines": 10,
+      "text": "TestOrcaTargets_ForeignBundleIDMatchesNothing: asserts only empty, zero or no error on decodeOrcaApps, and no test or helper of this package shows it returning something",
+      "ends": [
+        140
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/qa/run/gui_policy_guard_test.go\u0000TestGUIPolicyNetworkOriginNormalizesDefaultPorts",
       "file": "pkg/qa/run/gui_policy_guard_test.go",
       "line": 157,
-      "lines": 1,
-      "text": "TestGUIPolicyNetworkOriginNormalizesDefaultPorts: asserts only empty, zero or no error on outsideAllowedNetworkRequests, and no test in this file shows it returning something"
+      "lines": 10,
+      "text": "TestGUIPolicyNetworkOriginNormalizesDefaultPorts: asserts only empty, zero or no error on outsideAllowedNetworkRequests, and no test or helper of this package shows it returning something",
+      "ends": [
+        166
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/qa/scenario/compile_v2_url_test.go\u0000TestCompileV2_NoURLStepsOmitsHelper",
       "file": "pkg/qa/scenario/compile_v2_url_test.go",
       "line": 33,
-      "lines": 1,
-      "text": "TestCompileV2_NoURLStepsOmitsHelper: asserts only empty, zero or no error on CompileWithMap, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/qa/scenario/v2_validate_test.go\u0000TestValidateV2_AcceptsEachIntentSource",
-      "file": "pkg/qa/scenario/v2_validate_test.go",
-      "line": 41,
-      "lines": 1,
-      "text": "TestValidateV2_AcceptsEachIntentSource: asserts only empty, zero or no error on Validate, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/qa/scenario/validate_v2_roles_test.go\u0000TestValidateV1_NamedAlertUnchanged",
-      "file": "pkg/qa/scenario/validate_v2_roles_test.go",
-      "line": 35,
-      "lines": 1,
-      "text": "TestValidateV1_NamedAlertUnchanged: asserts only empty, zero or no error on Validate, and no test in this file shows it returning something"
+      "lines": 10,
+      "text": "TestCompileV2_NoURLStepsOmitsHelper: asserts only empty, zero or no error on CompileWithMap, and no test or helper of this package shows it returning something",
+      "ends": [
+        42
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/sigmap/extractor_unit_test.go\u0000TestFormatTypeParams_Nil",
       "file": "pkg/sigmap/extractor_unit_test.go",
       "line": 103,
-      "lines": 1,
-      "text": "TestFormatTypeParams_Nil: asserts only empty, zero or no error on formatTypeParams, and no test in this file shows it returning something"
+      "lines": 4,
+      "text": "TestFormatTypeParams_Nil: asserts only empty, zero or no error on formatTypeParams, and no test or helper of this package shows it returning something",
+      "ends": [
+        106
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/spec/coverage_merge_test.go\u0000TestIsNotFoundError_StringContainsMessage",
       "file": "pkg/spec/coverage_merge_test.go",
       "line": 159,
-      "lines": 1,
-      "text": "TestIsNotFoundError_StringContainsMessage: asserts only empty, zero or no error on RunStaticAnalysis, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/spec/findings_test.go\u0000TestMergeSupermajority_DoesNotMergeDifferentDescriptionsAtSameScope",
-      "file": "pkg/spec/findings_test.go",
-      "line": 180,
-      "lines": 1,
-      "text": "TestMergeSupermajority_DoesNotMergeDifferentDescriptionsAtSameScope: asserts only empty, zero or no error on MergeSupermajority, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/spec/review_policy_regression_test.go\u0000TestBuildReviewPrompt_DefaultRulesNeverPassAnOpenMajor",
-      "file": "pkg/spec/review_policy_regression_test.go",
-      "line": 60,
-      "lines": 1,
-      "text": "TestBuildReviewPrompt_DefaultRulesNeverPassAnOpenMajor: asserts only empty, zero or no error on BuildReviewPrompt, and no test in this file shows it returning something"
+      "lines": 8,
+      "text": "TestIsNotFoundError_StringContainsMessage: asserts only empty, zero or no error on RunStaticAnalysis, and no test or helper of this package shows it returning something",
+      "ends": [
+        166
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/spec/static_analysis_test.go\u0000TestRunStaticAnalysis_BinaryMissingGracefulSkip",
       "file": "pkg/spec/static_analysis_test.go",
       "line": 77,
-      "lines": 1,
-      "text": "TestRunStaticAnalysis_BinaryMissingGracefulSkip: asserts only empty, zero or no error on RunStaticAnalysis, and no test in this file shows it returning something"
+      "lines": 11,
+      "text": "TestRunStaticAnalysis_BinaryMissingGracefulSkip: asserts only empty, zero or no error on RunStaticAnalysis, and no test or helper of this package shows it returning something",
+      "ends": [
+        87
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/spec/template_test.go\u0000TestScaffold_AlreadyExists",
       "file": "pkg/spec/template_test.go",
       "line": 47,
-      "lines": 1,
-      "text": "TestScaffold_AlreadyExists: asserts only empty, zero or no error on Scaffold, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/terminal/plain_test.go\u0000TestPlainAdapter_Close_NoError",
-      "file": "pkg/terminal/plain_test.go",
-      "line": 47,
-      "lines": 1,
-      "text": "TestPlainAdapter_Close_NoError: asserts only empty, zero or no error on Close, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/terminal/plain_test.go\u0000TestPlainAdapter_CreateWorkspace_NoError",
-      "file": "pkg/terminal/plain_test.go",
-      "line": 20,
-      "lines": 1,
-      "text": "TestPlainAdapter_CreateWorkspace_NoError: asserts only empty, zero or no error on CreateWorkspace, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/terminal/plain_test.go\u0000TestPlainAdapter_Notify_NoError",
-      "file": "pkg/terminal/plain_test.go",
-      "line": 65,
-      "lines": 1,
-      "text": "TestPlainAdapter_Notify_NoError: asserts only empty, zero or no error on Notify, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/terminal/plain_test.go\u0000TestPlainAdapter_SendCommand_NoError",
-      "file": "pkg/terminal/plain_test.go",
-      "line": 38,
-      "lines": 1,
-      "text": "TestPlainAdapter_SendCommand_NoError: asserts only empty, zero or no error on SendCommand, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/terminal/plain_test.go\u0000TestPlainAdapter_SendLongText_NoError",
-      "file": "pkg/terminal/plain_test.go",
-      "line": 56,
-      "lines": 1,
-      "text": "TestPlainAdapter_SendLongText_NoError: asserts only empty, zero or no error on SendLongText, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/terminal/plain_test.go\u0000TestPlainAdapter_SplitPane_NoError",
-      "file": "pkg/terminal/plain_test.go",
-      "line": 29,
-      "lines": 1,
-      "text": "TestPlainAdapter_SplitPane_NoError: asserts only empty, zero or no error on SplitPane, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/verifygate/run_guard2_test.go\u0000TestGoTestProgress_ParentWaitingOnPausedSubtestsIsNotHung",
-      "file": "pkg/verifygate/run_guard2_test.go",
-      "line": 18,
-      "lines": 1,
-      "text": "TestGoTestProgress_ParentWaitingOnPausedSubtestsIsNotHung: asserts only empty, zero or no error on goTestProgress, stalled, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/worker/a2a/control_plane_test.go\u0000TestVerifyCachedPolicyFile",
-      "file": "pkg/worker/a2a/control_plane_test.go",
-      "line": 63,
-      "lines": 1,
-      "text": "TestVerifyCachedPolicyFile: asserts only empty, zero or no error on MarshalIndent, VerifyCachedPolicyFile, WriteFile, writePolicySignature, and no test in this file shows it returning something"
+      "lines": 9,
+      "text": "TestScaffold_AlreadyExists: asserts only empty, zero or no error on Scaffold, and no test or helper of this package shows it returning something",
+      "ends": [
+        55
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/worker/a2a/coverage_gap_handlers_test.go\u0000TestRESTPoller_DoubleStart_IsIdempotent",
       "file": "pkg/worker/a2a/coverage_gap_handlers_test.go",
       "line": 95,
-      "lines": 1,
-      "text": "TestRESTPoller_DoubleStart_IsIdempotent: asserts nothing"
+      "lines": 28,
+      "text": "TestRESTPoller_DoubleStart_IsIdempotent: asserts nothing",
+      "ends": [
+        122
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/worker/a2a/coverage_gap_handlers_test.go\u0000TestRESTPoller_UnexpectedStatusCode_ReturnsError",
       "file": "pkg/worker/a2a/coverage_gap_handlers_test.go",
       "line": 126,
-      "lines": 1,
-      "text": "TestRESTPoller_UnexpectedStatusCode_ReturnsError: asserts nothing"
+      "lines": 22,
+      "text": "TestRESTPoller_UnexpectedStatusCode_ReturnsError: asserts nothing",
+      "ends": [
+        147
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/worker/a2a/coverage_gap_test.go\u0000TestCacheSecurityPolicy_WritesAndCleans",
       "file": "pkg/worker/a2a/coverage_gap_test.go",
       "line": 239,
-      "lines": 1,
-      "text": "TestCacheSecurityPolicy_WritesAndCleans: asserts only empty, zero or no error on cacheSecurityPolicy, and no test in this file shows it returning something"
+      "lines": 17,
+      "text": "TestCacheSecurityPolicy_WritesAndCleans: asserts only empty, zero or no error on cacheSecurityPolicy, and no test or helper of this package shows it returning something",
+      "ends": [
+        255
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/worker/a2a/ws_transport_test.go\u0000TestTransport_Close_Idempotent",
       "file": "pkg/worker/a2a/ws_transport_test.go",
       "line": 110,
-      "lines": 1,
-      "text": "TestTransport_Close_Idempotent: asserts only empty, zero or no error on Close, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/worker/auth/backoff_test.go\u0000TestIsRetryable_401Unauthorized",
-      "file": "pkg/worker/auth/backoff_test.go",
-      "line": 74,
-      "lines": 1,
-      "text": "TestIsRetryable_401Unauthorized: asserts only empty, zero or no error on IsRetryableStatus, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/worker/controlplane/controlplane_test.go\u0000TestVerifyCachedPolicyFile",
-      "file": "pkg/worker/controlplane/controlplane_test.go",
-      "line": 26,
-      "lines": 1,
-      "text": "TestVerifyCachedPolicyFile: asserts only empty, zero or no error on MarshalIndent, VerifyCachedPolicyFile, WriteFile, WritePolicySignature, and no test in this file shows it returning something"
+      "lines": 8,
+      "text": "TestTransport_Close_Idempotent: asserts only empty, zero or no error on Close, and no test or helper of this package shows it returning something",
+      "ends": [
+        117
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/worker/loop_approval_test.go\u0000TestCleanupPolicy_NonExistent",
       "file": "pkg/worker/loop_approval_test.go",
       "line": 79,
-      "lines": 1,
-      "text": "TestCleanupPolicy_NonExistent: asserts nothing"
+      "lines": 3,
+      "text": "TestCleanupPolicy_NonExistent: asserts nothing",
+      "ends": [
+        81
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/worker/loop_approval_test.go\u0000TestHandleApproval_NoTUIProgram",
       "file": "pkg/worker/loop_approval_test.go",
       "line": 21,
-      "lines": 1,
-      "text": "TestHandleApproval_NoTUIProgram: asserts nothing"
+      "lines": 12,
+      "text": "TestHandleApproval_NoTUIProgram: asserts nothing",
+      "ends": [
+        32
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/worker/loop_audit_edge_test.go\u0000TestSlogAuditLogger_RecordError",
       "file": "pkg/worker/loop_audit_edge_test.go",
       "line": 200,
-      "lines": 1,
-      "text": "TestSlogAuditLogger_RecordError: asserts nothing"
+      "lines": 7,
+      "text": "TestSlogAuditLogger_RecordError: asserts nothing",
+      "ends": [
+        206
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/worker/loop_audit_edge_test.go\u0000TestWriteAuditEvent_NilWriter",
       "file": "pkg/worker/loop_audit_edge_test.go",
       "line": 89,
-      "lines": 1,
-      "text": "TestWriteAuditEvent_NilWriter: asserts only empty, zero or no error on writeAuditEvent, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/worker/loop_audit_edge_test.go\u0000TestWriteResilientAuditEvent_SuccessfulWrite",
-      "file": "pkg/worker/loop_audit_edge_test.go",
-      "line": 209,
-      "lines": 1,
-      "text": "TestWriteResilientAuditEvent_SuccessfulWrite: asserts only empty, zero or no error on hasWarning, writeResilientAuditEvent, and no test in this file shows it returning something"
+      "lines": 6,
+      "text": "TestWriteAuditEvent_NilWriter: asserts only empty, zero or no error on writeAuditEvent, and no test or helper of this package shows it returning something",
+      "ends": [
+        94
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/worker/loop_coverage_test.go\u0000TestCleanupPolicy_NoFile",
       "file": "pkg/worker/loop_coverage_test.go",
       "line": 53,
-      "lines": 1,
-      "text": "TestCleanupPolicy_NoFile: asserts nothing"
+      "lines": 5,
+      "text": "TestCleanupPolicy_NoFile: asserts nothing",
+      "ends": [
+        57
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/worker/loop_coverage_test.go\u0000TestHandleApproval_NilTUI",
       "file": "pkg/worker/loop_coverage_test.go",
       "line": 104,
-      "lines": 1,
-      "text": "TestHandleApproval_NilTUI: asserts nothing"
+      "lines": 13,
+      "text": "TestHandleApproval_NilTUI: asserts nothing",
+      "ends": [
+        116
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/worker/loop_coverage_test.go\u0000TestStopServices_NilCancel",
       "file": "pkg/worker/loop_coverage_test.go",
       "line": 120,
-      "lines": 1,
-      "text": "TestStopServices_NilCancel: asserts nothing"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/worker/loop_knowledge_test.go\u0000TestPopulateMemory_EmptyDescription",
-      "file": "pkg/worker/loop_knowledge_test.go",
-      "line": 57,
-      "lines": 1,
-      "text": "TestPopulateMemory_EmptyDescription: asserts only empty, zero or no error on populateMemory, and no test in this file shows it returning something"
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/worker/loop_knowledge_test.go\u0000TestPopulateMemory_NilSearcher",
-      "file": "pkg/worker/loop_knowledge_test.go",
-      "line": 51,
-      "lines": 1,
-      "text": "TestPopulateMemory_NilSearcher: asserts only empty, zero or no error on populateMemory, and no test in this file shows it returning something"
+      "lines": 6,
+      "text": "TestStopServices_NilCancel: asserts nothing",
+      "ends": [
+        125
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/worker/mcpserver/server_lifecycle_test.go\u0000TestMCPServer_InitializedNotification_IsIgnored",
       "file": "pkg/worker/mcpserver/server_lifecycle_test.go",
       "line": 87,
-      "lines": 1,
-      "text": "TestMCPServer_InitializedNotification_IsIgnored: asserts only empty, zero or no error on newTestServer, and no test in this file shows it returning something"
+      "lines": 9,
+      "text": "TestMCPServer_InitializedNotification_IsIgnored: asserts only empty, zero or no error on newTestServer, and no test or helper of this package shows it returning something",
+      "ends": [
+        95
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/worker/mcpserver/server_lifecycle_test.go\u0000TestMCPServer_UnknownNotification_IsIgnored",
       "file": "pkg/worker/mcpserver/server_lifecycle_test.go",
       "line": 97,
-      "lines": 1,
-      "text": "TestMCPServer_UnknownNotification_IsIgnored: asserts only empty, zero or no error on newTestServer, and no test in this file shows it returning something"
+      "lines": 9,
+      "text": "TestMCPServer_UnknownNotification_IsIgnored: asserts only empty, zero or no error on newTestServer, and no test or helper of this package shows it returning something",
+      "ends": [
+        105
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/worker/net/monitor_test.go\u0000TestNetMonitor_StartAndStop",
       "file": "pkg/worker/net/monitor_test.go",
       "line": 57,
-      "lines": 1,
-      "text": "TestNetMonitor_StartAndStop: asserts nothing"
+      "lines": 20,
+      "text": "TestNetMonitor_StartAndStop: asserts nothing",
+      "ends": [
+        76
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/worker/pipeline_logic_test.go\u0000TestLogPhaseBudget_NilAllocatorNoOp",
       "file": "pkg/worker/pipeline_logic_test.go",
       "line": 56,
-      "lines": 1,
-      "text": "TestLogPhaseBudget_NilAllocatorNoOp: asserts nothing"
+      "lines": 7,
+      "text": "TestLogPhaseBudget_NilAllocatorNoOp: asserts nothing",
+      "ends": [
+        62
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/worker/reaper/reaper_test.go\u0000TestReaper_Stop_Graceful",
       "file": "pkg/worker/reaper/reaper_test.go",
       "line": 43,
-      "lines": 1,
-      "text": "TestReaper_Stop_Graceful: asserts only empty, zero or no error on Start, Wait, and no test in this file shows it returning something"
+      "lines": 20,
+      "text": "TestReaper_Stop_Graceful: asserts only empty, zero or no error on Start, Wait, and no test or helper of this package shows it returning something",
+      "ends": [
+        62
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/worker/security/validate_redos_coverage_test.go\u0000TestMatchWithTimeout_Timeout",
       "file": "pkg/worker/security/validate_redos_coverage_test.go",
       "line": 193,
-      "lines": 1,
-      "text": "TestMatchWithTimeout_Timeout: asserts nothing"
+      "lines": 10,
+      "text": "TestMatchWithTimeout_Timeout: asserts nothing",
+      "ends": [
+        202
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/worker/setup/auth_test.go\u0000TestOpenBrowser_RunsOnDarwin",
       "file": "pkg/worker/setup/auth_test.go",
       "line": 131,
-      "lines": 1,
-      "text": "TestOpenBrowser_RunsOnDarwin: asserts nothing"
+      "lines": 5,
+      "text": "TestOpenBrowser_RunsOnDarwin: asserts nothing",
+      "ends": [
+        135
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/worker/setup/credstore_coverage_test.go\u0000TestEncryptedFileStore_DeleteNonExistent",
       "file": "pkg/worker/setup/credstore_coverage_test.go",
       "line": 32,
-      "lines": 1,
-      "text": "TestEncryptedFileStore_DeleteNonExistent: asserts only empty, zero or no error on Delete, and no test in this file shows it returning something"
+      "lines": 7,
+      "text": "TestEncryptedFileStore_DeleteNonExistent: asserts only empty, zero or no error on Delete, and no test or helper of this package shows it returning something",
+      "ends": [
+        38
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/worker/setup/progress_test.go\u0000TestClearProgress_NoFile",
       "file": "pkg/worker/setup/progress_test.go",
       "line": 164,
-      "lines": 1,
-      "text": "TestClearProgress_NoFile: asserts only empty, zero or no error on ClearProgress, and no test in this file shows it returning something"
+      "lines": 8,
+      "text": "TestClearProgress_NoFile: asserts only empty, zero or no error on ClearProgress, and no test or helper of this package shows it returning something",
+      "ends": [
+        171
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/worker/setup/progress_test.go\u0000TestIsExpired_ExactBoundary",
       "file": "pkg/worker/setup/progress_test.go",
       "line": 59,
-      "lines": 1,
-      "text": "TestIsExpired_ExactBoundary: asserts nothing"
+      "lines": 12,
+      "text": "TestIsExpired_ExactBoundary: asserts nothing",
+      "ends": [
+        70
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/worker/setup/providers_test.go\u0000TestCheckNPM",
       "file": "pkg/worker/setup/providers_test.go",
       "line": 78,
-      "lines": 1,
-      "text": "TestCheckNPM: asserts nothing"
+      "lines": 6,
+      "text": "TestCheckNPM: asserts nothing",
+      "ends": [
+        83
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/worker/setup/providers_test.go\u0000TestCheckNodeJS",
       "file": "pkg/worker/setup/providers_test.go",
       "line": 63,
-      "lines": 1,
-      "text": "TestCheckNodeJS: asserts nothing"
+      "lines": 6,
+      "text": "TestCheckNodeJS: asserts nothing",
+      "ends": [
+        68
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/worker/tui/model_test.go\u0000TestInit_ReturnsNil",
       "file": "pkg/worker/tui/model_test.go",
       "line": 27,
-      "lines": 1,
-      "text": "TestInit_ReturnsNil: asserts only empty, zero or no error on Init, and no test in this file shows it returning something"
+      "lines": 6,
+      "text": "TestInit_ReturnsNil: asserts only empty, zero or no error on Init, and no test or helper of this package shows it returning something",
+      "ends": [
+        32
+      ]
     },
     {
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/worker/workspace/multi_test.go\u0000TestMultiWorkspace_RemoveNonexistent",
       "file": "pkg/worker/workspace/multi_test.go",
       "line": 143,
-      "lines": 1,
-      "text": "TestMultiWorkspace_RemoveNonexistent: asserts nothing"
+      "lines": 7,
+      "text": "TestMultiWorkspace_RemoveNonexistent: asserts nothing",
+      "ends": [
+        149
+      ]
     }
   ],
   "tables": [

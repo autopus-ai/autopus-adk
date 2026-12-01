@@ -19,7 +19,7 @@ import (
 func lintProject(t *testing.T) string {
 	t.Helper()
 	dir := newStopRepo(t, "")
-	writeFile(t, dir, "safe/fs.go", "package safe\n\n// autopus:safe-write-helper\nimport \"os\"\n\nfunc Write(p string, b []byte) error { return os.WriteFile(p, b, 0o644) }\n")
+	writeFile(t, dir, "safe/fs.go", "package safe\n\n// autopus:safe-write-helper writes here refuse links and unowned files\nimport \"os\"\n\nfunc Write(p string, b []byte) error { return os.WriteFile(p, b, 0o644) }\n")
 	items, err := debt.Scan(context.Background(), dir, 0)
 	require.NoError(t, err)
 	_, _, err = debt.WriteBaseline(dir, items, false)

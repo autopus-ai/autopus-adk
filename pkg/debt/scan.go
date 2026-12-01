@@ -84,7 +84,7 @@ func (i Item) String() string {
 		s += fmt.Sprintf(": %s, also at %s", i.Text, strings.Join(also, ", "))
 	case KindCapability:
 		s += fmt.Sprintf(" %s; %d other implementation(s)", i.Text, len(i.Also))
-	case KindTable, KindOrphan, KindDeclaration, KindUnsafeWrite, KindVacuous:
+	case KindTable, KindOrphan, KindDeclaration, KindUnsafeWrite, KindVacuous, KindSafeHelper:
 		s += " " + i.Text
 	}
 	return s
@@ -193,6 +193,9 @@ type Options struct {
 	// safe_write_helpers): names shown in the advice, and paths whose files
 	// may write raw. A comment carrying SafeHelperMark declares one too.
 	SafeWriteHelpers []string
+	// NoIndex leaves no index behind (a one-off scan, such as the first
+	// baseline `auto init` records).
+	NoIndex bool
 }
 
 // Scan measures every debt item of root; maxLines is the declared size
@@ -209,12 +212,13 @@ func ScanWith(ctx context.Context, root string, opt Options) ([]Item, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer x.save(root)
+	if !opt.NoIndex {
+		defer x.save(root)
+	}
 	var items []Item
 	for _, f := range files {
 		e := x.Files[f]
 		items = append(items, e.Markers...)
-		items = append(items, e.Vacuous...)
 		// Counted lines never exceed physical lines, so only a file long
 		// enough to be near the limit pays for the comment-aware count.
 		if maxLines <= 0 || 10*e.Physical < 9*maxLines || (opt.SizeOf != nil && !opt.SizeOf(f)) {
@@ -239,6 +243,7 @@ func ScanWith(ctx context.Context, root string, opt Options) ([]Item, error) {
 		}
 	}
 	items = append(items, writeItems(files, x.Files, opt.SafeWriteHelpers)...)
+	items = append(items, vacuousItems(files, x.Files)...)
 	items = append(items, duplicates(files, x.Files)...)
 	items = append(items, parallels(files, x.Files)...)
 	kn := knownFrom(opt.Baseline)
