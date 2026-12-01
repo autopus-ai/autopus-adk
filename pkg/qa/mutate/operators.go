@@ -202,3 +202,7 @@ func flipBool(word string) string {
 	}
 	return "True"
 }
+
+// IsSource reports whether file is in one of the languages these operators
+// cover, for callers that tell people which changes a check left out.
+func IsSource(file string) bool { return sourceExts[path.Ext(file)] }

@@ -41,6 +41,7 @@ func newStopRepo(t *testing.T, edit string) string {
 var (
 	isolatedStopTests sync.Map
 	followupOptIns    sync.Map
+	mutationOptIns    sync.Map
 )
 
 // isolateStop gives the test its own stop-state directory, once per test so
@@ -56,6 +57,9 @@ func isolateStop(t *testing.T) {
 	}
 	if _, on := followupOptIns.Load(t.Name()); !on {
 		t.Setenv("AUTOPUS_FOLLOWUP", "off")
+	}
+	if _, on := mutationOptIns.Load(t.Name()); !on {
+		t.Setenv("AUTOPUS_MUTATION_STOP", "off")
 	}
 }
 
