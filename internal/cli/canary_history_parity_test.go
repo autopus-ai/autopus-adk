@@ -3,6 +3,7 @@ package cli
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -37,7 +38,9 @@ func runCanaryForParity(t *testing.T, dir string, args ...string) canaryRunOutpu
 		run.exit = "error: " + err.Error()
 	}
 	latest, err := os.ReadFile(filepath.Join(dir, ".autopus", "canary", "latest.json"))
-	require.NoError(t, err)
+	if !errors.Is(err, os.ErrNotExist) { // a dry run stores nothing
+		require.NoError(t, err)
+	}
 	run.stdout = canaryClockFields.ReplaceAllString(stdout.String(), `"$1":"<clock>"`)
 	run.stderr = stderr.String()
 	run.latest = canaryClockFields.ReplaceAllString(string(latest), `"$1":"<clock>"`)

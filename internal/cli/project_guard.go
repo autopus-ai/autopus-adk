@@ -2,6 +2,7 @@ package cli
 
 import (
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -22,10 +23,21 @@ func requireHarnessProject(dir string) error {
 	if config.Exists(dir) {
 		return nil
 	}
+	display := harnessProjectDisplayDir(dir)
+	if info, err := os.Lstat(display); err == nil && info.Mode()&os.ModeSymlink != 0 {
+		// The loader refuses a symlinked project directory; saying the
+		// config is missing sent people looking for a file that is there.
+		// Only where the real path is a project: a dangling link, or one to
+		// a directory without a config, would point at a path that fails too.
+		if resolved, err := filepath.EvalSymlinks(display); err == nil && config.Exists(resolved) {
+			return fmt.Errorf("프로젝트 경로가 심볼릭 링크라서 열지 않습니다: %s\n"+
+				"실제 경로(%s)로 지정하세요", display, resolved)
+		}
+	}
 	return fmt.Errorf(
 		"이 디렉터리에는 autopus 프로젝트가 없습니다(autopus.yaml 부재): %s\n"+
 			"`auto init`으로 초기화하거나 `--dir`로 프로젝트 루트를 지정하세요",
-		harnessProjectDisplayDir(dir),
+		display,
 	)
 }
 
