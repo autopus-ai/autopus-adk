@@ -25,6 +25,9 @@ func printFact(w io.Writer, f projctx.Fact) {
 	if f.Check != "" {
 		fmt.Fprintf(w, "  검사: %s\n", intakePrintable(f.Check))
 	}
+	if f.Rung != "" {
+		fmt.Fprintf(w, "  오를 수 있는 칸: %s — %s\n", rungLabel(f.Rung), intakePrintable(f.How))
+	}
 	if f.CheckFailed != "" {
 		fmt.Fprintf(w, "  검사 실패: %s\n", intakePrintable(f.CheckFailed))
 	}
@@ -142,7 +145,8 @@ func printDecision(w io.Writer, action string, d projctx.DecideResult) {
 func printCheckReport(w io.Writer, rep projctx.CheckReport) {
 	labels := map[string]string{projctx.ResultAdmitted: "cmd 검사 통과로 들어감 (사람 승인 없음)",
 		projctx.ResultCheckFailed: "검사 실패, 들어가지 않음", projctx.ResultAwaits: "대기 (검사로는 들어가지 않음)",
-		projctx.ResultNotRun: "실행 안 함", projctx.ResultOK: "여전히 성립", projctx.ResultStale: "더 이상 성립하지 않음 (stale)"}
+		projctx.ResultNotRun: "실행 안 함", projctx.ResultOK: "여전히 성립", projctx.ResultStale: "더 이상 성립하지 않음 (stale)",
+		projctx.ResultRetired: "함정이 사라져 은퇴함 (칸이 올라감)"}
 	for _, o := range rep.Outcomes {
 		fmt.Fprintf(w, "- %s [%s] %s: %s\n", o.ID, o.Where, labels[o.Result], intakePrintable(o.Detail))
 	}

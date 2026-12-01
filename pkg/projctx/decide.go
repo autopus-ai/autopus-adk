@@ -64,6 +64,7 @@ func (s Store) Record(facts []Fact, source Source, opt RecordParams) (RecordResu
 	seen := map[string]bool{}
 	for _, f := range facts {
 		f.Scope, f.Source, f.Worktree = Classify(f, opt.Local), source, s.Root
+		f = f.Labelled()
 		seen[f.ID] = true
 		switch {
 		case kept[f.ID]:

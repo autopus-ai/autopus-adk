@@ -38,6 +38,10 @@ const (
 	SourceScan   Source = "scan"
 	SourceProbe  Source = "probe"
 	SourcePerson Source = "person"
+	// Harvested: written where an incident's cost was paid.
+	SourceMemory    Source = "memory"     // a Claude Code auto memory write
+	SourceStopBlock Source = "stop-block" // a Stop hook block
+	SourceCI        Source = "ci-failure" // recurring remote CI failures
 )
 
 // How a fact was admitted: a person approved it, a later probe run saw it
@@ -71,6 +75,11 @@ type Fact struct {
 	Check      string    `yaml:"check,omitempty" json:"check,omitempty"`
 	ObservedAt time.Time `yaml:"observed_at" json:"observed_at"`
 	Admitted   string    `yaml:"admitted,omitempty" json:"admitted,omitempty"`
+	// Rung is the highest rung of the ladder the fact can reach
+	// (eliminate, enforce, inform) and How what to change to reach it;
+	// Ladder decides both from the fact's kind.
+	Rung Rung   `yaml:"rung,omitempty" json:"rung,omitempty"`
+	How  string `yaml:"how,omitempty" json:"how,omitempty"`
 	// CheckFailed marks a proposal whose check ran and failed.
 	CheckFailed string `yaml:"-" json:"check_failed,omitempty"`
 	// Runs are the probe runs that observed a pending proposal; a second,
@@ -184,6 +193,9 @@ func (f Fact) Marshal() ([]byte, error) {
 	if f.Check != "" {
 		fmt.Fprintf(&b, "\nCheck: `%s` (`auto context check` runs it)\n", f.Check)
 	}
+	if f.Rung != "" {
+		fmt.Fprintf(&b, "\nLadder: can move up to %s — %s\n", f.Rung, f.How)
+	}
 	return b.Bytes(), nil
 }
 
@@ -207,5 +219,5 @@ func ParseFact(data []byte) (Fact, error) {
 	if !ValidID(f.ID) || strings.TrimSpace(f.Claim) == "" {
 		return f, ErrNotFact
 	}
-	return f, nil
+	return f.Labelled(), nil
 }

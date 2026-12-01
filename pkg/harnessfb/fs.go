@@ -33,7 +33,8 @@ func checkTarget(r *os.Root, rel string) error {
 }
 
 // writeFile replaces rel inside root through a temporary file and a
-// rename, so a reader never sees half of it.
+// rename, so a reader never sees half of it. A file that exists keeps its
+// permission bits; a new one is 0644.
 func writeFile(root, rel string, data []byte) error {
 	r, err := openRoot(root)
 	if err != nil {
@@ -46,12 +47,19 @@ func writeFile(root, rel string, data []byte) error {
 	if err := checkTarget(r, rel); err != nil {
 		return err
 	}
+	perm := os.FileMode(0o644)
+	if info, err := r.Lstat(rel); err == nil {
+		perm = info.Mode().Perm()
+	}
 	tmp := path.Join(path.Dir(rel), "."+path.Base(rel)+"."+strconv.FormatInt(time.Now().UnixNano(), 36)+".tmp")
-	f, err := r.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	f, err := r.OpenFile(tmp, os.O_WRONLY|os.O_CREATE|os.O_EXCL, perm)
 	if err != nil {
 		return err
 	}
 	_, werr := f.Write(data)
+	if werr == nil {
+		werr = r.Chmod(tmp, perm) // the umask must not narrow a kept mode
+	}
 	if err := errors.Join(werr, f.Close()); err != nil {
 		_ = r.Remove(tmp)
 		return err

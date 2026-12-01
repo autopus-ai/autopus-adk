@@ -74,6 +74,7 @@ func (s *Session) stopEvent(stop string, at time.Time) {
 
 func (s *Session) stopBlock(command, reason, stop string, at time.Time) {
 	kind := blockKind(command, reason)
+	s.addIncident(Incident{Kind: IncidentStopBlock, At: at, Command: command, Reason: reason, BlockKind: kind})
 	s.StopBlocks++
 	if s.StopBlockKinds == nil {
 		s.StopBlockKinds, s.StopBlockSample = map[string]int{}, map[string]string{}

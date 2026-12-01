@@ -66,6 +66,9 @@ type Session struct {
 	Paths *PathIndex `json:"-"`
 	// Blocked is the Stop block whose redo runs until the next Stop event.
 	Blocked *openBlock `json:"blocked,omitempty"`
+	// Incidents are the memory writes and Stop blocks of the bytes this
+	// read covered (see Incident).
+	Incidents []Incident `json:"-"`
 }
 
 // record is the part of a Claude Code transcript line the parser reads.
@@ -110,7 +113,7 @@ func ReadClaudeTranscriptUntil(path string, s *Session, deadline time.Time) (boo
 	}
 	defer f.Close()
 	if st, err := f.Stat(); err == nil && st.Size() < s.Offset {
-		*s = Session{Metrics: Metrics{SessionID: s.SessionID}, Paths: s.Paths}
+		*s = Session{Metrics: Metrics{SessionID: s.SessionID}, Paths: s.Paths, Incidents: s.Incidents}
 	}
 	if s.Platform == "" {
 		s.Platform = "claude-code"
@@ -230,6 +233,7 @@ func (s *Session) foldAssistant(rec record) {
 		if isEdit(b.Name, in, s.treeRoot()) {
 			s.LastEdit = rec.Timestamp
 		}
+		s.memoryWrite(b.Name, in, rec.Timestamp)
 		if b.Name == "Bash" && gitCommit.MatchString(in.Command) {
 			// A commit closes a change once its result shows it was made.
 			if s.Commits == nil {

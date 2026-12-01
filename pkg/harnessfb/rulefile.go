@@ -22,6 +22,13 @@ func withMarker(content string) string {
 	return content + generatedMarker + hex.EncodeToString(sum[:]) + " -->\n"
 }
 
+// Mark appends the ownership marker to generated content, for a generated
+// block kept inside another file.
+func Mark(content string) string { return withMarker(content) }
+
+// Marked reports whether data is generated content with an intact marker.
+func Marked(data string) bool { return markedOurs(data) }
+
 // markedOurs reports whether data ends with a marker whose hash matches the
 // content before it.
 func markedOurs(data string) bool {

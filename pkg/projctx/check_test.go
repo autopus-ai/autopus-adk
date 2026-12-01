@@ -58,7 +58,8 @@ func TestAdmission_IndependentOfHowItWasFound(t *testing.T) {
 	require.NoError(t, os.Remove(filepath.Join(s.Root, ".github/workflows/ci.yml")))
 	rep, err = s.Check(t.Context(), CheckParams{Now: day})
 	require.NoError(t, err)
-	assert.Contains(t, rep.Stale(), "ci-go-test-race")
+	assert.Equal(t, ResultUnknown, results(rep)["ci-go-test-race"], "CI dropping the flag proves nothing about the local side")
+	assert.NotContains(t, rep.Stale(), "ci-go-test-race")
 }
 
 // C3: a cmd: check from a committed fact file runs only with AllowCmd, and

@@ -106,6 +106,10 @@ func Probe(ctx context.Context, root string, opts ProbeOptions) ProbeResult {
 		fmt.Fprintf(opts.Progress, "실행: %s\n", localize(ps.display(), root))
 		run := runStep(runCtx, ps.step, opts.Env, se)
 		run.Command = localize(ps.display(), root)
+		if ps.prep != nil && run.Failed() && !run.TimedOut && !run.Interrupted && ps.prep.explains(run) {
+			run.Prepared, run.Skipped = ps.prep.via, true
+			run.Error = "needs CI's preparation (`" + ps.prep.via + "`) first; probe does not run it"
+		}
 		res.TimedOut = res.TimedOut || run.TimedOut
 		res.Interrupted = res.Interrupted || run.Interrupted
 		fmt.Fprintf(opts.Progress, "  %s (%s)\n", stepVerdict(run), roundDuration(run.Elapsed))
@@ -122,6 +126,7 @@ func Probe(ctx context.Context, root string, opts ProbeOptions) ProbeResult {
 			f.Evidence[i] = localize(e, root)
 		}
 		f.Source, f.Scope = SourceProbe, Classify(f, local)
+		f = f.Labelled()
 		if f.ObservedAt.IsZero() {
 			f.ObservedAt = now
 		}

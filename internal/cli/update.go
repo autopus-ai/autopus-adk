@@ -275,6 +275,10 @@ func newUpdateCmd() *cobra.Command {
 			if statusLineSummary != "" {
 				fmt.Fprintf(cmd.OutOrStdout(), "  • %s\n", statusLineSummary)
 			}
+			// Approved project context facts reach the regenerated surfaces.
+			for _, w := range refreshContext(ctx, dir) {
+				fmt.Fprintf(cmd.OutOrStdout(), "  경고: %s\n", w)
+			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Update complete: %d platform(s) updated\n", updated)
 			if len(platformErrors) > 0 {
 				return fmt.Errorf("플랫폼 업데이트 실패: %s", strings.Join(platformErrors, "; "))
