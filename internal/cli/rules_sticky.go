@@ -91,8 +91,8 @@ func fireStickyRules(event string, stdin io.Reader, stdout, stderr io.Writer) {
 	// The payload is read once here, for its session id, and handed on: the
 	// runtime reads the same bytes under the same bound.
 	payload, _ := io.ReadAll(io.LimitReader(stdin, stickyPayloadBytes))
-	stamp, notice := ruleVersionNotes(sessionIDOf(payload), root)
-	opts.Stamp = stamp
+	stamp, notice, late := ruleVersionNotes(sessionIDOf(payload), cwd, root)
+	opts.Stamp, opts.Late = stamp, late
 	opts.Alert = joinStickyAlerts(notice, opts.Alert)
 	_ = rulecond.StickyFireWithOptions(root, event, cadence, opts, bytes.NewReader(payload), stdout, stderr)
 }
