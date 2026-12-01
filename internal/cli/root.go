@@ -211,6 +211,7 @@ func Execute() {
 	// Initialize styles with NO_COLOR guard for non-TTY environments.
 	// Must run before any lipgloss.NewStyle() or .Render() call.
 	tui.InitStyles()
+	useRealWorkingDir()
 
 	// One config notice per process (SPEC-PANERM-001 REQ-09): every config
 	// load reports the retired keys it ignored, and the notice prints them
