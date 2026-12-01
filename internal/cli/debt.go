@@ -18,7 +18,8 @@ import (
 // newDebtCmd measures technical debt as items code can count and keeps a
 // committed baseline the Stop hook ratchets against.
 func newDebtCmd() *cobra.Command {
-	var asJSON bool
+	var asJSON, noOrphans bool
+	var callers []string
 	cmd := &cobra.Command{
 		Use:   "debt",
 		Short: "List technical-debt items: debt markers, files near the size limit, repeated code blocks, parallel implementations",
@@ -27,12 +28,22 @@ func newDebtCmd() *cobra.Command {
 			"implementations (lists of the same values, types of the same fields or name in another place). Tests, " +
 			"docs, generated files and harness directories are not counted. `baseline` records the items in " + debt.BaselinePath +
 			" (commit it); the Stop hook then blocks once on items the baseline lacks (AUTOPUS_DEBT_STOP=off or " +
-			"hooks.debt_stop: false turns that off). `cleanup` prints the largest items to clean first.",
+			"hooks.debt_stop: false turns that off). `cleanup` prints the largest items to clean first. Capability items are " +
+			"one role (scheduler, approval queue, notification path, tables of one purpose, roles in " + debt.ConceptsPath +
+			") built more than once; `concepts` lists the roles and their owners. Half-wired code (uncalled functions, " +
+			"routes no client requests, unused tables) is reported here and by `orphans`, and never blocks.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			root, items, err := debtScan(cmd)
 			if err != nil {
 				return err
+			}
+			if !noOrphans {
+				orphans, err := debt.Orphans(cmd.Context(), root, callers)
+				if err != nil {
+					return err
+				}
+				items = append(items, orphans...)
 			}
 			if asJSON {
 				return printJSON(cmd.OutOrStdout(), items)
@@ -42,7 +53,9 @@ func newDebtCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Print JSON")
-	cmd.AddCommand(newDebtBaselineCmd(), newDebtCheckCmd(), newDebtCleanupCmd())
+	cmd.Flags().BoolVar(&noOrphans, "no-orphans", false, "Skip the half-wired measure (it reads every code file)")
+	cmd.Flags().StringSliceVar(&callers, "callers", nil, "More directories whose code calls this project's routes (another repository)")
+	cmd.AddCommand(newDebtBaselineCmd(), newDebtCheckCmd(), newDebtCleanupCmd(), newDebtConceptsCmd(), newDebtOrphansCmd())
 	return cmd
 }
 
@@ -58,12 +71,17 @@ func debtScan(cmd *cobra.Command) (string, []debt.Item, error) {
 
 func printDebt(w io.Writer, root string, items []debt.Item) {
 	n := map[debt.Kind]int{}
+	var shown []debt.Item
 	for _, it := range items {
 		n[it.Kind]++
+		if it.Kind != debt.KindTable && it.Kind != debt.KindCapability && it.Kind != debt.KindOrphan {
+			shown = append(shown, it)
+		}
 	}
-	fmt.Fprintf(w, "technical-debt items: %d (repeated blocks %d, parallel implementations %d, markers %d, near the size limit %d; "+
-		"mirrored in another language %d, not blocking)\n",
-		len(items), n[debt.KindDuplicate], n[debt.KindParallel], n[debt.KindMarker], n[debt.KindNearLimit], n[debt.KindMirror])
+	fmt.Fprintf(w, "technical-debt items: %d (repeated blocks %d, parallel implementations %d, same role built again %d, markers %d, "+
+		"near the size limit %d; mirrored in another language %d, not blocking; tables known %d)\n",
+		len(items)-n[debt.KindTable]-n[debt.KindOrphan], n[debt.KindDuplicate], n[debt.KindParallel], n[debt.KindCapability],
+		n[debt.KindMarker], n[debt.KindNearLimit], n[debt.KindMirror], n[debt.KindTable])
 	base, err := debt.LoadBaseline(root)
 	switch {
 	case errors.Is(err, debt.ErrNoBaseline):
@@ -75,9 +93,11 @@ func printDebt(w io.Writer, root string, items []debt.Item) {
 			fmt.Fprintln(w, "  new: "+it.String())
 		}
 	}
-	for _, it := range items {
+	for _, it := range shown {
 		fmt.Fprintln(w, "- "+it.String())
 	}
+	printCapabilities(w, items)
+	printOrphans(w, items, 20)
 }
 
 func newDebtBaselineCmd() *cobra.Command {
@@ -136,6 +156,9 @@ func newDebtCheckCmd() *cobra.Command {
 				for _, it := range blocking {
 					fmt.Fprintln(cmd.OutOrStdout(), "new: "+it.String())
 				}
+				if hint := declareHint(blocking); hint != "" {
+					fmt.Fprintln(cmd.OutOrStdout(), hint)
+				}
 				return fmt.Errorf("%d new technical-debt item(s)", len(blocking))
 			}
 			fmt.Fprintln(cmd.OutOrStdout(), "no new technical debt")
@@ -151,9 +174,12 @@ func newDebtCleanupCmd() *cobra.Command {
 		Short: "Print cleanup instructions for the largest debt items (for a weekly cleanup session)",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			_, items, err := debtScan(cmd)
+			root, items, err := debtScan(cmd)
 			if err != nil {
 				return err
+			}
+			if orphans, err := debt.Orphans(cmd.Context(), root, nil); err == nil {
+				items = append(items, orphans...)
 			}
 			fmt.Fprint(cmd.OutOrStdout(), debt.CleanupBrief(items, top))
 			return nil

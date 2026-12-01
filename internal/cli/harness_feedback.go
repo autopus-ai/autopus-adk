@@ -12,6 +12,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/insajin/autopus-adk/pkg/debt"
 	"github.com/insajin/autopus-adk/pkg/harnessfb"
 	"github.com/insajin/autopus-adk/pkg/orchestra"
 )
@@ -106,6 +107,7 @@ func newHarnessObserveCmd() *cobra.Command {
 			if cwd, err := os.Getwd(); err == nil {
 				_ = harnessfb.SyncRules(root, worktreeTop(ctx, cwd))
 				syncContextRule(ctx, cwd)
+				_ = debt.SyncRules(ctx, worktreeTop(ctx, cwd)) // the role owners a session sees first
 			}
 			if noPropose {
 				return nil

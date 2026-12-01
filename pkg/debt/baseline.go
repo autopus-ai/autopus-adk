@@ -19,8 +19,11 @@ var ErrNoBaseline = errors.New("no debt baseline: run `auto debt baseline` and c
 
 // Baseline is the committed record of known debt.
 type Baseline struct {
-	Version int    `json:"version"` // 2: markers keyed by text alone, duplicates with their windows
+	Version int    `json:"version"` // 2: markers keyed by text alone, duplicates with their windows; 3: roles and tables
 	Items   []Item `json:"items"`
+	// Tables are the known tables, by name: a table is not debt, so the
+	// file keeps one line each instead of an item.
+	Tables []string `json:"tables,omitempty"`
 }
 
 // LoadBaseline reads root's baseline.
@@ -36,7 +39,7 @@ func LoadBaseline(root string) (Baseline, error) {
 	if err := json.Unmarshal(data, &b); err != nil {
 		return b, fmt.Errorf("debt: %s: %w", BaselinePath, err)
 	}
-	return b, nil
+	return b.withTables(), nil
 }
 
 // New are the items not in the baseline (see Unknown).
@@ -90,7 +93,7 @@ func Unknown(items []Item, base Baseline, inChange InChange) []Item {
 			pars = append(pars, it)
 		case KindMirror: // never new: a hint for the reviewer
 		default:
-			if !known[it.Key] {
+			if !known[it.Key] && (base.measures(it.Kind) || inChange != nil && inChange(it)) {
 				out = append(out, it)
 			}
 		}
@@ -157,8 +160,8 @@ func allIn(ws []string, set map[string]bool) bool {
 // size limit only warns.
 func Blocking(items []Item) (block, warn []Item) {
 	for _, it := range items {
-		if it.Kind == KindMirror {
-			continue // a hint, neither blocks nor warns
+		if it.Kind == KindMirror || it.Kind == KindOrphan {
+			continue // a hint or a report, neither blocks nor warns
 		}
 		if it.Kind == KindNearLimit {
 			warn = append(warn, it)
@@ -190,23 +193,18 @@ func WriteBaseline(root string, items []Item, force bool) (added, removed int, e
 			return len(blockNew), 0, ErrNewDebt
 		}
 		added = len(New(items, old))
-		removed = len(New(old.Items, Baseline{Items: items}))
+		removed = len(New(old.Items, Baseline{Version: baselineVersion, Items: items}))
 	}
-	var sorted []Item
-	for _, it := range items {
-		if it.Kind != KindMirror { // hints are measured each time, not recorded
-			sorted = append(sorted, it)
-		}
-	}
+	sorted, tables := recorded(items)
 	for i := range sorted {
-		if sorted[i].Kind == KindParallel {
+		if sorted[i].Kind == KindParallel || sorted[i].Kind == KindCapability {
 			// Identity is the key, file and members; the other places
 			// grow with the square of a group and are not read back.
 			sorted[i].Also, sorted[i].Ends = nil, nil
 		}
 	}
 	sort.SliceStable(sorted, func(a, b int) bool { return sorted[a].Key < sorted[b].Key })
-	data, err := json.MarshalIndent(Baseline{Version: 2, Items: sorted}, "", "  ")
+	data, err := json.MarshalIndent(Baseline{Version: baselineVersion, Items: sorted, Tables: tables}, "", "  ")
 	if err != nil {
 		return 0, 0, err
 	}

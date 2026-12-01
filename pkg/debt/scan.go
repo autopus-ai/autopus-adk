@@ -82,6 +82,10 @@ func (i Item) String() string {
 			also = append(also[:3:3], fmt.Sprintf("%d more", len(i.Also)-3))
 		}
 		s += fmt.Sprintf(": %s, also at %s", i.Text, strings.Join(also, ", "))
+	case KindCapability:
+		s += fmt.Sprintf(" %s; %d other implementation(s)", i.Text, len(i.Also))
+	case KindTable, KindOrphan:
+		s += " " + i.Text
 	}
 	return s
 }
@@ -194,11 +198,7 @@ func Scan(ctx context.Context, root string, maxLines int) ([]Item, error) {
 // repeated scan reads only what changed.
 func ScanWith(ctx context.Context, root string, opt Options) ([]Item, error) {
 	maxLines := opt.MaxLines
-	x := loadIndex(root)
-	files, err := x.refresh(ctx, root, opt.Deadline)
-	if errors.Is(err, ErrIncomplete) {
-		x.save(root) // keep what was read for the next scan
-	}
+	x, files, reg, err := openIndex(ctx, root, opt.Deadline)
 	if err != nil {
 		return nil, err
 	}
@@ -232,6 +232,8 @@ func ScanWith(ctx context.Context, root string, opt Options) ([]Item, error) {
 	}
 	items = append(items, duplicates(files, x.Files)...)
 	items = append(items, parallels(files, x.Files)...)
+	items = append(items, capabilityItems(gather(files, x.Files, x.custom), reg)...)
+	items = append(items, tableItems(files, x.Files)...)
 	sort.SliceStable(items, func(a, b int) bool {
 		if items[a].File != items[b].File {
 			return items[a].File < items[b].File
@@ -239,6 +241,29 @@ func ScanWith(ctx context.Context, root string, opt Options) ([]Item, error) {
 		return items[a].Line < items[b].Line
 	})
 	return items, nil
+}
+
+// openIndex loads the registry and brings root's index up to date. Past
+// deadline it keeps what it read and returns ErrIncomplete.
+func openIndex(ctx context.Context, root string, deadline time.Time) (*index, []string, Concepts, error) {
+	reg, err := LoadConcepts(root)
+	if err != nil {
+		return nil, nil, reg, err
+	}
+	custom, err := reg.customRoles()
+	if err != nil {
+		return nil, nil, reg, err
+	}
+	x := loadIndex(root)
+	if d := rolesDigest(custom); x.Roles != d {
+		x.Roles, x.Files, x.dirty = d, map[string]*fileEntry{}, true
+	}
+	x.custom = custom
+	files, err := x.refresh(ctx, root, deadline)
+	if errors.Is(err, ErrIncomplete) {
+		x.save(root) // keep what was read for the next scan
+	}
+	return x, files, reg, err
 }
 
 // markers are the untracked debt markers of one file. A marker's key is

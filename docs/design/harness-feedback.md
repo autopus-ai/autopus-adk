@@ -112,6 +112,29 @@ against `HEAD`, so debt committed within the turn is caught only by `auto debt c
 only where `architecture.max_file_lines` is declared (an undeclared ceiling is advisory). The diff walk shared with the
 credential gate reads lines of any length; a scanner stopped at a 1 MiB line used to drop every later file.
 
+## Capability debt and half-wired code (`auto debt`, kinds `capability`, `new-table`, `orphan`)
+
+Acceptance criteria: `.autopus/specs/INTENT-capability-debt/`. Same-shape measures miss the same *role* built under
+other names and shapes. A Go + TypeScript product repository analysed by hand had ten or more approval queues, five
+notification send paths, seven schedulers, two skill stores, two goal tables and about 560 routes left from a former
+web client that nothing calls, each new copy half-wired while the old ones stayed.
+
+| Decision | Why |
+| --- | --- |
+| A role is recognised by deterministic signatures, no model: a scheduler is a cron library in a package (Go, Node) or a stored schedule (a table with a cron, recurrence or next-run column; a `*schedule*` table with a last-run column; template and catalog tables excluded); an approval queue is a table with a state column, a decision column (`decided_by`, `approver_*`, `reviewed_at` ...) and pending/decided states (in its text, an enum type, or an `approval` name), not a history, log or proof table; a notification path is a provider SDK import (mail, chat, push), a provider endpoint in a file that makes HTTP requests, or a POST to a webhook-named URL; tables of one purpose share all of one name's words as the other's tail (`notes` / `team_notes`), are not its child (no `<name>_id`) and share three non-generic columns | Each signature describes what the code does. Measured on that repository: schedulers 7 of 7, goal tables 2 of 2, skill stores 2 of 2, notification paths 4 of 5, approval queues 18 for "10 or more". Code tickers were left out: 33 files in 10 packages there, mostly heartbeats and sweeps. |
+| One implementation is a unit: a Go send path per receiver type (its methods across files), a scheduler per package, a TypeScript one per file, a table per table; Go and TypeScript approval types count only where no schema defines tables | Without the receiver rule five files of one service were five paths; without the schema rule the row types and DTOs doubled every queue. |
+| An item per implementation outside the role's confirmed owner (without an owner, every implementation of a role built twice), keyed by role and unit | The existing ratchet then applies: known duplicates are the baseline, one more is one new item, removing one shrinks the baseline. |
+| A comment `autopus:capability <role> replaces=<x>\|extends=<owner>\|new` at the implementation accounts for it; for a table only a comment after the previous table counts | Language-neutral, visible in review, and lives with the code it explains. `new` makes the code the owner of a new role, listed by `auto debt concepts`. |
+| Every table is recorded in the baseline (`tables`, one name each); a table the baseline lacks blocks until declared | AC-12: a new table must say what it replaces. A baseline written before this kind (version 2) knows no roles or tables: they are new only on lines the change added, so CI stays green on the upgrade and the next `auto debt baseline` records them without `--force`. |
+| The registry is its own file, `.autopus/concepts.yaml`, not a section of `autopus.yaml` | `autopus.yaml` is configuration ADK generates and rewrites; the registry is a person's decision per role, written once by `auto debt concepts --draft` (largest implementation as owner, the rest as candidates, `draft: true`) and confirmed by deleting `draft`. A role with no owner, or two, is refused by every `auto debt` command. A project's own roles add `match:` imports, line patterns or table patterns. |
+| A new implementation of a role or a new table blocks the Stop hook at every stop until declared, and `auto debt check` exits 1 | Q1: blocking once and then passing lets the duplicate in. The other kinds keep the once-per-item rule. |
+| The confirmed owners are written to the generated rules `.claude/rules/capabilities.md` (and `.omp/rules/` where it exists), re-synced after each session like the harness lessons | AC-16: the session sees the owner before writing a second one; a tracked or edited rule file is left alone. |
+| Half-wired code is a report (`auto debt`, `auto debt orphans`, the cleanup brief), never a block, and is not computed in the Stop hook | Q3. It reads every file: about 10 s on that repository. Uncalled functions and types are compared by name across non-test code (a name used anywhere counts as called; methods, entry points, framework files and test-helper packages are left out). Routes (net/http, chi, gin, echo, fiber with same-file group prefixes; Express-style servers; Next.js `route` files and `pages/api`) are called when a string literal in non-test code names their tail; `callers:` in the registry adds another repository's checkout. Tables are unused when no non-migration code names them, write-only or read-only when every mention is a write or a read. |
+
+Measured (that repository, Go + TypeScript, 15k files): uncalled routes 749 with its own code as callers, 583 with its
+other client repository added as a caller root (known: about 560). A warm `auto debt` scan costs the same as before (about 1 s
+on it, 0.3 s on this one, under load); the first full index takes a few seconds longer, spread over stops by the budget.
+
 ## Parallel implementations (`auto debt`, kind `parallel`)
 
 Acceptance criteria: `.autopus/specs/INTENT-debt-parallel/`. The user found agents building a feature's own path instead of

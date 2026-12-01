@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "items": [
     {
       "kind": "duplicate",
@@ -1800,6 +1800,23 @@
     },
     {
       "kind": "duplicate",
+      "key": "duplicate\u0000b4e6698d93a9bac5",
+      "file": "scripts/companion-release/validate-source.sh",
+      "line": 145,
+      "lines": 12,
+      "also": [
+        "scripts/companion-release/validate-source.sh:226"
+      ],
+      "wins": [
+        "d9bd9158912f1a31"
+      ],
+      "ends": [
+        150,
+        231
+      ]
+    },
+    {
+      "kind": "duplicate",
       "key": "duplicate\u0000b7deecbc7015eadb",
       "file": "scripts/ute_codex_canary_v2_ledger.sh",
       "line": 15,
@@ -2040,23 +2057,6 @@
       "ends": [
         165,
         158
-      ]
-    },
-    {
-      "kind": "duplicate",
-      "key": "duplicate\u0000ccdbeb1012653a7b",
-      "file": "scripts/companion-release/validate-source.sh",
-      "line": 143,
-      "lines": 12,
-      "also": [
-        "scripts/companion-release/validate-source.sh:223"
-      ],
-      "wins": [
-        "6116cab7682dca5b"
-      ],
-      "ends": [
-        148,
-        228
       ]
     },
     {
@@ -2972,14 +2972,6 @@
     },
     {
       "kind": "near-limit",
-      "key": "near-limit\u0000pkg/harnessfb/decide.go",
-      "file": "pkg/harnessfb/decide.go",
-      "line": 1,
-      "lines": 4,
-      "text": "273 of 300 lines"
-    },
-    {
-      "kind": "near-limit",
       "key": "near-limit\u0000pkg/harnessfb/propose.go",
       "file": "pkg/harnessfb/propose.go",
       "line": 1,
@@ -3247,8 +3239,16 @@
       "key": "near-limit\u0000scripts/companion-release/validate-source.sh",
       "file": "scripts/companion-release/validate-source.sh",
       "line": 1,
-      "lines": 7,
-      "text": "276 of 300 lines"
+      "lines": 10,
+      "text": "279 of 300 lines"
+    },
+    {
+      "kind": "near-limit",
+      "key": "near-limit\u0000scripts/companion-release/verify-public-key-lineage-coordinates.sh",
+      "file": "scripts/companion-release/verify-public-key-lineage-coordinates.sh",
+      "line": 1,
+      "lines": 15,
+      "text": "284 of 300 lines"
     },
     {
       "kind": "near-limit",
@@ -3860,7 +3860,7 @@
       "kind": "parallel",
       "key": "parallel\u0000list\u00002896845a233ac662",
       "file": "pkg/techstack/policy.go",
-      "line": 160,
+      "line": 165,
       "lines": 1,
       "text": "a list of the same values (alpha, beta, canary, next)",
       "members": [
@@ -6031,7 +6031,7 @@
       "kind": "parallel",
       "key": "parallel\u0000list\u00008f78fb44e44c8ee7",
       "file": "pkg/harnessfb/encode_copy.go",
-      "line": 44,
+      "line": 43,
       "lines": 3,
       "text": "a list of the same values (GIT_ALTERNATE_OBJECT_DIRECTORIES, GIT_COMMON_DIR, GIT_CONFIG_COUNT, GIT_CONFIG_PARAMETERS)",
       "members": [
@@ -9263,7 +9263,7 @@
       "kind": "parallel",
       "key": "parallel\u0000name\u0000765fd2bf6f786f7f",
       "file": "pkg/verifygate/run.go",
-      "line": 61,
+      "line": 59,
       "lines": 10,
       "text": "another Skip type",
       "members": [
@@ -9568,18 +9568,6 @@
         "severity",
         "skippedreason",
         "status"
-      ]
-    },
-    {
-      "kind": "parallel",
-      "key": "parallel\u0000name\u00008f10afaa54d1ca82",
-      "file": "pkg/debt/baseline.go",
-      "line": 21,
-      "lines": 4,
-      "text": "another Baseline type",
-      "members": [
-        "items",
-        "version"
       ]
     },
     {
@@ -10280,6 +10268,19 @@
     },
     {
       "kind": "parallel",
+      "key": "parallel\u0000name\u0000c8829e8c1c12dc8f",
+      "file": "pkg/debt/baseline.go",
+      "line": 21,
+      "lines": 7,
+      "text": "another Baseline type",
+      "members": [
+        "items",
+        "tables",
+        "version"
+      ]
+    },
+    {
+      "kind": "parallel",
       "key": "parallel\u0000name\u0000c95031cea1b613e9",
       "file": "pkg/qa/evidence/manifest_types.go",
       "line": 94,
@@ -10594,7 +10595,7 @@
       "kind": "parallel",
       "key": "parallel\u0000name\u0000de01fd930cf14ed2",
       "file": "pkg/techstack/policy.go",
-      "line": 30,
+      "line": 31,
       "lines": 7,
       "text": "another Candidate type",
       "members": [
@@ -10823,7 +10824,7 @@
       "kind": "parallel",
       "key": "parallel\u0000name\u0000ecfd78d924ca1144",
       "file": "pkg/techstack/policy.go",
-      "line": 22,
+      "line": 23,
       "lines": 6,
       "text": "another SourceRef type",
       "members": [
@@ -10982,7 +10983,7 @@
       "kind": "parallel",
       "key": "parallel\u0000name\u0000fa983db7714c572f",
       "file": "pkg/techstack/policy.go",
-      "line": 40,
+      "line": 41,
       "lines": 8,
       "text": "another Decision type",
       "members": [
@@ -12894,5 +12895,10 @@
         "workspacescope"
       ]
     }
+  ],
+  "tables": [
+    "mem_metadata",
+    "mem_records",
+    "mem_skips"
   ]
 }

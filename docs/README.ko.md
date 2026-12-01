@@ -165,6 +165,17 @@ cleanup`은 큰 항목부터 할 일을 출력합니다. 주간 정리는 이 �
 `AUTOPUS_DEBT_STOP=off`로 끄고, `hooks.debt_stop: false`는 그 설정을 읽는 모든 `auto`가 이 키를 알게 된 뒤에 씁니다(예전 바이너리는 모르는
 키를 거부합니다).
 
+**같은 역할을 또 만든 코드와 반쯤 연결된 코드.** `auto debt`는 이름과 모양이 달라도 코드가 하는 역할로 묶습니다. 스케줄러(cron
+라이브러리, 저장된 일정 테이블), 승인 대기열(대기·결정 상태와 결정자 열이 있는 테이블), 알림 발송 경로(메일·채팅·푸시 제공자, webhook
+POST), 같은 목적의 테이블(`notes`와 `team_notes`)입니다. 한 역할이 두 곳 이상에 있으면 구현마다 `capability` 항목이 되고 다른
+항목처럼 래칫이 적용됩니다. `auto debt concepts --draft`는 역할마다 가장 큰 구현을 주인 후보로 적은 `.autopus/concepts.yaml`을 씁니다.
+사람이 주인을 확정하면(`draft: true`를 지우면) 주인 밖의 새 구현은 그 자리에 `autopus:capability <role> replaces=<path>`,
+`extends=<owner>`, `new` 가운데 하나를 주석으로 선언할 때까지 Stop hook을 막고 `auto debt check`를 실패시킵니다. 확정된 주인은
+`.claude/rules/capabilities.md`로 모든 세션에 보입니다. 기준선에 없는 새 테이블도 같은 선언이 필요합니다. 프로젝트는 `match:`
+패턴으로 자기 역할을 더합니다. 아무도 부르지 않는 함수, 어떤 클라이언트도 요청하지 않는 라우트(다른 repo의 checkout은 등록부의
+`callers:`나 `--callers`로 호출자에 넣습니다), 아무도 읽거나 쓰지 않는 테이블은 `auto debt`, `auto debt orphans`, `auto debt cleanup`이
+보고만 하고 막지 않습니다.
+
 **버전 확인.** 에이전트는 현재 버전이 아니라 학습 때 기억한 버전(`postgres:13`, `"react": "^18"`, `go 1.22`,
 `node:20-alpine`)을 고정합니다. 빌드를 돌리기 전에, 이번 턴이 바꾸거나 새로 만든 manifest(`go.mod`, `package.json`,
 `requirements*.txt`, `pyproject.toml`, `Cargo.toml`, `.nvmrc`, `.python-version`, `.tool-versions`, Dockerfile, YAML의

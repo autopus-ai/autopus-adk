@@ -136,13 +136,15 @@ func debtGate(ctx context.Context, in stopHookInput, root string, changed []stri
 	for _, id := range strings.Split(readStopState(session, "debt"), "\n") {
 		seen[id] = id != ""
 	}
-	fresh := false
+	fresh, undeclared := false, false
 	for _, it := range mine {
 		fresh = fresh || !seen[debtID(it)]
+		// A new role implementation or table blocks until it is declared.
+		undeclared = undeclared || it.Kind == debt.KindCapability || it.Kind == debt.KindTable
 	}
 	where := describeDebt(mine)
 	n, _ := strconv.Atoi(readStopState(session, "debt-blocks"))
-	if !fresh || n >= debtMaxBlocks {
+	if !undeclared && (!fresh || n >= debtMaxBlocks) {
 		return nil, joinWarnings(warning, "auto verify stop: new technical debt is still in the change: "+where)
 	}
 	for _, it := range mine {
@@ -162,7 +164,7 @@ func debtGate(ctx context.Context, in stopHookInput, root string, changed []stri
 		"instead of adding a parallel one (a second role list, prompt path or approval queue), and do what a TODO/FIXME/HACK/XXX defers " +
 		"(or reference its issue, e.g. TODO(#123), when it must wait). A parallel item that shares only common words (low/medium/high, " +
 		"HTTP methods) with another is not a second implementation. If one is deliberate, say why in your reply and record it with " +
-		"`auto debt baseline --force`; the baseline is committed, so a person sees it in review."}, warning
+		"`auto debt baseline --force`; the baseline is committed, so a person sees it in review." + withHint(declareHint(mine))}, warning
 }
 
 // inChange reports whether the change added or edited a line of the item
@@ -170,7 +172,7 @@ func debtGate(ctx context.Context, in stopHookInput, root string, changed []stri
 // duplicate is reported at the copy the change touched. Lines the change
 // left alone are not its debt, even in a file it edited.
 func inChange(it debt.Item, added verifygate.Added) (debt.Item, bool) {
-	if (it.Kind == debt.KindParallel || it.Kind == debt.KindMirror) && len(it.Ends) > 0 {
+	if (it.Kind == debt.KindParallel || it.Kind == debt.KindMirror || it.Kind == debt.KindCapability) && len(it.Ends) > 0 {
 		return it, added.Touches(it.File, it.Line, it.Ends[0]) // any line of the list or type
 	}
 	if it.Kind != debt.KindDuplicate {
