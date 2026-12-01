@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/insajin/autopus-adk/pkg/harnessfb"
 	"github.com/insajin/autopus-adk/pkg/projctx"
 )
 
@@ -13,6 +14,28 @@ func syncContextRule(ctx context.Context, dir string) {
 	if store, err := projctx.Open(ctx, dir); err == nil {
 		_ = store.SyncRule(store.Root)
 	}
+}
+
+// syncChecklist writes the implementation checklist the next session
+// reads before it writes code (a project with no lessons gets the built-in
+// defect classes) and records the first debt baseline where there is none,
+// so the checks the checklist names work from the first session. A
+// problem is a warning for the caller to print; it never stops the command.
+func syncChecklist(ctx context.Context, dir string) []string {
+	var warnings []string
+	wt := worktreeTop(ctx, dir)
+	if changed, _ := harnessfb.SyncChecklistDocs(wt); len(changed) > 0 {
+		if err := rerecordRootDocs(wt, changed); err != nil {
+			warnings = append(warnings, "implementation checklist: "+err.Error())
+		}
+	}
+	if err := harnessfb.SyncChecklist(harnessfb.ProjectRoot(ctx, dir), wt); err != nil {
+		warnings = append(warnings, "implementation checklist: "+err.Error())
+	}
+	if w := recordFirstBaseline(ctx, dir); w != "" {
+		warnings = append(warnings, w)
+	}
+	return warnings
 }
 
 // refreshContext brings fact labels, rule files and owned root-document

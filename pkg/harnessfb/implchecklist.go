@@ -1,0 +1,134 @@
+package harnessfb
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"sort"
+	"strings"
+)
+
+// ChecklistFiles are the generated rules that put the implementation
+// checklist in front of every session before it writes code: the Claude
+// Code rule, and the omp one where the project uses omp.
+var ChecklistFiles = []string{".claude/rules/implementation-checklist.md", ".omp/rules/implementation-checklist.md"}
+
+// DefectClass is a kind of defect independent reviews keep finding after
+// the tests pass.
+type DefectClass struct {
+	Name  string
+	Check string // what to do before calling the work done
+	Lint  string // what `auto debt check` and the Stop hook block, if anything
+}
+
+// DefectClasses are the built-in classes, shown in every project: each
+// was found again and again by review after an implementer's tests passed.
+var DefectClasses = []DefectClass{
+	{"Writes that follow symbolic links", "Write, rename and delete files only through the project's safe write helper " +
+		"(an os.Root-style API that refuses a symlink anywhere on the path and keeps the file's mode); try a symlinked " +
+		"target and a symlinked parent directory yourself.",
+		"`auto debt check` and the Stop hook block a new raw file write, rename or removal, but only in a project that " +
+			"declares its safe write helper: a comment `autopus:safe-write-helper <reason>` in the helper's file, or its path " +
+			"under `lint.safe_write_helpers` in autopus.yaml. A raw call that must stay says why: `autopus:allow unsafe-write <reason>`."},
+	{"Overwriting tracked or human-written files", "Never overwrite or delete a file git tracks or a person wrote: " +
+		"generated files carry an ownership marker, and a file without one is left alone (write next to it instead).", ""},
+	{"Misreading external formats", "When code reads or writes YAML, Makefiles, SQL migrations, CI configuration, " +
+		"shell, git output or another program's format, run the real program on your fixtures and compare; a fixture " +
+		"you did not run proves nothing.", ""},
+	{"Vacuous checks", "Every \"none / 0 / no error / passes\" assertion needs a positive control in the same setup " +
+		"showing the thing is reported when present; a check that re-runs the detector it checks always passes. " +
+		"Break the implementation once and watch the test fail.",
+		"`auto debt check` and the Stop hook block a new Go or TypeScript test that asserts nothing, or only that a function " +
+			"returns nothing while no test shows it returning something; a deliberate one says why: `autopus:allow vacuous-test <reason>`."},
+}
+
+// ChecklistText is the implementation checklist: the built-in classes, then
+// the review findings this project's sessions kept repeating (with the
+// approved lesson when there is one). A project with no lessons gets the
+// built-in classes alone.
+func ChecklistText(cands []Candidate) string {
+	var b strings.Builder
+	b.WriteString("# Implementation checklist\n\n")
+	b.WriteString("Read before writing code. Independent reviews keep finding these after the tests pass; check each " +
+		"one before calling the work done.\n\n")
+	for i, c := range DefectClasses {
+		fmt.Fprintf(&b, "%d. **%s.** %s", i+1, c.Name, c.Check)
+		if c.Lint != "" {
+			b.WriteString(" " + c.Lint)
+		}
+		b.WriteString("\n")
+	}
+	var repeated []string
+	for _, c := range cands {
+		if !isReviewArea(c.Pattern) || c.State == StateRejected || c.State == StateRetired {
+			continue
+		}
+		line := fmt.Sprintf("- %s: review findings in %d sessions", strings.TrimPrefix(c.Pattern, reviewAreaPrefix), len(c.Evidence))
+		if c.State == StateApproved && strings.TrimSpace(c.Lesson) != "" {
+			line += ". " + strings.Join(strings.Fields(c.Lesson), " ")
+		}
+		repeated = append(repeated, line)
+	}
+	if len(repeated) > 0 {
+		sort.Strings(repeated)
+		b.WriteString("\nReviews of this project kept finding problems here:\n\n" + strings.Join(repeated, "\n") + "\n")
+	}
+	return b.String()
+}
+
+// The checklist's other surfaces: an alwaysApply rule for omp, and a block
+// in the root documents the adapters manage for Codex, OpenCode (AGENTS.md)
+// and Antigravity (GEMINI.md). The root documents are committed, so they
+// carry the built-in classes only, not this project's review areas.
+const (
+	checklistBegin = "<!-- AUTOPUS:CHECKLIST:BEGIN -->"
+	checklistEnd   = "<!-- AUTOPUS:CHECKLIST:END -->"
+	ompChecklist   = `---
+description: Defects independent reviews keep finding after the tests pass; check each before calling work done
+alwaysApply: true
+---
+
+`
+)
+
+var checklistDocs = []string{"AGENTS.md", "GEMINI.md"}
+
+// SyncChecklist writes the implementation checklist into worktree's
+// surfaces: the Claude Code rule, the omp rule where .omp/ exists, and the
+// adapter-managed root documents. A Claude rule git tracks or a person
+// wrote is refused with ErrNotOwned (the caller reports it); a root
+// document block a person edited is left alone. Missing or unreadable
+// lessons leave the built-in classes; they are never an error.
+func SyncChecklist(root, worktree string) error {
+	cands, _ := LoadCandidates(root)
+	content := ChecklistText(cands)
+	var errs []error
+	if err := WriteOwned(worktree, ChecklistFiles[0], content); err != nil {
+		errs = append(errs, err)
+	}
+	if info, err := os.Lstat(filepath.Join(worktree, ".omp")); err == nil && info.IsDir() {
+		errs = append(errs, SyncOwnedRule(worktree, ChecklistFiles[1], "", ompChecklist+content))
+	}
+	_, err := SyncChecklistDocs(worktree)
+	errs = append(errs, err)
+	return errors.Join(errs...)
+}
+
+// SyncChecklistDocs writes the checklist block into the adapter-managed
+// root documents only and returns the documents it changed. An adapter
+// records each root document's checksum in its manifest, so `auto update`
+// calls it before the adapters run, and records the new checksum of a
+// document it changed after them (one an adapter created in this run).
+func SyncChecklistDocs(worktree string) ([]string, error) {
+	var changed []string
+	var errs []error
+	for _, doc := range checklistDocs {
+		before, _ := ReadFile(worktree, doc)
+		errs = append(errs, SyncDocBlock(worktree, doc, checklistBegin, checklistEnd, ChecklistText(nil)))
+		if after, err := ReadFile(worktree, doc); err == nil && string(after) != string(before) {
+			changed = append(changed, doc)
+		}
+	}
+	return changed, errors.Join(errs...)
+}

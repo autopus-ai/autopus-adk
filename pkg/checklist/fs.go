@@ -18,6 +18,8 @@ const (
 )
 
 // ErrUnsafePath refuses a symlink or non-directory found on a write path.
+// autopus:safe-write-helper: the project's writes go through this file's
+// functions; raw file calls belong here and nowhere else.
 var ErrUnsafePath = errors.New("refusing a symlink or non-directory on the write path")
 
 // writeFile writes data at rel inside root. Every component is checked with

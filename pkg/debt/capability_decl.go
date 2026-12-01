@@ -31,17 +31,7 @@ func decls(file string, lines []string) []capDecl {
 	opens := openers(file)
 	for i, l := range lines {
 		at := strings.Index(l, "autopus:capability")
-		if at < 0 || inString(l[:at]) {
-			continue
-		}
-		before := strings.TrimRight(l[:at], " \t")
-		commented := false
-		for _, op := range opens {
-			if k := strings.LastIndex(before, op); k >= 0 && !inString(before[:k]) && strings.TrimSpace(before[k+len(op):]) == "" {
-				commented = true
-			}
-		}
-		if !commented && !(path.Ext(file) != "" && strings.HasPrefix(strings.TrimSpace(before), "*")) {
+		if at < 0 || !inComment(file, l, at, opens) {
 			continue
 		}
 		if m := declRe.FindStringSubmatch(l[at:]); m != nil {
@@ -191,4 +181,20 @@ func prevOp(ops []tableOp, line int) int {
 		}
 	}
 	return end
+}
+
+// inComment reports that position at of line opens a comment's text: right
+// after one of the file's comment openers (or a block comment's leading
+// "*"), not inside a string literal.
+func inComment(file, l string, at int, opens []string) bool {
+	if inString(l[:at]) {
+		return false
+	}
+	before := strings.TrimRight(l[:at], " \t")
+	for _, op := range opens {
+		if k := strings.LastIndex(before, op); k >= 0 && !inString(before[:k]) && strings.TrimSpace(before[k+len(op):]) == "" {
+			return true
+		}
+	}
+	return path.Ext(file) != "" && strings.HasPrefix(strings.TrimSpace(before), "*")
 }

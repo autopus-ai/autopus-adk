@@ -160,6 +160,21 @@ own roles with `match:` patterns. Functions nothing calls, routes no client requ
 counts as a caller through `callers:` in the registry or `--callers`) and tables nothing reads or writes are
 reported by `auto debt`, `auto debt orphans` and `auto debt cleanup`, and never block.
 
+**Review lessons and lint.** Every session reads an implementation checklist before it writes code: the four
+defect classes reviews keep finding after tests pass (writes that follow symbolic links, overwriting tracked or
+human-written files, misreading another program's format, vacuous checks) and the review areas this project's
+sessions repeated. Claude Code reads `.claude/rules/implementation-checklist.md`, omp an `alwaysApply` rule in
+`.omp/rules/`, and Codex, OpenCode and Antigravity a marked block in the adapter-managed `AGENTS.md` and `GEMINI.md`.
+`auto init` and `auto update` keep it current and record the first debt baseline when a project has none, so the
+checks below work from the first session. A Go or TypeScript test that asserts nothing, or only "none" about a
+function no test or helper of its package shows returning something, is a `vacuous-test` item. Where a project
+declares a safe write helper, a raw file write, rename or removal elsewhere is an `unsafe-write` item; declare one
+with a comment that starts `autopus:safe-write-helper <reason>` in the helper's file (a new declaration blocks until
+a person records it in the baseline) or with `lint.safe_write_helpers` paths in `autopus.yaml` (that key needs an
+`auto` from the first release after v0.52.0; an older binary refuses the unknown key, so use the comment until
+every machine runs it). Both block the Stop hook and `auto debt check` until fixed or allowed with a comment that
+starts `autopus:allow unsafe-write <reason>` or `autopus:allow vacuous-test <reason>` on the line or the line above.
+
 **Verification round (on by default).** Once the build passes, or when no build toolchain covers the
 changed files, the hook measures how much of the
 change can alter what a user runs: changed code lines in product source files, against `HEAD`, in

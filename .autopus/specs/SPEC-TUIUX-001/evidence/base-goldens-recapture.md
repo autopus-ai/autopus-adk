@@ -521,3 +521,12 @@ RC에 TUIUX 밖의 생성 내용 변경이 더 들어오면 golden은 다시 깨
 - 기록: `TUIUX_WRITE_GOLDENS=1 go test ./internal/cli -run 'TestTUIUXBaseGoldens'`.
 - 차이: NPD 다섯 개에서 `stack-freshness` 본문과 manifest·journal checksum만 바뀐다. stdout golden은 그대로다.
 - 다시 기록(같은 날): 리뷰 지적대로 `go run ./cmd/generate-templates`로 Codex·Gemini 템플릿을 다시 만들고 같은 명령으로 기록했다. 차이에 `.codex/skills/codex-stack-freshness`의 checksum이 더해진다.
+
+## 2026-12-01: 구현 체크리스트 규칙 파일 (feat/review-lessons-lint)
+
+- 원인: `auto init`과 `auto update`가 `.claude/rules/implementation-checklist.md`(소유 표식이 붙은 생성 규칙)를 쓴다.
+- 기록: `TUIUX_WRITE_GOLDENS=1 go test ./internal/cli -run '^(TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput|TestInitReview_S6ShowsTheSettingsBeforeAnyWrite)$'`.
+- 차이: NPD 다섯 개에 그 파일 한 줄이 더해졌다. stdout golden은 그대로다.
+- 검증: `TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput`·`TestInitReview_*`가 통과한다.
+- 다시 기록(리뷰 반영): 체크리스트 문구가 바뀌고, adapter가 관리하는 AGENTS.md에 체크리스트 블록(`AUTOPUS:CHECKLIST`)이 들어간다. 같은 명령으로 기록했고, 차이는 체크리스트와 AGENTS.md checksum, update 흐름의 codex manifest·journal·AGENTS.md backup이다. stdout golden은 그대로다.
+- 다시 기록(PR #413 CI): 두 번째 `auto update`가 codex manifest를 다시 쓰던 문제를 고쳤다. update는 adapter보다 먼저 체크리스트 블록을 root 문서에 넣고, 이번 실행에서 adapter가 만든 문서에 블록을 넣으면 그 manifest의 checksum을 다시 기록한다. 같은 명령으로 기록했고 차이는 NPD 다섯 개의 codex manifest(와 update 흐름의 backup 사본) checksum이다. stdout golden은 그대로다.

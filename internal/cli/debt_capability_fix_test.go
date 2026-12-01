@@ -61,7 +61,7 @@ func TestDebtCheck_OlderBaselineJudgesTheChange(t *testing.T) {
 	gitT(t, dir, "branch", "-M", "feature") // no default branch to compare with
 	out, err = runDebtCheck(t, dir)
 	require.NoError(t, err)
-	assert.Contains(t, out, "not checked; pass --base <ref>")
+	assert.Contains(t, out, "not checked (exit 0); pass --base <ref>")
 }
 
 // C4: a broken registry blocks the stop instead of switching the ratchet off.

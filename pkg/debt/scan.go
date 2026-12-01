@@ -84,7 +84,7 @@ func (i Item) String() string {
 		s += fmt.Sprintf(": %s, also at %s", i.Text, strings.Join(also, ", "))
 	case KindCapability:
 		s += fmt.Sprintf(" %s; %d other implementation(s)", i.Text, len(i.Also))
-	case KindTable, KindOrphan, KindDeclaration:
+	case KindTable, KindOrphan, KindDeclaration, KindUnsafeWrite, KindVacuous, KindSafeHelper:
 		s += " " + i.Text
 	}
 	return s
@@ -189,6 +189,13 @@ type Options struct {
 	// Baseline, when set, lets a declaration name an implementation or a
 	// table the same change removed.
 	Baseline *Baseline
+	// SafeWriteHelpers are the project's safe write helpers (lint.
+	// safe_write_helpers): names shown in the advice, and paths whose files
+	// may write raw. A comment carrying SafeHelperMark declares one too.
+	SafeWriteHelpers []string
+	// NoIndex leaves no index behind (a one-off scan, such as the first
+	// baseline `auto init` records).
+	NoIndex bool
 	// Declared, when set, receives the keys of the capability and table
 	// items a valid declaration now accounts for.
 	Declared *[]string
@@ -208,7 +215,9 @@ func ScanWith(ctx context.Context, root string, opt Options) ([]Item, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer x.save(root)
+	if !opt.NoIndex {
+		defer x.save(root)
+	}
 	var items []Item
 	for _, f := range files {
 		e := x.Files[f]
@@ -236,6 +245,8 @@ func ScanWith(ctx context.Context, root string, opt Options) ([]Item, error) {
 				Lines: e.Counted - (9*maxLines+9)/10 + 1, Text: fmt.Sprintf("%d of %d lines", e.Counted, maxLines)})
 		}
 	}
+	items = append(items, writeItems(files, x.Files, opt.SafeWriteHelpers)...)
+	items = append(items, vacuousItems(files, x.Files)...)
 	items = append(items, duplicates(files, x.Files)...)
 	items = append(items, parallels(files, x.Files)...)
 	kn := knownFrom(opt.Baseline)

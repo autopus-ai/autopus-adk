@@ -182,6 +182,19 @@ POST), 같은 목적의 테이블(`notes`와 `team_notes`)입니다. 한 역할�
 `callers:`나 `--callers`로 호출자에 넣습니다), 아무도 읽거나 쓰지 않는 테이블은 `auto debt`, `auto debt orphans`, `auto debt cleanup`이
 보고만 하고 막지 않습니다.
 
+**리뷰 교훈과 lint.** 모든 세션은 코드를 쓰기 전에 구현 체크리스트를 읽습니다. 테스트가 통과한 뒤에도 리뷰가 거듭 찾는 네 가지
+결함(심볼릭 링크를 따라가는 쓰기, git이 추적하거나 사람이 쓴 파일 덮어쓰기, 다른 프로그램의 형식 오해, 공허한 검사)과 이 프로젝트의
+세션에서 리뷰 지적이 반복된 영역이 들어 있습니다. Claude Code는 `.claude/rules/implementation-checklist.md`, omp는 `.omp/rules/`의
+`alwaysApply` 규칙, Codex·OpenCode·Antigravity는 adapter가 관리하는 `AGENTS.md`·`GEMINI.md`의 표식 블록으로 읽습니다. `auto init`과
+`auto update`가 이를 최신으로 유지하고, 기준선이 없는 프로젝트에는 첫 부채 기준선을 기록해서 아래 검사가 첫 세션부터 동작합니다.
+아무것도 단언하지 않거나, 패키지의 어떤 테스트나 helper도 결과를 내는 것을 보이지 않는 함수에 대해 "없음"만 단언하는 Go·TypeScript
+테스트는 `vacuous-test` 항목입니다. 안전한 쓰기 헬퍼를 선언한 프로젝트에서는 다른 곳의 원시 파일 쓰기·이름 바꾸기·삭제가
+`unsafe-write` 항목입니다. 헬퍼는 그 파일에 `autopus:safe-write-helper <이유>`로 시작하는 주석을 두어(새 선언은 사람이 기준선에
+기록할 때까지 막힘) 선언하거나 `autopus.yaml`의 `lint.safe_write_helpers`에 경로로 적습니다(이 키는 v0.52.0 다음 릴리즈의 `auto`가
+있어야 하고, 이전 binary는 모르는 키라 거부하므로 모든 기계가 올라갈 때까지 주석을 쓰세요). 둘 다 고치거나 그 줄이나 윗줄에
+`autopus:allow unsafe-write <이유>`·`autopus:allow vacuous-test <이유>`로 시작하는 주석으로 허용할 때까지 Stop hook과
+`auto debt check`를 막습니다.
+
 **버전 확인.** 에이전트는 현재 버전이 아니라 학습 때 기억한 버전(`postgres:13`, `"react": "^18"`, `go 1.22`,
 `node:20-alpine`)을 고정합니다. 빌드를 돌리기 전에, 이번 턴이 바꾸거나 새로 만든 manifest(`go.mod`, `package.json`,
 `requirements*.txt`, `pyproject.toml`, `Cargo.toml`, `.nvmrc`, `.python-version`, `.tool-versions`, Dockerfile, YAML의

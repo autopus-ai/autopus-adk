@@ -12,6 +12,8 @@ import (
 	"github.com/insajin/autopus-adk/pkg/checklist"
 )
 
+// autopus:safe-write-helper: the project's writes go through this file's
+// functions; raw file calls belong here and nowhere else.
 // The loop writes from a background process nobody watches, so every write
 // goes through an os.Root and refuses a symlink or non-directory on its
 // path: a link committed in place of a directory or file must not send the

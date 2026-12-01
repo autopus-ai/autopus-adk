@@ -10,6 +10,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/insajin/autopus-adk/pkg/config"
+	"github.com/insajin/autopus-adk/pkg/harnessfb"
 )
 
 // @AX:WARN: [AUTO] newUpdateCmd has at least eight if branches.
@@ -231,6 +232,7 @@ func newUpdateCmd() *cobra.Command {
 			var platformErrors []string
 			codexUpdated := false
 
+			_, _ = harnessfb.SyncChecklistDocs(worktreeTop(ctx, dir)) // before the adapters record root-doc checksums
 			reportUpdateTargets(cmd.OutOrStdout(), cfg.Platforms, addedPlatforms)
 			for _, p := range cfg.Platforms {
 				fmt.Fprintf(cmd.OutOrStdout(), "  → Updating %s...\n", updatePlatformLabel(p))
@@ -276,7 +278,10 @@ func newUpdateCmd() *cobra.Command {
 				fmt.Fprintf(cmd.OutOrStdout(), "  • %s\n", statusLineSummary)
 			}
 			// Approved project context facts reach the regenerated surfaces.
-			for _, w := range refreshContext(ctx, dir) {
+			for _, w := range syncChecklist(ctx, dir) {
+				fmt.Fprintf(cmd.OutOrStdout(), "  경고: %s\n", w)
+			}
+			for _, w := range refreshContextRecorded(ctx, dir) {
 				fmt.Fprintf(cmd.OutOrStdout(), "  경고: %s\n", w)
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Update complete: %d platform(s) updated\n", updated)

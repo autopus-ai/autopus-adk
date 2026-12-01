@@ -21,8 +21,13 @@ func debtBase(ctx context.Context, root, ref string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	if ref == "" && strings.HasPrefix(how, "HEAD:") {
+	switch {
+	case ref == "" && strings.HasPrefix(how, "HEAD:"):
 		return "", errors.New("no default branch (origin/HEAD, origin/main, main ...) to compare with")
+	case ref == "" && strings.HasPrefix(how, "tip of "):
+		// A shallow or single-branch clone has no merge base: the default
+		// branch's tip has moved on, and code it fixed would look added.
+		return "", errors.New("no merge base with the default branch (a shallow or single-branch clone?)")
 	}
 	return commit, nil
 }
@@ -40,8 +45,8 @@ func changeJudge(ctx context.Context, root, ref string, base debt.Baseline) (deb
 		if ref != "" {
 			return nil, "", err
 		}
-		return nil, "warning: " + debt.BaselinePath + " predates roles and tables, and " + err.Error() +
-			": new role implementations and tables are not checked; pass --base <ref>, or run `auto debt baseline --base <ref>`", nil
+		return nil, "warning: " + debt.BaselinePath + " predates some measured kinds (roles, tables, raw writes, vacuous tests, safe write helpers), and " + err.Error() +
+			": new items of those kinds are not checked (exit 0); pass --base <ref> for the commit the change started from, or record a current baseline with `auto debt baseline --base <ref>`", nil
 	}
 	added := verifygate.AddedLinesSince(ctx, root, commit)
 	return func(it debt.Item) bool { _, ok := inChange(it, added); return ok }, "", nil

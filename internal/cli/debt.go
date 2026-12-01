@@ -66,7 +66,7 @@ func debtScan(cmd *cobra.Command) (string, []debt.Item, error) {
 		return "", nil, err
 	}
 	root := worktreeTop(cmd.Context(), cwd)
-	opt := debt.Options{MaxLines: debtMaxLines(root)}
+	opt := debt.Options{MaxLines: debtMaxLines(root), SafeWriteHelpers: debtSafeWriters(root)}
 	if base, err := debt.LoadBaseline(root); err == nil {
 		opt.Baseline = &base
 	}
@@ -107,6 +107,7 @@ func printDebt(w io.Writer, root string, items []debt.Item) {
 	for _, it := range shown {
 		fmt.Fprintln(w, "- "+it.String())
 	}
+	printHelpers(w, items)
 	printCapabilities(w, items)
 	printOrphans(w, items, 20)
 }

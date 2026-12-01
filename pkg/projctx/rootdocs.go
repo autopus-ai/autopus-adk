@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/insajin/autopus-adk/pkg/adapter"
 	"github.com/insajin/autopus-adk/pkg/harnessfb"
 )
 
@@ -68,46 +67,8 @@ func syncPlatforms(worktree string, repo, machine []Fact, docs bool) error {
 	return nil
 }
 
-// syncDocBlock writes lines into doc's context block, right after the
-// adapter's section, or removes the block when lines is empty. A block a
-// person edited (its marker no longer matches) is left as it is.
+// syncDocBlock writes lines into doc's context block (see
+// harnessfb.SyncDocBlock).
 func syncDocBlock(worktree, doc, lines string) error {
-	data, err := harnessfb.ReadFile(worktree, doc)
-	if err != nil {
-		return nil // no root document (or not a regular file): nothing to do
-	}
-	text := string(data)
-	end := strings.Index(text, adapter.MarkerEnd)
-	managed := strings.Contains(text, adapter.MarkerBegin) && end >= 0
-	var block string
-	if lines != "" {
-		block = contextBegin + "\n" + harnessfb.Mark(lines) + contextEnd
-	}
-	next := text
-	if b := strings.Index(text, contextBegin); b >= 0 {
-		e := strings.Index(text[b:], contextEnd)
-		if e < 0 {
-			return nil // a broken block: a person's to fix
-		}
-		inner := strings.TrimPrefix(text[b+len(contextBegin):b+e], "\n")
-		if !harnessfb.Marked(inner) {
-			return nil
-		}
-		after := text[b+e+len(contextEnd):]
-		if block == "" {
-			next = strings.TrimSuffix(text[:b], "\n\n") + after // undo the insertion below
-		} else {
-			next = text[:b] + block + after
-		}
-	} else if block != "" && managed {
-		// A new block goes only into a document an adapter manages; an
-		// existing block of ours is kept in step even after the adapter's
-		// section is gone (a platform removed).
-		cut := end + len(adapter.MarkerEnd)
-		next = text[:cut] + "\n\n" + block + text[cut:]
-	}
-	if next == text {
-		return nil
-	}
-	return harnessfb.WriteFile(worktree, doc, []byte(next))
+	return harnessfb.SyncDocBlock(worktree, doc, contextBegin, contextEnd, lines)
 }

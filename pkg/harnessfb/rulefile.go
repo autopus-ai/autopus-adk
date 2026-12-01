@@ -5,8 +5,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 )
 
@@ -53,8 +55,39 @@ func ownRule(worktree, rel, legacy string) bool {
 	if !markedOurs(string(data)) && (legacy == "" || !strings.HasPrefix(string(data), legacy)) {
 		return false
 	}
-	err = exec.CommandContext(context.Background(), "git", "-C", worktree, "ls-files", "--error-unmatch", "--", rel).Run()
-	return err != nil
+	return !tracked(worktree, rel)
+}
+
+// ErrNotOwned refuses to overwrite or remove a file ADK did not generate:
+// one git tracks, or one without an intact ownership marker (a person's).
+var ErrNotOwned = errors.New("not overwriting an existing file ADK did not generate")
+
+// WriteOwned writes content (with the ownership marker) to rel in worktree,
+// or removes rel when content is empty, like SyncOwnedRule, but says why
+// it refuses: the path is a symbolic link or not a regular file
+// (checklist.ErrUnsafePath), or the existing file is tracked by git or
+// written by a person (ErrNotOwned); the existing file is left as it is.
+func WriteOwned(worktree, rel, content string) error {
+	if err := linkedParent(worktree, rel); err != nil {
+		return err
+	}
+	data, err := readFile(worktree, rel)
+	switch {
+	case err == nil && !markedOurs(string(data)):
+		return fmt.Errorf("%w: %s has no ADK ownership marker (a person's file)", ErrNotOwned, rel)
+	case err == nil && tracked(worktree, rel):
+		return fmt.Errorf("%w: git tracks %s", ErrNotOwned, rel)
+	case err != nil && !errors.Is(err, os.ErrNotExist):
+		return err
+	}
+	return syncOwned(worktree, rel, content)
+}
+
+// tracked reports whether git tracks rel, compared without case: on a
+// case-insensitive file system gen/out.md is the tracked Gen/Out.md.
+func tracked(worktree, rel string) bool {
+	return exec.CommandContext(context.Background(), "git", "-C", worktree, "ls-files", "--error-unmatch", "--",
+		":(icase,literal)"+rel).Run() == nil
 }
 
 // SyncOwnedRule writes content (with the ownership marker) to the generated
@@ -64,6 +97,10 @@ func SyncOwnedRule(worktree, rel, legacy, content string) error {
 	if !ownRule(worktree, rel, legacy) {
 		return nil
 	}
+	return syncOwned(worktree, rel, content)
+}
+
+func syncOwned(worktree, rel, content string) error {
 	if content == "" {
 		return removeFile(worktree, rel)
 	}
@@ -95,4 +132,17 @@ func worktrees(root string) []string {
 		return []string{root}
 	}
 	return list
+}
+
+// linkedParent refuses rel when a directory on its way is a symbolic link,
+// naming it, before os.Root would refuse it as an escape.
+func linkedParent(worktree, rel string) error {
+	parts := strings.Split(filepath.ToSlash(filepath.Clean(rel)), "/")
+	for i := 1; i < len(parts); i++ {
+		dir := filepath.Join(append([]string{worktree}, parts[:i]...)...)
+		if info, err := os.Lstat(dir); err == nil && info.Mode()&os.ModeSymlink != 0 {
+			return fmt.Errorf("%w: %s", errUnsafePath, filepath.ToSlash(filepath.Join(parts[:i]...)))
+		}
+	}
+	return nil
 }
