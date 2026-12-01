@@ -27,11 +27,10 @@ var (
 	localEnvVars map[string]bool
 )
 
-// cleanEnv is the environment without the variables that point git at a
-// particular repository, index or object store (`git rev-parse
-// --local-env-vars`). Run from a git hook, auto inherits them; kept, they
-// would send the snapshot's writes into the user's own index.
-func cleanEnv(extra ...string) []string {
+// IsGitLocalEnv reports a variable that points git at a particular
+// repository, index or object store (`git rev-parse --local-env-vars`), or
+// one that adds configuration to every git command (GIT_CONFIG_*).
+func IsGitLocalEnv(name string) bool {
 	localEnvOnce.Do(func() {
 		localEnvVars = map[string]bool{}
 		cmd := exec.Command("git", "rev-parse", "--local-env-vars")
@@ -47,10 +46,17 @@ func cleanEnv(extra ...string) []string {
 			localEnvVars[name] = true
 		}
 	})
+	return localEnvVars[name] || strings.HasPrefix(name, "GIT_CONFIG_KEY_") || strings.HasPrefix(name, "GIT_CONFIG_VALUE_")
+}
+
+// cleanEnv is the environment without the variables IsGitLocalEnv names.
+// Run from a git hook, auto inherits them; kept, they would send the
+// snapshot's writes into the user's own index.
+func cleanEnv(extra ...string) []string {
 	var env []string
 	for _, kv := range os.Environ() {
 		name, _, _ := strings.Cut(kv, "=")
-		if localEnvVars[name] || strings.HasPrefix(name, "GIT_CONFIG_KEY_") || strings.HasPrefix(name, "GIT_CONFIG_VALUE_") {
+		if IsGitLocalEnv(name) {
 			continue
 		}
 		env = append(env, kv)

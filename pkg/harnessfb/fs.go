@@ -127,3 +127,13 @@ func prepareDir(root, rel string) error {
 	defer func() { _ = r.Close() }()
 	return checklist.EnsureDirs(r, rel)
 }
+
+// WriteFile, ReadFile and RemoveFile expose the safe file helpers to other
+// packages that keep project state the same way (pkg/projctx).
+func WriteFile(root, rel string, data []byte) error { return writeFile(root, rel, data) }
+
+// ReadFile reads rel inside root, refusing anything but a regular file.
+func ReadFile(root, rel string) ([]byte, error) { return readFile(root, rel) }
+
+// RemoveFile removes rel inside root; a missing file is not an error.
+func RemoveFile(root, rel string) error { return removeFile(root, rel) }
