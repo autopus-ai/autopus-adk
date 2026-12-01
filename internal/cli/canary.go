@@ -2,6 +2,8 @@ package cli
 
 import (
 	"context"
+	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -155,7 +157,13 @@ func runCanary(ctx context.Context, opts canaryOptions) (canaryResult, error) {
 			canarySkippedCheck{"browser", "dry-run"},
 		)
 		result.Summary = canarySummary(result)
-		return result, writeCanaryLatest(projectDir, result)
+		// A plan is printed, never stored: latest.json holds the last run
+		// that checked something, which doctor's evidence freshness and a
+		// person reading a FAIL rely on.
+		if info, err := os.Stat(projectDir); err != nil || !info.IsDir() {
+			return result, fmt.Errorf("canary: project directory %s is not a directory", projectDir)
+		}
+		return result, nil
 	}
 
 	if buildErr := runCanaryBuildPhase(ctx, projectDir, buildTargets, &result); buildErr != nil {
