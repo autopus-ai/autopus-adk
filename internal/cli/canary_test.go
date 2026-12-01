@@ -40,7 +40,7 @@ func TestRootCmd_CanaryDryRunJSON_SuppliesNoDefaultStagingTargets(t *testing.T) 
 	assert.Equal(t, "", flags["api_url"])
 }
 
-func TestRootCmd_CanaryDryRunJSON_FailsWhenResultCannotBeStored(t *testing.T) {
+func TestRootCmd_CanaryDryRunJSON_FailsWhenProjectIsNotADirectory(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
@@ -91,4 +91,30 @@ func TestResolveCanaryTargets_NormalizesBrowserPaths(t *testing.T) {
 
 	assert.Equal(t, []string{"/login", "/docs"}, targets.BrowserPaths)
 	assert.Empty(t, targets.APIURL)
+}
+
+// A dry run prints its plan and stores nothing: a FAIL from the last real
+// run stays in latest.json, in text and in JSON mode.
+func TestRootCmd_CanaryDryRunKeepsTheLastResult(t *testing.T) {
+	t.Parallel()
+
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "autopus.yaml"), []byte("project: canary-test\n"), 0o644))
+	latest := filepath.Join(dir, ".autopus", "canary", "latest.json")
+	require.NoError(t, os.MkdirAll(filepath.Dir(latest), 0o755))
+	failed := `{"timestamp":"2026-11-30T00:00:00Z","mode":"staging-canary","verdict":"FAIL"}` + "\n"
+	require.NoError(t, os.WriteFile(latest, []byte(failed), 0o644))
+
+	for _, args := range [][]string{{"--dry-run"}, {"--dry-run", "--format", "json"}} {
+		cmd := NewRootCmd()
+		var out bytes.Buffer
+		cmd.SetOut(&out)
+		cmd.SetErr(&out)
+		cmd.SetArgs(append([]string{"canary", "--project-dir", dir}, args...))
+		require.NoError(t, cmd.Execute(), out.String())
+		assert.Contains(t, out.String(), "dry-run", "the plan is still printed")
+		data, err := os.ReadFile(latest)
+		require.NoError(t, err)
+		assert.Equal(t, failed, string(data), "%v left the last result alone", args)
+	}
 }
