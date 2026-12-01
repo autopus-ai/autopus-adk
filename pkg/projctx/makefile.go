@@ -1,8 +1,10 @@
 package projctx
 
 import (
+	"maps"
 	"path"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -79,6 +81,19 @@ func isAssign(line string) bool {
 	eq := strings.Index(line, "=")
 	colon := strings.Index(line, ":")
 	return eq > 0 && (colon < 0 || colon > eq || strings.Trim(line[colon:eq], ":") == "")
+}
+
+// targetOf is the target whose recipe holds line, with its prerequisites
+// and recipe.
+func (m *Makefile) targetOf(line int) (string, makeTarget, bool) {
+	for _, name := range slices.Sorted(maps.Keys(m.targets)) {
+		for _, l := range m.targets[name].recipe {
+			if l.line == line {
+				return name, m.targets[name], true
+			}
+		}
+	}
+	return "", makeTarget{}, false
 }
 
 // expand substitutes $(VAR) references a few levels deep.

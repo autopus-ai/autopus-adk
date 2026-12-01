@@ -28,7 +28,10 @@ type StepRun struct {
 	// Skipped marks a step that could not run here (the machine's problem,
 	// not the code's): a missing tool, missing dependencies, a command
 	// inside it not found.
-	Skipped  bool     `json:"skipped,omitempty"`
+	Skipped bool `json:"skipped,omitempty"`
+	// Prepared names CI's preparation (a Makefile target or a script) a
+	// failure here is explained by: the step needs it, it did not fail.
+	Prepared string   `json:"prepared,omitempty"`
 	Packages []PkgRun `json:"packages,omitempty"`
 	// Tail is the last lines a failed step printed.
 	Tail []string `json:"tail,omitempty"`

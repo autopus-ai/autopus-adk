@@ -26,7 +26,7 @@ func newContextCmd() *cobra.Command {
 			"Agents see the index through " + projctx.RuleFile + ", not the facts' bodies.",
 	}
 	cmd.AddCommand(newContextScanCmd(), newContextProbeCmd(), newContextListCmd(), newContextDecideCmd("approve"),
-		newContextDecideCmd("reject"), newContextCheckCmd())
+		newContextDecideCmd("reject"), newContextCheckCmd(), newContextHarvestCmd(), newContextStatusCmd(), newContextRetireCmd())
 	return cmd
 }
 
@@ -162,6 +162,9 @@ func newContextListCmd() *cobra.Command {
 			printFactGroup(w, "승인된 사실 ("+projctx.FactsDir+")", out.Approved)
 			printFactGroup(w, "대기 중인 제안", out.Pending)
 			printFactGroup(w, "이 머신 전용 사실", out.Machine)
+			if st, err := store.Status(); err == nil {
+				printContextStatus(w, st)
+			}
 			return nil
 		},
 	}
@@ -209,7 +212,7 @@ func newContextDecideCmd(action string) *cobra.Command {
 var errStaleFacts = errors.New("검사가 실패한 사실이 있습니다")
 
 func newContextCheckCmd() *cobra.Command {
-	var asJSON, allowCmd bool
+	var asJSON, allowCmd, retire bool
 	cmd := &cobra.Command{
 		Use:   "check",
 		Short: "Run every fact's check: a kept fact that fails is reported stale",
@@ -224,7 +227,7 @@ func newContextCheckCmd() *cobra.Command {
 				return err
 			}
 			rep, err := store.Check(cmd.Context(), projctx.CheckParams{Env: os.Environ(), Now: contextNow(), AllowCmd: allowCmd,
-				Progress: cmd.ErrOrStderr()})
+				Progress: cmd.ErrOrStderr(), RetireStale: retire})
 			if err != nil {
 				return err
 			}
@@ -243,5 +246,6 @@ func newContextCheckCmd() *cobra.Command {
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Print JSON")
 	cmd.Flags().BoolVar(&allowCmd, "allow-cmd", false, "Run cmd: checks (shell commands from fact files); printed before they run")
+	cmd.Flags().BoolVar(&retire, "retire", false, "Retire each stale repository fact as moved up the ladder (its failing check is the proof)")
 	return cmd
 }

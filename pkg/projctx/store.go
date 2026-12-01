@@ -80,7 +80,7 @@ func (s Store) Pending() ([]Fact, error) {
 		}
 		var f Fact
 		if json.Unmarshal(data, &f) == nil && ValidID(f.ID) {
-			out = append(out, f)
+			out = append(out, f.Labelled())
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })

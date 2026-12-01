@@ -32,20 +32,18 @@ evidence and the check.
 
 `
 
-// ruleContent is the rule for one work tree: its own committed facts
-// (a branch may add some) and this machine's facts; "" when there is
-// nothing to say. Machine facts go in only while git ignores the rule
-// file: otherwise `git add -A` would commit one machine's facts.
-func ruleContent(worktree string, machine []Fact) string {
-	repo, _ := readFacts(worktree, FactsDir, ".md")
-	if len(machine) > 0 && !ignored(worktree, RuleFile) {
+// ruleBody is the index lines of the work tree's own committed facts (a
+// branch may add some) and this machine's facts; "" when there is nothing
+// to say. Machine facts go in only while git ignores rel, the file the body
+// is written to: otherwise `git add -A` would commit one machine's facts.
+func ruleBody(worktree, rel string, repo, machine []Fact) string {
+	if len(machine) > 0 && !ignored(worktree, rel) {
 		machine = nil
 	}
 	if len(repo) == 0 && len(machine) == 0 {
 		return ""
 	}
 	var b strings.Builder
-	b.WriteString(ruleHeader)
 	if len(repo) > 0 {
 		b.WriteString(indexLines(repo, FactsDir+"/"))
 	}
@@ -58,31 +56,35 @@ func ruleContent(worktree string, machine []Fact) string {
 	return b.String()
 }
 
-// SyncRules writes the rule into every work tree of the repository, or
-// removes it where nothing is left.
+// SyncRules brings every work tree's untracked rule files in line with its
+// facts, and this work tree's root documents (committed, so only here).
 func (s Store) SyncRules() error {
-	machine, _ := s.Machine()
 	var errs []error
 	for _, wt := range harnessfb.Worktrees(s.Root) {
 		if _, err := os.Stat(wt); err != nil {
 			continue
 		}
-		if err := syncRule(wt, ruleContent(wt, machine)); err != nil {
+		if err := s.syncWorktree(wt, wt == s.Root); err != nil {
 			errs = append(errs, fmt.Errorf("%s: %w", wt, err))
 		}
 	}
 	return errors.Join(errs...)
 }
 
-// SyncRule brings one work tree's rule in line, for a work tree made or
-// pulled after the last decision.
-func (s Store) SyncRule(worktree string) error {
-	machine, _ := s.Machine()
-	return syncRule(worktree, ruleContent(worktree, machine))
-}
+// SyncRule brings one work tree's untracked rule files in line, for a work
+// tree made or pulled after the last decision. The committed root documents
+// change only with a decision (approve, reject, retire), never on a stop.
+func (s Store) SyncRule(worktree string) error { return s.syncWorktree(worktree, false) }
 
-func syncRule(worktree, content string) error {
-	return harnessfb.SyncOwnedRule(worktree, RuleFile, "", content)
+func (s Store) syncWorktree(wt string, docs bool) error {
+	machine, _ := s.Machine()
+	repo, _ := readFacts(wt, FactsDir, ".md")
+	content := ruleBody(wt, RuleFile, repo, machine)
+	if content != "" {
+		content = ruleHeader + content
+	}
+	err := harnessfb.SyncOwnedRule(wt, RuleFile, "", content)
+	return errors.Join(err, syncPlatforms(wt, repo, machine, docs))
 }
 
 // ignored reports whether git ignores rel in worktree.

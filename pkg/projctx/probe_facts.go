@@ -20,6 +20,10 @@ func runFacts(res ProbeResult, steps []probeStep, now time.Time) []Fact {
 		if i < len(steps) {
 			tag, dir = steps[i].tag, steps[i].dir
 		}
+		if s.Prepared != "" && i < len(steps) {
+			out = append(out, prepareFact(tag, steps[i].prep, s))
+			continue
+		}
 		if s.Skipped {
 			if f, ok := environmentFact(s); ok {
 				out = append(out, f)

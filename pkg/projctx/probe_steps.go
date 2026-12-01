@@ -22,6 +22,8 @@ type probeStep struct {
 	step verifygate.Step
 	dir  string // project directory, relative to the root
 	tag  string // the build tag a tagged run passes
+	// prep is CI's preparation of a tagged run, read, never run.
+	prep *ciPrep
 }
 
 func (p probeStep) display() string {
@@ -57,6 +59,7 @@ func probeSteps(ctx context.Context, r *Repo, timeout time.Duration) []probeStep
 		projects[d] = append(projects[d], rel)
 	}
 	sort.Strings(dirs)
+	tagOnly := tagOnlyDirs(r)
 	var out []probeStep
 	for _, d := range dirs {
 		for _, s := range verifygate.Plan(filepath.Join(r.Root, filepath.FromSlash(d)), projects[d]) {
@@ -64,7 +67,16 @@ func probeSteps(ctx context.Context, r *Repo, timeout time.Duration) []probeStep
 				continue
 			}
 			if s.GoTestJSON {
-				s.Argv = goTestArgv(s.Argv[2:], timeout, "")
+				// A package every file of which builds only with a CI tag
+				// runs in the tagged step; plainly it does not build.
+				rest := slices.DeleteFunc(slices.Clone(s.Argv[2:]), func(a string) bool {
+					return strings.HasPrefix(a, ".") && tagOnly[path.Join(d, a)]
+				})
+				if len(rest) == len(s.Argv[2:]) || slices.ContainsFunc(rest, func(a string) bool { return strings.HasPrefix(a, ".") }) {
+					s.Argv = goTestArgv(rest, timeout, "")
+				} else {
+					continue // nothing left to run plainly
+				}
 				s.Name = "go test"
 			}
 			if d != "." {
@@ -74,6 +86,26 @@ func probeSteps(ctx context.Context, r *Repo, timeout time.Duration) []probeStep
 		}
 	}
 	return append(out, taggedSteps(r, timeout)...)
+}
+
+// tagOnlyDirs are the package directories whose every Go file builds only
+// with a tag CI passes and the local verification does not.
+func tagOnlyDirs(r *Repo) map[string]bool {
+	tagged := map[string]bool{}
+	for _, files := range ciOnlyTags(r) {
+		for _, m := range files {
+			tagged[m.Loc.File] = true
+		}
+	}
+	all := map[string]bool{}
+	for _, f := range r.GoFiles {
+		d := path.Dir(f)
+		if _, seen := all[d]; !seen {
+			all[d] = true
+		}
+		all[d] = all[d] && tagged[f]
+	}
+	return all
 }
 
 // goTestArgv is `go test -json` uncached, with the probe's time limit and
@@ -122,7 +154,7 @@ func taggedSteps(r *Repo, timeout time.Duration) []probeStep {
 			if mod != "." {
 				step.Name += " (" + mod + ")"
 			}
-			out = append(out, probeStep{step: step, dir: mod, tag: tag})
+			out = append(out, probeStep{step: step, dir: mod, tag: tag, prep: prepFor(r, tag)})
 		}
 	}
 	return out

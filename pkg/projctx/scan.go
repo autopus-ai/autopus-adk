@@ -85,6 +85,7 @@ func stamp(facts []Fact, check string, now time.Time, local []string) []Fact {
 		}
 		f.Source, f.ObservedAt = SourceScan, now.UTC()
 		f.Scope = Classify(f, local)
+		f = f.Labelled()
 		if f.Check == "" {
 			f.Check = check
 		}
