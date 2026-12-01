@@ -171,7 +171,11 @@ POST), 같은 목적의 테이블(`notes`와 `team_notes`)입니다. 한 역할�
 항목처럼 래칫이 적용됩니다. `auto debt concepts --draft`는 역할마다 가장 큰 구현을 주인 후보로 적은 `.autopus/concepts.yaml`을 씁니다.
 사람이 주인을 확정하면(`draft: true`를 지우면) 주인 밖의 새 구현은 그 자리에 `autopus:capability <role> replaces=<path>`,
 `extends=<owner>`, `new` 가운데 하나를 주석으로 선언할 때까지 Stop hook을 막고 `auto debt check`를 실패시킵니다. 확정된 주인은
-`.claude/rules/capabilities.md`로 모든 세션에 보입니다. 기준선에 없는 새 테이블도 같은 선언이 필요합니다. 프로젝트는 `match:`
+`.claude/rules/capabilities.md`로 모든 세션에 보입니다. 기준선에 없는 새 테이블도 새 migration의 CREATE TABLE(또는 RENAME) 바로 위에
+같은 선언이 필요합니다. 선언은 검사합니다(`extends=`는 주인을, `replaces=`는 있는 구현을, `new`는 아직 없는 역할을 가리켜야 함). 맞지
+않는 선언도 막습니다. 이 버전 이전에 쓴 기준선에서는 `auto debt check`와 `auto debt baseline`이 변경이 시작된 브랜치(`--base <ref>`, 없으면
+`origin/HEAD`와의 merge base) 이후에 더한 줄로 역할과 테이블을 판단합니다. base를 찾지 못하면 `check`는 검사하지 않았다고 경고하고
+`baseline`은 `--force`가 있어야 씁니다. 프로젝트는 `match:`
 패턴으로 자기 역할을 더합니다. 아무도 부르지 않는 함수, 어떤 클라이언트도 요청하지 않는 라우트(다른 repo의 checkout은 등록부의
 `callers:`나 `--callers`로 호출자에 넣습니다), 아무도 읽거나 쓰지 않는 테이블은 `auto debt`, `auto debt orphans`, `auto debt cleanup`이
 보고만 하고 막지 않습니다.

@@ -18,7 +18,12 @@ type tableOp struct {
 }
 
 var (
-	createTableRe = regexp.MustCompile(`(?i)\bCREATE\s+(?:UNLOGGED\s+|TEMP(?:ORARY)?\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([\w."]+)\s*\(`)
+	createTableRe = regexp.MustCompile(`(?i)\bCREATE\s+((?:GLOBAL\s+|LOCAL\s+)?TEMP(?:ORARY)?\s+)?(?:UNLOGGED\s+)?TABLE\s+(?:IF\s+NOT\s+EXISTS\s+)?([\w."]+)\s*\(`)
+	// downMarker and upMarker open the down and up sections of a single-file
+	// migration (goose, dbmate, sql-migrate): the down section undoes the
+	// up one and is not the schema.
+	downMarker    = regexp.MustCompile(`(?im)^\s*--\s*(?:\+goose\s+down|migrate:down|\+migrate\s+down)\b.*$`)
+	upMarker      = regexp.MustCompile(`(?im)^\s*--\s*(?:\+goose\s+up|migrate:up|\+migrate\s+up)\b.*$`)
 	dropTableRe   = regexp.MustCompile(`(?i)\bDROP\s+TABLE\s+(?:IF\s+EXISTS\s+)?([\w."]+(?:\s*,\s*[\w."]+)*)`)
 	renameTableRe = regexp.MustCompile(`(?i)\bALTER\s+TABLE\s+(?:IF\s+EXISTS\s+)?(?:ONLY\s+)?([\w."]+)\s+RENAME\s+TO\s+([\w."]+)`)
 	enumRe        = regexp.MustCompile(`(?is)\bCREATE\s+TYPE\s+([\w."]+)\s+AS\s+ENUM\s*\(([^)]*)\)`)
@@ -53,6 +58,7 @@ func sqlOps(text string) (ops []tableOp, approvalEnums []string) {
 	if !mentionsDDL(text) || !enums && !containsAny(text, "TABLE", "table", "Table") {
 		return nil, nil
 	}
+	text = withoutDown(text)
 	lineAt := newLineIndex(text)
 	for _, m := range enumRe.FindAllStringSubmatch(text, -1) {
 		if pendingRe.MatchString(m[2]) && decidedRe.MatchString(m[2]) {
@@ -61,7 +67,10 @@ func sqlOps(text string) (ops []tableOp, approvalEnums []string) {
 	}
 	for _, m := range createTableRe.FindAllStringSubmatchIndex(text, -1) {
 		body, end := parenBody(text, m[1])
-		op := tableOp{Op: "create", Name: tableName(text[m[2]:m[3]]), Line: lineAt(m[0]), End: lineAt(end)}
+		if m[2] >= 0 {
+			continue // a temporary table lives for one session: not the schema
+		}
+		op := tableOp{Op: "create", Name: tableName(text[m[4]:m[5]]), Line: lineAt(m[0]), End: lineAt(end)}
 		cols, types := map[string]bool{}, map[string]bool{}
 		for _, part := range splitTop(body) {
 			f := strings.Fields(strings.ReplaceAll(part, `"`, ""))
@@ -155,10 +164,14 @@ func newLineIndex(text string) func(int) int {
 	return func(off int) int { return sort.SearchInts(starts, off) + 1 }
 }
 
-// liveTable is a table the migrations leave in place, with where it was
-// (last) created.
+// liveTable is a table the migrations leave in place: where it was created,
+// the name it was created with (its identity through renames), and the
+// statement that last named it (a rename in a later migration).
 type liveTable struct {
-	File string
+	File   string
+	Origin string
+	AtFile string
+	AtLine int
 	tableOp
 }
 
@@ -176,20 +189,42 @@ func liveTables(files []string, entries map[string]*fileEntry) (map[string]liveT
 			switch op.Op {
 			case "create":
 				if _, had := live[op.Name]; !had {
-					live[op.Name] = liveTable{File: f, tableOp: op}
+					live[op.Name] = liveTable{File: f, Origin: op.Name, AtFile: f, AtLine: op.Line, tableOp: op}
 				}
 			case "drop":
 				delete(live, op.Name)
 			case "rename":
 				if t, had := live[op.Name]; had {
 					delete(live, op.Name)
-					t.Name = op.To
+					t.Name, t.AtFile, t.AtLine = op.To, f, op.Line
 					live[op.To] = t
 				}
 			}
 		}
 	}
 	return live, enums
+}
+
+// withoutDown blanks the down sections of a single-file migration, keeping
+// every newline so lines keep their numbers.
+func withoutDown(text string) string {
+	downs := downMarker.FindAllStringIndex(text, -1)
+	if len(downs) == 0 {
+		return text
+	}
+	b := []byte(text)
+	for _, d := range downs {
+		end := len(text)
+		if u := upMarker.FindStringIndex(text[d[1]:]); u != nil {
+			end = d[1] + u[0]
+		}
+		for i := d[1]; i < end; i++ {
+			if b[i] != '\n' {
+				b[i] = ' '
+			}
+		}
+	}
+	return string(b)
 }
 
 // mentionsDDL is a cheap test for text that may create, drop or rename a

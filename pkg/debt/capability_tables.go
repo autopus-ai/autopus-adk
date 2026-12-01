@@ -9,16 +9,27 @@ import (
 var (
 	// decisionCol is a column or field that records who decided a request
 	// or when: what makes a table of states a queue awaiting a decision.
-	decisionCol = regexp.MustCompile(`^(approved|rejected|decided|reviewed|resolved|denied|declined|responded)_?(by|at)$|^(approver|reviewer|decider)|^decision(_?(by|at|reason))?$|^approval_?actor`)
+	decisionCol = regexp.MustCompile(`^(approved|rejected|decided|reviewed|resolved|denied|declined|responded)_?(by|at)$|^(approver|reviewer|decider)|^decision(_?(by|at|reason))?$`)
 	stateCol    = regexp.MustCompile(`^(status|state|decision)$|_(status|state)$`)
-	// scheduleCol is a column holding when a stored job runs next or how it
-	// repeats.
-	scheduleCol = regexp.MustCompile(`cron|rrule|^recurrence|^next_(run|execution|fire|trigger)`)
-	lastRunCol  = regexp.MustCompile(`^last_(run|fired|triggered|executed)_at$`)
+	// scheduleExpr is a column saying how a stored job repeats, and
+	// intervalCol one saying how often; nextRunCol and lastRunCol say when
+	// it runs. Timing makes a job schedule only together with how often it
+	// repeats, what to run (jobRefCol) or a worker's claim on the due row:
+	// an entity that is merely checked again later (a goal with a next
+	// check) is not a scheduler.
+	scheduleExpr = regexp.MustCompile(`cron|rrule|^recurrence|^schedule(_(expr|expression|spec|rule))?$`)
+	intervalCol  = regexp.MustCompile(`^(every|interval|period|frequency)(_\w+)?$`)
+	nextRunCol   = regexp.MustCompile(`^next_(run|execution|fire|trigger|due)`)
+	lastRunCol   = regexp.MustCompile(`^last_(run|fired|triggered|executed)_at$`)
+	jobRefCol    = regexp.MustCompile(`^(job|task|action|handler|command|workload|workflow)(_(id|name|type|kind|key))?$|_(job|task|workflow|handler)_(id|name|type|key)$|^(lease|claimed|locked)_(until|by|at)$`)
 )
 
-// recordWords end the name of a table that records what happened.
-var recordWords = map[string]bool{"history": true, "log": true, "audit": true, "proof": true, "event": true, "telemetry": true}
+// recordWords end the name of a table that records what happened: a
+// history or log of decisions, or the evidence one was made (a proof,
+// receipt or attestation that an approval took place). Such a table holds
+// no request waiting for a decision.
+var recordWords = map[string]bool{"history": true, "log": true, "audit": true, "event": true, "telemetry": true,
+	"proof": true, "receipt": true, "attestation": true}
 
 // definitionWords name a table of definitions (a template, a preset):
 // it describes a schedule, it does not run one.
@@ -99,7 +110,7 @@ func tableHits(live map[string]liveTable, approvalEnums map[string]bool) []capHi
 	for _, n := range names {
 		t := live[n]
 		hit := func(role, what string) {
-			out = append(out, capHit{Role: role, Line: t.Line, End: t.End, Unit: "table:" + n, What: "table " + n + what})
+			out = append(out, capHit{Role: role, Line: t.Line, End: t.End, Unit: "table:" + t.Origin, What: "table " + n + what})
 		}
 		if approvalTable(t, approvalEnums) {
 			hit(RoleApproval, " (states pending/decided, a decision column)")
@@ -151,12 +162,15 @@ func scheduleTable(t liveTable) bool {
 	for _, tok := range strings.Split(t.Name, "_") {
 		named = named || strings.HasPrefix(tok, "schedule")
 	}
+	var timed, job bool
 	for _, c := range t.Columns {
-		if scheduleCol.MatchString(c) || (named && lastRunCol.MatchString(c)) {
+		if scheduleExpr.MatchString(c) {
 			return true
 		}
+		timed = timed || nextRunCol.MatchString(c) || named && lastRunCol.MatchString(c)
+		job = job || jobRefCol.MatchString(c) || intervalCol.MatchString(c)
 	}
-	return false
+	return timed && job
 }
 
 // minSharedCols is how many non-generic columns two tables of the same
@@ -218,7 +232,7 @@ func similarTables(names []string, live map[string]liveTable) []capHit {
 			continue
 		}
 		t := live[n]
-		out = append(out, capHit{Role: RoleSimilarTable + "/" + label[find(n)], Line: t.Line, End: t.End, Unit: "table:" + n,
+		out = append(out, capHit{Role: RoleSimilarTable + "/" + label[find(n)], Line: t.Line, End: t.End, Unit: "table:" + t.Origin,
 			What: "table " + n})
 	}
 	return out
@@ -237,4 +251,32 @@ func sharedCols(a, b []string) int {
 		}
 	}
 	return n
+}
+
+// relabel gives each group of tables of one purpose the name of the
+// confirmed registry role whose owner is one of its tables: the name a
+// group is shown with otherwise comes from its members, and a member
+// added later must not rename a role a person confirmed.
+func relabel(byRole map[string][]*impl, reg Concepts) {
+groups:
+	for role, ims := range byRole {
+		if baseRole(role) != RoleSimilarTable {
+			continue
+		}
+		for _, r := range reg.Roles {
+			if r.Draft || r.Name == role || baseRole(r.Name) != RoleSimilarTable {
+				continue
+			}
+			for _, im := range ims {
+				if owns(r.Owner, im.unit, append(im.files(), im.aliases...)) {
+					for _, x := range ims {
+						x.role = r.Name
+					}
+					byRole[r.Name] = append(byRole[r.Name], ims...)
+					delete(byRole, role)
+					continue groups
+				}
+			}
+		}
+	}
 }

@@ -148,7 +148,12 @@ implementation, ratcheted like the others. `auto debt concepts --draft` writes `
 largest implementation of each role as its proposed owner; once a person confirms an owner (deletes `draft: true`),
 a new implementation outside it blocks the Stop hook and fails `auto debt check` until a comment at it declares
 `autopus:capability <role> replaces=<path>`, `extends=<owner>` or `new`, and the owners are shown to every session in
-`.claude/rules/capabilities.md`. A table the baseline does not list needs the same declaration. A project adds its
+`.claude/rules/capabilities.md`. A table the baseline does not list needs the same declaration, written above its
+CREATE TABLE (or the RENAME) in the new migration. A declaration is checked (`extends=` must name the owner,
+`replaces=` an existing implementation, `new` a role that does not exist yet) and one that does not hold blocks too.
+With a baseline written before this version, `auto debt check` and `auto debt baseline` judge roles and tables by the
+lines added since the branch the change started from (`--base <ref>`, or the merge base with `origin/HEAD`); where no
+base can be found, `check` warns that they are not checked and `baseline` needs `--force`. A project adds its
 own roles with `match:` patterns. Functions nothing calls, routes no client requests (another repository's checkout
 counts as a caller through `callers:` in the registry or `--callers`) and tables nothing reads or writes are
 reported by `auto debt`, `auto debt orphans` and `auto debt cleanup`, and never block.

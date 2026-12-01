@@ -16,6 +16,7 @@ import (
 // enforces nothing; the session rule shows only confirmed owners.
 func TestConcepts_DraftAndRule(t *testing.T) {
 	root := capRepo(t)
+	write(t, root, ".gitignore", "/.claude/\n")
 	reports, reg, err := Roles(context.Background(), root)
 	require.NoError(t, err)
 	draft := Draft(reports, reg)
@@ -76,7 +77,7 @@ func TestOrphans_ReportsHalfWiredOnly(t *testing.T) {
 	write(t, root, "db/migrations/001.sql", "CREATE TABLE widgets (id uuid);\nCREATE TABLE ghosts (id uuid);\n")
 	write(t, root, "web/src/api.ts", "export async function loadWidgets() {\n  return fetch(`${base}/api/v1/widgets`)\n}\n\nexport function unusedHelper() {}\n")
 	write(t, root, "web/src/page.ts", "import { loadWidgets } from './api'\n\nloadWidgets()\n")
-	items, err := Orphans(context.Background(), root, nil)
+	items, _, err := Orphans(context.Background(), root, nil)
 	require.NoError(t, err)
 	var got []string
 	for _, it := range items {

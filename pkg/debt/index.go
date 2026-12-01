@@ -51,7 +51,7 @@ type index struct {
 }
 
 // indexVersion changes whenever what an entry holds changes.
-const indexVersion = 9
+const indexVersion = 12
 
 // minScanPerCall is how many changed files a scan reads past its deadline.
 var minScanPerCall = 64

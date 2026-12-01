@@ -36,7 +36,8 @@ func newDebtConceptsCmd() *cobra.Command {
 			}
 			if draft {
 				next := debt.Draft(reports, reg)
-				if err := debt.WriteConcepts(root, next); err != nil {
+				dst, err := debt.WriteDraft(root, next)
+				if err != nil {
 					return err
 				}
 				drafted := 0
@@ -46,12 +47,18 @@ func newDebtConceptsCmd() *cobra.Command {
 					}
 				}
 				fmt.Fprintf(cmd.OutOrStdout(), "wrote %s: %d role(s), %d draft; check each draft owner and delete `draft: true` to enforce it\n",
-					debt.ConceptsPath, len(next.Roles), drafted)
+					dst, len(next.Roles), drafted)
+				if dst != debt.ConceptsPath {
+					fmt.Fprintf(cmd.OutOrStdout(), "%s holds a person's roles or comments, so it was left as it is; copy what you confirm from %s\n",
+						debt.ConceptsPath, dst)
+				}
 				if reports, _, err = debt.Roles(cmd.Context(), root); err != nil {
 					return err
 				}
 			}
-			_ = debt.SyncRule(root, reports)
+			if err := debt.SyncRule(root, reports); err != nil {
+				fmt.Fprintln(cmd.ErrOrStderr(), "warning: "+err.Error())
+			}
 			if asJSON {
 				return printJSON(cmd.OutOrStdout(), reports)
 			}
@@ -73,7 +80,7 @@ func printRoles(w io.Writer, reports []debt.RoleReport) {
 		state := "draft"
 		switch {
 		case r.Declared:
-			state = "declared new in code"
+			state = "declared new in code, not confirmed: add it to " + debt.ConceptsPath + " to enforce it"
 		case r.Confirmed:
 			state = "confirmed"
 		case r.Owner == "":
@@ -89,6 +96,8 @@ func printRoles(w io.Writer, reports []debt.RoleReport) {
 			switch {
 			case im.Owner:
 				mark = " [owner]"
+			case im.Invalid != "":
+				mark = " [declaration does not hold: " + im.Invalid + "]"
 			case im.Declared != "":
 				mark = " [declared: " + im.Declared + "]"
 			}
@@ -111,10 +120,11 @@ func newDebtOrphansCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			items, err := debt.Orphans(cmd.Context(), root, callers)
+			items, warnings, err := debt.Orphans(cmd.Context(), root, callers)
 			if err != nil {
 				return err
 			}
+			printDebtWarnings(cmd.ErrOrStderr(), warnings)
 			if asJSON {
 				return printJSON(cmd.OutOrStdout(), items)
 			}
@@ -182,11 +192,14 @@ func printOrphans(w io.Writer, items []debt.Item, limit int) {
 // the new code replaces or extends, or that it is a new role.
 func declareHint(items []debt.Item) string {
 	for _, it := range items {
-		if it.Kind == debt.KindCapability || it.Kind == debt.KindTable {
-			return "A new implementation of a role, or a new table, must say what it is: add a comment at it, " +
-				"`autopus:capability <role> replaces=<path or table>` (it takes the old one's place; delete that next), " +
-				"`autopus:capability <role> extends=<owner>`, or `autopus:capability <name> new` (a new role, with this as its owner). " +
-				"Better: use the role's owner (see `auto debt concepts`) instead of building another."
+		switch it.Kind {
+		case debt.KindCapability, debt.KindTable, debt.KindDeclaration:
+			return "Use the role's owner (`auto debt concepts` names it) instead of building another. If this one must stay, " +
+				"say what it is in a comment right above it (for a table, above its CREATE TABLE or RENAME in the new migration; " +
+				"never edit an applied one): `autopus:capability <role> replaces=<implementation or table>` (it takes that one's " +
+				"place: remove it in the same change or next), `autopus:capability <role> extends=<owner>` (the confirmed owner), " +
+				"or `autopus:capability <name> new` for something that is not an existing role (a person confirms it in " +
+				debt.ConceptsPath + "). A declaration that does not hold is reported with the valid choices."
 		}
 	}
 	return ""

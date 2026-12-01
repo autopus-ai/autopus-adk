@@ -31,10 +31,14 @@ func (a Added) Touches(file string, from, to int) bool {
 
 // AddedLines reads the lines root's work tree adds or edits against HEAD,
 // harness directories excluded. Errors leave the result empty.
-func AddedLines(ctx context.Context, root string) Added {
+func AddedLines(ctx context.Context, root string) Added { return AddedLinesSince(ctx, root, "HEAD") }
+
+// AddedLinesSince reads the lines root's work tree adds or edits against
+// base (a commit: CI passes the one a pull request started from).
+func AddedLinesSince(ctx context.Context, root, base string) Added {
 	a := Added{Lines: map[string]map[int]bool{}, Whole: map[string]bool{}}
 	if diff, err := gitOutput(ctx, root, "-c", "core.quotePath=false", "diff", "--unified=0", "--no-color",
-		"--no-ext-diff", "--no-renames", "HEAD"); err == nil {
+		"--no-ext-diff", "--no-renames", base, "--"); err == nil {
 		walkAdded(diff, int(^uint(0)>>1), func(file string, line int, _ string) {
 			if a.Lines[file] == nil {
 				a.Lines[file] = map[int]bool{}

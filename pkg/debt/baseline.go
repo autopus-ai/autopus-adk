@@ -24,6 +24,8 @@ type Baseline struct {
 	// Tables are the known tables, by name: a table is not debt, so the
 	// file keeps one line each instead of an item.
 	Tables []string `json:"tables,omitempty"`
+	// Units are every implementation of a role, "<role> <unit>".
+	Units []string `json:"units,omitempty"`
 }
 
 // LoadBaseline reads root's baseline.
@@ -91,9 +93,9 @@ func Unknown(items []Item, base Baseline, inChange InChange) []Item {
 			dups = append(dups, it)
 		case KindParallel:
 			pars = append(pars, it)
-		case KindMirror: // never new: a hint for the reviewer
+		case KindMirror, KindRoleUnit: // never new: a hint, a record
 		default:
-			if !known[it.Key] && (base.measures(it.Kind) || inChange != nil && inChange(it)) {
+			if !knownUnit(it, known) && (base.measures(it.Kind) || inChange != nil && inChange(it)) {
 				out = append(out, it)
 			}
 		}
@@ -160,7 +162,7 @@ func allIn(ws []string, set map[string]bool) bool {
 // size limit only warns.
 func Blocking(items []Item) (block, warn []Item) {
 	for _, it := range items {
-		if it.Kind == KindMirror || it.Kind == KindOrphan {
+		if it.Kind == KindMirror || it.Kind == KindOrphan || it.Kind == KindRoleUnit {
 			continue // a hint or a report, neither blocks nor warns
 		}
 		if it.Kind == KindNearLimit {
@@ -179,6 +181,15 @@ var ErrNewDebt = errors.New("the work tree has debt items the baseline does not:
 // it refuses to accept new items unless force: the baseline only shrinks on
 // its own.
 func WriteBaseline(root string, items []Item, force bool) (added, removed int, err error) {
+	return WriteBaselineIn(root, items, force, nil)
+}
+
+// WriteBaselineIn is WriteBaseline judging roles and tables against an
+// older baseline by the lines a change adds (inChange, against the base the
+// change started from): known ones are recorded, added ones refused.
+// Without inChange an older baseline cannot tell them apart, so the
+// rewrite needs --force.
+func WriteBaselineIn(root string, items []Item, force bool, inChange InChange) (added, removed int, err error) {
 	old, err := LoadBaseline(root)
 	switch {
 	case errors.Is(err, ErrNoBaseline):
@@ -188,14 +199,17 @@ func WriteBaseline(root string, items []Item, force bool) (added, removed int, e
 	case err != nil:
 		return 0, 0, fmt.Errorf("%w; fix the file, or rewrite it from the tree with --force", err)
 	default:
-		blockNew, _ := Blocking(New(items, old))
+		if !old.Current() && inChange == nil && !force && rolesOrTables(items) {
+			return 0, 0, ErrUnjudged
+		}
+		blockNew, _ := Blocking(Unknown(items, old, inChange))
 		if len(blockNew) > 0 && !force {
 			return len(blockNew), 0, ErrNewDebt
 		}
 		added = len(New(items, old))
 		removed = len(New(old.Items, Baseline{Version: baselineVersion, Items: items}))
 	}
-	sorted, tables := recorded(items)
+	sorted, tables, units := recorded(items)
 	for i := range sorted {
 		if sorted[i].Kind == KindParallel || sorted[i].Kind == KindCapability {
 			// Identity is the key, file and members; the other places
@@ -204,7 +218,7 @@ func WriteBaseline(root string, items []Item, force bool) (added, removed int, e
 		}
 	}
 	sort.SliceStable(sorted, func(a, b int) bool { return sorted[a].Key < sorted[b].Key })
-	data, err := json.MarshalIndent(Baseline{Version: baselineVersion, Items: sorted, Tables: tables}, "", "  ")
+	data, err := json.MarshalIndent(Baseline{Version: baselineVersion, Items: sorted, Tables: tables, Units: units}, "", "  ")
 	if err != nil {
 		return 0, 0, err
 	}
@@ -286,20 +300,4 @@ func unmatchedParallels(items, base []Item) []Item {
 		}
 	}
 	return out
-}
-
-func abs(n int) int {
-	if n < 0 {
-		return -n
-	}
-	return n
-}
-
-// parallelKind is the list, type or name part of a parallel item's key.
-func parallelKind(key string) string {
-	parts := strings.SplitN(key, "\x00", 3)
-	if len(parts) < 2 {
-		return ""
-	}
-	return parts[1]
 }

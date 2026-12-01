@@ -29,36 +29,15 @@ type capHit struct {
 	What      string
 }
 
-// capDecl is an `autopus:capability <role> replaces=<x>|extends=<x>|new`
-// comment: the evidence after it in its file is declared.
-type capDecl struct {
-	Role string
-	Line int
-	How  string // "new", "replaces=<x>" or "extends=<x>"
-}
-
-var declRe = regexp.MustCompile(`autopus:capability\s+([A-Za-z0-9_.-]+)\s+(new|replaces=\S+|extends=\S+)`)
-
-// decls are the capability declarations in a file's comments.
-func decls(lines []string) []capDecl {
-	var out []capDecl
-	for i, l := range lines {
-		if !strings.Contains(l, "autopus:capability") {
-			continue
-		}
-		if m := declRe.FindStringSubmatch(l); m != nil {
-			out = append(out, capDecl{Role: m[1], Line: i + 1, How: strings.TrimRight(m[2], "*/->")})
-		}
-	}
-	return out
-}
-
 // Libraries and endpoints by role: an import path prefix (Go) or a package
 // name (TypeScript/JavaScript), and URL fragments in string literals.
 var (
 	schedulerGo = []string{"github.com/robfig/cron", "github.com/go-co-op/gocron", "github.com/jasonlvhit/gocron",
 		"github.com/reugn/go-quartz", "github.com/madflojo/tasks", "github.com/hibiken/asynq"}
-	schedulerJS = []string{"node-cron", "cron", "node-schedule", "agenda", "bree", "croner", "toad-scheduler",
+	// schedulerNeeds are the calls that make a job library's import a
+	// scheduler: its client (enqueue) and worker sides are not.
+	schedulerNeeds = map[string][]string{"github.com/hibiken/asynq": {"NewScheduler", "NewPeriodicTaskManager"}}
+	schedulerJS    = []string{"node-cron", "cron", "node-schedule", "agenda", "bree", "croner", "toad-scheduler",
 		"@nestjs/schedule", "bull", "bullmq"}
 	notifyGo = []string{"net/smtp", "github.com/sendgrid/", "github.com/aws/aws-sdk-go/service/ses",
 		"github.com/aws/aws-sdk-go-v2/service/ses", "github.com/resend/", "github.com/keighl/postmark",
@@ -78,11 +57,9 @@ var (
 var (
 	goImportRe = regexp.MustCompile(`^\s*(?:import\s+)?(?:[\w.]+\s+)?"([^"\s]+)"\s*$`)
 	jsImportRe = regexp.MustCompile(`(?:\bfrom\s+|\brequire\(\s*|\bimport\(\s*|^\s*import\s+)['"]([^'"]+)['"]`)
-	goFuncRe   = regexp.MustCompile(`^func\s+(?:\(\s*\w*\s*\*?(\w+)(?:\[[^\]]*\])?\s*\)\s*)?(\w+)`)
 	// webhookPost is an outbound POST to a URL held in a webhook-named value.
 	webhookPost = regexp.MustCompile(`(?i)(?:http\.NewRequest(?:WithContext)?\([^)]*(?:MethodPost|"POST")[^)]*webhook|http\.Post\(\s*[\w.]*webhook|fetch\(\s*[\w.]*webhook|axios\.post\(\s*[\w.]*webhook)`)
 	repeatRe    = regexp.MustCompile(`\brepeat\s*:`)
-	goStructRe  = regexp.MustCompile(`^type\s+(\w+)\s+struct\b`)
 )
 
 // outboundCalls are code that makes an HTTP request: a provider URL in a
@@ -105,27 +82,18 @@ func isJS(file string) bool {
 func codeHits(file string, lines []string, custom []customRole) []capHit {
 	goFile, js := path.Ext(file) == ".go", isJS(file)
 	var out []capHit
-	recv := goRecvs(file, lines)
 	sends := false
 	for _, l := range lines {
-		if containsAny(l, outboundCalls...) {
+		if callIn(l, outboundCalls) {
 			sends = true
 			break
 		}
 	}
 	inImport := false
-	sendUnit := func(i int) string {
-		if r := recv.at(i); r != "" {
-			return "type:" + path.Dir(file) + "." + r
-		}
-		if r := recv.firstType; r != "" {
-			return "type:" + path.Dir(file) + "." + r
-		}
-		if r := recv.first; r != "" && goFile {
-			return "type:" + path.Dir(file) + "." + r
-		}
-		return "file:" + file
-	}
+	// A send path is one per file: a type name changes with a refactor,
+	// a file's path is what a person moves on purpose.
+	sendUnit := func(int) string { return "file:" + file }
+
 	for i, l := range lines {
 		t := strings.TrimSpace(l)
 		var imp string
@@ -150,7 +118,7 @@ func codeHits(file string, lines []string, custom []customRole) []capHit {
 			}
 		}
 		if imp != "" {
-			if (goFile && hasPrefixAny(imp, schedulerGo)) || (js && jsPkg(imp, schedulerJS) && (!strings.HasPrefix(imp, "bull") || repeatIn(lines))) {
+			if (goFile && hasPrefixAny(imp, schedulerGo) && schedules(imp, lines)) || (js && jsPkg(imp, schedulerJS) && (!strings.HasPrefix(imp, "bull") || repeatIn(lines))) {
 				unit := "pkg:" + path.Dir(file)
 				if js {
 					unit = "file:" + file
@@ -227,46 +195,28 @@ func urlIn(line string, frags []string) string {
 	return ""
 }
 
-// recvs maps a Go file's lines to the receiver type of the function they
-// are in.
-type recvs struct {
-	starts    []int
-	names     []string
-	first     string // the first receiver type the file declares
-	firstType string // the first struct type the file declares
+// schedules reports a scheduler import whose file uses the scheduling side
+// of the library, when the library has other sides.
+func schedules(imp string, lines []string) bool {
+	for lib, calls := range schedulerNeeds {
+		if hasPrefixAny(imp, []string{lib}) {
+			for _, l := range lines {
+				if containsAny(l, calls...) {
+					return true
+				}
+			}
+			return false
+		}
+	}
+	return true
 }
 
-func goRecvs(file string, lines []string) recvs {
-	var r recvs
-	if path.Ext(file) != ".go" {
-		return r
-	}
-	for i, l := range lines {
-		if r.firstType == "" && strings.HasPrefix(l, "type ") {
-			if m := goStructRe.FindStringSubmatch(l); m != nil {
-				r.firstType = m[1]
-			}
-		}
-		if !strings.HasPrefix(l, "func") {
-			continue
-		}
-		if m := goFuncRe.FindStringSubmatch(l); m != nil {
-			r.starts, r.names = append(r.starts, i), append(r.names, m[1])
-			if r.first == "" {
-				r.first = m[1]
-			}
+// callIn reports one of the calls in line's code, outside a string literal.
+func callIn(line string, calls []string) bool {
+	for _, c := range calls {
+		if i := strings.Index(line, c); i >= 0 && !inString(line[:i]) {
+			return true
 		}
 	}
-	return r
-}
-
-func (r recvs) at(i int) string {
-	name := ""
-	for k, s := range r.starts {
-		if s > i {
-			break
-		}
-		name = r.names[k]
-	}
-	return name
+	return false
 }

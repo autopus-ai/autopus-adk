@@ -71,14 +71,14 @@ func readTree(ctx context.Context, root, prefix string, own bool) ([]srcFile, er
 // Orphans measures the half-wired implementations of root. Callers in the
 // registry's extra caller roots count as calls of root's routes. It reads
 // every code file, so it runs in a report, not in the Stop hook.
-func Orphans(ctx context.Context, root string, extraCallers []string) ([]Item, error) {
+func Orphans(ctx context.Context, root string, extraCallers []string) (items []Item, warnings []string, err error) {
 	files, err := readTree(ctx, root, "", true)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	reg, err := LoadConcepts(root)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var callers []srcFile
 	for _, c := range append(append([]string(nil), reg.Callers...), extraCallers...) {
@@ -86,13 +86,17 @@ func Orphans(ctx context.Context, root string, extraCallers []string) ([]Item, e
 		if !filepath.IsAbs(dir) {
 			dir = filepath.Join(root, filepath.FromSlash(c))
 		}
+		if _, err := os.Stat(dir); err != nil {
+			warnings = append(warnings, fmt.Sprintf("caller root %s is not on this machine; routes it calls count as uncalled", c))
+			continue
+		}
 		more, err := readTree(ctx, dir, c, false)
 		if err != nil {
-			return nil, fmt.Errorf("caller root %s: %w", c, err)
+			warnings = append(warnings, fmt.Sprintf("caller root %s could not be read (%v); routes it calls count as uncalled", c, err))
+			continue
 		}
 		callers = append(callers, more...)
 	}
-	var items []Item
 	items = append(items, uncalledCode(files)...)
 	items = append(items, uncalledRoutes(files, callers)...)
 	items = append(items, unusedTables(files)...)
@@ -102,7 +106,7 @@ func Orphans(ctx context.Context, root string, extraCallers []string) ([]Item, e
 		}
 		return items[a].Line < items[b].Line
 	})
-	return items, nil
+	return items, warnings, nil
 }
 
 func orphanItem(what, file string, line int, name, text string) Item {

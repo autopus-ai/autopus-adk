@@ -2,6 +2,7 @@ package debt
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,6 +11,8 @@ import (
 	"time"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/insajin/autopus-adk/pkg/harnessfb"
 )
 
 // RoleImpl is one implementation of a role as reported.
@@ -19,7 +22,9 @@ type RoleImpl struct {
 	Line     int    `json:"line"`
 	Lines    int    `json:"lines"`
 	What     string `json:"what"`
+	Code     bool   `json:"code,omitempty"` // code that does the work, not a table describing it
 	Declared string `json:"declared,omitempty"`
+	Invalid  string `json:"invalid_declaration,omitempty"`
 	Owner    bool   `json:"owner,omitempty"`
 }
 
@@ -28,21 +33,45 @@ type RoleReport struct {
 	Role      string     `json:"role"`
 	Owner     string     `json:"owner,omitempty"`
 	Confirmed bool       `json:"confirmed"`
-	Declared  bool       `json:"declared,omitempty"` // a role a code comment declared new
+	Declared  bool       `json:"declared,omitempty"` // a role a code comment declared new, not yet confirmed
 	Impls     []RoleImpl `json:"implementations,omitempty"`
 }
 
-// Roles reports every role the registry names or the tree implements.
+// Roles reports every role the registry names or the tree implements. A
+// registry that cannot be used is its error.
 func Roles(ctx context.Context, root string) ([]RoleReport, Concepts, error) {
-	x, files, reg, err := openIndex(ctx, root, time.Time{})
+	x, files, reg, regErr, err := openIndex(ctx, root, time.Time{})
+	if err == nil {
+		err = regErr
+	}
 	if err != nil {
 		return nil, reg, err
 	}
 	defer x.save(root)
-	return roleReports(gather(files, x.Files, x.custom), reg, files, x.Files), reg, nil
+	byRole := gather(files, x.Files, x.custom)
+	relabel(byRole, reg)
+	capabilityItems(byRole, reg, knownFrom(nil)) // validates the declarations
+	reports := roleReports(byRole, reg)
+	live, _ := liveTables(files, x.Files)
+	for _, t := range live {
+		if d := tableDecl(x.Files, t); d != nil && d.How == "new" {
+			reports = addDeclared(reports, d.Role, t.AtFile)
+		}
+	}
+	sort.Slice(reports, func(a, b int) bool { return reports[a].Role < reports[b].Role })
+	return reports, reg, nil
 }
 
-func roleReports(byRole map[string][]*impl, reg Concepts, files []string, entries map[string]*fileEntry) []RoleReport {
+func addDeclared(reports []RoleReport, role, owner string) []RoleReport {
+	for _, r := range reports {
+		if r.Role == role {
+			return reports
+		}
+	}
+	return append(reports, RoleReport{Role: role, Owner: owner, Declared: true})
+}
+
+func roleReports(byRole map[string][]*impl, reg Concepts) []RoleReport {
 	reports := map[string]*RoleReport{}
 	get := func(name string) *RoleReport {
 		if reports[name] == nil {
@@ -54,37 +83,40 @@ func roleReports(byRole map[string][]*impl, reg Concepts, files []string, entrie
 		rr := get(r.Name)
 		rr.Owner, rr.Confirmed = r.Owner, !r.Draft && r.Owner != ""
 	}
-	for _, f := range files {
-		for _, d := range entries[f].Decls {
-			if d.How == "new" {
-				rr := get(d.Role)
-				if rr.Owner == "" {
-					rr.Owner, rr.Declared = f, true
-				}
-			}
-		}
-	}
 	for role, ims := range byRole {
 		rr := get(role)
 		for _, im := range ims {
 			h := im.hits[0]
-			rr.Impls = append(rr.Impls, RoleImpl{Unit: im.unit, File: h.file, Line: h.Line, Lines: im.lines, What: h.What,
-				Declared: im.declared, Owner: rr.Confirmed && owns(rr.Owner, im.unit, im.files())})
+			ri := RoleImpl{Unit: im.unit, File: h.file, Line: h.Line, Lines: im.lines, What: h.What, Invalid: im.bad,
+				Code: !strings.HasPrefix(im.unit, "table:"), Owner: rr.Confirmed && owns(rr.Owner, im.unit, append(im.files(), im.aliases...))}
+			if im.decl != nil {
+				ri.Declared = im.decl.Role + " " + im.decl.How
+			}
+			rr.Impls = append(rr.Impls, ri)
 		}
 		sort.SliceStable(rr.Impls, func(a, b int) bool { return rr.Impls[a].Lines > rr.Impls[b].Lines })
+	}
+	for _, ims := range byRole {
+		for _, im := range ims {
+			if im.decl != nil && im.decl.How == "new" {
+				if rr := get(im.decl.Role); rr.Owner == "" {
+					rr.Owner, rr.Declared = im.hits[0].file, true
+				}
+			}
+		}
 	}
 	out := make([]RoleReport, 0, len(reports))
 	for _, r := range reports {
 		out = append(out, *r)
 	}
-	sort.Slice(out, func(a, b int) bool { return out[a].Role < out[b].Role })
 	return out
 }
 
 // Draft is the registry with every unconfirmed role that has two or more
-// implementations proposed: the largest as owner, the rest as candidates,
-// marked draft until a person confirms. Confirmed roles are kept as they
-// are.
+// implementations proposed, marked draft until a person confirms: as owner
+// the largest implementation in code (the code that does the work), or,
+// for a role that is only tables, the largest table; the rest as
+// candidates. Confirmed roles are kept as they are.
 func Draft(reports []RoleReport, reg Concepts) Concepts {
 	out := Concepts{Callers: reg.Callers}
 	for _, r := range reg.Roles {
@@ -101,8 +133,10 @@ func Draft(reports []RoleReport, reg Concepts) Concepts {
 			c = reg.Roles[i]
 			c.Draft, c.Candidates = true, nil
 		}
-		c.Owner = unitPath(r.Impls[0].Unit, r.Impls[0].File)
-		for _, im := range r.Impls[1:] {
+		impls := append([]RoleImpl(nil), r.Impls...)
+		sort.SliceStable(impls, func(a, b int) bool { return impls[a].Code && !impls[b].Code })
+		c.Owner = unitPath(impls[0].Unit, impls[0].File)
+		for _, im := range impls[1:] {
 			c.Candidates = append(c.Candidates, unitPath(im.Unit, im.File))
 		}
 		out.Roles = append(out.Roles, c)
@@ -111,30 +145,65 @@ func Draft(reports []RoleReport, reg Concepts) Concepts {
 	return out
 }
 
+// DraftPath is where a draft goes when the registry holds a person's work.
+const DraftPath = ".autopus/concepts.draft.yaml"
+
 const conceptsHeader = "# Role registry: one owner per role. `auto debt concepts --draft` proposes owners (draft: true);\n" +
 	"# a person confirms a role by checking its owner and deleting `draft: true`. A new implementation of a\n" +
 	"# confirmed role outside its owner fails `auto debt check` until a comment at it declares\n" +
-	"# `autopus:capability <role> replaces=<path>|extends=<owner>|new`.\n"
+	"# `autopus:capability <role> replaces=<implementation>|extends=<owner>|new`.\n"
 
-// WriteConcepts writes the registry to root.
-func WriteConcepts(root string, c Concepts) error {
+// WriteDraft writes a draft registry and returns where: the registry itself
+// when there is none yet or it holds only drafts and the generated header,
+// otherwise DraftPath next to it, so a person's confirmed roles and
+// comments are never rewritten. Both go through a check that refuses a
+// symbolic link or anything but a regular file.
+func WriteDraft(root string, c Concepts) (string, error) {
 	data, err := yaml.Marshal(c)
 	if err != nil {
-		return err
+		return "", err
 	}
-	dst := filepath.Join(root, filepath.FromSlash(ConceptsPath))
-	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-		return err
+	dst := ConceptsPath
+	old, err := harnessfb.ReadFile(root, ConceptsPath)
+	switch {
+	case errors.Is(err, os.ErrNotExist):
+	case err != nil:
+		return "", err
+	default:
+		cur, perr := ParseConcepts(old)
+		if perr != nil || personal(old, cur) {
+			dst = DraftPath
+		}
 	}
-	return os.WriteFile(dst, append([]byte(conceptsHeader), data...), 0o644)
+	if fi, err := os.Lstat(filepath.Join(root, filepath.FromSlash(dst))); err == nil && !fi.Mode().IsRegular() {
+		return "", fmt.Errorf("%s is not a regular file; not writing through it", dst)
+	}
+	return dst, harnessfb.WriteFile(root, dst, append([]byte(conceptsHeader), data...))
+}
+
+// personal reports a registry with a confirmed role or a comment of its own.
+func personal(data []byte, c Concepts) bool {
+	for _, r := range c.Roles {
+		if !r.Draft {
+			return true
+		}
+	}
+	body := strings.TrimPrefix(string(data), conceptsHeader)
+	for _, l := range strings.Split(body, "\n") {
+		if strings.Contains(l, "#") {
+			return true
+		}
+	}
+	return false
 }
 
 // RuleText is the session rule that shows the confirmed owners before
-// anything is built; empty when no role is confirmed.
+// anything is built; empty when no role is confirmed. A role a comment
+// declared new is not shown until a person confirms it in the registry.
 func RuleText(reports []RoleReport) string {
 	var lines []string
 	for _, r := range reports {
-		if !r.Confirmed && !r.Declared {
+		if !r.Confirmed {
 			continue
 		}
 		lines = append(lines, fmt.Sprintf("- %s: use `%s`", r.Role, r.Owner))
@@ -145,6 +214,16 @@ func RuleText(reports []RoleReport) string {
 	return "# Capability owners\n\n" +
 		"Before building any of these, find and extend its owner instead of writing a second implementation. A new one " +
 		"outside the owner fails `auto debt check` (the Stop hook and CI) until a comment at it declares " +
-		"`autopus:capability <role> replaces=<path>`, `extends=<owner>` or `new`. Roles live in " + ConceptsPath + ".\n\n" +
+		"`autopus:capability <role> replaces=<implementation>` or `extends=<owner>`. Roles live in " + ConceptsPath + ".\n\n" +
 		strings.Join(lines, "\n") + "\n"
+}
+
+// WriteConcepts writes the registry to root as given, through the same
+// checks as WriteDraft.
+func WriteConcepts(root string, c Concepts) error {
+	data, err := yaml.Marshal(c)
+	if err != nil {
+		return err
+	}
+	return harnessfb.WriteFile(root, ConceptsPath, append([]byte(conceptsHeader), data...))
 }

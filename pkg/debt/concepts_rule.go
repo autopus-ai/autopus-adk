@@ -3,7 +3,9 @@ package debt
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 
 	"github.com/insajin/autopus-adk/pkg/harnessfb"
@@ -25,6 +27,12 @@ func SyncRule(worktree string, reports []RoleReport) error {
 				continue
 			}
 		}
+		if content != "" && !gitIgnores(worktree, rel) {
+			// Tracked once by a `git add -A`, a generated rule stops updating:
+			// it is written only where the project ignores it.
+			errs = append(errs, fmt.Errorf("%s is not ignored by git, so it is not written; ignore it (ADK projects ignore /.claude/)", rel))
+			continue
+		}
 		errs = append(errs, harnessfb.SyncOwnedRule(worktree, rel, "", content))
 	}
 	return errors.Join(errs...)
@@ -41,4 +49,9 @@ func SyncRules(ctx context.Context, root string) error {
 		return err
 	}
 	return SyncRule(root, reports)
+}
+
+// gitIgnores reports whether git ignores rel in worktree.
+func gitIgnores(worktree, rel string) bool {
+	return exec.Command("git", "-C", worktree, "check-ignore", "-q", "--", rel).Run() == nil
 }

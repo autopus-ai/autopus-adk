@@ -39,14 +39,15 @@ func newDebtCmd() *cobra.Command {
 				return err
 			}
 			if !noOrphans {
-				orphans, err := debt.Orphans(cmd.Context(), root, callers)
+				orphans, warnings, err := debt.Orphans(cmd.Context(), root, callers)
 				if err != nil {
 					return err
 				}
+				printDebtWarnings(cmd.ErrOrStderr(), warnings)
 				items = append(items, orphans...)
 			}
 			if asJSON {
-				return printJSON(cmd.OutOrStdout(), items)
+				return printJSON(cmd.OutOrStdout(), shownItems(root, items))
 			}
 			printDebt(cmd.OutOrStdout(), root, items)
 			return nil
@@ -65,7 +66,11 @@ func debtScan(cmd *cobra.Command) (string, []debt.Item, error) {
 		return "", nil, err
 	}
 	root := worktreeTop(cmd.Context(), cwd)
-	items, err := debt.Scan(cmd.Context(), root, debtMaxLines(root))
+	opt := debt.Options{MaxLines: debtMaxLines(root)}
+	if base, err := debt.LoadBaseline(root); err == nil {
+		opt.Baseline = &base
+	}
+	items, err := debt.ScanWith(cmd.Context(), root, opt)
 	return root, items, err
 }
 
@@ -74,13 +79,13 @@ func printDebt(w io.Writer, root string, items []debt.Item) {
 	var shown []debt.Item
 	for _, it := range items {
 		n[it.Kind]++
-		if it.Kind != debt.KindTable && it.Kind != debt.KindCapability && it.Kind != debt.KindOrphan {
+		if !recordOnly(it) && it.Kind != debt.KindCapability && it.Kind != debt.KindOrphan {
 			shown = append(shown, it)
 		}
 	}
 	fmt.Fprintf(w, "technical-debt items: %d (repeated blocks %d, parallel implementations %d, same role built again %d, markers %d, "+
 		"near the size limit %d; mirrored in another language %d, not blocking; tables known %d)\n",
-		len(items)-n[debt.KindTable]-n[debt.KindOrphan], n[debt.KindDuplicate], n[debt.KindParallel], n[debt.KindCapability],
+		len(items)-n[debt.KindTable]-n[debt.KindRoleUnit]-n[debt.KindOrphan], n[debt.KindDuplicate], n[debt.KindParallel], n[debt.KindCapability],
 		n[debt.KindMarker], n[debt.KindNearLimit], n[debt.KindMirror], n[debt.KindTable])
 	base, err := debt.LoadBaseline(root)
 	switch {
@@ -88,7 +93,13 @@ func printDebt(w io.Writer, root string, items []debt.Item) {
 		fmt.Fprintln(w, "no baseline yet: `auto debt baseline` records these, and the Stop hook then refuses new ones")
 	case err == nil:
 		fresh := debt.New(items, base)
-		fmt.Fprintf(w, "baseline %d items; new since it: %d\n", len(base.Items), len(fresh))
+		recordedItems := 0
+		for _, it := range base.Items {
+			if !recordOnly(it) {
+				recordedItems++
+			}
+		}
+		fmt.Fprintf(w, "baseline %d items; new since it: %d\n", recordedItems, len(fresh))
 		for _, it := range fresh {
 			fmt.Fprintln(w, "  new: "+it.String())
 		}
@@ -98,73 +109,6 @@ func printDebt(w io.Writer, root string, items []debt.Item) {
 	}
 	printCapabilities(w, items)
 	printOrphans(w, items, 20)
-}
-
-func newDebtBaselineCmd() *cobra.Command {
-	var force bool
-	cmd := &cobra.Command{
-		Use:   "baseline",
-		Short: "Record the current debt items in " + debt.BaselinePath + "; refuses new items unless --force",
-		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			root, items, err := debtScan(cmd)
-			if err != nil {
-				return err
-			}
-			added, removed, err := debt.WriteBaseline(root, items, force)
-			if errors.Is(err, debt.ErrNewDebt) {
-				base, _ := debt.LoadBaseline(root)
-				blocking, _ := debt.Blocking(debt.New(items, base))
-				return fmt.Errorf("%w:\n  %s", err, describeDebt(blocking))
-			}
-			if err != nil {
-				return err
-			}
-			recorded := 0
-			for _, it := range items {
-				if it.Kind != debt.KindMirror { // mirrors are hints, not recorded
-					recorded++
-				}
-			}
-			fmt.Fprintf(cmd.OutOrStdout(), "wrote %s: %d items (%d removed, %d added); commit it\n", debt.BaselinePath, recorded, removed, added)
-			return nil
-		},
-	}
-	cmd.Flags().BoolVar(&force, "force", false, "Record new items too (say why in the commit)")
-	return cmd
-}
-
-func newDebtCheckCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   "check",
-		Short: "Exit 1 when the work tree has debt items the baseline lacks (for CI)",
-		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			root, items, err := debtScan(cmd)
-			if err != nil {
-				return err
-			}
-			base, err := debt.LoadBaseline(root)
-			if err != nil {
-				return err
-			}
-			blocking, warn := debt.Blocking(debt.New(items, base))
-			for _, it := range warn {
-				fmt.Fprintln(cmd.OutOrStdout(), "warning: "+it.String())
-			}
-			if len(blocking) > 0 {
-				for _, it := range blocking {
-					fmt.Fprintln(cmd.OutOrStdout(), "new: "+it.String())
-				}
-				if hint := declareHint(blocking); hint != "" {
-					fmt.Fprintln(cmd.OutOrStdout(), hint)
-				}
-				return fmt.Errorf("%d new technical-debt item(s)", len(blocking))
-			}
-			fmt.Fprintln(cmd.OutOrStdout(), "no new technical debt")
-			return nil
-		},
-	}
 }
 
 func newDebtCleanupCmd() *cobra.Command {
@@ -178,7 +122,8 @@ func newDebtCleanupCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if orphans, err := debt.Orphans(cmd.Context(), root, nil); err == nil {
+			if orphans, warnings, err := debt.Orphans(cmd.Context(), root, nil); err == nil {
+				printDebtWarnings(cmd.ErrOrStderr(), warnings)
 				items = append(items, orphans...)
 			}
 			fmt.Fprint(cmd.OutOrStdout(), debt.CleanupBrief(items, top))

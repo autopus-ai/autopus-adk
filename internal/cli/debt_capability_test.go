@@ -71,16 +71,22 @@ func TestDebtGate_NewRoleImplementationBlocksUntilDeclared(t *testing.T) {
 
 // AC-9, AC-10, AC-11, AC-12: CI fails on the undeclared implementation and
 // on a new table, passes once both are declared, and a change inside the
-// owner passes.
+// owner passes; C3: `new` for a role that has an owner does not hold.
 func TestDebtCheck_CapabilityAndTablesExitCodes(t *testing.T) {
 	dir := capabilityRepo(t)
 	writeFile(t, dir, "chat/hook.go", secondPath)
 	out, err := runDebtCheck(t, dir)
 	require.Error(t, err)
-	assert.Contains(t, out, "new: chat/hook.go:7 capability notification-path: type:chat.Poster")
-	assert.Contains(t, out, "autopus:capability <name> new")
+	assert.Contains(t, out, "new: chat/hook.go:7 capability notification-path: chat/hook.go")
+	assert.Contains(t, out, "extends=<owner>")
+	assert.NotContains(t, out, "--force", "the way out of the baseline is not offered to the agent")
 
 	writeFile(t, dir, "chat/hook.go", "// autopus:capability alerts new\n"+secondPath)
+	out, err = runDebtCheck(t, dir)
+	require.Error(t, err)
+	assert.Contains(t, out, "notification-path already has an owner (mail)")
+
+	writeFile(t, dir, "chat/hook.go", "// autopus:capability notification-path extends=mail\n"+secondPath)
 	out, err = runDebtCheck(t, dir)
 	require.NoError(t, err, out)
 

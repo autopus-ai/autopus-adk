@@ -92,7 +92,7 @@ func debtGate(ctx context.Context, in stopHookInput, root string, changed []stri
 		touched[f] = true
 	}
 	items, err := debt.ScanWith(ctx, root, debt.Options{MaxLines: debtMaxLines(root),
-		SizeOf: func(f string) bool { return touched[f] }, Deadline: time.Now().Add(debtStopBudget)})
+		SizeOf: func(f string) bool { return touched[f] }, Deadline: time.Now().Add(debtStopBudget), Baseline: &base})
 	if err != nil {
 		return nil, "" // still indexing, or git could not list the tree: no verdict this stop
 	}
@@ -103,6 +103,8 @@ func debtGate(ctx context.Context, in stopHookInput, root string, changed []stri
 	for _, it := range blocking {
 		at, ok := inChange(it, added)
 		switch {
+		case it.Kind == debt.KindDeclaration && it.File == debt.ConceptsPath:
+			mine = append(mine, it) // a broken registry switches no check off
 		case ok && it.Kind == debt.KindParallel && existedAtHEAD(ctx, root, it):
 			grown = append(grown, it) // an existing list or type that now overlaps: warn
 		case ok:
@@ -140,7 +142,7 @@ func debtGate(ctx context.Context, in stopHookInput, root string, changed []stri
 	for _, it := range mine {
 		fresh = fresh || !seen[debtID(it)]
 		// A new role implementation or table blocks until it is declared.
-		undeclared = undeclared || it.Kind == debt.KindCapability || it.Kind == debt.KindTable
+		undeclared = undeclared || it.Kind == debt.KindCapability || it.Kind == debt.KindTable || it.Kind == debt.KindDeclaration
 	}
 	where := describeDebt(mine)
 	n, _ := strconv.Atoi(readStopState(session, "debt-blocks"))
@@ -159,12 +161,7 @@ func debtGate(ctx context.Context, in stopHookInput, root string, changed []stri
 	sort.Strings(ids)
 	writeStopState(session, "debt", strings.Join(ids, "\n"))
 	writeStopState(session, "debt-blocks", strconv.Itoa(n+1))
-	return &stopHookOutput{Decision: "block", Reason: "This change adds technical debt the baseline (" + debt.BaselinePath + ") does not have: " + where + ".\n\n" +
-		"Remove each one before finishing: call one shared function instead of repeating a block, extend the existing list or type " +
-		"instead of adding a parallel one (a second role list, prompt path or approval queue), and do what a TODO/FIXME/HACK/XXX defers " +
-		"(or reference its issue, e.g. TODO(#123), when it must wait). A parallel item that shares only common words (low/medium/high, " +
-		"HTTP methods) with another is not a second implementation. If one is deliberate, say why in your reply and record it with " +
-		"`auto debt baseline --force`; the baseline is committed, so a person sees it in review." + withHint(declareHint(mine))}, warning
+	return &stopHookOutput{Decision: "block", Reason: debtBlockReason(where, mine, undeclared)}, warning
 }
 
 // inChange reports whether the change added or edited a line of the item
@@ -294,4 +291,20 @@ func counterpart(it debt.Item, added verifygate.Added) bool {
 		}
 	}
 	return false
+}
+
+// debtBlockReason says what to do with the new items. A new role
+// implementation, a new table or a declaration that does not hold is
+// resolved in the code, never by recording it: the way out of the baseline
+// is for a person, not for the agent the block stops.
+func debtBlockReason(where string, mine []debt.Item, undeclared bool) string {
+	if undeclared {
+		return "This change builds a role or a table again, or declares one that does not hold: " + where + ".\n\n" + declareHint(mine)
+	}
+	return "This change adds technical debt the baseline (" + debt.BaselinePath + ") does not have: " + where + ".\n\n" +
+		"Remove each one before finishing: call one shared function instead of repeating a block, extend the existing list or type " +
+		"instead of adding a parallel one (a second role list, prompt path or approval queue), and do what a TODO/FIXME/HACK/XXX defers " +
+		"(or reference its issue, e.g. TODO(#123), when it must wait). A parallel item that shares only common words (low/medium/high, " +
+		"HTTP methods) with another is not a second implementation. If one is deliberate, say why in your reply and record it with " +
+		"`auto debt baseline --force`; the baseline is committed, so a person sees it in review."
 }

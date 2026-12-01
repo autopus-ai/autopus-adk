@@ -1,0 +1,166 @@
+package cli
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+
+	"github.com/spf13/cobra"
+
+	"github.com/insajin/autopus-adk/pkg/debt"
+	"github.com/insajin/autopus-adk/pkg/verifygate"
+)
+
+// debtBase is the commit the change started from: --base when given,
+// else the merge base with the default branch, chosen as `auto qa replay`
+// chooses it.
+func debtBase(ctx context.Context, root, ref string) (string, error) {
+	commit, how, err := replayBase(ctx, root, ref)
+	if err != nil {
+		return "", err
+	}
+	if ref == "" && strings.HasPrefix(how, "HEAD:") {
+		return "", errors.New("no default branch (origin/HEAD, origin/main, main ...) to compare with")
+	}
+	return commit, nil
+}
+
+// changeJudge decides which roles and tables a change added when the
+// baseline predates them: the lines added since the base the change
+// started from, as the Stop hook judges the work tree against HEAD. Nil,
+// with a warning, when the baseline is current or no base is found.
+func changeJudge(ctx context.Context, root, ref string, base debt.Baseline) (debt.InChange, string, error) {
+	if base.Current() && ref == "" {
+		return nil, "", nil
+	}
+	commit, err := debtBase(ctx, root, ref)
+	if err != nil {
+		if ref != "" {
+			return nil, "", err
+		}
+		return nil, "warning: " + debt.BaselinePath + " predates roles and tables, and " + err.Error() +
+			": new role implementations and tables are not checked; pass --base <ref>, or run `auto debt baseline --base <ref>`", nil
+	}
+	added := verifygate.AddedLinesSince(ctx, root, commit)
+	return func(it debt.Item) bool { _, ok := inChange(it, added); return ok }, "", nil
+}
+
+func newDebtCheckCmd() *cobra.Command {
+	var baseRef string
+	cmd := &cobra.Command{
+		Use:   "check",
+		Short: "Exit 1 when the work tree has debt items the baseline lacks (for CI)",
+		Long: "Exit 1 when the work tree has debt items the baseline lacks. With a baseline written before roles and tables " +
+			"were measured, new role implementations and tables are judged by the lines added since the branch the change " +
+			"started from: --base <ref>, or the merge base with origin/HEAD (origin/main, main ...); without one they are " +
+			"not checked, and a warning says so.",
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			root, items, err := debtScan(cmd)
+			if err != nil {
+				return err
+			}
+			base, err := debt.LoadBaseline(root)
+			if err != nil {
+				return err
+			}
+			judge, warning, err := changeJudge(cmd.Context(), root, baseRef, base)
+			if err != nil {
+				return err
+			}
+			out := cmd.OutOrStdout()
+			if warning != "" {
+				fmt.Fprintln(out, warning)
+			}
+			blocking, warn := debt.Blocking(debt.Unknown(items, base, judge))
+			for _, it := range warn {
+				fmt.Fprintln(out, "warning: "+it.String())
+			}
+			if len(blocking) > 0 {
+				for _, it := range blocking {
+					fmt.Fprintln(out, "new: "+it.String())
+				}
+				if hint := declareHint(blocking); hint != "" {
+					fmt.Fprintln(out, hint)
+				}
+				return fmt.Errorf("%d new technical-debt item(s)", len(blocking))
+			}
+			fmt.Fprintln(out, "no new technical debt")
+			return nil
+		},
+	}
+	cmd.Flags().StringVar(&baseRef, "base", "", "The branch or commit the change started from (default: merge base with origin/HEAD)")
+	return cmd
+}
+
+func newDebtBaselineCmd() *cobra.Command {
+	var force bool
+	var baseRef string
+	cmd := &cobra.Command{
+		Use:   "baseline",
+		Short: "Record the current debt items in " + debt.BaselinePath + "; refuses new items unless --force",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			root, items, err := debtScan(cmd)
+			if err != nil {
+				return err
+			}
+			var judge debt.InChange
+			if base, err := debt.LoadBaseline(root); err == nil && (!base.Current() || baseRef != "") {
+				if judge, _, err = changeJudge(cmd.Context(), root, baseRef, base); err != nil {
+					return err
+				}
+			}
+			added, removed, err := debt.WriteBaselineIn(root, items, force, judge)
+			if errors.Is(err, debt.ErrNewDebt) {
+				base, _ := debt.LoadBaseline(root)
+				blocking, _ := debt.Blocking(debt.Unknown(items, base, judge))
+				return fmt.Errorf("%w:\n  %s%s", err, describeDebt(blocking), withHint(declareHint(blocking)))
+			}
+			if err != nil {
+				return err
+			}
+			recorded := 0
+			for _, it := range items {
+				if it.Kind != debt.KindMirror && it.Kind != debt.KindOrphan && it.Kind != debt.KindDeclaration && !recordOnly(it) {
+					recorded++
+				}
+			}
+			fmt.Fprintf(cmd.OutOrStdout(), "wrote %s: %d items (%d removed, %d added); commit it\n", debt.BaselinePath, recorded, removed, added)
+			return nil
+		},
+	}
+	cmd.Flags().BoolVar(&force, "force", false, "Record new items too (say why in the commit)")
+	cmd.Flags().StringVar(&baseRef, "base", "", "Over an older baseline: the branch the change started from, so roles and tables it added are refused")
+	return cmd
+}
+
+// recordOnly is an item that records what exists (a known table, a role's
+// implementation) rather than debt: never listed as debt.
+func recordOnly(it debt.Item) bool { return it.Kind == debt.KindTable || it.Kind == debt.KindRoleUnit }
+
+// shownItems are the items a report prints: records only where new.
+func shownItems(root string, items []debt.Item) []debt.Item {
+	base, err := debt.LoadBaseline(root)
+	fresh := map[string]bool{}
+	if err == nil {
+		for _, it := range debt.New(items, base) {
+			fresh[it.Key] = true
+		}
+	}
+	var out []debt.Item
+	for _, it := range items {
+		if !recordOnly(it) || (it.Kind == debt.KindTable && err == nil && fresh[it.Key]) {
+			out = append(out, it)
+		}
+	}
+	return out
+}
+
+func printDebtWarnings(w io.Writer, warnings []string) {
+	for _, m := range warnings {
+		fmt.Fprintln(w, "warning: "+m)
+	}
+}

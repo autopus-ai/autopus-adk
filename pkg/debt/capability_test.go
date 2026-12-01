@@ -109,15 +109,29 @@ func TestConcepts_ExactlyOneOwner(t *testing.T) {
 	_, err = ParseConcepts([]byte("roles:\n  - name: scheduler\n    draft: true\n"))
 	assert.NoError(t, err, "a draft may wait for its owner")
 
+	// C4: a broken registry blocks as an item and switches no other check off.
 	root := capRepo(t)
 	write(t, root, ConceptsPath, "roles:\n  - name: scheduler\n    owner: [jobs, reminders]\n")
-	_, err = Scan(context.Background(), root, 0)
-	assert.ErrorIs(t, err, ErrConcepts, "the scan refuses a broken registry")
+	items, err := Scan(context.Background(), root, 0)
+	require.NoError(t, err)
+	var regItem *Item
+	for i := range items {
+		if items[i].Kind == KindDeclaration && items[i].File == ConceptsPath {
+			regItem = &items[i]
+		}
+	}
+	require.NotNil(t, regItem)
+	assert.Contains(t, regItem.Text, `"scheduler"`)
+	assert.NotEmpty(t, byRole(items)[RoleScheduler], "the other measures still run")
+	block, _ := Blocking([]Item{*regItem})
+	assert.Len(t, block, 1)
+	_, _, err = Roles(context.Background(), root)
+	assert.ErrorIs(t, err, ErrConcepts)
 }
 
-// AC-10, AC-11: the owner's own code is not debt, and a declared new
-// implementation is accounted for; a declared new role is listed with its
-// owner.
+// AC-10, AC-11: the owner's own code is not debt, and a declared
+// implementation is accounted for; a role declared new is listed but kept
+// out of the session rule until a person confirms it.
 func TestCapability_OwnerAndDeclarations(t *testing.T) {
 	root := capRepo(t)
 	write(t, root, ConceptsPath, "roles:\n  - name: scheduler\n    owner: jobs\n")
@@ -125,11 +139,15 @@ func TestCapability_OwnerAndDeclarations(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"db/migrations/001_init.sql", "reminders/loop.go"}, byRole(items)[RoleScheduler])
 
-	write(t, root, "reminders/loop.go", "package reminders\n\n// autopus:capability scheduler replaces=jobs\nimport \"github.com/go-co-op/gocron\"\n\nfunc Run() { gocron.NewScheduler(nil) }\n")
-	write(t, root, "db/migrations/001_init.sql", strings.Replace(capSchema, "CREATE TABLE digest_plans", "-- autopus:capability digests new\nCREATE TABLE digest_plans", 1))
+	write(t, root, "reminders/loop.go", "package reminders\n\n// autopus:capability scheduler extends=jobs\nimport \"github.com/go-co-op/gocron\"\n\nfunc Run() { gocron.NewScheduler(nil) }\n")
+	write(t, root, "db/migrations/001_init.sql", strings.Replace(capSchema, "CREATE TABLE digest_plans", "-- autopus:capability scheduler replaces=reminders\nCREATE TABLE digest_plans", 1))
 	items, err = Scan(context.Background(), root, 0)
 	require.NoError(t, err)
 	assert.Empty(t, byRole(items)[RoleScheduler])
+	assert.Empty(t, kinds(items)[KindDeclaration])
+
+	root = capRepo(t)
+	write(t, root, "db/migrations/001_init.sql", strings.Replace(capSchema, "CREATE TABLE digest_plans", "-- autopus:capability digests new\nCREATE TABLE digest_plans", 1))
 	reports, _, err := Roles(context.Background(), root)
 	require.NoError(t, err)
 	var digests *RoleReport
@@ -140,6 +158,8 @@ func TestCapability_OwnerAndDeclarations(t *testing.T) {
 	}
 	require.NotNil(t, digests, "the declared role is listed")
 	assert.Equal(t, "db/migrations/001_init.sql", digests.Owner)
+	assert.True(t, digests.Declared)
+	assert.Empty(t, RuleText(reports), "a declared role is not an owner until confirmed")
 }
 
 // AC-12, AC-14, AC-15: known duplicates are the baseline; one more queue
@@ -232,9 +252,11 @@ func TestCapability_OlderBaselineUpgradesQuietly(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, New(items, base))
 	_, _, err = WriteBaseline(root, items, false)
+	require.ErrorIs(t, err, ErrUnjudged, "C1: nothing says which roles the change added")
+	_, _, err = WriteBaselineIn(root, items, false, func(Item) bool { return false })
 	require.NoError(t, err)
 	base, _ = LoadBaseline(root)
 	assert.Equal(t, baselineVersion, base.Version)
-	assert.NotEmpty(t, byRole(base.Items)[RoleScheduler], "recorded without --force")
+	assert.NotEmpty(t, byRole(base.Items)[RoleScheduler], "the change added none of them: recorded without --force")
 	assert.Empty(t, New(items, base))
 }

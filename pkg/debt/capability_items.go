@@ -24,7 +24,7 @@ const (
 // code the role signatures and approval-shaped types.
 func capabilityEvidence(e *fileEntry, f string, data []byte, lines []string, product bool, custom []customRole) {
 	text := string(data)
-	e.Decls = decls(lines)
+	e.Decls = decls(f, lines)
 	e.Tables, e.Enums = sqlOps(text)
 	if !product || !(path.Ext(f) == ".go" || isJS(f)) {
 		return
@@ -86,9 +86,11 @@ func pluralTable(s string) string {
 // impl is one implementation of a role: the evidence of one unit.
 type impl struct {
 	role, unit string
+	aliases    []string // a renamed table's current name
 	hits       []placedHit
 	lines      int
-	declared   string // the declaration that accounts for it
+	decl       *declAt // the declaration that accounts for it, once it holds
+	bad        string  // why its declaration does not hold
 }
 
 type placedHit struct {
@@ -97,10 +99,10 @@ type placedHit struct {
 }
 
 // gather collects the role evidence of the tree into implementations by
-// role, and the declarations that name roles as new.
+// role, each with the declaration above it.
 func gather(files []string, entries map[string]*fileEntry, custom []customRole) map[string][]*impl {
 	byRole := map[string]map[string]*impl{}
-	add := func(file string, h capHit) {
+	add := func(file string, h capHit, d *declAt, alias string) {
 		if byRole[h.Role] == nil {
 			byRole[h.Role] = map[string]*impl{}
 		}
@@ -111,12 +113,11 @@ func gather(files []string, entries map[string]*fileEntry, custom []customRole) 
 		}
 		im.hits = append(im.hits, placedHit{file, h})
 		im.lines += h.End - h.Line + 1
-		from := 0
-		if strings.HasPrefix(h.Unit, "table:") {
-			from = prevEnd(entries[file].Tables, h.Line)
+		if alias != "" && !containsStr(im.aliases, alias) {
+			im.aliases = append(im.aliases, alias)
 		}
-		if d := declaredBy(entries[file].Decls, h, from); d != "" && im.declared == "" {
-			im.declared = d
+		if d != nil && im.decl == nil {
+			im.decl = d
 		}
 	}
 	live, enums := liveTables(files, entries)
@@ -127,16 +128,22 @@ func gather(files []string, entries map[string]*fileEntry, custom []customRole) 
 			if len(live) > 0 && h.Role == RoleApproval && strings.HasPrefix(h.What, "type ") {
 				continue
 			}
-			add(f, h)
+			add(f, h, declBefore(f, entries[f].Decls, 0, h.Line), "")
 		}
 	}
+	byOrigin := map[string]liveTable{}
+	for _, t := range live {
+		byOrigin[t.Origin] = t
+	}
 	for _, h := range tableHits(live, enums) {
-		add(live[strings.TrimPrefix(h.Unit, "table:")].File, h)
+		t := byOrigin[strings.TrimPrefix(h.Unit, "table:")]
+		add(t.File, h, tableDecl(entries, t), t.Name)
 	}
 	for _, c := range custom {
 		for n, t := range live {
 			if c.matchTable(n) {
-				add(t.File, capHit{Role: c.Name, Line: t.Line, End: t.End, Unit: "table:" + n, What: "table " + n})
+				add(t.File, capHit{Role: c.Name, Line: t.Line, End: t.End, Unit: "table:" + t.Origin, What: "table " + n},
+					tableDecl(entries, t), n)
 			}
 		}
 	}
@@ -156,29 +163,22 @@ func gather(files []string, entries map[string]*fileEntry, custom []customRole) 
 	return out
 }
 
-// declaredBy is the declaration before a hit in its file, past line from,
-// that accounts for it: one naming its role, or one declaring a new role
-// (any declaration, for a hit with no role: a table's own declaration).
-func declaredBy(ds []capDecl, h capHit, from int) string {
-	found := ""
-	for _, d := range ds {
-		if d.Line > h.Line {
-			break
-		}
-		if d.Line <= from {
-			continue
-		}
-		if d.How == "new" || d.Role == h.Role || h.Role == "" || strings.HasPrefix(h.Role, d.Role+"/") {
-			found = d.Role + " " + d.How
+// tableDecl is a table's declaration: right above its CREATE TABLE (after
+// the previous table in that file), or right above the statement in a
+// later migration that renamed it. An applied migration is never edited.
+func tableDecl(entries map[string]*fileEntry, t liveTable) *declAt {
+	if t.AtFile != t.File || t.AtLine != t.Line {
+		if d := declBefore(t.AtFile, entries[t.AtFile].Decls, prevOp(entries[t.AtFile].Tables, t.AtLine), t.AtLine); d != nil {
+			return d
 		}
 	}
-	return found
+	return declBefore(t.File, entries[t.File].Decls, prevOp(entries[t.File].Tables, t.Line), t.Line)
 }
 
 func (im *impl) files() []string {
 	var out []string
 	for _, h := range im.hits {
-		if len(out) == 0 || out[len(out)-1] != h.file {
+		if !containsStr(out, h.file) {
 			out = append(out, h.file)
 		}
 	}
@@ -189,23 +189,39 @@ func (im *impl) where() string { return fmt.Sprintf("%s:%d", im.hits[0].file, im
 
 // capabilityItems are the implementations of a role that has another one:
 // every undeclared implementation outside the confirmed owner, when the
-// role counts two or more. Without a confirmed owner every implementation
-// of such a role is an item. The key is the role and the unit, so an edit
-// inside an implementation keeps its identity and a new one is new.
-func capabilityItems(byRole map[string][]*impl, reg Concepts) []Item {
+// role counts two or more (without a confirmed owner, every one of them);
+// a role-unit record for every implementation, so a role growing from one
+// to two reports only the added one; and a bad-declaration item for every
+// declaration that does not hold. The key is the role (without a group
+// label) and the unit, so an edit inside an implementation keeps its
+// identity and a new one is new.
+func capabilityItems(byRole map[string][]*impl, reg Concepts, kn known) []Item {
 	var out []Item
 	roles := make([]string, 0, len(byRole))
+	names := map[string]bool{RoleScheduler: true, RoleApproval: true, RoleNotification: true, RoleSimilarTable: true}
 	for r := range byRole {
 		roles = append(roles, r)
+		names[r] = true
+	}
+	for _, r := range reg.Roles {
+		names[r.Name] = true
 	}
 	sort.Strings(roles)
 	for _, role := range roles {
 		owner, confirmed := reg.Confirmed(role)
 		var rest []*impl
 		for _, im := range byRole[role] {
+			out = append(out, Item{Kind: KindRoleUnit, Key: roleUnitKey(role, im.unit), File: im.hits[0].file, Line: im.hits[0].Line,
+				Members: []string{baseRole(role), im.unit}})
+			if im.decl != nil {
+				if msg := checkDecl(im.decl, im, byRole[role], reg, names, kn); msg != "" {
+					out = append(out, badDecl(im.decl, msg))
+					im.bad, im.decl = msg, nil
+				}
+			}
 			switch {
-			case confirmed && owns(owner.Owner, im.unit, im.files()):
-			case im.declared == "":
+			case confirmed && owns(owner.Owner, im.unit, append(im.files(), im.aliases...)):
+			case im.decl == nil:
 				rest = append(rest, im)
 			}
 		}
@@ -224,7 +240,7 @@ func capabilityItems(byRole map[string][]*impl, reg Concepts) []Item {
 			if confirmed {
 				text += "; owner " + owner.Owner
 			}
-			out = append(out, Item{Kind: KindCapability, Key: string(KindCapability) + "\x00" + role + "\x00" + im.unit,
+			out = append(out, Item{Kind: KindCapability, Key: string(KindCapability) + "\x00" + baseRole(role) + "\x00" + im.unit,
 				File: h.file, Line: h.Line, Lines: im.lines, Text: text, Also: also, Members: []string{role, im.unit},
 				Ends: []int{h.End}})
 		}
@@ -232,65 +248,34 @@ func capabilityItems(byRole map[string][]*impl, reg Concepts) []Item {
 	return out
 }
 
-// tableItems are the tables no declaration accounts for: the baseline
-// lists the known ones, so only a table a change adds is new.
-func tableItems(files []string, entries map[string]*fileEntry) []Item {
+func roleUnitKey(role, unit string) string {
+	return string(KindRoleUnit) + "\x00" + baseRole(role) + "\x00" + unit
+}
+
+// tableItems are the tables no declaration accounts for, keyed by the name
+// they were created with (a rename keeps the identity) and placed at the
+// statement that last named them: the baseline lists the known ones, so
+// only a table a change adds is new. A declaration on a table that does
+// not hold is a bad-declaration item.
+func tableItems(files []string, entries map[string]*fileEntry, kn known, roleTables map[string]bool) []Item {
 	live, _ := liveTables(files, entries)
 	var out []Item
 	for n, t := range live {
-		if partitionOf(n, live) || declaredBy(entries[t.File].Decls, capHit{Line: t.Line}, prevEnd(entries[t.File].Tables, t.Line)) != "" {
+		if partitionOf(n, live) {
 			continue
 		}
-		out = append(out, Item{Kind: KindTable, Key: string(KindTable) + "\x00" + n, File: t.File, Line: t.Line, Lines: 1,
+		if d := tableDecl(entries, t); d != nil {
+			kind, target, _ := strings.Cut(d.How, "=")
+			_, isLive := live[target]
+			switch {
+			case kind == "new" || roleTables[t.Origin] || target != "" && (isLive || kn.tables[target] || kind == "extends"):
+				continue // a role's table: its declaration was checked with the role
+			default:
+				out = append(out, badDecl(d, fmt.Sprintf("%s=%s names no table", kind, target)))
+			}
+		}
+		out = append(out, Item{Kind: KindTable, Key: string(KindTable) + "\x00" + t.Origin, File: t.AtFile, Line: t.AtLine, Lines: 1,
 			Text: "table " + n})
 	}
 	return out
-}
-
-// prevEnd is the last line of the table created before line in a file: a
-// table's declaration comes after it, so one comment covers one table.
-func prevEnd(ops []tableOp, line int) int {
-	end := 0
-	for _, op := range ops {
-		if op.Op == "create" && op.Line < line {
-			end = max(end, op.End)
-		}
-	}
-	return end
-}
-
-// baselineVersion 3 records capability items and the known tables.
-const baselineVersion = 3
-
-// measures reports whether the baseline recorded items of kind k. One
-// written before roles and tables were measured knows none of them, so
-// they are new only where a change adds them (the Stop hook), and the next
-// `auto debt baseline` records them without --force.
-func (b Baseline) measures(k Kind) bool {
-	return b.Version >= baselineVersion || (k != KindCapability && k != KindTable)
-}
-
-// withTables expands the baseline's table names into items.
-func (b Baseline) withTables() Baseline {
-	for _, t := range b.Tables {
-		b.Items = append(b.Items, Item{Kind: KindTable, Key: string(KindTable) + "\x00" + t, Text: "table " + t})
-	}
-	b.Tables = nil
-	return b
-}
-
-// recorded are the items a baseline keeps and its table names: hints and
-// reports are measured each time, not recorded.
-func recorded(items []Item) (kept []Item, tables []string) {
-	for _, it := range items {
-		switch it.Kind {
-		case KindMirror, KindOrphan:
-		case KindTable:
-			tables = append(tables, strings.TrimPrefix(it.Key, string(KindTable)+"\x00"))
-		default:
-			kept = append(kept, it)
-		}
-	}
-	sort.Strings(tables)
-	return kept, tables
 }

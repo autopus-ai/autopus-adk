@@ -4,12 +4,13 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"regexp"
 	"sort"
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/insajin/autopus-adk/pkg/harnessfb"
 )
 
 // ConceptsPath is the role registry: for each role the project's one owner
@@ -72,7 +73,7 @@ type conceptsFile struct {
 // owners, is ErrConcepts.
 func LoadConcepts(root string) (Concepts, error) {
 	var c Concepts
-	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(ConceptsPath)))
+	data, err := harnessfb.ReadFile(root, ConceptsPath) // inside root: a link out of it is refused
 	if errors.Is(err, os.ErrNotExist) {
 		return c, nil
 	}

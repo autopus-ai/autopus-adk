@@ -127,15 +127,14 @@ func migrationFile(f string) bool {
 }
 
 var (
-	writeBefore = regexp.MustCompile(`(?i)\b(INSERT\s+INTO|UPDATE|DELETE\s+FROM|MERGE\s+INTO|COPY|TRUNCATE(\s+TABLE)?)\s+(ONLY\s+)?$`)
-	readBefore  = regexp.MustCompile(`(?i)\b(FROM|JOIN|USING)\s+(ONLY\s+|LATERAL\s+)?$`)
+	writeBefore = regexp.MustCompile(`(?i)\b(INSERT\s+INTO|UPDATE|MERGE\s+INTO|COPY)\s+(ONLY\s+)?$`)
 )
 
-// unusedTables are the tables the migrations leave that no other product
-// code or SQL names: not read, not written. A table whose every mention is
-// a write is never read; one only read is never written. A mention that is
-// neither (an ORM model naming it, a name built at run time) makes the
-// table used.
+// unusedTables are the tables the migrations leave that nothing uses: no
+// product code or SQL outside the migrations names them (a read, a write,
+// an ORM call, a name built at run time all count), no Go or TypeScript
+// type maps to them by name (ApprovalRequest is approval_requests), and no
+// migration seeds them. A mention in a comment is not a use.
 func unusedTables(files []srcFile) []Item {
 	entries := map[string]*fileEntry{}
 	var paths []string
@@ -150,19 +149,29 @@ func unusedTables(files []srcFile) []Item {
 		}
 	}
 	live, _ := liveTables(paths, entries)
-	type use struct{ read, write, other int }
-	uses := map[string]*use{}
-	for n := range live {
+	used := map[string]bool{}
+	byName := map[string]string{} // any name a table had, to its current name
+	for n, t := range live {
 		if !partitionOf(n, live) {
-			uses[n] = &use{}
+			byName[n], byName[t.Origin] = n, n
 		}
 	}
 	for _, f := range files {
-		if !f.product || migrationFile(f.path) {
+		if !f.product {
 			continue
 		}
+		migration := migrationFile(f.path)
+		opens := openers(f.path)
 		prev := ""
-		for _, l := range f.lines {
+		for _, raw := range f.lines {
+			l := codePart(raw, opens)
+			if !migration {
+				if m := typeDecl.FindStringSubmatch(l); m != nil {
+					if n, ok := byName[typeTable(m[1])]; ok {
+						used[n] = true
+					}
+				}
+			}
 			lower := strings.ToLower(l)
 			for i := 0; i < len(lower); {
 				j := i
@@ -173,41 +182,64 @@ func unusedTables(files []srcFile) []Item {
 					i++
 					continue
 				}
-				u := uses[lower[i:j]]
-				if u == nil || (i > 0 && lower[i-1] == '.' && !strings.HasSuffix(lower[:i], "public.")) {
-					i = j
-					continue
-				}
-				before := strings.TrimRight(strings.TrimSuffix(strings.TrimRight(lower[:i], `"`), "public."), " \t\"`")
-				if strings.TrimSpace(before) == "" {
-					before = prev
-				}
-				switch {
-				case writeBefore.MatchString(before + " "):
-					u.write++
-				case readBefore.MatchString(before + " "):
-					u.read++
-				default:
-					u.other++
+				n, ok := byName[lower[i:j]]
+				if ok && !migration {
+					used[n] = true
+				} else if ok {
+					before := strings.TrimRight(strings.TrimSuffix(strings.TrimRight(lower[:i], "\"` \t"), "public."), " \t")
+					if strings.TrimSpace(before) == "" {
+						before = prev
+					}
+					used[n] = used[n] || writeBefore.MatchString(before+" ") // a seed
 				}
 				i = j
 			}
-			prev = lower
+			if strings.TrimSpace(lower) != "" {
+				prev = lower
+			}
 		}
 	}
 	var out []Item
-	for n, u := range uses {
-		t := live[n]
-		switch {
-		case u.read+u.write+u.other == 0:
-			out = append(out, orphanItem(OrphanTable, t.File, t.Line, n, n+": nothing reads or writes it"))
-		case u.other == 0 && u.read == 0:
-			out = append(out, orphanItem(OrphanTable, t.File, t.Line, n, n+": written, never read"))
-		case u.other == 0 && u.write == 0:
-			out = append(out, orphanItem(OrphanTable, t.File, t.Line, n, n+": read, never written"))
+	for n := range byName {
+		if n != byName[n] || used[n] {
+			continue
 		}
+		t := live[n]
+		out = append(out, orphanItem(OrphanTable, t.AtFile, t.AtLine, n, n+": nothing reads or writes it"))
 	}
 	return out
+}
+
+// typeDecl is a Go or TypeScript record type's declaration.
+var typeDecl = regexp.MustCompile(`^\s*(?:export\s+)?(?:type|interface|class)\s+([A-Z]\w*)\b`)
+
+// codePart is a line without its trailing comment.
+func codePart(line string, opens []string) string {
+	t := strings.TrimSpace(line)
+	for _, op := range opens {
+		if op == "*" {
+			if t == "*" || strings.HasPrefix(t, "* ") || strings.HasPrefix(t, "*/") {
+				return "" // a block comment's continuation
+			}
+			continue
+		}
+		if strings.HasPrefix(t, op) {
+			return ""
+		}
+		for from := 0; ; {
+			k := strings.Index(line[from:], op)
+			if k < 0 {
+				break
+			}
+			k += from
+			if !inString(line[:k]) && !(op == "//" && k > 0 && line[k-1] == ':') {
+				line = line[:k]
+				break
+			}
+			from = k + len(op)
+		}
+	}
+	return line
 }
 
 func isWordByte(c byte) bool { return c == '_' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' }
