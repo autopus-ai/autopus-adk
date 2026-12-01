@@ -100,3 +100,40 @@ func rerecordRootDocs(root string, docs []string) error {
 	}
 	return errors.Join(errs...)
 }
+
+// rootDocs are the root documents adapters manage and record in their
+// manifests, which other writers add marked blocks to.
+var rootDocs = []string{"AGENTS.md", "GEMINI.md"}
+
+// rerecordAfter runs write, then records in the platform manifests the new
+// checksum of every root document it changed, so the next `auto update`
+// rewrites no manifest.
+func rerecordAfter(root string, write func()) error {
+	before := map[string]string{}
+	for _, doc := range rootDocs {
+		data, _ := os.ReadFile(filepath.Join(root, doc))
+		before[doc] = string(data)
+	}
+	write()
+	var changed []string
+	for _, doc := range rootDocs {
+		if data, err := os.ReadFile(filepath.Join(root, doc)); err == nil && string(data) != before[doc] {
+			changed = append(changed, doc)
+		}
+	}
+	if len(changed) == 0 {
+		return nil
+	}
+	return rerecordRootDocs(root, changed)
+}
+
+// refreshContextRecorded is refreshContext for `auto update`: the context
+// block lands after the adapters recorded the root documents' checksums,
+// so they are recorded again where it changed one.
+func refreshContextRecorded(ctx context.Context, dir string) []string {
+	var warnings []string
+	if err := rerecordAfter(worktreeTop(ctx, dir), func() { warnings = refreshContext(ctx, dir) }); err != nil {
+		warnings = append(warnings, "auto context: "+err.Error())
+	}
+	return warnings
+}

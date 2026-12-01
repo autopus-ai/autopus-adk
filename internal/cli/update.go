@@ -232,9 +232,7 @@ func newUpdateCmd() *cobra.Command {
 			var platformErrors []string
 			codexUpdated := false
 
-			// The checklist block goes into the root documents before the
-			// adapters merge their sections and record the checksums.
-			_, _ = harnessfb.SyncChecklistDocs(worktreeTop(ctx, dir))
+			_, _ = harnessfb.SyncChecklistDocs(worktreeTop(ctx, dir)) // before the adapters record root-doc checksums
 			reportUpdateTargets(cmd.OutOrStdout(), cfg.Platforms, addedPlatforms)
 			for _, p := range cfg.Platforms {
 				fmt.Fprintf(cmd.OutOrStdout(), "  → Updating %s...\n", updatePlatformLabel(p))
@@ -283,7 +281,7 @@ func newUpdateCmd() *cobra.Command {
 			for _, w := range syncChecklist(ctx, dir) {
 				fmt.Fprintf(cmd.OutOrStdout(), "  경고: %s\n", w)
 			}
-			for _, w := range refreshContext(ctx, dir) {
+			for _, w := range refreshContextRecorded(ctx, dir) {
 				fmt.Fprintf(cmd.OutOrStdout(), "  경고: %s\n", w)
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Update complete: %d platform(s) updated\n", updated)
