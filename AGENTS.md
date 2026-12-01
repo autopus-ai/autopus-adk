@@ -146,3 +146,15 @@ registration alone does not prove hook execution. If the advertised schema
 differs, stop that dispatch and report the mismatch rather than guessing.
 
 <!-- AUTOPUS:END -->
+
+<!-- AUTOPUS:CHECKLIST:BEGIN -->
+# Implementation checklist
+
+Read before writing code. Independent reviews keep finding these after the tests pass; check each one before calling the work done.
+
+1. **Writes that follow symbolic links.** Write, rename and delete files only through the project's safe write helper (an os.Root-style API that refuses a symlink anywhere on the path and keeps the file's mode); try a symlinked target and a symlinked parent directory yourself. `auto debt check` and the Stop hook block a new raw file write, rename or removal, but only in a project that declares its safe write helper: a comment `autopus:safe-write-helper <reason>` in the helper's file, or its path under `lint.safe_write_helpers` in autopus.yaml. A raw call that must stay says why: `autopus:allow unsafe-write <reason>`.
+2. **Overwriting tracked or human-written files.** Never overwrite or delete a file git tracks or a person wrote: generated files carry an ownership marker, and a file without one is left alone (write next to it instead).
+3. **Misreading external formats.** When code reads or writes YAML, Makefiles, SQL migrations, CI configuration, shell, git output or another program's format, run the real program on your fixtures and compare; a fixture you did not run proves nothing.
+4. **Vacuous checks.** Every "none / 0 / no error / passes" assertion needs a positive control in the same setup showing the thing is reported when present; a check that re-runs the detector it checks always passes. Break the implementation once and watch the test fail. `auto debt check` and the Stop hook block a new Go or TypeScript test that asserts nothing, or only that a function returns nothing while no test shows it returning something; a deliberate one says why: `autopus:allow vacuous-test <reason>`.
+<!-- auto:generated sha256=aa31a5cda4da8b0680e40b19571a3da17c084c1660dae1c37da6bcbb70e809ca -->
+<!-- AUTOPUS:CHECKLIST:END -->

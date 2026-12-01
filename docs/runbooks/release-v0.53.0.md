@@ -1,6 +1,6 @@
 # Release v0.53.0 (A53)
 
-Status: prepared 2026-12-01, not published. A53 is `v0.53.0`. A52 is
+Status: published 2026-12-01 (release `464733289`, tag object `1c4ae650`, source `768a0fde`; Release run 46645485514 and Upgrade Canary 46649451309 passed on the first attempt, tap `af3c7ed6`). A53 is `v0.53.0`. A52 is
 `v0.52.0`, immutable release `463258852`; see
 [release-v0.52.0.md](release-v0.52.0.md).
 
