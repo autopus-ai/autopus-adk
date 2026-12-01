@@ -1,6 +1,8 @@
 package fieldmetrics
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"slices"
 	"sort"
@@ -14,20 +16,37 @@ import (
 // --draft` proposes (draft: true, in the registry or its draft file). A
 // person approves one by confirming it (an owner, no draft mark) and
 // rejects one by deleting it. Seeing either needs the drafts of the last
-// look, kept beside the log.
-var draftsRel = gitPath("concept-drafts.json")
+// look at the same registry: one work tree on one branch, since another
+// work tree or branch holds another registry. The Stop hook's observation
+// is the only caller that records; reading the metrics records nothing.
 
-// ObserveConcepts compares root's registry with the drafts seen last time,
-// records the drafts since confirmed or deleted, and returns how many
-// drafts wait now. A registry that does not parse is left for the next
-// look: nothing is decided from it.
-func ObserveConcepts(root, gitDir string, now time.Time) (pending int, err error) {
+// draftsRel is the snapshot of one work tree and branch.
+func draftsRel(key string) string {
+	sum := sha256.Sum256([]byte(key))
+	return gitPath("concept-drafts-" + hex.EncodeToString(sum[:8]) + ".json")
+}
+
+// PendingConcepts is how many role suggestions wait in root now; it
+// records nothing.
+func PendingConcepts(root string) int {
+	drafts, _, err := conceptStates(root)
+	if err != nil {
+		return 0
+	}
+	return len(drafts)
+}
+
+// ObserveConcepts compares root's registry with the drafts seen last time
+// in the same work tree and branch (key), records the drafts since
+// confirmed or deleted, and returns how many drafts wait now. A registry
+// that does not parse is left for the next look: nothing is decided from it.
+func ObserveConcepts(root, key, gitDir string, now time.Time) (pending int, err error) {
 	drafts, confirmed, err := conceptStates(root)
 	if err != nil {
 		return 0, err
 	}
 	var before []string
-	if data, err := harnessfb.ReadFile(gitDir, draftsRel); err == nil {
+	if data, err := harnessfb.ReadFile(gitDir, draftsRel(key)); err == nil {
 		_ = json.Unmarshal(data, &before)
 	}
 	var events []Event
@@ -46,7 +65,7 @@ func ObserveConcepts(root, gitDir string, now time.Time) (pending int, err error
 	if err != nil {
 		return len(drafts), err
 	}
-	return len(drafts), harnessfb.WriteFile(gitDir, draftsRel, data)
+	return len(drafts), harnessfb.WriteFile(gitDir, draftsRel(key), data)
 }
 
 // conceptStates are the draft roles of the registry and its draft file,

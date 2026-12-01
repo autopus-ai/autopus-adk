@@ -1,19 +1,23 @@
 // Package fieldmetrics counts what the harness's suggestions and blocks
-// came to in real sessions: proposals a person approved or rejected, facts
-// retired by moving up, capability-debt blocks and those a declaration
-// lifted. Events are appended to one log in the git common directory, shared
-// by the repository's worktrees and never committed, so counts add up
-// across sessions.
+// came to in real sessions: proposals a person approved or rejected, and
+// capability-debt blocks and those a declaration lifted. Events are appended
+// to one log in the git common directory, shared by the repository's
+// worktrees and never committed, so counts add up across sessions. Retired
+// facts are counted from auto context's own ledger, which already keeps them.
 package fieldmetrics
 
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
+	"os"
 	"path"
+	"path/filepath"
 	"time"
 
+	"github.com/insajin/autopus-adk/pkg/filelock"
 	"github.com/insajin/autopus-adk/pkg/harnessfb"
 )
 
@@ -22,19 +26,19 @@ const LogRel = "autopus/metrics/events.jsonl"
 
 // Event kinds.
 const (
-	ContextApproved  = "context-approved"
-	ContextRejected  = "context-rejected"
-	ContextRetired   = "context-retired" // Detail: the rung it left by
-	DebtApproved     = "debt-suggestion-approved"
-	DebtRejected     = "debt-suggestion-rejected"
-	DebtBlock        = "debt-block"         // Subject: the blocked item
-	DebtBlockLifted  = "debt-block-lifted"  // by a declaration: a false positive
-	ContextBlock     = "context-block"      // reserved: auto context blocks nothing today
-	ContextBlockLift = "context-block-lift" // reserved
+	ContextApproved = "context-approved"
+	ContextRejected = "context-rejected"
+	DebtApproved    = "debt-suggestion-approved"
+	DebtRejected    = "debt-suggestion-rejected"
+	DebtBlock       = "debt-block"        // Subject: the blocked item
+	DebtBlockLifted = "debt-block-lifted" // by a declaration: a false positive
 )
 
 // maxLogBytes bounds the log; an older half is dropped past it.
-const maxLogBytes = 4 << 20
+var maxLogBytes int64 = 4 << 20
+
+// lockWait bounds the wait for another writer of the log.
+const lockWait = 5 * time.Second
 
 // Event is one counted happening.
 type Event struct {
@@ -62,16 +66,27 @@ func Record(gitDir string, events ...Event) error {
 		}
 		b.Write(append(data, '\n'))
 	}
+	// The lock serializes trim and append across processes; the log itself
+	// is written through the safe helpers, which refuse links.
+	lock, err := filelock.Acquire(context.Background(), filepath.Join(gitDir, filepath.FromSlash(gitPath("events.lock"))), lockWait)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = lock.Unlock() }()
 	if err := trim(gitDir); err != nil {
 		return err
 	}
 	return harnessfb.AppendFile(gitDir, LogRel, b.Bytes())
 }
 
-// trim keeps the newer half of a log past maxLogBytes.
+// trim keeps the newer half of a log past maxLogBytes; the caller holds
+// the lock, so no append lands between the read and the rewrite.
 func trim(gitDir string) error {
+	if info, err := os.Lstat(filepath.Join(gitDir, filepath.FromSlash(LogRel))); err != nil || info.Size() <= maxLogBytes {
+		return nil
+	}
 	data, err := harnessfb.ReadFile(gitDir, LogRel)
-	if err != nil || len(data) <= maxLogBytes {
+	if err != nil {
 		return nil
 	}
 	keep := data[len(data)/2:]
@@ -144,12 +159,12 @@ type Blocks struct {
 	FalseRate      Rate `json:"false_positive_rate"`
 }
 
-// Summary is the field metrics since a time.
+// Summary is the field metrics since a time. Retired and RetiredByRung are
+// filled by the caller from auto context's ledger.
 type Summary struct {
 	Since          time.Time      `json:"since,omitzero"`
 	Context        Suggestions    `json:"context"`
 	Debt           Suggestions    `json:"capability_debt"`
-	ContextBlocks  Blocks         `json:"context_blocks"`
 	DebtBlocks     Blocks         `json:"capability_debt_blocks"`
 	Retired        int            `json:"retired"`
 	RetiredByRung  map[string]int `json:"retired_by_rung"`
@@ -160,6 +175,21 @@ type Summary struct {
 // come from the stores, which hold what is waiting now.
 func Summarize(events []Event, since time.Time, contextPending, debtPending int) Summary {
 	s := Summary{Since: since, RetiredByRung: map[string]int{}}
+	// A role is decided once: the same decision seen again from another
+	// work tree or after a merge is not another one; the last one counts.
+	decided := map[string]string{}
+	for _, e := range events {
+		if (e.Kind == DebtApproved || e.Kind == DebtRejected) && (since.IsZero() || !e.At.Before(since)) {
+			decided[e.Subject] = e.Kind
+		}
+	}
+	for _, kind := range decided {
+		if kind == DebtApproved {
+			s.Debt.Approved++
+		} else {
+			s.Debt.Rejected++
+		}
+	}
 	for _, e := range events {
 		if !since.IsZero() && e.At.Before(since) {
 			continue
@@ -170,21 +200,10 @@ func Summarize(events []Event, since time.Time, contextPending, debtPending int)
 			s.Context.Approved++
 		case ContextRejected:
 			s.Context.Rejected++
-		case ContextRetired:
-			s.Retired++
-			s.RetiredByRung[e.Detail]++
-		case DebtApproved:
-			s.Debt.Approved++
-		case DebtRejected:
-			s.Debt.Rejected++
 		case DebtBlock:
 			s.DebtBlocks.Total++
 		case DebtBlockLifted:
 			s.DebtBlocks.FalsePositives++
-		case ContextBlock:
-			s.ContextBlocks.Total++
-		case ContextBlockLift:
-			s.ContextBlocks.FalsePositives++
 		}
 	}
 	s.Context.Pending, s.Debt.Pending = contextPending, debtPending
@@ -192,9 +211,7 @@ func Summarize(events []Event, since time.Time, contextPending, debtPending int)
 		decided := g.Approved + g.Rejected
 		g.ApprovalRate, g.RejectRate = Rate{g.Approved, decided}, Rate{g.Rejected, decided}
 	}
-	for _, b := range []*Blocks{&s.ContextBlocks, &s.DebtBlocks} {
-		b.FalseRate = Rate{b.FalsePositives, b.Total}
-	}
+	s.DebtBlocks.FalseRate = Rate{s.DebtBlocks.FalsePositives, s.DebtBlocks.Total}
 	return s
 }
 

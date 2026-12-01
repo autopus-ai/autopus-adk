@@ -2,9 +2,11 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"os/exec"
 	"strings"
 	"time"
 
@@ -19,17 +21,38 @@ import (
 func fieldSummary(ctx context.Context, dir string, since time.Time) (fieldmetrics.Summary, error) {
 	git, err := harnessfb.GitDir(dir)
 	if err != nil {
-		return fieldmetrics.Summary{}, err
+		return fieldmetrics.Summary{}, errors.New("git 저장소가 아니어서 현장 지표가 없습니다: 지표는 저장소의 git 디렉터리에 쌓입니다")
 	}
 	top := worktreeTop(ctx, dir)
 	contextPending := 0
+	var retired []projctx.Retired
 	if store, err := projctx.Open(ctx, top); err == nil {
 		if p, err := store.Pending(); err == nil {
 			contextPending = len(p)
 		}
+		retired, _ = store.RetiredFacts()
 	}
-	debtPending, _ := fieldmetrics.ObserveConcepts(top, git, time.Now())
-	return fieldmetrics.Summarize(fieldmetrics.Load(git), since, contextPending, debtPending), nil
+	s := fieldmetrics.Summarize(fieldmetrics.Load(git), since, contextPending, fieldmetrics.PendingConcepts(top))
+	for _, r := range retired {
+		if since.IsZero() || !r.RetiredAt.Before(since) {
+			s.Retired++
+			s.RetiredByRung[string(r.Rung)]++
+		}
+	}
+	return s, nil
+}
+
+// observeConcepts records the role suggestions a person decided since the
+// last stop in this work tree and branch; the Stop hook's observation runs
+// it, reading the metrics never does.
+func observeConcepts(ctx context.Context, dir string) {
+	git, err := harnessfb.GitDir(dir)
+	if err != nil {
+		return
+	}
+	top := worktreeTop(ctx, dir)
+	branch, _ := exec.CommandContext(ctx, "git", "-C", top, "rev-parse", "--abbrev-ref", "HEAD").Output()
+	_, _ = fieldmetrics.ObserveConcepts(top, top+"\x00"+strings.TrimSpace(string(branch)), git, harnessNow())
 }
 
 func newHarnessMetricsCmd() *cobra.Command {
@@ -80,11 +103,9 @@ func printFieldSummary(w io.Writer, s fieldmetrics.Summary) {
 	}
 	sug("auto context", s.Context)
 	sug("역할 중복(capability debt)", s.Debt)
-	blk := func(name string, b fieldmetrics.Blocks) {
-		fmt.Fprintf(w, "- %s 차단: %d, 그중 선언으로 풀린 오탐 %d (오탐율 %s)\n", name, b.Total, b.FalsePositives, b.FalseRate)
-	}
-	blk("auto context", s.ContextBlocks)
-	blk("역할 중복(capability debt)", s.DebtBlocks)
+	b := s.DebtBlocks
+	fmt.Fprintf(w, "- 역할 중복(capability debt) 차단: %d, 그중 선언으로 풀린 오탐 %d (오탐율 %s); auto context는 막지 않는다\n",
+		b.Total, b.FalsePositives, b.FalseRate)
 	var rungs []string
 	for _, r := range projctx.Rungs() {
 		rungs = append(rungs, fmt.Sprintf("%s %d", r, s.RetiredByRung[string(r)]))

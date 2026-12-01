@@ -10,7 +10,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/insajin/autopus-adk/pkg/debt"
 	"github.com/insajin/autopus-adk/pkg/fieldmetrics"
 	"github.com/insajin/autopus-adk/pkg/harnessfb"
 	"github.com/insajin/autopus-adk/pkg/projctx"
@@ -33,6 +32,7 @@ func TestHarnessMetrics_Empty(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, out, "auto context 제안: 승인 0, 거절 0, 대기 0 (승인율 n/a, 거절율 n/a)")
 	assert.Contains(t, out, "역할 중복(capability debt) 차단: 0, 그중 선언으로 풀린 오탐 0 (오탐율 n/a)")
+	assert.NotContains(t, out, "auto context 차단")
 	assert.Contains(t, out, "은퇴한 사실: 0")
 }
 
@@ -58,31 +58,6 @@ func TestHarnessMetrics_ContextDecisions(t *testing.T) {
 	out, err = runAuto(t, "context", "status")
 	require.NoError(t, err)
 	assert.Contains(t, out, "제안 결정 (누적): 승인 2, 거절 1")
-}
-
-// AC-7: a capability block counts once; lifted by a declaration it is a
-// false positive; resolved by changing code it is not.
-func TestCountDebtBlocks(t *testing.T) {
-	dir := metricsRepo(t)
-	useStopStateDir(t, t.TempDir())
-	git, err := harnessfb.GitDir(dir)
-	require.NoError(t, err)
-	write := func(rel, text string) {
-		require.NoError(t, os.MkdirAll(filepath.Dir(filepath.Join(dir, rel)), 0o755))
-		require.NoError(t, os.WriteFile(filepath.Join(dir, rel), []byte(text), 0o644))
-	}
-	write("jobs/cron.go", "package jobs\n")
-	write("mail/send.go", "package mail\n")
-	cron := debt.Item{Kind: debt.KindCapability, File: "jobs/cron.go", Line: 1, Key: "scheduler|jobs"}
-	mail := debt.Item{Kind: debt.KindCapability, File: "mail/send.go", Line: 1, Key: "notification|mail"}
-	countDebtBlocks(dir, "s1", []debt.Item{cron, mail})
-	countDebtBlocks(dir, "s1", []debt.Item{cron, mail})
-	write("jobs/cron.go", "package jobs\n\n// autopus:capability scheduler new\n")
-	write("mail/send.go", "package mail\n\n// rewritten to use the existing sender\n")
-	countDebtBlocks(dir, "s1", nil)
-	s := fieldmetrics.Summarize(fieldmetrics.Load(git), time.Time{}, 0, 0)
-	assert.Equal(t, 2, s.DebtBlocks.Total, "a block repeated at the next stop counts once")
-	assert.Equal(t, 1, s.DebtBlocks.FalsePositives, "only the one a declaration lifted")
 }
 
 // AC-7 through the real gate: three stops on one undeclared notification
@@ -114,4 +89,89 @@ func TestDebtGate_CountsBlocksAndDeclarations(t *testing.T) {
 	s = fieldmetrics.Summarize(fieldmetrics.Load(git), time.Time{}, 0, 0)
 	assert.Equal(t, 2, s.DebtBlocks.Total)
 	assert.Equal(t, 1, s.DebtBlocks.FalsePositives, "a path removed is not a false positive")
+}
+
+// F3: deleting the blocked code in a file that already had an unrelated
+// valid declaration is not a false positive, and failed declaration
+// attempts count no extra blocks: one block, one lift.
+func TestDebtGate_LiftedOnlyByCoveringDeclaration(t *testing.T) {
+	isolateStop(t)
+	dir := capabilityRepo(t)
+	git, err := harnessfb.GitDir(dir)
+	require.NoError(t, err)
+	gate := func(session string, changed ...string) bool {
+		block, _ := debtGate(t.Context(), stopHookInput{SessionID: session}, dir, changed)
+		return block != nil
+	}
+	sum := func() fieldmetrics.Summary { return fieldmetrics.Summarize(fieldmetrics.Load(git), time.Time{}, 0, 0) }
+
+	// (b) two declarations that do not hold, then one that does.
+	writeFile(t, dir, "chat/hook.go", secondPath)
+	require.True(t, gate("f3b", "chat/hook.go"))
+	writeFile(t, dir, "chat/hook.go", "// autopus:capability notification-path extends=nowhere\n"+secondPath)
+	require.True(t, gate("f3b", "chat/hook.go"))
+	writeFile(t, dir, "chat/hook.go", "// autopus:capability scheduler new\n"+secondPath)
+	require.True(t, gate("f3b", "chat/hook.go"))
+	writeFile(t, dir, "chat/hook.go", "// autopus:capability notification-path extends=mail\n"+secondPath)
+	require.False(t, gate("f3b", "chat/hook.go"))
+	assert.Equal(t, 1, sum().DebtBlocks.Total, "failed attempts are not more blocks")
+	assert.Equal(t, 1, sum().DebtBlocks.FalsePositives)
+
+	// (a) the blocked code deleted, the file keeping a declaration.
+	writeFile(t, dir, "chat/more.go", "package chat\n\nimport \"net/http\"\n\n"+
+		"type Third struct{ WebhookURL string }\n\nfunc (p Third) Post() { req, _ := http.NewRequest(http.MethodPost, p.WebhookURL, nil); _ = req }\n")
+	require.True(t, gate("f3a", "chat/more.go"))
+	writeFile(t, dir, "chat/more.go", "package chat\n\n// autopus:capability notification-path extends=mail\n")
+	require.False(t, gate("f3a", "chat/more.go"))
+	assert.Equal(t, 2, sum().DebtBlocks.Total)
+	assert.Equal(t, 1, sum().DebtBlocks.FalsePositives, "removed code is not lifted by the declaration beside it")
+}
+
+// F2, and the message outside git: reading the metrics records nothing;
+// outside a repository the command says why there are none.
+func TestHarnessMetrics_ReadOnlyAndOutsideGit(t *testing.T) {
+	dir := metricsRepo(t)
+	git, err := harnessfb.GitDir(dir)
+	require.NoError(t, err)
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, ".autopus"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".autopus", "concepts.yaml"), []byte("roles:\n  - name: queue\n    owner: q\n    draft: true\n"), 0o644))
+	out, err := runAuto(t, "harness", "metrics")
+	require.NoError(t, err)
+	assert.Contains(t, out, "역할 중복(capability debt) 제안: 승인 0, 거절 0, 대기 1")
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".autopus", "concepts.yaml"), []byte("roles: []\n"), 0o644))
+	out, err = runAuto(t, "harness", "metrics")
+	require.NoError(t, err)
+	assert.Contains(t, out, "역할 중복(capability debt) 제안: 승인 0, 거절 0, 대기 0", "a deleted draft seen by a read is not a rejection")
+	assert.NoFileExists(t, filepath.Join(git, filepath.FromSlash(fieldmetrics.LogRel)), "reading recorded nothing")
+
+	t.Chdir(t.TempDir())
+	_, err = runAuto(t, "harness", "metrics")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "현장 지표")
+	assert.NotContains(t, err.Error(), "반증")
+}
+
+// F6: retired facts are counted from auto context's ledger, the same
+// count status shows, and --since filters them by when they retired.
+func TestHarnessMetrics_RetiredFromTheLedger(t *testing.T) {
+	dir := contextRepo(t, true)
+	_, err := runAuto(t, "context", "scan")
+	require.NoError(t, err)
+	_, err = runAuto(t, "context", "approve", "ci-go-test-race")
+	require.NoError(t, err)
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, ".githooks"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".githooks/pre-push"), []byte("#!/bin/sh\ngo test -race ./...\n"), 0o755))
+	contextNow = func() time.Time { return time.Now().Add(-48 * time.Hour) }
+	t.Cleanup(func() { contextNow = time.Now })
+	_, err = runAuto(t, "context", "retire", "ci-go-test-race")
+	require.NoError(t, err)
+	out, err := runAuto(t, "harness", "metrics")
+	require.NoError(t, err)
+	assert.Contains(t, out, "은퇴한 사실: 1 (eliminate 0, enforce 1, inform 0)")
+	status, err := runAuto(t, "context", "status")
+	require.NoError(t, err)
+	assert.Contains(t, status, "칸이 올라가 은퇴한 사실: 1")
+	out, err = runAuto(t, "harness", "metrics", "--since", "24h")
+	require.NoError(t, err)
+	assert.Contains(t, out, "은퇴한 사실: 0", "retired two days ago is outside the last day")
 }

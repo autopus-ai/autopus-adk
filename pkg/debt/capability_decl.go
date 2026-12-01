@@ -2,7 +2,6 @@ package debt
 
 import (
 	"fmt"
-	"github.com/insajin/autopus-adk/pkg/harnessfb"
 	"path"
 	"regexp"
 	"sort"
@@ -192,18 +191,4 @@ func prevOp(ops []tableOp, line int) int {
 		}
 	}
 	return end
-}
-
-// maxDeclFileBytes bounds the file HasDeclaration reads.
-const maxDeclFileBytes = 2 << 20
-
-// HasDeclaration reports whether file (relative to root) carries an
-// `autopus:capability` declaration in a comment: what lifts a capability
-// or table block.
-func HasDeclaration(root, file string) bool {
-	data, err := harnessfb.ReadFile(root, file)
-	if err != nil || len(data) > maxDeclFileBytes {
-		return false
-	}
-	return len(decls(file, strings.Split(string(data), "\n"))) > 0
 }
