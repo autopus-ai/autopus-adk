@@ -2,14 +2,14 @@
 set -euo pipefail
 umask 077
 
-readonly RELEASE_TAG='v0.52.0'
-readonly RELEASE_VERSION='0.52.0'
+readonly RELEASE_TAG='v0.53.0'
+readonly RELEASE_VERSION='0.53.0'
 readonly RELEASE_POLICY='cask-only'
 readonly TAP_REPOSITORY='Insajin/homebrew-autopus'
 readonly TAP_BRANCH='main'
-readonly PRIOR_TAP_COMMIT='c5cc2b43a78cc48fcbb51ab81af0a110d0ead6d8'
+readonly PRIOR_TAP_COMMIT='054bdb08b788835ddacc5634407f32b6fca99530'
 readonly CASK_PATH='Casks/auto.rb'
-readonly PRIOR_CASK_BLOB='660396363b39f1ac8c0d64a77e8f196268af450e'
+readonly PRIOR_CASK_BLOB='2a3c6cf2ab807fc579fb63d4745feaa8b42f0063'
 readonly FORMULA_PATH='Formula/auto.rb'
 readonly FROZEN_FORMULA_BLOB='4ebc6c38925002dec00759823d4dd847a499818a'
 
@@ -146,5 +146,5 @@ fi
 
 verify_frozen_formula
 publish_cask cask Cask "$CASK_PATH" "$cask_target" "$PRIOR_CASK_BLOB" \
-  'Publish signed Cask for v0.52.0' \
-  'published Cask differs from canonical v0.52.0 output and its pinned prior blob'
+  'Publish signed Cask for v0.53.0' \
+  'published Cask differs from canonical v0.53.0 output and its pinned prior blob'
