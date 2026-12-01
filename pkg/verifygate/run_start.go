@@ -3,10 +3,88 @@ package verifygate
 import (
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"os/exec"
 	"time"
+
+	"github.com/insajin/autopus-adk/pkg/procgroup"
 )
+
+// Precheck reports a step that cannot run here, as the gate would skip it:
+// its command is not installed, or a path it requires (installed
+// dependencies) is absent. Neither is a verdict on the code.
+func Precheck(step Step) (Skip, bool) {
+	if _, err := exec.LookPath(step.Argv[0]); err != nil {
+		return lookPathSkip(step, err), true
+	}
+	if missing := firstMissing(step.Requires); missing != "" {
+		return Skip{Name: step.Name, Reason: missing + " does not exist (dependencies are not installed)"}, true
+	}
+	return Skip{}, false
+}
+
+// Proc is a step's running process group.
+type Proc struct {
+	cmd   *exec.Cmd
+	group *procgroup.Group
+}
+
+// StartStep starts step's command in a process group of its own, output to
+// w, env as the environment (nil keeps this process's). The end of ctx
+// stops the whole tree, since `go test` leaves its test binaries (and the
+// servers they start) running when only `go` is killed; with no grace when
+// hard reports an interrupt (Ctrl-C wants it gone now).
+func StartStep(ctx context.Context, step Step, env []string, w io.Writer, hard func() bool) (*Proc, error) {
+	cmd := exec.CommandContext(ctx, step.Argv[0], step.Argv[1:]...)
+	cmd.Dir, cmd.Env = step.Dir, env
+	group := procgroup.New(cmd, procgroup.Options{Grace: procgroup.DefaultGrace})
+	cmd.Cancel = func() error {
+		if hard != nil && hard() {
+			return group.KillNow()
+		}
+		return group.Kill()
+	}
+	// A child that outlives the kill must not hold the caller on the pipes.
+	cmd.WaitDelay = waitDelay
+	cmd.Stdout, cmd.Stderr = w, w
+	if err := group.Start(); err != nil {
+		return nil, err
+	}
+	return &Proc{cmd: cmd, group: group}, nil
+}
+
+// Wait waits for the step and releases its process group.
+func (p *Proc) Wait() error {
+	err := p.cmd.Wait()
+	_ = p.group.Close()
+	return err
+}
+
+// ExitedClean reports a step that exited 0 although Wait returned err: a
+// child kept the pipes open after a clean exit.
+func (p *Proc) ExitedClean(err error) bool {
+	return errors.Is(err, exec.ErrWaitDelay) && p.cmd.ProcessState != nil && p.cmd.ProcessState.Success()
+}
+
+// ExitCode is the step's exit status, -1 when it did not exit normally.
+func (p *Proc) ExitCode() int {
+	if p.cmd.ProcessState == nil {
+		return -1
+	}
+	return p.cmd.ProcessState.ExitCode()
+}
+
+// Unavailable reports an exit status the step declares as "a command
+// inside it was not found", not a failure of the code.
+func (s Step) Unavailable(code int) bool {
+	for _, c := range s.UnavailableExit {
+		if c == code {
+			return true
+		}
+	}
+	return false
+}
 
 // lookPathSkip is the skip of a step whose command LookPath refused. Only a
 // command that is not there is "not installed"; one that is there but cannot

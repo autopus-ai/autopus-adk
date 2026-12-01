@@ -1,0 +1,164 @@
+package projctx
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"sort"
+	"strings"
+
+	"github.com/insajin/autopus-adk/pkg/config"
+	"github.com/insajin/autopus-adk/pkg/harnessfb"
+	"github.com/insajin/autopus-adk/pkg/selfupdate"
+)
+
+// goEnv are Go variables that change what go build and go test do; their
+// values are safe to record.
+var goEnv = map[string]string{
+	"GOFLAGS":      "every go build and go test here adds these flags",
+	"GOWORK":       "go resolves modules through this workspace file instead of go.mod alone",
+	"GOEXPERIMENT": "go builds with these experiments on",
+	"GODEBUG":      "the runtime and standard library behave as these settings say",
+	"CGO_ENABLED":  "cgo is switched by this, changing which files build",
+	"GOTOOLCHAIN":  "go may switch to another toolchain version",
+	"GOOS":         "go builds for another operating system",
+	"GOARCH":       "go builds for another architecture",
+}
+
+// goEnvChanged is what `go env -changed -json` reports in dir: the Go
+// settings that differ from the defaults, those written with `go env -w`
+// included, which the shell's environment does not show.
+func goEnvChanged(ctx context.Context, dir string, env []string) map[string]string {
+	cmd := exec.CommandContext(ctx, "go", "env", "-changed", "-json")
+	cmd.Dir, cmd.Env = dir, env
+	out, err := cmd.Output()
+	vars := map[string]string{}
+	if err == nil {
+		_ = json.Unmarshal(out, &vars)
+	}
+	return vars
+}
+
+// ambientFacts are the variables in env, and the Go settings goenv
+// reports, that change how git, go or the tests behave here; testEnv maps a
+// variable tests skip without to their packages.
+func ambientFacts(env []string, goenv map[string]string, testEnv map[string][]string) []Fact {
+	vars := map[string]string{}
+	for _, kv := range env {
+		if k, v, ok := strings.Cut(kv, "="); ok {
+			vars[k] = v
+		}
+	}
+	fromGo := map[string]bool{}
+	for k, v := range goenv {
+		if _, inShell := vars[k]; !inShell && len(v) > 0 && (goEnv[k] != "" || k == "GOTMPDIR") {
+			vars[k], fromGo[k] = v, true
+		}
+	}
+	var out []Fact
+	var git []string
+	for k := range vars {
+		// Values are not recorded: a git config value may carry a token.
+		if harnessfb.IsGitLocalEnv(k) || strings.HasPrefix(k, "GIT_CONFIG") {
+			git = append(git, k)
+		}
+	}
+	sort.Strings(git)
+	if len(git) > 0 {
+		out = append(out, Fact{ID: "probe-env-git",
+			Claim: "This shell sets " + strings.Join(limit(git, 4), ", ") + "; every git command here, including those tests run, reads them, " +
+				"so git-dependent tests can fail here and pass in CI — run them with these unset.",
+			Evidence: []string{EvidenceEnv + strings.Join(git, ", ") + " set (values not recorded)"}, Check: "env:" + git[0]})
+	}
+	names := make([]string, 0, len(goEnv))
+	for k := range goEnv {
+		names = append(names, k)
+	}
+	sort.Strings(names)
+	for _, k := range names {
+		if v, ok := vars[k]; ok && v != "" && !(k == "GOWORK" && v == "off") {
+			where, ev := "This shell sets", EvidenceEnv+k+"="+v
+			if fromGo[k] {
+				where, ev = "This machine's go env (go env -w) sets", EvidenceEnv+"go env "+k+"="+v
+			}
+			out = append(out, Fact{ID: Slug("probe-env", k), Check: "env:" + k,
+				Claim:    fmt.Sprintf("%s %s=%s: %s, unlike CI and other machines.", where, k, v, goEnv[k]),
+				Evidence: []string{ev}})
+		}
+	}
+	if f, ok := tmpDeviceFact(vars); ok {
+		out = append(out, f)
+	}
+	read := make([]string, 0, len(testEnv))
+	for k := range testEnv {
+		read = append(read, k)
+	}
+	sort.Strings(read)
+	for _, k := range read {
+		if _, set := vars[k]; set && goEnv[k] == "" && !slices.Contains(git, k) {
+			out = append(out, Fact{ID: Slug("probe-env", k), Check: "env:" + k,
+				Claim: fmt.Sprintf("This shell sets %s, so tests in %s that skip without it run here; a shell or CI job without it "+
+					"skips them, and a pass there proves less than one here.", k, strings.Join(limit(testEnv[k], 3), ", ")),
+				Evidence: []string{EvidenceEnv + k + " set (value not recorded)"}})
+		}
+	}
+	return out
+}
+
+// tmpDeviceFact: go builds test binaries under GOTMPDIR; on another
+// filesystem than TMPDIR a hard link or rename between them fails.
+func tmpDeviceFact(vars map[string]string) (Fact, bool) {
+	gotmp := vars["GOTMPDIR"]
+	tmp := vars["TMPDIR"]
+	if tmp == "" {
+		tmp = os.TempDir()
+	}
+	if gotmp == "" {
+		return Fact{}, false
+	}
+	if same, ok := sameDevice(gotmp, tmp); !ok || same {
+		return Fact{}, false
+	}
+	return Fact{ID: "probe-env-gotmpdir-device", Check: "env:GOTMPDIR",
+		Claim: "GOTMPDIR is on a different filesystem from TMPDIR here; a test that hard-links or renames between them fails with a " +
+			"cross-device error that CI never shows — set GOTMPDIR=$TMPDIR when running tests.",
+		Evidence: []string{EvidenceEnv + "GOTMPDIR=" + gotmp + ", TMPDIR=" + tmp}}, true
+}
+
+// toolFacts compare the installed auto with the repository: a harness
+// generated by a newer auto, or a config it rejects.
+func toolFacts(root, installed string) []Fact {
+	if installed == "" || installed[0] < '0' || installed[0] > '9' {
+		return nil // a development build has no comparable version
+	}
+	var out []Fact
+	manifests, _ := filepath.Glob(filepath.Join(root, ".autopus", "*-manifest.json"))
+	sort.Strings(manifests)
+	for _, m := range manifests {
+		data, err := os.ReadFile(m)
+		var man struct {
+			Generator string `json:"generator"`
+		}
+		if err != nil || json.Unmarshal(data, &man) != nil || man.Generator == "" {
+			continue
+		}
+		if selfupdate.IsNewerVersion(man.Generator, installed) {
+			rel, _ := filepath.Rel(root, m)
+			out = append(out, Fact{ID: "probe-tool-auto-older",
+				Claim: fmt.Sprintf("The installed auto %s is older than the auto %s that generated this repository's harness; its hooks may reject "+
+					"or ignore newer settings — update auto before trusting a hook failure.", installed, man.Generator),
+				Evidence: []string{EvidenceTool + "auto " + installed + " installed", filepath.ToSlash(rel) + " generator " + man.Generator}})
+			break
+		}
+	}
+	if _, err := config.LoadPreview(root); err != nil {
+		out = append(out, Fact{ID: "probe-tool-auto-config",
+			Claim:    fmt.Sprintf("The installed auto %s cannot load autopus.yaml (%s); every auto command and hook here fails until auto is updated.", installed, oneLine(err.Error())),
+			Evidence: []string{EvidenceTool + "auto " + installed + ": " + oneLine(err.Error())}})
+	}
+	return out
+}

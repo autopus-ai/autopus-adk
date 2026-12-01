@@ -11,8 +11,6 @@ import (
 	"strings"
 	"syscall"
 	"time"
-
-	"github.com/insajin/autopus-adk/pkg/procgroup"
 )
 
 // Failure is the first step that did not pass. TimedOut marks a step that
@@ -93,12 +91,8 @@ func Run(parent context.Context, steps []Step, budget time.Duration) (*Failure, 
 			skipped = append(skipped, Skip{Name: step.Name, Reason: noTimeLeft + budget.String() + " budget to run it"})
 			continue
 		}
-		if _, err := exec.LookPath(step.Argv[0]); err != nil {
-			skipped = append(skipped, lookPathSkip(step, err))
-			continue
-		}
-		if missing := firstMissing(step.Requires); missing != "" {
-			skipped = append(skipped, Skip{Name: step.Name, Reason: missing + " does not exist (dependencies are not installed)"})
+		if skip, ok := Precheck(step); ok {
+			skipped = append(skipped, skip)
 			continue
 		}
 		window := stepWindow(ctx, step, steps[i+1:], budget)
@@ -111,26 +105,11 @@ func Run(parent context.Context, steps []Step, budget time.Duration) (*Failure, 
 			continue
 		}
 		stepCtx, stepCancel := newStepContext(ctx, window)
-		cmd := exec.CommandContext(stepCtx, step.Argv[0], step.Argv[1:]...)
-		cmd.Dir = step.Dir
-		// Running out of budget stops the whole tree: `go test` leaves its
-		// test binaries (and the servers they start) running when only `go`
-		// is killed.
-		group := procgroup.New(cmd, procgroup.Options{Grace: procgroup.DefaultGrace})
-		cmd.Cancel = func() error {
-			if interrupted(ctx) {
-				// Ctrl-C wants the gate gone now; no verdict needs a clean exit.
-				return group.KillNow()
-			}
-			return group.Kill()
-		}
-		// A child that outlives the kill must not hold Run on the pipes.
-		cmd.WaitDelay = waitDelay
 		var out lockedBuffer
-		cmd.Stdout, cmd.Stderr = &out, &out
 		watchFailures(stepCtx, step, &out, window)
 		started := time.Now()
-		if err := group.Start(); err != nil {
+		proc, err := StartStep(stepCtx, step, nil, &out, func() bool { return interrupted(ctx) })
+		if err != nil {
 			stepCancel()
 			if interrupted(ctx) {
 				return nil, append(skipped, interruptedSkips(steps[i:])...)
@@ -138,8 +117,7 @@ func Run(parent context.Context, steps []Step, budget time.Duration) (*Failure, 
 			skipped = append(skipped, startSkip(step, err, budget))
 			continue
 		}
-		err := cmd.Wait()
-		_ = group.Close()
+		err = proc.Wait()
 		timedOut := errors.Is(stepCtx.Err(), context.DeadlineExceeded)
 		early := stepCtx.wasCut()
 		deadline, _ := stepCtx.Deadline()
@@ -162,7 +140,7 @@ func Run(parent context.Context, steps []Step, budget time.Duration) (*Failure, 
 		var exitErr *exec.ExitError
 		// ErrWaitDelay after a clean exit only means a child kept the pipes
 		// open; the step itself passed.
-		exitedClean := errors.Is(err, exec.ErrWaitDelay) && cmd.ProcessState != nil && cmd.ProcessState.Success()
+		exitedClean := proc.ExitedClean(err)
 		// An exit status the step accepts only counts when the step ended on
 		// its own: a kill can end it with any status.
 		cut := timedOut || interrupted(ctx)
@@ -182,7 +160,7 @@ func Run(parent context.Context, steps []Step, budget time.Duration) (*Failure, 
 			}
 			continue
 		}
-		if exitErr != nil && slices.Contains(step.UnavailableExit, exitErr.ExitCode()) {
+		if exitErr != nil && step.Unavailable(exitErr.ExitCode()) {
 			skipped = append(skipped, Skip{Name: step.Name, Reason: fmt.Sprintf("a command it runs was not found (exit %d): %s",
 				exitErr.ExitCode(), lastLine(text))})
 			continue

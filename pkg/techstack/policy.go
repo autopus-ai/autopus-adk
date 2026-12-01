@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -45,6 +46,10 @@ type Decision struct {
 	AllowPrerelease bool
 	GeneratedAt     time.Time
 }
+
+// IsManifest reports a file that declares a project's dependencies or
+// workspace (go.mod, package.json, Cargo.toml, a lockfile, ...).
+func IsManifest(name string) bool { return slices.Contains(manifestNames, name) }
 
 var manifestNames = []string{
 	"go.mod",

@@ -34,7 +34,7 @@ func classifyCPU(line string, extra [][]string, depth int) Verdict {
 			}
 			continue
 		}
-		if isShell(name) {
+		if IsShell(name) {
 			if script, ok := shellScript(args); ok && depth < maxShellDepth {
 				if v := classifyCPU(script, extra, depth+1); v.Heavy {
 					return v

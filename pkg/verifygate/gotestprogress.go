@@ -46,9 +46,14 @@ type testState struct {
 	output                 strings.Builder
 }
 
+// GoTestEvent is one `go test -json` event with its time; Elapsed is set
+// on a test's or package's final event.
+type GoTestEvent = goTestEventTimed
+
 type goTestEventTimed struct {
 	Time                          time.Time
 	Action, Package, Test, Output string
+	Elapsed                       float64
 }
 
 // goTestProgress reads `go test -json` output at kill time: how many tests

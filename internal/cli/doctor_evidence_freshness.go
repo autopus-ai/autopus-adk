@@ -143,6 +143,11 @@ func checkFreshness(dir string) ([]freshnessCheckResult, error) {
 		results = append(results, res)
 	}
 
+	// 4. project context proposals
+	if res, ok := contextFreshness(dir); ok {
+		results = append(results, res)
+	}
+
 	return results, nil
 }
 
@@ -170,6 +175,8 @@ func getLoopName(id string) string {
 		return "canary"
 	case "doctor.evidence.memindex":
 		return "memindex"
+	case "doctor.evidence.context":
+		return "context"
 	default:
 		return "evidence"
 	}

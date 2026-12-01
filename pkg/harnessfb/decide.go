@@ -255,50 +255,6 @@ func SyncRules(root, worktree string) error {
 	return syncRule(worktree, content)
 }
 
-// ownRule reports whether the worktree's rule file is one this loop may
-// change: absent, or untracked and written by it. A file git tracks (a
-// team committed it) or one a person wrote is left alone, since approvals
-// are recorded per machine.
-func ownRule(worktree string) bool {
-	data, err := readFile(worktree, RuleFile)
-	if err != nil {
-		return errors.Is(err, os.ErrNotExist)
-	}
-	if !strings.HasPrefix(string(data), ruleHeader[:strings.Index(ruleHeader, "description")]) {
-		return false
-	}
-	err = exec.CommandContext(context.Background(), "git", "-C", worktree, "ls-files", "--error-unmatch", "--", RuleFile).Run()
-	return err != nil
-}
-
 func syncRule(worktree, content string) error {
-	if !ownRule(worktree) {
-		return nil
-	}
-	if content == "" {
-		return removeFile(worktree, RuleFile)
-	}
-	if old, err := readFile(worktree, RuleFile); err == nil && string(old) == content {
-		return nil
-	}
-	return writeFile(worktree, RuleFile, []byte(content))
-}
-
-// worktrees lists the work trees of root's repository; root alone when git
-// cannot say.
-func worktrees(root string) []string {
-	out, err := exec.CommandContext(context.Background(), "git", "-C", root, "worktree", "list", "--porcelain").Output()
-	if err != nil {
-		return []string{root}
-	}
-	var list []string
-	for _, line := range strings.Split(string(out), "\n") {
-		if p, ok := strings.CutPrefix(line, "worktree "); ok {
-			list = append(list, p)
-		}
-	}
-	if len(list) == 0 {
-		return []string{root}
-	}
-	return list
+	return SyncOwnedRule(worktree, RuleFile, ruleHeader, content)
 }

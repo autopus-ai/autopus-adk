@@ -105,6 +105,7 @@ func newHarnessObserveCmd() *cobra.Command {
 			// A worktree made after the last approval gets the rules too.
 			if cwd, err := os.Getwd(); err == nil {
 				_ = harnessfb.SyncRules(root, worktreeTop(ctx, cwd))
+				syncContextRule(ctx, cwd)
 			}
 			if noPropose {
 				return nil
