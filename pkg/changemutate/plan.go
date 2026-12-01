@@ -11,17 +11,29 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/insajin/autopus-adk/pkg/qa/mutate"
 	"github.com/insajin/autopus-adk/pkg/verifygate"
 )
 
 // target is one package whose changed lines have mutants, and the changed
-// tests that cover it.
+// tests that cover it. Every path in it is relative to its module.
 type target struct {
-	dir      string // ./dir pattern
+	dir      string // ./dir pattern within the module
+	modDir   string // the module root (nearest go.mod) the go commands run in
 	absDir   string // the directory as `go list` reports it (overlay keys)
+	imp      string // the package's import path
 	mutants  []Planted
 	tests    []string
 	testPkgs []string
+}
+
+// Unchecked is a group of changed files the check could not judge, and why.
+type Unchecked struct {
+	Reason string   `json:"reason"`
+	Files  []string `json:"files,omitempty"`
+	// unjudged marks product code a test should have judged: the check
+	// is then not a pass.
+	unjudged bool
 }
 
 // plan is what a check will do, decided before anything runs.
@@ -30,15 +42,171 @@ type plan struct {
 	noTest      []string // changed Go files with mutants and no changed test covering them
 	notBuilt    []string // changed Go files this platform's build leaves out (build constraints)
 	unsupported []string // changed source files in languages mutation does not cover
+	skipped     []Unchecked
 	tests       []string
+}
+
+// scriptExts are source languages pkg/qa/mutate leaves out, still worth
+// naming as unchecked.
+var scriptExts = []string{".sh", ".bash", ".ps1"}
+
+func isUnsupportedSource(f string) bool {
+	return !strings.HasSuffix(f, ".go") && !verifygate.IsTest(f) &&
+		(mutate.IsSource(f) || verifygate.IsSource(f) || slices.Contains(scriptExts, path.Ext(f)))
+}
+
+// vendored is Go code the project does not own or a test fixture.
+func vendored(f string) bool {
+	return strings.HasPrefix(f, "vendor/") || strings.Contains(f, "/vendor/") || strings.Contains("/"+f, "/testdata/")
+}
+
+// makePlan generates the mutants of the changed Go lines and pairs each
+// package with the changed tests that can reach it.
+func makePlan(ctx context.Context, root, tags string, added verifygate.Added) plan {
+	var p plan
+	var tests, third []string
+	byDir := map[string]*target{}
+	for _, f := range changedFiles(added) {
+		switch {
+		case strings.HasSuffix(f, ".go") && vendored(f):
+			third = append(third, f)
+		case strings.HasSuffix(f, "_test.go"):
+			tests = append(tests, f)
+		case strings.HasSuffix(f, ".go"):
+			src, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
+			if err != nil {
+				continue // deleted or unreadable: nothing to break
+			}
+			if ms := Generate(f, src, func(l int) bool { return added.Has(f, l) }); len(ms) > 0 {
+				dir := path.Dir(f)
+				if byDir[dir] == nil {
+					byDir[dir] = &target{}
+				}
+				byDir[dir].mutants = append(byDir[dir].mutants, ms...)
+			}
+		case isUnsupportedSource(f):
+			p.unsupported = append(p.unsupported, f)
+		}
+	}
+	if len(third) > 0 {
+		p.skipped = append(p.skipped, Unchecked{Reason: "vendored or fixture Go code is not mutated", Files: third})
+	}
+	if len(byDir) == 0 {
+		return p
+	}
+	names, testDirs := verifygate.ChangedGoTests(root, tests)
+	p.tests = names
+	failed := map[string]int{} // module -> its entry in p.skipped: one go list failure per module
+	for _, dir := range slices.Sorted(maps.Keys(byDir)) {
+		t := byDir[dir]
+		t.modDir, t.dir = moduleOf(root, dir)
+		if err := p.list(ctx, t, tags); err != nil {
+			i, ok := failed[t.modDir]
+			if !ok {
+				i = len(p.skipped)
+				failed[t.modDir] = i
+				p.skipped = append(p.skipped, Unchecked{Reason: "go list failed in " + rel(root, t.modDir) + ": " + err.Error(), unjudged: true})
+			}
+			p.skipped[i].Files = appendFiles(p.skipped[i].Files, t.mutants)
+			continue
+		}
+		if len(t.mutants) == 0 {
+			continue
+		}
+		p.pairTests(ctx, root, tags, t, names, testDirs)
+	}
+	return p
+}
+
+// list asks go which files of t's package this platform builds, and drops
+// the mutants of the others: a file left out would let every mutant survive.
+func (p *plan) list(ctx context.Context, t *target, tags string) error {
+	listed, err := goList(ctx, t.modDir, tags, "-f", "{{.Dir}}\t{{.ImportPath}}\t{{join .GoFiles \" \"}} {{join .CgoFiles \" \"}}", t.dir)
+	if err != nil && strings.Contains(err.Error(), "build constraints exclude all Go files") {
+		listed, err = []string{"\t\t"}, nil
+	}
+	if err != nil {
+		return err
+	}
+	fields := strings.SplitN(listed[0]+"\t\t", "\t", 4)
+	t.absDir = fields[0]
+	built := strings.Fields(fields[2])
+	t.mutants = slices.DeleteFunc(t.mutants, func(m Planted) bool {
+		out := !slices.Contains(built, path.Base(m.File))
+		if out && !slices.Contains(p.notBuilt, m.File) {
+			p.notBuilt = append(p.notBuilt, m.File)
+		}
+		return out
+	})
+	t.imp = fields[1]
+	return nil
+}
+
+// pairTests keeps the changed test packages of t's module whose test
+// dependencies include t's package.
+func (p *plan) pairTests(ctx context.Context, root, tags string, t *target, names, testDirs []string) {
+	for _, td := range testDirs {
+		mod, pattern := moduleOf(root, td)
+		if mod != t.modDir {
+			continue
+		}
+		deps, _ := goList(ctx, mod, tags, "-test", "-deps", "-f", "{{.ImportPath}}", pattern)
+		if slices.ContainsFunc(deps, func(d string) bool { return strings.SplitN(d, " ", 2)[0] == t.imp }) {
+			t.testPkgs = append(t.testPkgs, pattern)
+		}
+	}
+	if len(t.testPkgs) == 0 || len(names) == 0 {
+		for _, m := range t.mutants {
+			if !slices.Contains(p.noTest, m.File) {
+				p.noTest = append(p.noTest, m.File)
+			}
+		}
+		return
+	}
+	t.tests = names
+	p.targets = append(p.targets, t)
+}
+
+// moduleOf finds the nearest go.mod at or above dir (relative to root, ""
+// or "." for root) and returns that module's root and dir's ./pattern
+// within it. Without one, root is the module.
+func moduleOf(root, dir string) (modDir, pattern string) {
+	if dir = strings.TrimPrefix(dir, "./"); dir == "." {
+		dir = ""
+	}
+	for d := dir; ; d = path.Dir(d) {
+		if d == "." || d == "/" {
+			d = ""
+		}
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(d), "go.mod")); err == nil || d == "" {
+			sub := strings.TrimPrefix(strings.TrimPrefix(dir, d), "/")
+			if sub == "" {
+				return filepath.Join(root, filepath.FromSlash(d)), "."
+			}
+			return filepath.Join(root, filepath.FromSlash(d)), "./" + sub
+		}
+	}
+}
+
+func rel(root, dir string) string {
+	if r, err := filepath.Rel(root, dir); err == nil && r != "." {
+		return filepath.ToSlash(r)
+	}
+	return "the repository root"
+}
+
+func appendFiles(files []string, ms []Planted) []string {
+	for _, m := range ms {
+		if !slices.Contains(files, m.File) {
+			files = append(files, m.File)
+		}
+	}
+	return files
 }
 
 // changedFiles lists the files added carries, sorted.
 func changedFiles(added verifygate.Added) []string {
-	var files []string
-	for f := range added.Lines {
-		files = append(files, f)
-	}
+	files := slices.Collect(maps.Keys(added.Lines))
 	for f := range added.Whole {
 		if added.Lines[f] == nil {
 			files = append(files, f)
@@ -48,109 +216,13 @@ func changedFiles(added verifygate.Added) []string {
 	return files
 }
 
-// isGoSource is a changed non-test Go file outside vendor and testdata.
-func isGoSource(f string) bool {
-	return strings.HasSuffix(f, ".go") && !verifygate.IsTest(f) && !strings.HasPrefix(f, "vendor/")
-}
-
-// makePlan generates the mutants of the changed Go lines and pairs each
-// package with the changed tests that can reach it.
-func makePlan(ctx context.Context, root string, added verifygate.Added) (plan, error) {
-	var p plan
-	files := changedFiles(added)
-	var tests []string
-	byDir := map[string]*target{}
-	for _, f := range files {
-		switch {
-		case strings.HasSuffix(f, "_test.go"):
-			tests = append(tests, f)
-		case isGoSource(f):
-			src, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
-			if err != nil {
-				continue // deleted or unreadable: nothing to break
-			}
-			ms := Generate(f, src, func(l int) bool { return added.Has(f, l) })
-			if len(ms) == 0 {
-				continue
-			}
-			dir := "./" + path.Dir(f)
-			if path.Dir(f) == "." {
-				dir = "."
-			}
-			if byDir[dir] == nil {
-				byDir[dir] = &target{dir: dir}
-			}
-			byDir[dir].mutants = append(byDir[dir].mutants, ms...)
-		case verifygate.IsSource(f) && !verifygate.IsTest(f):
-			p.unsupported = append(p.unsupported, f)
-		}
+// goList runs `go list` in dir and returns its output lines.
+func goList(ctx context.Context, dir, tags string, args ...string) ([]string, error) {
+	argv := []string{"go", "list"}
+	if tags != "" {
+		argv = append(argv, "-tags", tags)
 	}
-	if len(byDir) == 0 {
-		return p, nil
-	}
-	names, testPkgs := verifygate.ChangedGoTests(root, tests)
-	p.tests = names
-	dirs := slices.Sorted(maps.Keys(byDir))
-	importOf := map[string]string{}
-	for _, d := range dirs {
-		listed, err := goList(ctx, root, []string{"-f", "{{.Dir}}\t{{.ImportPath}}\t{{join .GoFiles \" \"}} {{join .CgoFiles \" \"}}", d})
-		if err != nil && strings.Contains(err.Error(), "build constraints exclude all Go files") {
-			listed, err = []string{"\t\t"}, nil // nothing built: every file goes to notBuilt below
-		}
-		if err != nil {
-			return p, err
-		}
-		if len(listed) == 0 {
-			continue
-		}
-		fields := strings.SplitN(listed[0], "\t", 3)
-		if len(fields) < 3 {
-			continue
-		}
-		byDir[d].absDir, importOf[d] = fields[0], fields[1]
-		// A file the build leaves out would let every mutant "survive".
-		built := strings.Fields(fields[2])
-		byDir[d].mutants = slices.DeleteFunc(byDir[d].mutants, func(m Planted) bool {
-			out := !slices.Contains(built, path.Base(m.File))
-			if out && !slices.Contains(p.notBuilt, m.File) {
-				p.notBuilt = append(p.notBuilt, m.File)
-			}
-			return out
-		})
-		if len(byDir[d].mutants) == 0 {
-			delete(byDir, d)
-		}
-	}
-	dirs = slices.Sorted(maps.Keys(byDir))
-	deps := map[string][]string{}
-	for _, tp := range testPkgs {
-		deps[tp], _ = goList(ctx, root, []string{"-test", "-deps", "-f", "{{.ImportPath}}", tp})
-	}
-	for _, dir := range dirs {
-		t := byDir[dir]
-		for _, tp := range testPkgs {
-			if slices.ContainsFunc(deps[tp], func(d string) bool { return strings.SplitN(d, " ", 2)[0] == importOf[dir] }) {
-				t.testPkgs = append(t.testPkgs, tp)
-			}
-		}
-		if len(t.testPkgs) == 0 || len(names) == 0 {
-			for _, m := range t.mutants {
-				if !slices.Contains(p.noTest, m.File) {
-					p.noTest = append(p.noTest, m.File)
-				}
-			}
-			continue
-		}
-		t.tests = names
-		p.targets = append(p.targets, t)
-	}
-	return p, nil
-}
-
-// goList runs `go list` in root and returns its output lines.
-func goList(ctx context.Context, root string, args []string) ([]string, error) {
-	res, err := verifygate.RunCaptured(ctx, verifygate.Step{Name: "go list", Argv: append([]string{"go", "list"}, args...), Dir: root},
-		nil, listTimeout)
+	res, err := verifygate.RunCaptured(ctx, verifygate.Step{Name: "go list", Argv: append(argv, args...), Dir: dir}, nil, listTimeout)
 	if err != nil {
 		return nil, err
 	}
@@ -164,14 +236,12 @@ func goList(ctx context.Context, root string, args []string) ([]string, error) {
 			lines = append(lines, line)
 		}
 	}
+	if len(lines) == 0 {
+		return nil, &listError{out: "no output"}
+	}
 	return lines, nil
 }
 
 type listError struct{ out string }
 
-func (e *listError) Error() string { return "go list failed: " + firstLine(e.out) }
-
-func firstLine(s string) string {
-	line, _, _ := strings.Cut(s, "\n")
-	return line
-}
+func (e *listError) Error() string { return verifygate.FirstLine(e.out) }

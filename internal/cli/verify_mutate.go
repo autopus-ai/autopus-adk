@@ -65,15 +65,18 @@ func mutationOptions(root string) changemutate.Options {
 		if m.Parallel > 0 {
 			o.Parallel = m.Parallel
 		}
+		o.Tags = m.Tags
 	}
 	return o
 }
 
 // Stop hook step: the mutation check runs report-only after the build and
-// tests passed, within what the hook's budget has left.
+// tests passed, only for a small change (each passing stop pays for it),
+// within what the hook's budget has left.
 const (
-	defaultMutationStopBudget = 3 * time.Minute
-	minMutationStopBudget     = 30 * time.Second
+	defaultMutationStopBudget   = 60 * time.Second
+	defaultMutationStopMaxLines = 40
+	minMutationStopBudget       = 20 * time.Second
 )
 
 // mutationStopEnabled: on unless AUTOPUS_MUTATION_STOP=off or
@@ -88,27 +91,37 @@ func mutationStopEnabled(root string) bool {
 
 // mutationStopNote runs the check for a stop and returns the text to hand
 // on (to the session and, through the round's reason, the reviewer), or ""
-// when nothing changed in Go.
+// when no changed Go line has anything to break. It claims a result only
+// for what ran.
 func mutationStopNote(ctx context.Context, root string, left time.Duration) string {
 	if !mutationStopEnabled(root) {
 		return ""
 	}
 	opts := mutationOptions(root)
-	opts.Budget = defaultMutationStopBudget
+	opts.Budget, opts.MaxLines = defaultMutationStopBudget, defaultMutationStopMaxLines
 	if cfg := nearestConfig(root); cfg != nil {
 		opts.Budget = config.Duration(cfg.Verify.Mutation.StopBudget, defaultMutationStopBudget)
+		if n := cfg.Verify.Mutation.StopMaxLines; n > 0 {
+			opts.MaxLines = n
+		}
 	}
 	opts.Budget = min(opts.Budget, left)
 	if opts.Budget < minMutationStopBudget {
 		return "auto verify mutate: no time left in the stop budget; the changed Go lines were not mutation-checked " +
-			"(run `auto verify mutate`)"
+			"(run `auto verify mutate` yourself)"
 	}
 	r := changemutate.Check(ctx, opts)
-	switch r.Status {
-	case changemutate.StatusNotApplicable:
+	switch {
+	case r.Status == changemutate.StatusTooLarge:
+		return fmt.Sprintf("auto verify mutate: not run in the Stop hook: the change adds or edits %d Go lines, over the "+
+			"stop's limit of %d (verify.mutation.stop_max_lines); run `auto verify mutate` yourself and hand any survivors "+
+			"to the reviewer.", r.TooLarge, opts.MaxLines)
+	case r.Status == changemutate.StatusNotApplicable && len(r.Skipped) == 0:
 		return ""
-	case changemutate.StatusPassed:
+	case r.Status == changemutate.StatusPassed:
 		return fmt.Sprintf("auto verify mutate: the changed tests killed all %d mutants of the changed Go lines.", r.Killed)
+	case r.Status == changemutate.StatusNotApplicable:
+		return r.Text()
 	}
 	return r.Text() + "\nHand the survivors and unproven files above to the independent reviewer: each is a changed line " +
 		"no changed test checks."

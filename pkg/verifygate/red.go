@@ -108,7 +108,7 @@ func redSteps(scratch string, tests []string) []Step {
 	var steps []Step
 	if pkgs := goPackages(scratch, tests); len(pkgs) > 0 {
 		argv := []string{"go", "test"}
-		names, testPkgs := changedGoTests(scratch, tests)
+		names, testPkgs := ChangedGoTests(scratch, tests)
 		if pattern := "^(" + strings.Join(names, "|") + ")$"; len(names) > 0 && len(pattern) <= maxRunPattern && slices.Equal(testPkgs, pkgs) {
 			argv = append(argv, "-run", pattern)
 		}

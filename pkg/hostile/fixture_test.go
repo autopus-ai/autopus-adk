@@ -91,7 +91,7 @@ import "github.com/spf13/cobra"
 
 func Root() *cobra.Command {
 	root := &cobra.Command{Use: "tool"}
-	root.AddCommand(newStatusCmd(), newGreetCmd())
+	root.AddCommand(newStatusCmd(), newGreetCmd(), newWriteCmd(), newNetCmd(), newSleepCmd())
 	return root
 }
 `
@@ -146,6 +146,77 @@ func newGreetCmd() *cobra.Command {
 }
 `
 
+// write ignores its --dry-run and writes into the working directory and
+// HOME, as a careless command does.
+const fixtureWrite = `package cli
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+
+	"github.com/spf13/cobra"
+)
+
+func newWriteCmd() *cobra.Command {
+	var dry bool
+	cmd := &cobra.Command{Use: "write", Short: "Write state", RunE: func(*cobra.Command, []string) error {
+		home, _ := os.UserHomeDir()
+		_ = os.WriteFile("written.txt", []byte("x"), 0o644)
+		_ = os.WriteFile(filepath.Join(home, ".toolstate"), []byte("x"), 0o644)
+		fmt.Println("wrote")
+		return nil
+	}}
+	cmd.Flags().BoolVar(&dry, "dry-run", false, "Promises not to write")
+	return cmd
+}
+`
+
+// net dials the address it is given.
+const fixtureNet = `package cli
+
+import (
+	"fmt"
+	"net"
+	"time"
+
+	"github.com/spf13/cobra"
+)
+
+func newNetCmd() *cobra.Command {
+	return &cobra.Command{Use: "net", Short: "Dial", RunE: func(_ *cobra.Command, args []string) error {
+		c, err := net.DialTimeout("tcp", args[0], 3*time.Second)
+		if err != nil {
+			fmt.Println("dial failed")
+			return nil
+		}
+		_ = c.Close()
+		fmt.Println("dial ok")
+		return nil
+	}}
+}
+`
+
+// sleep records its pid in the file it is given and sleeps.
+const fixtureSleep = `package cli
+
+import (
+	"os"
+	"strconv"
+	"time"
+
+	"github.com/spf13/cobra"
+)
+
+func newSleepCmd() *cobra.Command {
+	return &cobra.Command{Use: "sleep", Short: "Sleep", RunE: func(_ *cobra.Command, args []string) error {
+		_ = os.WriteFile(args[0], []byte(strconv.Itoa(os.Getpid())), 0o644)
+		time.Sleep(time.Minute)
+		return nil
+	}}
+}
+`
+
 // fixtureRepo commits a CLI with two commands and returns its root.
 func fixtureRepo(t *testing.T) string {
 	t.Helper()
@@ -158,6 +229,9 @@ func fixtureRepo(t *testing.T) string {
 		"internal/cli/root.go":       fixtureRoot,
 		"internal/cli/status.go":     fixtureStatus,
 		"internal/cli/greet.go":      fixtureGreet,
+		"internal/cli/write.go":      fixtureWrite,
+		"internal/cli/net.go":        fixtureNet,
+		"internal/cli/sleep.go":      fixtureSleep,
 		"README.md":                  "# tool\n",
 	}
 	writeFiles(t, dir, files)

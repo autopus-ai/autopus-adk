@@ -17,9 +17,16 @@ type MutationConf struct {
 	// Stop lets the Stop hook run the check, report-only, after the tests
 	// pass. Unset means on; AUTOPUS_MUTATION_STOP=off overrides it.
 	Stop *bool `yaml:"stop,omitempty"`
-	// StopBudget is a Go duration capping the Stop hook's share; the hook
-	// never gives it more than what its own budget has left.
+	// StopBudget is a Go duration capping the Stop hook's share (default
+	// 60s); the hook never gives it more than what its own budget has left.
 	StopBudget string `yaml:"stop_budget,omitempty"`
+	// StopMaxLines: the Stop hook runs the check only when the change adds
+	// or edits at most this many Go lines (default 40); a larger change
+	// gets one line asking the agent to run it.
+	StopMaxLines int `yaml:"stop_max_lines,omitempty"`
+	// Tags are build tags for go list and go test (e.g. "integration"),
+	// so changed tests behind a tag run.
+	Tags string `yaml:"tags,omitempty"`
 }
 
 // HostileCommand is a command the project declares for the hostile

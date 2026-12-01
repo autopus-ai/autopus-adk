@@ -30,6 +30,13 @@ type fn struct {
 	use            string   // first word of the cobra.Command Use it builds
 	children       []string // keys passed to AddCommand
 	flags          []string // flag names it declares
+	// param is the 1-based index of the string parameter its Use comes
+	// from (newDecideCmd(action) with Use: action + " ID"), 0 for none:
+	// each call with a literal there is a command of its own.
+	param int
+	// holes are the line ranges of subcommand literals built inside it:
+	// a change there touches the subcommand, not this function.
+	holes [][2]int
 }
 
 // graph is the module's functions, by key: "dir.Name" for a function,
@@ -73,6 +80,9 @@ func load(root string) *graph {
 		}
 		return nil
 	})
+	g.resolveInstances()
+	g.adoptHelperChildren()
+	g.expandAliases()
 	return g
 }
 
@@ -128,48 +138,10 @@ func (g *graph) addFile(fset *token.FileSet, rel string, f *ast.File) {
 			g.methods[ref] = append(g.methods[ref], key)
 		}
 		info := &fn{key: key, dir: dir, file: rel, start: start, end: fset.Position(d.End()).Line}
-		ast.Inspect(d.Body, func(n ast.Node) bool { g.inspect(info, imports, n); return true })
 		g.funcs[key] = info
-	}
-}
-
-func (g *graph) inspect(info *fn, imports map[string]string, n ast.Node) {
-	switch n := n.(type) {
-	case *ast.Ident:
-		info.refs = append(info.refs, info.dir+"."+n.Name)
-	case *ast.SelectorExpr:
-		if x, ok := n.X.(*ast.Ident); ok && imports[x.Name] != "" && imports[x.Name] != cobraImport {
-			info.refs = append(info.refs, imports[x.Name]+"."+n.Sel.Name)
-		} else {
-			info.refs = append(info.refs, info.dir+".#"+n.Sel.Name)
-		}
-	case *ast.CompositeLit:
-		if sel, ok := n.Type.(*ast.SelectorExpr); ok && sel.Sel.Name == "Command" && info.use == "" {
-			if x, ok := sel.X.(*ast.Ident); ok && imports[x.Name] == cobraImport {
-				info.use = useOf(n)
-			}
-		}
-	case *ast.CallExpr:
-		sel, ok := n.Fun.(*ast.SelectorExpr)
-		if !ok {
-			return
-		}
-		switch sel.Sel.Name {
-		case "AddCommand":
-			for _, a := range n.Args {
-				if call, ok := a.(*ast.CallExpr); ok {
-					info.children = append(info.children, calleeKey(info.dir, imports, call.Fun))
-				}
-			}
-		case "BoolVar", "BoolVarP", "Bool", "BoolP", "StringVar", "StringVarP", "IntVar", "DurationVar":
-			for _, a := range n.Args {
-				if lit, ok := a.(*ast.BasicLit); ok && lit.Kind == token.STRING {
-					name, _ := strconv.Unquote(lit.Value)
-					info.flags = append(info.flags, name)
-					break
-				}
-			}
-		}
+		w := &funcWalk{g: g, fset: fset, info: info, imports: imports, vars: map[string][]string{}, lits: map[*ast.CompositeLit]bool{},
+			params: paramNames(d.Type)}
+		ast.Inspect(d.Body, w.visit)
 	}
 }
 
@@ -208,8 +180,9 @@ func useOf(lit *ast.CompositeLit) string {
 func (g *graph) touchedFuncs(added verifygate.Added) map[string]bool {
 	out := map[string]bool{}
 	for key, f := range g.funcs {
-		if added.Touches(f.file, f.start, f.end) {
-			out[key] = true
+		for l := f.start; l <= f.end && !out[key]; l++ {
+			inHole := slices.ContainsFunc(f.holes, func(h [2]int) bool { return l >= h[0] && l <= h[1] })
+			out[key] = !inHole && added.Has(f.file, l)
 		}
 	}
 	return out

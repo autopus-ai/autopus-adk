@@ -34,8 +34,11 @@ func TestRun_ShallowCloneDifferenceIsReported(t *testing.T) {
 	if len(r.Commands) != 1 || r.Commands[0].Name() != "status" {
 		t.Fatalf("want only status touched, got %+v\n%s", r.Commands, r.Text())
 	}
-	if got := scenariosRun(r, "status", "--dry-run"); !slices.Equal(got, Scenarios) {
-		t.Fatalf("status --dry-run ran in %v, want every scenario\n%s", got, r.Text())
+	if got := scenariosRun(r, "status", "--dry-run"); !slices.Equal(got, writeScenarios) {
+		t.Fatalf("status --dry-run ran in %v, want every write scenario\n%s", got, r.Text())
+	}
+	if got := scenariosRun(r, "status", "--help"); !slices.Equal(got, Scenarios) {
+		t.Fatalf("status --help ran in %v, want every scenario\n%s", got, r.Text())
 	}
 	if r.Status != "differences" {
 		t.Fatalf("status %s\n%s", r.Status, r.Text())
@@ -66,13 +69,13 @@ func TestRun_SameEverywhereReportsNoDifference(t *testing.T) {
 	}
 	// greet prints its working directory, which differs in every scenario
 	// but normal: the comparison must see through it.
-	if got := scenariosRun(r, "greet", "--dry-run"); !slices.Equal(got, Scenarios) {
+	if got := scenariosRun(r, "greet", "--dry-run"); !slices.Equal(got, writeScenarios) {
 		t.Fatalf("greet ran in %v\n%s", got, r.Text())
 	}
 	if r.Status != "same" || len(r.Differences) != 0 {
 		t.Fatalf("status %s\n%s", r.Status, r.Text())
 	}
-	if !strings.Contains(r.Text(), "every scenario matches") {
+	if !strings.Contains(r.Text(), "every scenario ran and matches") {
 		t.Errorf("text:\n%s", r.Text())
 	}
 }
@@ -98,7 +101,7 @@ func TestRun_NoChangedCommandRunsNothing(t *testing.T) {
 func TestRun_NewCommandIsTouched(t *testing.T) {
 	dir := fixtureRepo(t)
 	writeFiles(t, dir, map[string]string{
-		"internal/cli/root.go": strings.Replace(fixtureRoot, "newGreetCmd())", "newGreetCmd(), newByeCmd())", 1),
+		"internal/cli/root.go": strings.Replace(fixtureRoot, "newSleepCmd())", "newSleepCmd(), newByeCmd())", 1),
 		"internal/cli/bye.go": "package cli\n\nimport \"github.com/spf13/cobra\"\n\n" +
 			"func newByeCmd() *cobra.Command { return &cobra.Command{Use: \"bye\", Short: \"Leave\"} }\n",
 	})
@@ -113,11 +116,11 @@ func TestRun_NewCommandIsTouched(t *testing.T) {
 }
 
 func TestNormalize_HidesPathsAndTimes(t *testing.T) {
-	got := normalize("at /tmp/x/repo/a.go 2026-01-02T03:04:05Z took 1.5s", []string{"/tmp/x/repo"})
+	got := normalize("at /tmp/x/repo/a.go 2026-01-02T03:04:05Z took 1.5s", []string{"/tmp/x/repo"}, "")
 	if got != "at <DIR>/a.go <TIME> took <DURATION>" {
 		t.Errorf("normalize = %q", got)
 	}
-	if normalize("exit 1 at /other", []string{"/tmp/x"}) != "exit 1 at /other" {
+	if normalize("exit 1 at /other", []string{"/tmp/x"}, "") != "exit 1 at /other" {
 		t.Error("unrelated text changed")
 	}
 }

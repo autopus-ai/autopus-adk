@@ -38,40 +38,37 @@ var safeFlags = []string{"dry-run", "no-record"}
 // builds the root command.
 func touchedCommands(g *graph, added verifygate.Added, changed []string, declared []Declared) ([]Command, string) {
 	touched := g.touchedFuncs(added)
-	parents := map[string][]string{}
+	parents := g.parents()
 	rootDir, rootKids := "", 0
-	for key, f := range g.funcs {
-		for _, c := range f.children {
-			parents[c] = append(parents[c], key)
-		}
-	}
 	byName := map[string]*Command{}
 	for _, key := range slices.Sorted(maps.Keys(g.funcs)) {
 		f := g.funcs[key]
 		if f.use == "" {
 			continue
 		}
-		p, ok := commandPath(g, parents, key, 0)
-		if !ok {
-			continue
-		}
-		if len(p) == 0 {
+		paths := commandPaths(g, parents, key, 0)
+		if slices.ContainsFunc(paths, func(p []string) bool { return len(p) == 0 }) {
 			if len(f.children) > rootKids {
 				rootDir, rootKids = f.dir, len(f.children) // the root that adds the most commands
 			}
 			continue // a root itself: its --help is not a changed command
 		}
-		d := g.reach(key, touched)
-		if d < 0 {
-			continue
+		d := -1
+		if len(paths) > 0 {
+			d = g.reach(key, touched)
 		}
-		c := &Command{Path: p, Runs: [][]string{{"--help"}}, Why: fmt.Sprintf("changed code %d call(s) away", d), distance: d}
-		for _, flag := range safeFlags {
-			if slices.Contains(f.flags, flag) {
-				c.Runs = append(c.Runs, []string{"--" + flag})
+		for _, p := range paths {
+			if d < 0 {
+				break
 			}
+			c := &Command{Path: p, Runs: [][]string{{"--help"}}, Why: fmt.Sprintf("changed code %d call(s) away", d), distance: d}
+			for _, flag := range safeFlags {
+				if slices.Contains(f.flags, flag) {
+					c.Runs = append(c.Runs, []string{"--" + flag})
+				}
+			}
+			byName[c.Name()] = c
 		}
-		byName[c.Name()] = c
 	}
 	for _, d := range declared {
 		c := byName[d.Name]
@@ -92,27 +89,29 @@ func touchedCommands(g *graph, added verifygate.Added, changed []string, declare
 	return out, rootDir
 }
 
-// commandPath is the Use chain from the root command down to key, without
-// the root's own name (the binary). ok is false for a constructor no root
-// reaches through AddCommand within a sane depth.
-func commandPath(g *graph, parents map[string][]string, key string, depth int) ([]string, bool) {
+// commandPaths are the Use chains from each root command down to key,
+// without the root's own name (the binary): a constructor two parents add
+// is two commands. A root yields one empty path; a constructor no root
+// reaches through AddCommand within a sane depth yields none.
+func commandPaths(g *graph, parents map[string][]string, key string, depth int) [][]string {
 	if depth > 8 {
-		return nil, false
+		return nil
 	}
 	ps := parents[key]
 	if len(ps) == 0 {
-		return []string{}, true // a root
+		return [][]string{{}}
 	}
 	slices.Sort(ps)
-	for _, p := range ps {
+	var out [][]string
+	for _, p := range slices.Compact(ps) {
 		if g.funcs[p] == nil || g.funcs[p].use == "" {
 			continue
 		}
-		if up, ok := commandPath(g, parents, p, depth+1); ok {
-			return append(up, g.funcs[key].use), true
+		for _, up := range commandPaths(g, parents, p, depth+1) {
+			out = append(out, append(slices.Clone(up), g.funcs[key].use))
 		}
 	}
-	return nil, false
+	return out
 }
 
 // matchAny reports whether a changed file matches one of the globs; a
@@ -129,4 +128,37 @@ func matchAny(globs, files []string) bool {
 		}
 	}
 	return false
+}
+
+// CommandPaths lists every command path the cobra CLI in the module under
+// root builds, as the scenario set finds them; a CLI's own test can compare
+// it with its real command tree.
+func CommandPaths(root string) []string { return commandList(load(root)) }
+
+func commandList(g *graph) []string {
+	parents := g.parents()
+	var out []string
+	for key, f := range g.funcs {
+		if f.use == "" {
+			continue
+		}
+		for _, p := range commandPaths(g, parents, key, 0) {
+			if name := strings.Join(p, " "); name != "" && !slices.Contains(out, name) {
+				out = append(out, name)
+			}
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// parents maps each constructor to the commands that add it.
+func (g *graph) parents() map[string][]string {
+	parents := map[string][]string{}
+	for key, f := range g.funcs {
+		for _, c := range f.children {
+			parents[c] = append(parents[c], key)
+		}
+	}
+	return parents
 }

@@ -3,10 +3,7 @@ package hostile
 import (
 	"fmt"
 	"maps"
-	"path/filepath"
-	"regexp"
 	"slices"
-	"sort"
 	"strings"
 	"time"
 )
@@ -19,7 +16,8 @@ type Result struct {
 	Exit     int      `json:"exit"`
 	TimedOut bool     `json:"timed_out,omitempty"`
 	NotRun   bool     `json:"not_run,omitempty"`
-	Output   string   `json:"output"` // normalized
+	Reason   string   `json:"reason,omitempty"` // why it did not run
+	Output   string   `json:"output"`           // normalized
 }
 
 // Difference is a scenario whose result is not the normal checkout's.
@@ -36,32 +34,59 @@ type Difference struct {
 
 // Report is the result of one scenario set.
 type Report struct {
-	Status      string            `json:"status"` // no-commands, same, differences, unavailable
+	// Status is no-commands, same (every pair ran and matched),
+	// differences, incomplete (no difference, but not every pair ran) or
+	// unavailable.
+	Status      string            `json:"status"`
 	Commands    []Command         `json:"commands,omitempty"`
 	NotRun      []Command         `json:"not_run,omitempty"`
 	Runs        []Result          `json:"runs,omitempty"`
 	Differences []Difference      `json:"differences,omitempty"`
+	Unpaired    int               `json:"unpaired"` // scenario runs with nothing to compare
 	Skipped     map[string]string `json:"skipped,omitempty"`
+	OfflineMode string            `json:"offline_mode,omitempty"`
 	Unavailable string            `json:"unavailable,omitempty"`
+	Interrupted bool              `json:"interrupted,omitempty"`
 	Elapsed     time.Duration     `json:"elapsed_ns"`
 }
 
+func lineKey(command string, args []string) string {
+	return command + "\x00" + strings.Join(args, "\x00")
+}
+
 func (r Report) finish() Report {
-	normal := map[string]Result{}
+	r.Differences, r.Unpaired = nil, 0
+	byLine := map[string]map[string]Result{}
 	for _, res := range r.Runs {
-		if res.Scenario == Normal {
-			normal[res.Command+"\x00"+strings.Join(res.Args, "\x00")] = res
+		k := lineKey(res.Command, res.Args)
+		if byLine[k] == nil {
+			byLine[k] = map[string]Result{}
 		}
+		byLine[k][res.Scenario] = res
 	}
-	for _, res := range r.Runs {
-		n, ok := normal[res.Command+"\x00"+strings.Join(res.Args, "\x00")]
-		if res.Scenario == Normal || res.NotRun || !ok || n.NotRun {
-			continue
-		}
-		if res.Exit != n.Exit || res.Output != n.Output {
-			nl, l := firstDiff(n.Output, res.Output)
-			r.Differences = append(r.Differences, Difference{Command: res.Command, Args: res.Args, Scenario: res.Scenario,
-				NormalExit: n.Exit, Exit: res.Exit, NormalLine: nl, Line: l})
+	for _, c := range r.Commands {
+		for _, args := range c.Runs {
+			got := byLine[lineKey(c.Name(), args)]
+			n, ok := got[Normal]
+			expected := writeScenarios
+			if isHelp(args) {
+				expected = Scenarios
+			}
+			for _, name := range expected[1:] {
+				res, has := got[name]
+				if !ok || n.NotRun || !has || res.NotRun {
+					r.Unpaired++ // truncated, not set up or not run: neither same nor different
+					continue
+				}
+				if res.TimedOut && n.TimedOut {
+					continue // hung in both: partial output is not comparable, the outcome is the same
+				}
+				if res.Exit != n.Exit || res.Output != n.Output || res.TimedOut != n.TimedOut {
+					nl, l := firstDiff(n.Output, res.Output)
+					r.Differences = append(r.Differences, Difference{Command: res.Command, Args: res.Args, Scenario: name,
+						NormalExit: n.Exit, Exit: res.Exit, NormalLine: nl, Line: l})
+				}
+			}
 		}
 	}
 	switch {
@@ -71,6 +96,8 @@ func (r Report) finish() Report {
 		r.Status = "no-commands"
 	case len(r.Differences) > 0:
 		r.Status = "differences"
+	case r.Unpaired > 0 || r.Interrupted:
+		r.Status = "incomplete"
 	default:
 		r.Status = "same"
 	}
@@ -97,21 +124,23 @@ func firstDiff(a, b string) (string, string) {
 // Text renders the report.
 func (r Report) Text() string {
 	var b strings.Builder
-	if r.Status == "no-commands" {
+	switch r.Status {
+	case "no-commands":
 		return "auto verify hostile: no new or changed command to check; no scenario ran."
+	case "unavailable":
+		return "auto verify hostile: not checked: " + r.Unavailable
 	}
 	fmt.Fprintf(&b, "auto verify hostile: %d changed command(s) run in %s (%s)\n", len(r.Commands),
 		strings.Join(Scenarios, ", "), r.Elapsed)
 	for _, c := range r.Commands {
 		for _, args := range c.Runs {
-			fmt.Fprintf(&b, "  %s %s:", c.Name(), strings.Join(args, " "))
 			var ran []string
 			for _, res := range r.Runs {
 				if res.Command == c.Name() && slices.Equal(res.Args, args) {
-					ran = append(ran, fmt.Sprintf("%s=%s", res.Scenario, exitText(res)))
+					ran = append(ran, res.Scenario+"="+exitText(res))
 				}
 			}
-			fmt.Fprintf(&b, " %s\n", strings.Join(ran, " "))
+			fmt.Fprintf(&b, "  %s %s: %s\n", c.Name(), strings.Join(args, " "), strings.Join(ran, " "))
 		}
 	}
 	for _, d := range r.Differences {
@@ -121,25 +150,32 @@ func (r Report) Text() string {
 	for _, name := range slices.Sorted(maps.Keys(r.Skipped)) {
 		fmt.Fprintf(&b, "Not run in %s: could not set it up (%s)\n", name, r.Skipped[name])
 	}
+	for _, res := range r.Runs {
+		if res.NotRun {
+			fmt.Fprintf(&b, "Not run: `%s %s` in %s (%s)\n", res.Command, strings.Join(res.Args, " "), res.Scenario, res.Reason)
+		}
+	}
 	if len(r.NotRun) > 0 {
-		var names []string
-		for _, c := range r.NotRun {
-			names = append(names, c.Name())
+		names := make([]string, len(r.NotRun))
+		for i, c := range r.NotRun {
+			names[i] = c.Name()
 		}
 		fmt.Fprintf(&b, "Not run (command limit, farther from the change): %d more: %s\n", len(names), shortList(names, 12))
 	}
-	if r.Unavailable != "" {
-		b.WriteString("Not checked: " + r.Unavailable + "\n")
+	if r.OfflineMode != "" {
+		b.WriteString("Offline means: " + r.OfflineMode + "\n")
 	}
+	b.WriteString("Only --help runs in your checkout and HOME; every other run (--dry-run, --no-record, declared arguments) runs in " +
+		"throwaway clones carrying your uncommitted changes, each with an isolated HOME, so isolated-home is not repeated there.\n")
 	switch r.Status {
 	case "differences":
 		b.WriteString("Result: results differ from the normal checkout (report only)")
 	case "same":
-		b.WriteString("Result: every scenario matches the normal checkout")
+		b.WriteString("Result: every scenario ran and matches the normal checkout")
 	default:
-		b.WriteString("Result: not checked")
+		fmt.Fprintf(&b, "Result: incomplete: no difference among the runs that finished, but %d scenario run(s) were not compared; "+
+			"this is not a match", r.Unpaired)
 	}
-	b.WriteString("\nThe clones hold HEAD only: uncommitted files exist in the normal, symlink, PATH, HOME and offline scenarios.")
 	return b.String()
 }
 
@@ -158,33 +194,4 @@ func exitText(res Result) string {
 		return "timeout"
 	}
 	return fmt.Sprint(res.Exit)
-}
-
-var (
-	timestamp = regexp.MustCompile(`\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(\.\d+)?(Z|[+-]\d{2}:?\d{2})?`)
-	duration  = regexp.MustCompile(`\b\d+(\.\d+)?(ns|µs|us|ms|s)\b|\b\d+m\d+(\.\d+)?s\b|\b\d+h\d+m\d+(\.\d+)?s\b`)
-)
-
-// normalize hides what legitimately differs between scenarios: the paths
-// of the checkout, the scratch directories and HOME (also as their
-// resolved real paths), timestamps and durations.
-func normalize(out string, paths []string) string {
-	var all []string
-	for _, p := range paths {
-		if p == "" {
-			continue
-		}
-		all = append(all, p, filepath.ToSlash(p))
-		if real, err := filepath.EvalSymlinks(p); err == nil {
-			all = append(all, real, filepath.ToSlash(real))
-		}
-	}
-	sort.Slice(all, func(i, j int) bool { return len(all[i]) > len(all[j]) })
-	for _, p := range all {
-		if len(p) > 1 {
-			out = strings.ReplaceAll(out, p, "<DIR>")
-		}
-	}
-	out = timestamp.ReplaceAllString(out, "<TIME>")
-	return strings.TrimSpace(duration.ReplaceAllString(out, "<DURATION>"))
 }

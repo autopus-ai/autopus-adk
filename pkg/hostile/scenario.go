@@ -2,16 +2,10 @@ package hostile
 
 import (
 	"context"
-	"fmt"
-	"net"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
-	"strings"
 	"time"
-
-	"github.com/insajin/autopus-adk/pkg/verifygate"
 )
 
 // Scenario names, in the order they run. Normal is the reference.
@@ -28,149 +22,133 @@ const (
 // Scenarios lists every scenario name.
 var Scenarios = []string{Normal, ShallowClone, LinkedWorktree, SymlinkPath, NoGH, IsolatedHome, Offline}
 
+// writeScenarios are the scenarios a run that may write gets: every run
+// there already has an isolated HOME, so isolated-home is not repeated.
+var writeScenarios = slices.DeleteFunc(slices.Clone(Scenarios), func(s string) bool { return s == IsolatedHome })
+
 // scenario is where and with what environment a command runs.
 type scenario struct {
-	name string
-	dir  string
-	env  []string
+	name   string
+	dir    string
+	env    []string
+	prefix []string // a command the run goes through (the offline sandbox)
+	tmp    string   // the run's TMPDIR, emptied before each run
+	// reset puts a throwaway copy back before each run; nil in the
+	// help-only set, which never writes.
+	reset func(context.Context) error
 }
 
 // setupTimeout bounds one git clone or worktree add.
 const setupTimeout = 2 * time.Minute
 
-// setup prepares every scenario under scratch. A scenario that cannot be
-// prepared is returned in skipped with the reason, not run.
-func setup(ctx context.Context, root, scratch string) (out []scenario, skipped map[string]string) {
+// env bundles what both scenario sets are built from.
+type setupEnv struct {
+	root, scratch string
+	ch            changes
+	offline       []string
+}
+
+// helpSet prepares the places a `--help` run gets: the user's checkout
+// and real HOME where the scenario allows, since --help writes nothing. A
+// scenario that cannot be prepared is returned in skipped with the reason.
+func (e setupEnv) helpSet(ctx context.Context) (out []scenario, skipped map[string]string) {
 	skipped = map[string]string{}
+	dir := filepath.Join(e.scratch, "help")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return nil, map[string]string{Normal: err.Error()}
+	}
 	base := os.Environ()
-	out = append(out, scenario{Normal, root, base})
-	shallow := filepath.Join(scratch, "shallow")
-	if err := git(ctx, scratch, "clone", "-q", "--depth", "1", fileURL(root), shallow); err != nil {
+	add := func(name, cwd string, env []string, prefix []string) {
+		tmp := filepath.Join(dir, "tmp-"+name)
+		out = append(out, scenario{name: name, dir: cwd, env: setEnv(env, "TMPDIR", tmp), prefix: prefix, tmp: tmp})
+	}
+	add(Normal, e.root, base, nil)
+	if err := cloneWithChanges(ctx, e.root, filepath.Join(dir, "shallow"), true, e.ch); err != nil {
 		skipped[ShallowClone] = err.Error()
 	} else {
-		out = append(out, scenario{ShallowClone, shallow, base})
+		add(ShallowClone, filepath.Join(dir, "shallow"), base, nil)
 	}
-	full, linked := filepath.Join(scratch, "full"), filepath.Join(scratch, "linked")
-	// The worktree hangs off a private clone, so the user's repository
-	// gets no worktree entry.
-	if err := git(ctx, scratch, "clone", "-q", fileURL(root), full); err != nil {
-		skipped[LinkedWorktree] = err.Error()
-	} else if err := git(ctx, full, "worktree", "add", "-q", "--detach", linked, "HEAD"); err != nil {
+	if err := linkedWorktree(ctx, e.root, filepath.Join(dir, "wtbase"), filepath.Join(dir, "linked"), e.ch); err != nil {
 		skipped[LinkedWorktree] = err.Error()
 	} else {
-		out = append(out, scenario{LinkedWorktree, linked, base})
+		add(LinkedWorktree, filepath.Join(dir, "linked"), base, nil)
 	}
-	link := filepath.Join(scratch, "link")
-	if err := os.Symlink(root, link); err != nil {
-		skipped[SymlinkPath] = err.Error()
+	if link := filepath.Join(dir, "link"); os.Symlink(e.root, link) != nil {
+		skipped[SymlinkPath] = "could not make a symlink here"
 	} else {
-		out = append(out, scenario{SymlinkPath, link, setEnv(base, "PWD", link)})
+		add(SymlinkPath, link, setEnv(base, "PWD", link), nil)
 	}
-	if pathDir, err := shadowPath(filepath.Join(scratch, "path"), os.Getenv("PATH")); err != nil {
+	if p, err := shadowPath(filepath.Join(dir, "path"), os.Getenv("PATH")); err != nil {
 		skipped[NoGH] = err.Error()
 	} else {
-		out = append(out, scenario{NoGH, root, setEnv(base, "PATH", pathDir)})
+		add(NoGH, e.root, setEnv(base, "PATH", p), nil)
 	}
-	home := filepath.Join(scratch, "home")
-	if err := os.MkdirAll(home, 0o700); err != nil {
+	home := filepath.Join(dir, "home")
+	if err := freshDir(home); err != nil {
 		skipped[IsolatedHome] = err.Error()
 	} else {
-		env := setEnv(setEnv(base, "HOME", home), "USERPROFILE", home)
-		// Every XDG base directory falls back to HOME once unset.
-		env = slices.DeleteFunc(env, func(kv string) bool {
-			k, _, _ := strings.Cut(kv, "=")
-			return strings.HasPrefix(k, "XDG_") && strings.HasSuffix(k, "_HOME")
-		})
-		out = append(out, scenario{IsolatedHome, root, env})
+		add(IsolatedHome, e.root, isolatedEnv(base, home, ""), nil)
 	}
-	// Every proxy variable, in both letter cases, points at a closed port;
-	// NO_PROXY is dropped so no host bypasses it.
-	proxy := "http://" + closedAddr()
-	env := base
-	for _, scheme := range []string{"http", "https", "all"} {
-		env = setEnv(setEnv(env, scheme+"_proxy", proxy), strings.ToUpper(scheme)+"_PROXY", proxy)
-	}
-	env = unsetEnv(unsetEnv(env, "NO_PROXY"), "no_proxy")
-	out = append(out, scenario{Offline, root, env})
+	add(Offline, e.root, proxyEnv(base), e.offline)
 	return out, skipped
 }
 
-func git(ctx context.Context, dir string, args ...string) error {
-	res, err := verifygate.RunCaptured(ctx, verifygate.Step{Name: "git", Argv: append([]string{"git"}, args...), Dir: dir}, nil, setupTimeout)
-	if err == nil && (res.Exit != 0 || res.TimedOut) {
-		err = fmt.Errorf("git %s: %s", args[0], firstLine(strings.TrimSpace(string(res.Output))))
-	}
-	return err
-}
-
-func fileURL(p string) string {
-	p = filepath.ToSlash(p)
-	if !strings.HasPrefix(p, "/") {
-		p = "/" + p // C:/x on Windows
-	}
-	return "file://" + p
-}
-
-// hiddenTools are left out of the shadow PATH: the GitHub CLI and the git
-// extensions people install beside git, never git itself.
-func hidden(name string) bool {
-	base := strings.TrimSuffix(name, ".exe")
-	return base == "gh" || (strings.HasPrefix(base, "git-") && base != "git-upload-pack" && base != "git-receive-pack")
-}
-
-// shadowPath makes dir hold a link to the first executable of each name
-// on pathList except the hidden ones, and returns dir as the new PATH.
-func shadowPath(dir, pathList string) (string, error) {
-	if runtime.GOOS == "windows" {
-		return "", fmt.Errorf("not supported on Windows (links to executables need privileges)")
-	}
+// writeSet prepares throwaway places for every run other than --help
+// (--dry-run, --no-record, declared arguments): each scenario has its own
+// clone carrying the uncommitted changes, reset before every run, and an
+// isolated HOME, so nothing a command writes reaches the user's checkout
+// or home.
+func (e setupEnv) writeSet(ctx context.Context) (out []scenario, skipped map[string]string) {
+	skipped = map[string]string{}
+	dir := filepath.Join(e.scratch, "write")
 	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", err
+		return nil, map[string]string{Normal: err.Error()}
 	}
-	seen := map[string]bool{}
-	for _, d := range filepath.SplitList(pathList) {
-		entries, err := os.ReadDir(d)
+	base := os.Environ()
+	for _, name := range writeScenarios {
+		s := scenario{name: name, tmp: filepath.Join(dir, "tmp-"+name), prefix: nil}
+		home := filepath.Join(dir, "home-"+name)
+		repo := filepath.Join(dir, "repo-"+name)
+		var err error
+		switch name {
+		case ShallowClone:
+			err = cloneWithChanges(ctx, e.root, repo, true, e.ch)
+		case LinkedWorktree:
+			err = linkedWorktree(ctx, e.root, filepath.Join(dir, "wtbase"), repo, e.ch)
+		default:
+			err = cloneWithChanges(ctx, e.root, repo, false, e.ch)
+		}
 		if err != nil {
+			skipped[name] = err.Error()
 			continue
 		}
-		for _, e := range entries {
-			name := e.Name()
-			if seen[name] || hidden(name) || e.IsDir() {
+		s.dir, s.env = repo, isolatedEnv(base, home, s.tmp)
+		switch name {
+		case SymlinkPath:
+			link := filepath.Join(dir, "link")
+			if os.Symlink(repo, link) != nil {
+				skipped[name] = "could not make a symlink here"
 				continue
 			}
-			seen[name] = true
-			_ = os.Symlink(filepath.Join(d, name), filepath.Join(dir, name))
+			s.dir, s.env = link, setEnv(s.env, "PWD", link)
+		case NoGH:
+			p, err := shadowPath(filepath.Join(dir, "path"), os.Getenv("PATH"))
+			if err != nil {
+				skipped[name] = err.Error()
+				continue
+			}
+			s.env = setEnv(s.env, "PATH", p)
+		case Offline:
+			s.env, s.prefix = proxyEnv(s.env), e.offline
 		}
-	}
-	return dir, nil
-}
-
-// closedAddr is a loopback address nothing listens on.
-func closedAddr() string {
-	l, err := net.Listen("tcp", "127.0.0.1:0")
-	if err != nil {
-		return "127.0.0.1:9"
-	}
-	addr := l.Addr().String()
-	_ = l.Close()
-	return addr
-}
-
-func setEnv(env []string, key, value string) []string {
-	return append(unsetEnv(env, key), key+"="+value)
-}
-
-func unsetEnv(env []string, key string) []string {
-	out := make([]string, 0, len(env))
-	for _, kv := range env {
-		if !strings.HasPrefix(kv, key+"=") {
-			out = append(out, kv)
+		root, ch := e.root, e.ch
+		s.reset = func(ctx context.Context) error {
+			if err := freshDir(home); err != nil {
+				return err
+			}
+			return resetCopy(ctx, repo, root, ch)
 		}
+		out = append(out, s)
 	}
-	return out
-}
-
-func firstLine(s string) string {
-	line, _, _ := strings.Cut(s, "\n")
-	return line
+	return out, skipped
 }

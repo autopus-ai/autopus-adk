@@ -43,10 +43,3 @@ func RunCaptured(ctx context.Context, step Step, env []string, timeout time.Dura
 	}
 	return res, err
 }
-
-// ChangedGoTests returns the top-level Test functions declared in the
-// changed _test.go files among changed, and the ./dir patterns of the
-// packages that hold them.
-func ChangedGoTests(root string, changed []string) (names, pkgs []string) {
-	return changedGoTests(root, changed)
-}

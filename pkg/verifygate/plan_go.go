@@ -26,7 +26,7 @@ func goSteps(root string, changed []string) (first, whole []Step) {
 		return nil, nil
 	}
 	first = []Step{{Name: "go build", Argv: []string{"go", "build", "./..."}, Dir: root}}
-	names, testPkgs := changedGoTests(root, changed)
+	names, testPkgs := ChangedGoTests(root, changed)
 	if pattern := "^(" + strings.Join(names, "|") + ")$"; len(names) > 0 && len(pattern) <= maxRunPattern {
 		first = append(first, Step{Name: "go test (changed tests)",
 			Argv: append([]string{"go", "test", "-json", "-run", pattern}, testPkgs...),
@@ -63,10 +63,10 @@ const maxRunPattern = 4096
 
 var goTestName = regexp.MustCompile(`^Test([A-Z0-9_].*)?$`)
 
-// changedGoTests returns the top-level Test functions declared in changed
-// _test.go files, and the packages that hold them. A file that does not
+// ChangedGoTests returns the top-level Test functions declared in changed
+// _test.go files, and the ./dir patterns of the packages that hold them. A file that does not
 // parse contributes nothing; the whole-package step still compiles it.
-func changedGoTests(root string, changed []string) ([]string, []string) {
+func ChangedGoTests(root string, changed []string) ([]string, []string) {
 	var names, pkgs []string
 	fset := token.NewFileSet()
 	for _, f := range changed {

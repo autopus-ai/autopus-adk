@@ -6,10 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/signal"
 	"path/filepath"
-	"slices"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"github.com/insajin/autopus-adk/pkg/qa/mutate"
@@ -28,8 +29,15 @@ type Options struct {
 	Max int
 	// Budget is the time for the whole check, the unmutated run included.
 	Budget time.Duration
-	// Parallel is how many mutants run at once (at least 1).
+	// Parallel is how many packages are mutated at once (at least 1). The
+	// mutants of one package always run one after another: tests that
+	// share a fixed path would fail each other and read as kills.
 	Parallel int
+	// Tags are the build tags passed to go list and go test.
+	Tags string
+	// MaxLines, when positive, skips the check when the change adds or
+	// edits more Go lines than this (the Stop hook's cost bound).
+	MaxLines int
 }
 
 // Defaults used when an option is zero.
@@ -42,51 +50,54 @@ const (
 	minMutantTimeout = 60 * time.Second
 )
 
-// Check runs the mutation check on the change Options describes.
-func Check(ctx context.Context, o Options) Report {
+// Check runs the mutation check on the change Options describes. SIGINT or
+// SIGTERM stops it: the go test process trees are killed and the scratch
+// directory removed before it returns what it has.
+func Check(parent context.Context, o Options) Report {
+	ctx, stop := signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)
+	defer stop()
 	started := time.Now()
 	r := check(ctx, withDefaults(o), started)
 	r.Elapsed = time.Since(started).Round(time.Second)
-	return r
+	if ctx.Err() != nil && parent.Err() == nil {
+		r.Interrupted = true
+	}
+	return r.finish()
 }
 
 func check(ctx context.Context, o Options, started time.Time) Report {
 	deadline := started.Add(o.Budget)
-	added := verifygate.AddedLinesSince(ctx, o.Root, o.Base)
-	p, err := makePlan(ctx, o.Root, added)
-	r := Report{Unsupported: p.unsupported, NoTest: p.noTest, NotBuilt: p.notBuilt, Tests: p.tests}
+	change, err := verifygate.ChangeSince(ctx, o.Root, o.Base)
 	if err != nil {
-		r.Unavailable = err.Error()
-		return r.finish()
+		return Report{Unavailable: err.Error()}
 	}
-	queue := spread(p.targets, o.Max, &r)
-	if len(queue) == 0 {
-		return r.finish()
+	r := Report{}
+	if goDeleted := goFiles(change.DeletedOnly); len(goDeleted) > 0 {
+		r.Skipped = append(r.Skipped, Unchecked{Reason: "only deleted lines: deletions are not mutated (no line is left to break)", Files: goDeleted})
+	}
+	if n := goLines(o.Root, change.Added); o.MaxLines > 0 && n > o.MaxLines {
+		r.TooLarge = n
+		return r
+	}
+	p := makePlan(ctx, o.Root, o.Tags, change.Added)
+	r.Unsupported, r.NoTest, r.NotBuilt, r.Tests = p.unsupported, p.noTest, p.notBuilt, p.tests
+	r.Skipped = append(r.Skipped, p.skipped...)
+	if len(p.targets) == 0 {
+		return r
 	}
 	scratch, err := os.MkdirTemp("", "autopus-mutate-")
 	if err != nil {
 		r.Unavailable = err.Error()
-		return r.finish()
+		return r
 	}
 	defer func() { _ = os.RemoveAll(scratch) }()
-	perMutant := minMutantTimeout
-	for _, t := range p.targets {
-		res, err := runTests(ctx, o.Root, t, "", time.Until(deadline))
-		switch {
-		case err != nil:
-			r.Unavailable = err.Error()
-			return r.finish()
-		case res.TimedOut:
-			r.Unavailable = "the changed tests did not finish within the budget before any mutation"
-			return r.finish()
-		case res.Exit != 0:
-			r.BaselineFailed = fmt.Sprintf("the changed tests fail with no mutation applied (%s):\n%s", t.dir, tail(res.Output))
-			return r.finish()
-		}
-		perMutant = max(perMutant, 3*res.took)
+	perMutant, ok := baseline(ctx, o, &p, &r, deadline)
+	if !ok {
+		return r
 	}
+	queue := spread(p.targets, o.Max, &r)
 	r.Outcomes = runAll(ctx, o, scratch, queue, perMutant, deadline)
-	return r.finish()
+	return r
 }
 
 func withDefaults(o Options) Options {
@@ -103,119 +114,173 @@ func withDefaults(o Options) Options {
 	return o
 }
 
-// queued is a mutant and the target whose tests judge it.
-type queued struct {
-	m Planted
-	t *target
-}
-
-// spread takes up to limit mutants, breadth first: every changed file
-// gets a turn before any file gets a second, and within a file every
-// changed line gets one mutant before any line gets a second. A large
-// change is sampled across all of it instead of its first file.
-func spread(targets []*target, limit int, r *Report) []queued {
-	var groups [][]queued
-	total := 0
-	for _, t := range targets {
-		byFile := map[string][]queued{}
-		var files []string
-		for _, m := range t.mutants {
-			if byFile[m.File] == nil {
-				files = append(files, m.File)
-			}
-			byFile[m.File] = append(byFile[m.File], queued{m, t})
+// baseline runs each target's changed tests unmutated, with -json, and
+// keeps only the tests that ran and passed: a test a build tag or t.Skip
+// kept from running proves nothing, and must not be called vacuous. It
+// returns the time each mutant gets.
+func baseline(ctx context.Context, o Options, p *plan, r *Report, deadline time.Time) (time.Duration, bool) {
+	perMutant := minMutantTimeout
+	passed := map[string]bool{}
+	var kept []*target
+	for _, t := range p.targets {
+		res, err := runTests(ctx, o, t, "", time.Until(deadline), true)
+		switch {
+		case err != nil:
+			r.Unavailable = err.Error()
+			return 0, false
+		case res.TimedOut:
+			r.Unavailable = "the changed tests did not finish within the budget before any mutation"
+			return 0, false
+		case res.Exit != 0:
+			r.BaselineFailed = fmt.Sprintf("the changed tests fail with no mutation applied (%s):\n%s", t.dir, tail(res.Output))
+			return 0, false
 		}
-		for _, f := range files {
-			groups = append(groups, byLineRank(byFile[f]))
-		}
-		total += len(t.mutants)
-	}
-	var queue []queued
-	for round := 0; len(queue) < min(limit, total); round++ {
-		for _, g := range groups {
-			if round < len(g) && len(queue) < limit {
-				queue = append(queue, g[round])
+		ran := passedTests(res.Output)
+		var tests []string
+		for _, name := range t.tests {
+			if ran[name] {
+				tests, passed[name] = append(tests, name), true
 			}
 		}
+		if t.tests = tests; len(tests) == 0 {
+			r.Skipped = append(r.Skipped, Unchecked{Reason: "no changed test that reaches it ran (build tags or t.Skip)",
+				Files: appendFiles(nil, t.mutants), unjudged: true})
+			continue
+		}
+		kept = append(kept, t)
+		perMutant = max(perMutant, 3*res.took)
 	}
-	r.NotRun = total - len(queue)
-	return queue
+	var idle []string
+	for _, name := range p.tests {
+		if !passed[name] {
+			idle = append(idle, name)
+		}
+	}
+	if len(idle) > 0 {
+		r.Skipped = append(r.Skipped, Unchecked{Reason: "these changed tests did not run, so they were not judged (a build tag the run " +
+			"lacks: set verify.mutation.tags; or t.Skip): " + strings.Join(idle, ", ")})
+	}
+	p.targets = kept
+	return perMutant, true
 }
 
-// byLineRank orders one file's mutants as the first of each line, then the
-// second of each line, and so on.
-func byLineRank(qs []queued) []queued {
-	rank := map[int]int{}
-	type ranked struct {
-		q    queued
-		rank int
+// passedTests reads `go test -json` output: the top-level tests that ran
+// and passed (a skipped test reports "skip", not "pass").
+func passedTests(out []byte) map[string]bool {
+	passed := map[string]bool{}
+	for _, line := range bytes.Split(out, []byte("\n")) {
+		var ev struct{ Action, Test string }
+		if len(line) == 0 || line[0] != '{' || json.Unmarshal(line, &ev) != nil {
+			continue
+		}
+		if ev.Action == "pass" && ev.Test != "" && !strings.Contains(ev.Test, "/") {
+			passed[ev.Test] = true
+		}
 	}
-	rs := make([]ranked, len(qs))
-	for i, q := range qs {
-		rs[i] = ranked{q, rank[q.m.Line]}
-		rank[q.m.Line]++
-	}
-	slices.SortStableFunc(rs, func(a, b ranked) int { return a.rank - b.rank })
-	out := make([]queued, len(rs))
-	for i, r := range rs {
-		out[i] = r.q
+	return passed
+}
+
+func goFiles(files []string) []string {
+	var out []string
+	for _, f := range files {
+		if strings.HasSuffix(f, ".go") && !strings.HasSuffix(f, "_test.go") && !vendored(f) {
+			out = append(out, f)
+		}
 	}
 	return out
 }
 
-// runAll runs the queue on o.Parallel workers until the deadline.
+// goLines counts the added or edited lines of non-test Go files (a whole
+// new file counts as its line count).
+func goLines(root string, a verifygate.Added) int {
+	n := 0
+	for f, lines := range a.Lines {
+		if len(goFiles([]string{f})) > 0 {
+			n += len(lines)
+		}
+	}
+	for f := range a.Whole {
+		if len(goFiles([]string{f})) > 0 && a.Lines[f] == nil {
+			if data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f))); err == nil {
+				n += bytes.Count(data, []byte("\n"))
+			} else {
+				n++
+			}
+		}
+	}
+	return n
+}
+
+// runAll runs the queue: up to o.Parallel test-package groups at once, the
+// mutants of one group one after another.
 func runAll(ctx context.Context, o Options, scratch string, queue []queued, perMutant time.Duration, deadline time.Time) []mutate.Outcome {
 	out := make([]mutate.Outcome, len(queue))
-	jobs := make(chan int)
+	groups := map[string][]int{}
+	var order []string
+	for i, q := range queue {
+		key := q.t.modDir + "\x00" + strings.Join(q.t.testPkgs, "\x00")
+		if groups[key] == nil {
+			order = append(order, key)
+		}
+		groups[key] = append(groups[key], i)
+	}
+	jobs := make(chan []int)
 	var wg sync.WaitGroup
 	for w := 0; w < o.Parallel; w++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			for i := range jobs {
-				out[i] = runOne(ctx, o.Root, scratch, i, queue[i], perMutant, deadline)
+			for idx := range jobs {
+				for _, i := range idx {
+					out[i] = runOne(ctx, o, scratch, i, queue[i], perMutant, deadline)
+				}
 			}
 		}()
 	}
-	for i := range queue {
-		jobs <- i
+	for _, key := range order {
+		jobs <- groups[key]
 	}
 	close(jobs)
 	wg.Wait()
 	return out
 }
 
-// runOne lays the mutant over its file and runs the target's tests.
-func runOne(ctx context.Context, root, scratch string, i int, q queued, perMutant time.Duration, deadline time.Time) mutate.Outcome {
-	o := mutate.Outcome{Mutant: q.m.Mutant, Verdict: NotRun}
+// runOne lays the mutant over its file and runs the target's tests. A run
+// the remaining budget cut short is not a verdict; only a mutant that used
+// its whole time is a hang the tests noticed.
+func runOne(ctx context.Context, o Options, scratch string, i int, q queued, perMutant time.Duration, deadline time.Time) mutate.Outcome {
+	out := mutate.Outcome{Mutant: q.m.Mutant, Verdict: NotRun}
 	left := time.Until(deadline)
 	if left < perMutant/3 || ctx.Err() != nil {
-		return o
+		return out
 	}
-	src, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(q.m.File)))
+	src, err := os.ReadFile(filepath.Join(o.Root, filepath.FromSlash(q.m.File)))
 	if err != nil {
-		return o
+		return out
 	}
 	mutated := filepath.Join(scratch, fmt.Sprintf("m%d.go", i))
 	overlay := filepath.Join(scratch, fmt.Sprintf("m%d.json", i))
 	key := filepath.Join(q.t.absDir, filepath.Base(filepath.FromSlash(q.m.File)))
 	data, _ := json.Marshal(map[string]map[string]string{"Replace": {key: mutated}})
 	if os.WriteFile(mutated, q.m.Apply(src), 0o600) != nil || os.WriteFile(overlay, data, 0o600) != nil {
-		return o
+		return out
 	}
-	res, err := runTests(ctx, root, q.t, overlay, min(perMutant, left))
+	timeout := min(perMutant, left)
+	res, err := runTests(ctx, o, q.t, overlay, timeout, false)
 	switch {
-	case err != nil:
+	case err != nil || ctx.Err() != nil:
+	case res.TimedOut && timeout < perMutant:
+		// Cut by the budget, not by a hang: not run.
 	case res.TimedOut:
-		o.Verdict, o.KilledBy = mutate.Killed, "timeout" // a break that hangs the tests is noticed
+		out.Verdict, out.KilledBy = mutate.Killed, "timeout"
 	case res.Exit == 0:
-		o.Verdict = mutate.Survived
+		out.Verdict = mutate.Survived
 	case buildFailed(res.Output):
-		o.Verdict = mutate.Invalid
+		out.Verdict = mutate.Invalid
 	default:
-		o.Verdict = mutate.Killed
+		out.Verdict = mutate.Killed
 	}
-	return o
+	return out
 }
 
 type testRun struct {
@@ -223,14 +288,21 @@ type testRun struct {
 	took time.Duration
 }
 
-// runTests runs the target's changed tests, with overlay when set.
-func runTests(ctx context.Context, root string, t *target, overlay string, timeout time.Duration) (testRun, error) {
+// runTests runs the target's changed tests in its module, with overlay
+// when set.
+func runTests(ctx context.Context, o Options, t *target, overlay string, timeout time.Duration, asJSON bool) (testRun, error) {
 	argv := []string{"go", "test", "-count=1", "-vet=off", "-failfast", "-run", "^(" + strings.Join(t.tests, "|") + ")$"}
+	if asJSON {
+		argv = append(argv, "-json")
+	}
+	if o.Tags != "" {
+		argv = append(argv, "-tags", o.Tags)
+	}
 	if overlay != "" {
 		argv = append(argv, "-overlay", overlay)
 	}
 	started := time.Now()
-	res, err := verifygate.RunCaptured(ctx, verifygate.Step{Name: "go test", Argv: append(argv, t.testPkgs...), Dir: root}, nil, timeout)
+	res, err := verifygate.RunCaptured(ctx, verifygate.Step{Name: "go test", Argv: append(argv, t.testPkgs...), Dir: t.modDir}, nil, timeout)
 	return testRun{res, time.Since(started)}, err
 }
 

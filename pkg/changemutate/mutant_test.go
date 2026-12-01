@@ -131,7 +131,33 @@ func TestSpread_SamplesEveryFileAndLineFirst(t *testing.T) {
 	for _, x := range q {
 		got = append(got, fmt.Sprintf("%s:%d", x.m.File, x.m.Line))
 	}
-	if strings.Join(got, " ") != "a.go:1 b.go:9 a.go:2" || r.NotRun != 2 {
-		t.Errorf("spread = %v, not run %d", got, r.NotRun)
+	if strings.Join(got, " ") != "a.go:1 b.go:9 a.go:2" || r.Capped != 2 {
+		t.Errorf("spread = %v, capped %d", got, r.Capped)
+	}
+}
+
+// A block comment over two lines right above the line suppresses it, as a
+// one-line comment does; one further up does not.
+func TestGenerate_MultiLineMarkAboveSuppresses(t *testing.T) {
+	block := strings.Replace(operatorSrc, "\tif a == b {",
+		"\t/* autopus:equivalent-mutant a and b are always equal here,\n\t   so either order gives the same result */\n\tif a == b {", 1)
+	group := strings.Replace(operatorSrc, "\tif a == b {",
+		"\t// autopus:equivalent-mutant a and b are always equal here,\n\t// so either order gives the same result\n\tif a == b {", 1)
+	far := strings.Replace(operatorSrc, "\tif a == b {",
+		"\t// autopus:equivalent-mutant unrelated\n\t_ = a\n\tif a == b {", 1)
+	count := func(src string) int {
+		n := 0
+		for _, m := range Generate("p.go", []byte(src), all) {
+			if strings.Contains(m.Original, "a == b") {
+				n++
+			}
+		}
+		return n
+	}
+	if count(block) != 0 || count(group) != 0 {
+		t.Errorf("multi-line mark above did not suppress: block %d, group %d", count(block), count(group))
+	}
+	if count(far) == 0 {
+		t.Error("a mark two lines up suppressed the line")
 	}
 }

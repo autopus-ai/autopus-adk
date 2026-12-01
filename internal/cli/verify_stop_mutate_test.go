@@ -77,3 +77,20 @@ func TestVerifyStop_MutationAllKilledIsOneLine(t *testing.T) {
 	assert.Contains(t, got.SystemMessage, "the changed tests killed all")
 	assert.NotContains(t, got.SystemMessage, "Survived")
 }
+
+// A change over the stop's line cap is not mutated in the hook: one line
+// asks the agent to run it, and no result is claimed.
+func TestVerifyStop_MutationOverTheLineCapIsOneLine(t *testing.T) {
+	optInMutation(t)
+	session := "mutation-cap"
+	t.Cleanup(func() { resetStopState(session) })
+	dir := newStopRepo(t, addCapped)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "runs_test.go"), []byte(addRunsTest), 0o644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "autopus.yaml"),
+		[]byte("mode: full\nproject_name: p\nplatforms: [claude-code]\nverify:\n  mutation: {stop_max_lines: 2}\n"), 0o644))
+	got := runStopReply(t, dir, session, "Add에 상한을 넣었습니다.")
+	msg := got.Reason + got.SystemMessage
+	assert.Contains(t, msg, "not run in the Stop hook: the change adds or edits 6 Go lines, over the stop's limit of 2")
+	assert.NotContains(t, msg, "Survived")
+	assert.NotContains(t, msg, "killed all")
+}

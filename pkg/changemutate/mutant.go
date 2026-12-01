@@ -257,16 +257,22 @@ func resultTypes(fl *ast.FieldList) []ast.Expr {
 func suppressed(fset *token.FileSet, f *ast.File, src []byte) map[int]bool {
 	lines := map[int]bool{}
 	for _, cg := range f.Comments {
-		for _, c := range cg.List {
-			if !equivalentMark.MatchString(c.Text) {
-				continue
-			}
-			pos := fset.Position(c.Pos())
-			lines[pos.Line] = true
-			lineStart := bytes.LastIndexByte(src[:pos.Offset], '\n') + 1
-			if strings.TrimSpace(string(src[lineStart:pos.Offset])) == "" {
-				lines[pos.Line+1] = true // a comment alone covers the next line
-			}
+		if !slices.ContainsFunc(cg.List, func(c *ast.Comment) bool { return equivalentMark.MatchString(c.Text) }) {
+			continue
+		}
+		start, end := fset.Position(cg.Pos()), fset.Position(cg.End())
+		for l := start.Line; l <= end.Line; l++ {
+			lines[l] = true // a trailing comment covers the code it follows
+		}
+		lineStart := bytes.LastIndexByte(src[:start.Offset], '\n') + 1
+		lineEnd := bytes.IndexByte(src[end.Offset:], '\n')
+		if lineEnd < 0 {
+			lineEnd = len(src) - end.Offset
+		}
+		before := strings.TrimSpace(string(src[lineStart:start.Offset]))
+		after := strings.TrimSpace(string(src[end.Offset : end.Offset+lineEnd]))
+		if before == "" && after == "" {
+			lines[end.Line+1] = true // a comment (any number of lines) alone covers the next line
 		}
 	}
 	return lines
