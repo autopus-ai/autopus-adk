@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"time"
 
 	"github.com/spf13/cobra"
 
@@ -50,6 +51,11 @@ func newContextStatusCmd() *cobra.Command {
 				return printJSON(cmd.OutOrStdout(), st)
 			}
 			printContextStatus(cmd.OutOrStdout(), st)
+			if fs, err := fieldSummary(cmd.Context(), store.Root, time.Time{}); err == nil {
+				g := fs.Context
+				fmt.Fprintf(cmd.OutOrStdout(), "제안 결정 (누적): 승인 %d, 거절 %d (승인율 %s, 거절율 %s); 전체 현장 지표는 `auto harness metrics`\n",
+					g.Approved, g.Rejected, g.ApprovalRate, g.RejectRate)
+			}
 			return nil
 		},
 	}

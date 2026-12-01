@@ -8,6 +8,7 @@ import (
 	"path"
 	"time"
 
+	"github.com/insajin/autopus-adk/pkg/fieldmetrics"
 	"github.com/insajin/autopus-adk/pkg/harnessfb"
 )
 
@@ -106,5 +107,6 @@ func (s Store) retire(f Fact, proof string, now time.Time) (DecideResult, error)
 	if err := s.WriteIndex(); err != nil {
 		return d, err
 	}
+	_ = fieldmetrics.Record(s.Git, fieldmetrics.Event{At: now, Kind: fieldmetrics.ContextRetired, Subject: f.ID, Detail: string(f.Labelled().Rung)})
 	return d.warn(s.SyncRules()), nil
 }

@@ -131,6 +131,7 @@ func debtGate(ctx context.Context, in stopHookInput, root string, changed []stri
 			"baseline (%s); it is stale. Clean them up, or record them with `auto debt baseline --force` and commit it",
 			elsewhere, describeDebt(shown)))
 	}
+	countDebtBlocks(root, session, mine)
 	if len(mine) == 0 {
 		return nil, warning
 	}
