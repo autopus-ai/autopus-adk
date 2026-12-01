@@ -89,6 +89,9 @@ type ReviewState struct {
 	// LastEnd is when the last review ended: it names the review a
 	// follow-up request was made for, so the request is made once.
 	LastEnd time.Time
+	// Model is the model the last review ran on, "" when the transcript
+	// does not say (a background reviewer's notification names none).
+	Model string
 }
 
 // reviewCacheRel is the Stop hook's own copy of a session's parse, kept
@@ -144,5 +147,20 @@ func CurrentReviewState(root, id, transcript string) ReviewState {
 		Verdict:     s.LastVerdict,
 		EditedAfter: s.TurnRevs > 0 && s.LastEdit.After(s.LastReviewEnd),
 		LastEnd:     s.LastReviewEnd,
+		Model:       s.LastReviewModel,
+	}
+}
+
+// reviewModel notes the model a foreground review that just finished ran
+// on: Claude Code records it as the tool result's resolvedModel.
+func (s *Session) reviewModel(result json.RawMessage) {
+	if len(result) == 0 || s.TurnRevs == 0 {
+		return
+	}
+	var r struct {
+		ResolvedModel string `json:"resolvedModel"`
+	}
+	if json.Unmarshal(result, &r) == nil && r.ResolvedModel != "" {
+		s.LastReviewModel = r.ResolvedModel
 	}
 }

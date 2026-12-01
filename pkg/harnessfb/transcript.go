@@ -43,8 +43,10 @@ type Session struct {
 	TurnRevs  int             `json:"change_reviews"` // finished reviews of the current change
 	Pending   []pendingRepeat `json:"pending,omitempty"`
 	LastEdit  time.Time       `json:"last_edit"`
-	// LastVerdict and LastReviewEnd are the current change's last review.
-	LastVerdict string `json:"last_verdict,omitempty"`
+	// LastVerdict and LastReviewEnd are the current change's last review;
+	// LastReviewModel the model it ran on, when the transcript names it.
+	LastVerdict     string `json:"last_verdict,omitempty"`
+	LastReviewModel string `json:"last_review_model,omitempty"`
 	// Records counts the user and assistant records read: a transcript with
 	// none is not one the parser understands.
 	Records int `json:"records,omitempty"`
@@ -289,7 +291,11 @@ func (s *Session) foldUser(rec record) {
 	for _, b := range list {
 		switch b.Type {
 		case "tool_result":
+			review := s.Open[b.ToolUseID].Kind == "review"
 			s.result(b, rec.Timestamp)
+			if review {
+				s.reviewModel(rec.ToolUseResult)
+			}
 		case "text":
 			s.readReports(b.Text, rec.Timestamp)
 			if id, ok := notification(b.Text); ok {
@@ -321,7 +327,7 @@ func (s *Session) endChange() {
 	}
 	s.Pending = nil
 	s.TurnRevs = 0
-	s.LastVerdict, s.LastReviewEnd = "", time.Time{}
+	s.LastVerdict, s.LastReviewEnd, s.LastReviewModel = "", time.Time{}, ""
 	s.Gen++
 	s.CurReviewers = nil // a teammate reviewing the ended change does not review the next
 }
