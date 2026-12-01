@@ -151,16 +151,22 @@ func CurrentReviewState(root, id, transcript string) ReviewState {
 	}
 }
 
-// reviewModel notes the model a foreground review that just finished ran
-// on: Claude Code records it as the tool result's resolvedModel.
-func (s *Session) reviewModel(result json.RawMessage) {
-	if len(result) == 0 || s.TurnRevs == 0 {
+// noteSpanModel keeps the model a review agent runs on: Claude Code
+// records it as the tool result's resolvedModel, on the launch of a
+// background agent or teammate as on a finished foreground one. A context
+// suffix such as "[1m]" is not part of the model's name.
+func (s *Session) noteSpanModel(id string, result json.RawMessage) {
+	sp, ok := s.Open[id]
+	if !ok || sp.Kind != "review" || len(result) == 0 {
 		return
 	}
 	var r struct {
 		ResolvedModel string `json:"resolvedModel"`
 	}
-	if json.Unmarshal(result, &r) == nil && r.ResolvedModel != "" {
-		s.LastReviewModel = r.ResolvedModel
+	if json.Unmarshal(result, &r) != nil || r.ResolvedModel == "" {
+		return
 	}
+	model, _, _ := strings.Cut(r.ResolvedModel, "[")
+	sp.Model = strings.TrimSpace(model)
+	s.Open[id] = sp
 }

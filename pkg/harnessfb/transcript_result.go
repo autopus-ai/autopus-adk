@@ -65,6 +65,12 @@ func (s *Session) result(b block, at time.Time) {
 		}
 		for _, id := range ids {
 			s.Reviewers[id] = true
+			if sp.Model != "" {
+				if s.ReviewerModels == nil {
+					s.ReviewerModels = map[string]string{}
+				}
+				s.ReviewerModels[id] = sp.Model
+			}
 			if sp.Gen == s.Gen {
 				if s.CurReviewers == nil {
 					s.CurReviewers = map[string]bool{}
@@ -135,6 +141,9 @@ func (s *Session) closeAs(id string, at time.Time, ok bool) {
 		s.Reviews++
 		if at.After(s.LastReviewEnd) {
 			s.LastReviewEnd = at
+		}
+		if sp.Model != "" {
+			s.LastReviewModel = sp.Model
 		}
 
 		if sp.Repeat {
