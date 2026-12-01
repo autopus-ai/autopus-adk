@@ -20,7 +20,7 @@ func TestFactRoundTripAndClassify(t *testing.T) {
 	require.NoError(t, err)
 	back, err := ParseFact(data)
 	require.NoError(t, err)
-	assert.Equal(t, f, back)
+	assert.Equal(t, f.Labelled(), back, "a fact read back carries its ladder label")
 	_, err = ParseFact([]byte("# just prose\n"))
 	assert.ErrorIs(t, err, ErrNotFact)
 

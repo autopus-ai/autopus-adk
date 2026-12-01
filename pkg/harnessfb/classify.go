@@ -15,6 +15,7 @@ type toolInput struct {
 	Name         string `json:"name"`
 	FilePath     string `json:"file_path"`
 	NotebookPath string `json:"notebook_path"`
+	Content      string `json:"content"`
 }
 
 // testCommand matches a shell command that runs a test suite.

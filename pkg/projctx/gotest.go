@@ -81,17 +81,6 @@ func parseGoTestFlags(args []string) map[string]string {
 	return flags
 }
 
-// localFlags are what the local verification passes to `go test`, read
-// from the plan `auto verify` runs for a change to every source file.
-func (r *Repo) localFlags() map[string]string {
-	for _, step := range r.localPlan() {
-		if step.GoTestJSON && !step.CoveredLater {
-			return parseGoTestFlags(step.Argv[2:])
-		}
-	}
-	return map[string]string{}
-}
-
 // localPlan is verifygate's plan for a change to one file of each kind the
 // repository has, computed once.
 func (r *Repo) localPlan() []verifygate.Step {

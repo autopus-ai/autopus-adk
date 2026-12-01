@@ -68,6 +68,9 @@ type Service struct {
 
 // CI is what scan reads from the workflows.
 type CI struct {
+	// Unparsed are workflow files that did not parse: what they run is
+	// unknown, so no check may read "not found" in them as proof.
+	Unparsed []string
 	Runs     []RunLine
 	Uses     []StepUse
 	Env      []EnvSet
@@ -90,6 +93,7 @@ func loadCI(root string) (CI, bool) {
 	for _, name := range names {
 		var doc yaml.Node
 		if yaml.Unmarshal(files[name], &doc) != nil || len(doc.Content) == 0 {
+			ci.Unparsed = append(ci.Unparsed, path.Join(WorkflowsDir, name))
 			continue
 		}
 		w := &wfCtx{file: path.Join(WorkflowsDir, name), src: strings.Split(string(files[name]), "\n")}

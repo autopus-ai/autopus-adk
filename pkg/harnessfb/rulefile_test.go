@@ -68,3 +68,19 @@ func TestWorktrees_SkipsBare(t *testing.T) {
 	require.Len(t, got, 1)
 	assert.Equal(t, filepath.Base(wt), filepath.Base(got[0]))
 }
+
+// A rewritten file keeps its permission bits.
+func TestWriteFile_KeepsMode(t *testing.T) {
+	dir := t.TempDir()
+	p := filepath.Join(dir, "doc.md")
+	require.NoError(t, os.WriteFile(p, []byte("a"), 0o600))
+	require.NoError(t, os.Chmod(p, 0o664))
+	require.NoError(t, WriteFile(dir, "doc.md", []byte("b")))
+	info, err := os.Stat(p)
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o664), info.Mode().Perm())
+	require.NoError(t, WriteFile(dir, "new.md", []byte("c")))
+	info, err = os.Stat(filepath.Join(dir, "new.md"))
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o644), info.Mode().Perm())
+}

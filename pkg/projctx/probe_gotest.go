@@ -24,6 +24,9 @@ type PkgRun struct {
 	NoTestRan bool `json:"no_test_ran,omitempty"`
 	// SkipLine is the first line a skipped test printed, usually why.
 	SkipLine string `json:"skip_line,omitempty"`
+	// Failures are the failed tests (leaf tests, or the package itself when
+	// it failed with none: a build error, TestMain) with what they printed.
+	Failures []TestFailure `json:"failures,omitempty"`
 	start    time.Time
 }
 
@@ -32,6 +35,15 @@ type PkgRun struct {
 func (p PkgRun) AllSkipped() bool {
 	return p.Action == "pass" && (p.Tests > 0 && p.Skipped == p.Tests || p.NoTestRan)
 }
+
+// TestFailure is one failed test and the last lines it printed.
+type TestFailure struct {
+	Test   string   `json:"test,omitempty"`
+	Output []string `json:"output,omitempty"`
+}
+
+// failLines bounds the lines kept of one test's output.
+const failLines = 20
 
 // testState is one test or subtest.
 type testState struct {
@@ -47,6 +59,8 @@ type goTestWatch struct {
 	tests  map[string]map[string]*testState // package -> test name -> state
 	output map[string]string                // first line each test printed
 	skips  map[string]string                // first skip line per package
+	lines  map[string][]string              // last lines of each running test, by package+test
+	failed map[string][]TestFailure         // failed tests per package
 	now    func() time.Time
 	// declares reports whether a package declares Test functions.
 	declares func(pkg string) bool
@@ -57,7 +71,7 @@ func newGoTestWatch(now func() time.Time, declares func(string) bool) *goTestWat
 		declares = func(string) bool { return false }
 	}
 	return &goTestWatch{pkgs: map[string]*PkgRun{}, tests: map[string]map[string]*testState{}, output: map[string]string{},
-		skips: map[string]string{}, now: now, declares: declares}
+		skips: map[string]string{}, lines: map[string][]string{}, failed: map[string][]TestFailure{}, now: now, declares: declares}
 }
 
 func (w *goTestWatch) pkg(name string) *PkgRun {
@@ -95,8 +109,13 @@ func (w *goTestWatch) line(raw string) {
 	case ev.Test == "" && (ev.Action == "pass" || ev.Action == "fail" || ev.Action == "skip"):
 		p.Action = ev.Action
 		p.Elapsed = time.Duration(ev.Elapsed * float64(time.Second))
+		if ev.Action == "fail" && len(w.failed[ev.Package]) == 0 {
+			w.failed[ev.Package] = []TestFailure{{Output: w.lines[key]}}
+		}
 	case ev.Test == "":
+		w.keep(key, ev.Output)
 	case ev.Action == "output":
+		w.keep(key, ev.Output)
 		if t := strings.TrimSpace(ev.Output); t != "" && !strings.HasPrefix(t, "=== ") && !strings.HasPrefix(t, "--- ") {
 			if _, seen := w.output[key]; !seen {
 				w.output[key] = t
@@ -104,11 +123,23 @@ func (w *goTestWatch) line(raw string) {
 		}
 	case ev.Action == "pass" || ev.Action == "fail" || ev.Action == "skip":
 		w.test(ev.Package, ev.Test).action = ev.Action
+		if ev.Action == "fail" && !w.tests[ev.Package][ev.Test].children {
+			w.failed[ev.Package] = append(w.failed[ev.Package], TestFailure{Test: ev.Test, Output: w.lines[key]})
+		}
+		delete(w.lines, key)
 		if ev.Action == "skip" && w.skips[ev.Package] == "" {
 			w.skips[ev.Package] = w.output[key]
 		}
 	default:
 		w.test(ev.Package, ev.Test)
+	}
+}
+
+// keep remembers the last lines a test (or the package) printed.
+func (w *goTestWatch) keep(key, output string) {
+	if t := strings.TrimSpace(output); t != "" {
+		l := append(w.lines[key], t)
+		w.lines[key] = l[max(0, len(l)-failLines):]
 	}
 }
 
@@ -152,6 +183,7 @@ func (w *goTestWatch) results() []PkgRun {
 			}
 		}
 		p.SkipLine = w.skips[name]
+		p.Failures = w.failed[name]
 		p.NoTestRan = p.Action == "pass" && p.Tests == 0 && w.declares(name)
 		out = append(out, p)
 	}

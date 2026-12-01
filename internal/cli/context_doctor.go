@@ -15,6 +15,19 @@ func syncContextRule(ctx context.Context, dir string) {
 	}
 }
 
+// refreshContext brings fact labels, rule files and owned root-document
+// blocks in line after an explicit command; a problem is only reported.
+func refreshContext(ctx context.Context, dir string) []string {
+	store, err := projctx.Open(ctx, dir)
+	if err != nil {
+		return nil
+	}
+	if err := store.Refresh(); err != nil {
+		return []string{"auto context: " + err.Error()}
+	}
+	return nil
+}
+
 // contextFreshness is doctor's line about context facts: proposals waiting
 // for a decision, and how many facts are kept. A repository with neither
 // gets no line.

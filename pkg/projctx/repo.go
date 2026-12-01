@@ -35,6 +35,10 @@ type Repo struct {
 	makes   map[string]*Makefile
 	scripts map[string]*Scripts
 	plan    []verifygate.Step
+	local   []string
+	// ciOnly loads the repository to read CI alone: the local verification
+	// counts as running nothing, so a fact found then is CI's side of a gap.
+	ciOnly bool
 }
 
 // maxGoFiles bounds the walk on a very large repository.

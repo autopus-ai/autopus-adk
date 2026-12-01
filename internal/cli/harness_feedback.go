@@ -97,7 +97,8 @@ func newHarnessObserveCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			if _, err := harnessfb.Observe(ctx, root, session, transcript); err != nil {
+			observed, err := harnessfb.Observe(ctx, root, session, transcript)
+			if err != nil {
 				if errors.Is(err, harnessfb.ErrBusy) {
 					return nil
 				}
@@ -107,6 +108,7 @@ func newHarnessObserveCmd() *cobra.Command {
 			if cwd, err := os.Getwd(); err == nil {
 				_ = harnessfb.SyncRules(root, worktreeTop(ctx, cwd))
 				syncContextRule(ctx, cwd)
+				harvestSession(ctx, cwd, observed)
 				_ = debt.SyncRules(ctx, worktreeTop(ctx, cwd)) // the role owners a session sees first
 			}
 			if noPropose {
