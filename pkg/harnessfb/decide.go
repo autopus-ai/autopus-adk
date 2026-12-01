@@ -255,60 +255,6 @@ func SyncRules(root, worktree string) error {
 	return syncRule(worktree, content)
 }
 
-// ownRule reports whether the worktree's rule file is one this loop may
-// change: absent, or untracked and written by it. A file git tracks (a
-// team committed it) or one a person wrote is left alone, since approvals
-// are recorded per machine.
-func ownRule(worktree, rel, header string) bool {
-	data, err := readFile(worktree, rel)
-	if err != nil {
-		return errors.Is(err, os.ErrNotExist)
-	}
-	if !strings.HasPrefix(string(data), header[:strings.Index(header, "description")]) {
-		return false
-	}
-	err = exec.CommandContext(context.Background(), "git", "-C", worktree, "ls-files", "--error-unmatch", "--", rel).Run()
-	return err != nil
-}
-
 func syncRule(worktree, content string) error {
 	return SyncOwnedRule(worktree, RuleFile, ruleHeader, content)
-}
-
-// SyncOwnedRule writes content to the generated rule file rel in worktree,
-// or removes it when content is empty. header is the file's own opening
-// (frontmatter through its description key): a file that does not start
-// with it, or one git tracks, belongs to someone else and is left alone.
-func SyncOwnedRule(worktree, rel, header, content string) error {
-	if !ownRule(worktree, rel, header) {
-		return nil
-	}
-	if content == "" {
-		return removeFile(worktree, rel)
-	}
-	if old, err := readFile(worktree, rel); err == nil && string(old) == content {
-		return nil
-	}
-	return writeFile(worktree, rel, []byte(content))
-}
-
-// Worktrees lists the work trees of root's repository; root alone when git
-// cannot say.
-func Worktrees(root string) []string { return worktrees(root) }
-
-func worktrees(root string) []string {
-	out, err := exec.CommandContext(context.Background(), "git", "-C", root, "worktree", "list", "--porcelain").Output()
-	if err != nil {
-		return []string{root}
-	}
-	var list []string
-	for _, line := range strings.Split(string(out), "\n") {
-		if p, ok := strings.CutPrefix(line, "worktree "); ok {
-			list = append(list, p)
-		}
-	}
-	if len(list) == 0 {
-		return []string{root}
-	}
-	return list
 }
