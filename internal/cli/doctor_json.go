@@ -142,6 +142,7 @@ func collectDoctorJSONReport(cmd *cobra.Command, opts doctorOptions) doctorJSONR
 	report.collectHygieneChecks(opts.dir)
 	report.collectDriftGateChecksContext(ctx, opts.dir, cfg)
 	report.collectEvidenceFreshnessChecks(opts.dir, cfg)
+	report.collectReviewerModelChecks(opts.dir, cfg)
 
 	return report
 }

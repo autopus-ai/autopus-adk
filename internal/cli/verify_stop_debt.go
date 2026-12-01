@@ -91,8 +91,9 @@ func debtGate(ctx context.Context, in stopHookInput, root string, changed []stri
 	for _, f := range changed {
 		touched[f] = true
 	}
+	var declared []string
 	items, err := debt.ScanWith(ctx, root, debt.Options{MaxLines: debtMaxLines(root),
-		SizeOf: func(f string) bool { return touched[f] }, Deadline: time.Now().Add(debtStopBudget), Baseline: &base})
+		SizeOf: func(f string) bool { return touched[f] }, Deadline: time.Now().Add(debtStopBudget), Baseline: &base, Declared: &declared})
 	if err != nil {
 		return nil, "" // still indexing, or git could not list the tree: no verdict this stop
 	}
@@ -131,6 +132,7 @@ func debtGate(ctx context.Context, in stopHookInput, root string, changed []stri
 			"baseline (%s); it is stale. Clean them up, or record them with `auto debt baseline --force` and commit it",
 			elsewhere, describeDebt(shown)))
 	}
+	countDebtBlocks(root, session, mine, declared)
 	if len(mine) == 0 {
 		return nil, warning
 	}

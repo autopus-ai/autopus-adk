@@ -50,7 +50,7 @@ func Roles(ctx context.Context, root string) ([]RoleReport, Concepts, error) {
 	defer x.save(root)
 	byRole := gather(files, x.Files, x.custom)
 	relabel(byRole, reg)
-	capabilityItems(byRole, reg, knownFrom(nil)) // validates the declarations
+	capabilityItems(byRole, reg, knownFrom(nil), nil) // validates the declarations
 	reports := roleReports(byRole, reg)
 	live, _ := liveTables(files, x.Files)
 	for _, t := range live {

@@ -189,6 +189,9 @@ type Options struct {
 	// Baseline, when set, lets a declaration name an implementation or a
 	// table the same change removed.
 	Baseline *Baseline
+	// Declared, when set, receives the keys of the capability and table
+	// items a valid declaration now accounts for.
+	Declared *[]string
 }
 
 // Scan measures every debt item of root; maxLines is the declared size
@@ -238,8 +241,8 @@ func ScanWith(ctx context.Context, root string, opt Options) ([]Item, error) {
 	kn := knownFrom(opt.Baseline)
 	byRole := gather(files, x.Files, x.custom)
 	relabel(byRole, reg)
-	items = append(items, capabilityItems(byRole, reg, kn)...)
-	items = append(items, tableItems(files, x.Files, kn, roleTables(byRole))...)
+	items = append(items, capabilityItems(byRole, reg, kn, opt.Declared)...)
+	items = append(items, tableItems(files, x.Files, kn, roleTables(byRole), opt.Declared)...)
 	if regErr != nil {
 		// A broken registry must not switch the ratchet off: the other
 		// kinds run without it, and the registry itself blocks.

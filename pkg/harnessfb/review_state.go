@@ -89,6 +89,9 @@ type ReviewState struct {
 	// LastEnd is when the last review ended: it names the review a
 	// follow-up request was made for, so the request is made once.
 	LastEnd time.Time
+	// Model is the model the last review ran on, "" when the transcript
+	// does not say (a background reviewer's notification names none).
+	Model string
 }
 
 // reviewCacheRel is the Stop hook's own copy of a session's parse, kept
@@ -144,5 +147,26 @@ func CurrentReviewState(root, id, transcript string) ReviewState {
 		Verdict:     s.LastVerdict,
 		EditedAfter: s.TurnRevs > 0 && s.LastEdit.After(s.LastReviewEnd),
 		LastEnd:     s.LastReviewEnd,
+		Model:       s.LastReviewModel,
 	}
+}
+
+// noteSpanModel keeps the model a review agent runs on: Claude Code
+// records it as the tool result's resolvedModel, on the launch of a
+// background agent or teammate as on a finished foreground one. A context
+// suffix such as "[1m]" is not part of the model's name.
+func (s *Session) noteSpanModel(id string, result json.RawMessage) {
+	sp, ok := s.Open[id]
+	if !ok || sp.Kind != "review" || len(result) == 0 {
+		return
+	}
+	var r struct {
+		ResolvedModel string `json:"resolvedModel"`
+	}
+	if json.Unmarshal(result, &r) != nil || r.ResolvedModel == "" {
+		return
+	}
+	model, _, _ := strings.Cut(r.ResolvedModel, "[")
+	sp.Model = strings.TrimSpace(model)
+	s.Open[id] = sp
 }

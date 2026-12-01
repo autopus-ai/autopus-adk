@@ -20,6 +20,9 @@ type span struct {
 	Kind   string    `json:"kind"` // test | review | other
 	Start  time.Time `json:"start"`
 	Repeat bool      `json:"repeat,omitempty"`
+	// Model is the model a review agent runs on, from its launch or
+	// completion result; it becomes the review's when the span closes.
+	Model string `json:"model,omitempty"`
 	// Gen is the change the span started in: a review started before a
 	// commit or user turn reviews that change, even if it ends after.
 	Gen int `json:"gen,omitempty"`
@@ -43,8 +46,10 @@ type Session struct {
 	TurnRevs  int             `json:"change_reviews"` // finished reviews of the current change
 	Pending   []pendingRepeat `json:"pending,omitempty"`
 	LastEdit  time.Time       `json:"last_edit"`
-	// LastVerdict and LastReviewEnd are the current change's last review.
-	LastVerdict string `json:"last_verdict,omitempty"`
+	// LastVerdict and LastReviewEnd are the current change's last review;
+	// LastReviewModel the model it ran on, when the transcript names it.
+	LastVerdict     string `json:"last_verdict,omitempty"`
+	LastReviewModel string `json:"last_review_model,omitempty"`
 	// Records counts the user and assistant records read: a transcript with
 	// none is not one the parser understands.
 	Records int `json:"records,omitempty"`
@@ -54,9 +59,11 @@ type Session struct {
 	Commits   map[string]bool `json:"commits,omitempty"`
 	// Gen counts the changes ended (commits, user turns); CurReviewers are
 	// the reviewer teammates spawned in the current one.
-	Gen           int             `json:"gen,omitempty"`
-	CurReviewers  map[string]bool `json:"cur_reviewers,omitempty"`
-	ReadOnlyMates map[string]bool `json:"readonly_teammates,omitempty"`
+	Gen          int             `json:"gen,omitempty"`
+	CurReviewers map[string]bool `json:"cur_reviewers,omitempty"`
+	// ReviewerModels are the models reviewer teammates were spawned on.
+	ReviewerModels map[string]string `json:"reviewer_models,omitempty"`
+	ReadOnlyMates  map[string]bool   `json:"readonly_teammates,omitempty"`
 	// Root is the repository an edit must be under; Observe and the Stop
 	// hook set it. Without it the session's cwd stands in.
 	Root          string    `json:"-"`
@@ -289,6 +296,7 @@ func (s *Session) foldUser(rec record) {
 	for _, b := range list {
 		switch b.Type {
 		case "tool_result":
+			s.noteSpanModel(b.ToolUseID, rec.ToolUseResult)
 			s.result(b, rec.Timestamp)
 		case "text":
 			s.readReports(b.Text, rec.Timestamp)
@@ -321,7 +329,7 @@ func (s *Session) endChange() {
 	}
 	s.Pending = nil
 	s.TurnRevs = 0
-	s.LastVerdict, s.LastReviewEnd = "", time.Time{}
+	s.LastVerdict, s.LastReviewEnd, s.LastReviewModel = "", time.Time{}, ""
 	s.Gen++
 	s.CurReviewers = nil // a teammate reviewing the ended change does not review the next
 }

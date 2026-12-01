@@ -19,6 +19,9 @@ const (
 	RungInform Rung = "inform"
 )
 
+// Rungs are the rungs from the top of the ladder down.
+func Rungs() []Rung { return []Rung{RungEliminate, RungEnforce, RungInform} }
+
 // rungRule labels the facts whose id starts with prefix. how may name the
 // part of the id after the prefix as %s.
 type rungRule struct {
