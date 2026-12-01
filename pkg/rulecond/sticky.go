@@ -92,6 +92,9 @@ type StickyOptions struct {
 	// invocation, whether or not any rule is due (SPEC-DISK-002
 	// REQ-DISK2-ALERT-01). Empty leaves the output byte-identical.
 	Alert string
+	// Stamp follows the rule bodies only when bodies are injected: it names
+	// the generator version they came from. Empty leaves the output as is.
+	Stamp string
 }
 
 // StickyFireWithOptions is StickyFire with the language values and an alert.
@@ -117,6 +120,9 @@ func stickyRun(root, event string, cadence int, opts StickyOptions, stdin io.Rea
 		event = EventUserPromptSubmit
 	}
 	context := stickyRulesContext(root, cadence, opts.Language, stdin, stderr)
+	if context != "" && opts.Stamp != "" {
+		context += "\n\n" + opts.Stamp
+	}
 	if opts.Alert != "" {
 		if context != "" {
 			context += "\n\n"
