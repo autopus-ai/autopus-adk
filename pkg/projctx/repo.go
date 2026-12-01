@@ -8,6 +8,8 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+
+	"github.com/insajin/autopus-adk/pkg/verifygate"
 )
 
 // Repo is what the detectors read: the CI workflows, the root Makefile,
@@ -19,13 +21,20 @@ type Repo struct {
 	HasCI bool
 	// OtherCI names CI configuration found that scan does not read yet.
 	OtherCI []string
-	Make    *Makefile
 	// GoMod is every go.mod's text, joined: a module may sit below the root.
 	GoMod string
+	// Modules maps each Go module's directory to its module path.
+	Modules map[string]string
 	// GoFiles are the repository's .go files, slash-separated and relative.
 	GoFiles []string
+	// Sample is one source file of each kind the local verification knows,
+	// enough for verifygate.Plan to name every step it would run.
+	Sample  []string
 	cmds    []Command
 	texts   map[string]string
+	makes   map[string]*Makefile
+	scripts map[string]*Scripts
+	plan    []verifygate.Step
 }
 
 // maxGoFiles bounds the walk on a very large repository.
@@ -39,28 +48,34 @@ var otherCIFiles = []string{".gitlab-ci.yml", ".circleci/config.yml", "Jenkinsfi
 
 // LoadRepo reads root for the detectors.
 func LoadRepo(root string) *Repo {
-	r := &Repo{Root: root, texts: map[string]string{}}
+	r := &Repo{Root: root, texts: map[string]string{}, makes: map[string]*Makefile{}, scripts: map[string]*Scripts{},
+		Modules: map[string]string{}}
 	r.CI, r.HasCI = loadCI(root)
 	for _, f := range otherCIFiles {
 		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(f))); err == nil {
 			r.OtherCI = append(r.OtherCI, f)
 		}
 	}
-	if text, ok := r.Read("Makefile"); ok {
-		r.Make = parseMakefile("Makefile", text)
-	}
 	var mods []string
-	r.GoFiles, mods = walkGoFiles(root)
+	r.GoFiles, mods, r.Sample = walkGoFiles(root)
 	for _, m := range mods {
 		text, _ := r.Read(m)
 		r.GoMod += text + "\n"
+		if mp := moduleLine.FindStringSubmatch(text); mp != nil {
+			r.Modules[path.Dir(m)] = mp[1]
+		}
 	}
 	r.cmds = r.commands()
 	return r
 }
 
-func walkGoFiles(root string) (files, mods []string) {
+var moduleLine = regexp.MustCompile(`(?m)^module\s+(\S+)`)
+
+// walkGoFiles lists the Go files and go.mod files under root, and one
+// source file of each extension the local verification knows.
+func walkGoFiles(root string) (files, mods, sample []string) {
 	var out []string
+	sampled := map[string]bool{}
 	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return nil
@@ -73,6 +88,10 @@ func walkGoFiles(root string) (files, mods []string) {
 			return nil
 		}
 		rel, _ := filepath.Rel(root, p)
+		if ext := filepath.Ext(name); d.Type().IsRegular() && !sampled[ext] && verifygate.IsSource(name) {
+			sampled[ext] = true
+			sample = append(sample, filepath.ToSlash(rel))
+		}
 		switch {
 		case !d.Type().IsRegular():
 		case strings.HasSuffix(name, ".go"):
@@ -85,7 +104,7 @@ func walkGoFiles(root string) (files, mods []string) {
 		}
 		return nil
 	})
-	return out, mods
+	return out, mods, sample
 }
 
 // Read returns a repository file's text (cached), refusing a large or

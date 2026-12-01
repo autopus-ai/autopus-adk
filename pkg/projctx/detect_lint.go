@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
-
-	"github.com/insajin/autopus-adk/pkg/verifygate"
 )
 
 // linter is one gating check CI may run that the local verification does
@@ -45,12 +43,12 @@ func detectLinters(r *Repo) []Fact {
 		}
 		var at []string
 		for _, c := range r.cmds {
-			if !c.Optional && l.run.MatchString(c.Text) && len(at) < 3 {
+			if c.Gating && !c.Optional && l.run.MatchString(c.Text) && len(at) < 3 {
 				at = append(at, c.Evidence())
 			}
 		}
 		for _, u := range r.CI.Uses {
-			if l.uses != "" && !u.Optional && strings.HasPrefix(u.Uses, l.uses) && len(at) < 3 {
+			if l.uses != "" && u.Gating && !u.Optional && strings.HasPrefix(u.Uses, l.uses) && len(at) < 3 {
 				at = append(at, u.Loc.String())
 			}
 		}
@@ -67,23 +65,30 @@ func detectLinters(r *Repo) []Fact {
 	return out
 }
 
-// localStepText is every command the local verification plan runs.
+// localStepText is every command the local verification plan runs, with
+// the package scripts its steps call expanded (`npm run test` may run
+// eslint).
 func localStepText(r *Repo) string {
 	var b strings.Builder
-	for _, s := range verifygate.Plan(r.Root, r.GoFiles) {
-		b.WriteString(strings.Join(s.Argv, " ") + "\n")
+	for _, s := range r.localPlan() {
+		line := strings.Join(s.Argv, " ")
+		b.WriteString(line + "\n")
+		for _, l := range r.scriptsAt(".").calls(line) {
+			b.WriteString(l.text + "\n")
+		}
 	}
 	return b.String()
 }
 
-// makeLintTarget is the first command of the Makefile's lint target.
+// makeLintTarget is the first command of the root Makefile's lint target.
 func (r *Repo) makeLintTarget() (string, string, bool) {
-	if r.Make == nil {
+	m := r.makefileAt(".")
+	if m == nil {
 		return "", "", false
 	}
-	lines := r.Make.targetLines("lint", map[string]bool{})
+	lines := m.targetLines("lint", map[string]bool{})
 	if len(lines) == 0 {
 		return "", "", false
 	}
-	return lines[0].text, Loc{r.Make.File, lines[0].line}.String(), true
+	return lines[0].text, Loc{m.File, lines[0].line}.String(), true
 }

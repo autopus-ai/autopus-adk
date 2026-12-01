@@ -1,6 +1,7 @@
 package projctx
 
 import (
+	"path"
 	"regexp"
 	"strings"
 )
@@ -22,7 +23,6 @@ var (
 	makeRule   = regexp.MustCompile(`^([A-Za-z0-9_.%/\- ]+?)\s*::?\s*([^=].*)?$`)
 	makeAssign = regexp.MustCompile(`^(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*(?:[:?+]?=)\s*(.*)$`)
 	makeVarRef = regexp.MustCompile(`\$[({]([A-Za-z_][A-Za-z0-9_]*)[)}]`)
-	makeCall   = regexp.MustCompile(`(?:^|[;&|]\s*|\s)(?:make|\$\(MAKE\)|\$\{MAKE\})((?:\s+-[A-Za-z]+(?:\s+\S+)?)*)((?:\s+[A-Za-z0-9_.\-/]+)+)`)
 )
 
 // parseMakefile reads Makefile text; recipe lines keep their line numbers.
@@ -50,7 +50,11 @@ func parseMakefile(file, text string) *Makefile {
 			continue
 		}
 		if a := makeAssign.FindStringSubmatch(line); a != nil && isAssign(line) {
-			m.vars[a[1]] = strings.TrimSpace(a[2])
+			val := strings.TrimSpace(a[2])
+			if old, ok := m.vars[a[1]]; ok && strings.Contains(line, "+=") {
+				val = strings.TrimSpace(old + " " + val)
+			}
+			m.vars[a[1]] = val
 			current = nil
 			continue
 		}
@@ -120,18 +124,61 @@ func (m *Makefile) targetLines(target string, seen map[string]bool) []numberedLi
 	return out
 }
 
-// makeTargets names the root Makefile targets a shell line runs with make;
-// a call into another directory (-C, -f) is not the root Makefile's.
-func makeTargets(text string) []string {
-	var out []string
-	for _, c := range makeCall.FindAllStringSubmatch(text, -1) {
-		if strings.Contains(c[1], "-C") || strings.Contains(c[1], "-f") {
+// makeCall is one make invocation on a shell line: the directory it runs
+// in (-C, relative to the caller's) and its targets. A call that names
+// another makefile (-f) is not followed.
+type makeCall struct {
+	dir     string
+	targets []string
+}
+
+// makeValueFlags take the next word as their value when given alone.
+var makeValueFlags = map[string]bool{"-C": true, "-f": true, "-I": true, "-o": true, "-W": true,
+	"--directory": true, "--file": true, "--makefile": true, "--include-dir": true}
+
+// makeCalls finds the make invocations on a shell line.
+func makeCalls(text string) []makeCall {
+	text = strings.NewReplacer("$(MAKE)", "make", "${MAKE}", "make").Replace(text)
+	words := shellWords(text)
+	var out []makeCall
+	for i := 0; i < len(words); i++ {
+		if words[i] != "make" && words[i] != "gmake" {
 			continue
 		}
-		for _, t := range strings.Fields(c[2]) {
-			if !strings.Contains(t, "=") {
-				out = append(out, t)
+		c, other := makeCall{dir: "."}, false
+		for i++; i < len(words) && !isOperator(words[i]); i++ {
+			w := words[i]
+			switch {
+			case makeValueFlags[w] && i+1 < len(words):
+				i++
+				other = other || w == "-f" || w == "--file" || w == "--makefile"
+				if w == "-C" || w == "--directory" {
+					c.dir = path.Join(c.dir, words[i])
+				}
+			case strings.HasPrefix(w, "-C") && len(w) > 2:
+				c.dir = path.Join(c.dir, w[2:])
+			case strings.HasPrefix(w, "--directory="):
+				c.dir = path.Join(c.dir, strings.TrimPrefix(w, "--directory="))
+			case strings.HasPrefix(w, "-f"), strings.HasPrefix(w, "--file="), strings.HasPrefix(w, "--makefile="):
+				other = true
+			case strings.HasPrefix(w, "-"), strings.Contains(w, "="):
+			default:
+				c.targets = append(c.targets, w)
 			}
+		}
+		if !other {
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// makeTargets are the targets a recipe line runs in the same Makefile.
+func makeTargets(text string) []string {
+	var out []string
+	for _, c := range makeCalls(text) {
+		if c.dir == "." {
+			out = append(out, c.targets...)
 		}
 	}
 	return out
@@ -145,6 +192,7 @@ type Command struct {
 	Job      string
 	Text     string
 	Optional bool
+	Gating   bool
 }
 
 // Evidence renders where the command is, and the workflow line that runs it.
@@ -153,17 +201,4 @@ func (c Command) Evidence() string {
 		return c.Loc.String()
 	}
 	return c.Loc.String() + " (run by " + c.Via.String() + ")"
-}
-
-// calls are the recipe lines a shell line reaches through make.
-func (m *Makefile) calls(text string) (string, []numberedLine) {
-	if m == nil {
-		return "", nil
-	}
-	var out []numberedLine
-	seen := map[string]bool{}
-	for _, target := range makeTargets(text) {
-		out = append(out, m.targetLines(target, seen)...)
-	}
-	return m.File, out
 }

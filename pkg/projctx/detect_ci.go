@@ -2,7 +2,9 @@ package projctx
 
 import (
 	"fmt"
+	"path"
 	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -87,10 +89,22 @@ var (
 	mergeExempt    = regexp.MustCompile(`(?i)\^?Merge\b|merge pull request|ignores\s*:`)
 )
 
+var (
+	hooksPathSet = regexp.MustCompile(`core\.hooksPath\s+["']?([A-Za-z0-9_./-]+)`)
+	loreEnabled  = regexp.MustCompile(`^\s+enabled:\s*true\s*$`)
+)
+
 // detectCommitMsgHook finds a commit-msg convention the default GitHub
-// merge commit ("Merge pull request #N from …") does not follow.
+// merge commit ("Merge pull request #N from …") does not follow: a hook
+// file in the repository (also one a Makefile or script points
+// core.hooksPath at), or the Lore convention autopus.yaml turns on, whose
+// hook auto installs.
 func detectCommitMsgHook(r *Repo) []Fact {
-	for _, f := range commitMsgHooks {
+	hooks := slices.Clone(commitMsgHooks)
+	for _, m := range r.Grep([]string{"Makefile", "package.json"}, hooksPathSet) {
+		hooks = append(hooks, path.Join(m.Groups[1], "commit-msg"))
+	}
+	for _, f := range hooks {
 		text, ok := r.Read(f)
 		if !ok {
 			continue
@@ -106,12 +120,40 @@ func detectCommitMsgHook(r *Repo) []Fact {
 		if mergeExempt.MatchString(text) {
 			continue // the hook lets merge subjects through
 		}
-		return []Fact{{
-			ID: "commit-msg-merge-subject",
-			Claim: "Commit messages must pass the commit-msg convention at " + f + "; GitHub's default merge commit subject " +
-				"(\"Merge pull request #N from …\") does not, so give the merge an explicit conforming subject (`gh pr merge --subject …`).",
-			Evidence: []string{loc.String()},
-		}}
+		return []Fact{mergeSubjectFact("the commit-msg convention at "+f, loc)}
+	}
+	if loc, ok := r.loreEnabled(); ok {
+		return []Fact{mergeSubjectFact("the Lore convention autopus.yaml turns on (auto installs its commit-msg hook)", loc)}
 	}
 	return nil
+}
+
+func mergeSubjectFact(convention string, loc Loc) Fact {
+	return Fact{
+		ID: "commit-msg-merge-subject",
+		Claim: "Commit messages must pass " + convention + "; GitHub's default merge commit subject " +
+			"(\"Merge pull request #N from …\") does not, so give the merge an explicit conforming subject (`gh pr merge --subject …`).",
+		Evidence: []string{loc.String()},
+	}
+}
+
+// loreEnabled finds `enabled: true` inside autopus.yaml's top-level lore
+// block.
+func (r *Repo) loreEnabled() (Loc, bool) {
+	text, ok := r.Read("autopus.yaml")
+	if !ok {
+		return Loc{}, false
+	}
+	in := false
+	for i, line := range strings.Split(text, "\n") {
+		switch {
+		case strings.HasPrefix(line, "lore:"):
+			in = true
+		case line != "" && line[0] != ' ' && line[0] != '#':
+			in = false
+		case in && loreEnabled.MatchString(line):
+			return Loc{"autopus.yaml", i + 1}, true
+		}
+	}
+	return Loc{}, false
 }

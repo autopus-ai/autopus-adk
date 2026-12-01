@@ -34,8 +34,11 @@ func printFact(w io.Writer, f projctx.Fact) {
 }
 
 func admittedLabel(by string) string {
-	if by == projctx.AdmittedByCheck {
-		return "검사 통과"
+	switch by {
+	case projctx.AdmittedByProbe:
+		return "다른 probe 실행에서 다시 관찰됨"
+	case projctx.AdmittedByCmd:
+		return "cmd 검사 통과 (--allow-cmd)"
 	}
 	return "사람 승인"
 }
@@ -62,6 +65,10 @@ func printContextRun(w io.Writer, notes []string, proposals []projctx.Fact, rec 
 	case !recorded:
 		fmt.Fprintln(w, "\n제안을 기록하지 않았습니다 (--no-record 또는 git 저장소 밖).")
 	case rec != nil:
+		for _, d := range rec.Admitted {
+			fmt.Fprintf(w, "\n%s: 사람 승인 없이 들어갔습니다 (probe 실행 %d번째에서 다시 관찰됨) → %s", d.Fact.ID, len(d.Fact.Runs), d.Where)
+		}
+		printWarnings(w, rec.Warnings)
 		fmt.Fprintf(w, "\n대기 제안으로 기록 %d개", len(rec.Recorded))
 		if len(rec.Known) > 0 {
 			fmt.Fprintf(w, ", 이미 들어간 사실 %d개", len(rec.Known))
@@ -107,7 +114,19 @@ func contextStepResult(s projctx.StepRun) string {
 	return fmt.Sprintf("통과 (%s)", s.Elapsed.Round(1e7))
 }
 
+func printWarnings(w io.Writer, warnings []string) {
+	for _, m := range warnings {
+		fmt.Fprintf(w, "\n경고: %s", intakePrintable(m))
+	}
+}
+
 func printDecision(w io.Writer, action string, d projctx.DecideResult) {
+	defer func() {
+		printWarnings(w, d.Warnings)
+		if len(d.Warnings) > 0 {
+			fmt.Fprintln(w)
+		}
+	}()
 	switch {
 	case action == "reject" && d.Where == "":
 		fmt.Fprintf(w, "%s 제안을 거절했습니다. %s에는 아무것도 쓰지 않았습니다.\n", d.Fact.ID, projctx.FactsDir)
@@ -121,10 +140,15 @@ func printDecision(w io.Writer, action string, d projctx.DecideResult) {
 }
 
 func printCheckReport(w io.Writer, rep projctx.CheckReport) {
-	labels := map[string]string{"admitted": "검사 통과로 들어감 (사람 승인 없음)", "check_failed": "검사 실패, 들어가지 않음",
-		"ok": "여전히 성립", "stale": "더 이상 성립하지 않음 (stale)"}
+	labels := map[string]string{projctx.ResultAdmitted: "cmd 검사 통과로 들어감 (사람 승인 없음)",
+		projctx.ResultCheckFailed: "검사 실패, 들어가지 않음", projctx.ResultAwaits: "대기 (검사로는 들어가지 않음)",
+		projctx.ResultNotRun: "실행 안 함", projctx.ResultOK: "여전히 성립", projctx.ResultStale: "더 이상 성립하지 않음 (stale)"}
 	for _, o := range rep.Outcomes {
 		fmt.Fprintf(w, "- %s [%s] %s: %s\n", o.ID, o.Where, labels[o.Result], intakePrintable(o.Detail))
+	}
+	printWarnings(w, rep.Warnings)
+	if len(rep.Warnings) > 0 {
+		fmt.Fprintln(w)
 	}
 	if len(rep.Unchecked) > 0 {
 		fmt.Fprintf(w, "검사가 없는 사실 %d개 (날짜 붙은 증거만 있음): %s\n", len(rep.Unchecked), strings.Join(rep.Unchecked, ", "))

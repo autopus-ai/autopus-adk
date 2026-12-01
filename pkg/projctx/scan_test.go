@@ -29,7 +29,7 @@ func TestScan_ProposesDifferencesNotProse(t *testing.T) {
 		assert.True(t, strings.HasPrefix(f.Check, "scan:"))
 		assert.NotContains(t, f.Claim, "clean code")
 	}
-	_, err := s.Record(res.Proposals, SourceScan, true, "")
+	_, err := s.Record(res.Proposals, SourceScan, scanOpts())
 	require.NoError(t, err)
 	assert.Equal(t, before, tree(t, filepath.Join(s.Root, FactsDir)))
 }

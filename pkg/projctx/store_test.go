@@ -24,122 +24,157 @@ func TestFactRoundTripAndClassify(t *testing.T) {
 	_, err = ParseFact([]byte("# just prose\n"))
 	assert.ErrorIs(t, err, ErrNotFact)
 
-	home := "/home/someone"
+	local := []string{"/home/someone", "/tmp/u1", "/work/repo", "/opt/bin/auto"}
 	for _, tc := range []struct {
-		ev   string
-		want Scope
+		claim, ev string
+		want      Scope
 	}{
-		{"ci.yml:3", ScopeRepo},
-		{EvidenceEnv + "GOFLAGS=-race", ScopeMachine},
-		{EvidenceTool + "auto 1.0.0 installed", ScopeMachine},
-		{"output: open /home/someone/cache/x: no such file", ScopeMachine},
-		{"output: /home/someoneelse/x", ScopeRepo},
+		{"", "ci.yml:3", ScopeRepo},
+		{"", EvidenceEnv + "GOFLAGS=-race", ScopeMachine},
+		{"", EvidenceTool + "auto 1.0.0 installed", ScopeMachine},
+		{"", "output: open /home/someone/cache/x: no such file", ScopeMachine},
+		{"", "output: link /tmp/u1/go-build1/x: cross-device", ScopeMachine},
+		{"step `/opt/bin/auto qa exec` is slow", "measured", ScopeMachine},
+		{"", "output: /work/repo/a.go:3", ScopeMachine},
 	} {
-		assert.Equal(t, tc.want, Classify(Fact{Evidence: []string{tc.ev}}, home), tc.ev)
+		assert.Equal(t, tc.want, Classify(Fact{Claim: tc.claim, Evidence: []string{tc.ev}}, local), tc.ev+tc.claim)
 	}
-	assert.Equal(t, "ci-go-test-p-1", Slug("ci-go-test", "p:1"))
+}
+
+// C8: ids that slug the same, or share an 80-character start, stay apart.
+func TestIDsDoNotCollide(t *testing.T) {
+	long := strings.Repeat("a", 90)
+	assert.NotEqual(t, Slug(long, "x"), Slug(long, "y"))
+	assert.True(t, ValidID(Slug(long, "x")))
+	facts := uniqueIDs([]Fact{{ID: "golden-render-html", Claim: "a", Evidence: []string{"render-html/x_test.go:1"}},
+		{ID: "golden-render-html", Claim: "b", Evidence: []string{"render/html/x_test.go:1"}}, {ID: "other", Claim: "c"}})
+	assert.NotEqual(t, facts[0].ID, facts[1].ID)
+	assert.Equal(t, "other", facts[2].ID)
+	assert.True(t, ValidID(facts[0].ID) && ValidID(facts[1].ID))
 }
 
 func proposal(id, check string, evidence ...string) Fact {
 	return Fact{ID: id, Claim: "Claim of " + id + ".", Evidence: evidence, Check: check, ObservedAt: day}
 }
 
-// AC-7, AC-8, AC-10, AC-11: approve writes one file and one index line per
-// fact; reject writes nothing and keeps the proposal out of later runs; a
-// machine fact never reaches the repository; the rule carries the index,
-// not the facts' bodies.
+func scanOpts() RecordParams { return RecordParams{Prune: true, Now: day} }
+
+// AC-7, AC-8, AC-10, AC-11, C10: approve writes one file and one index line
+// per fact; reject writes nothing and keeps the proposal out of later runs,
+// also after the fact was admitted; a machine fact never reaches the
+// repository; the rule carries the index, not the facts' bodies.
 func TestApproveRejectMachineAndRule(t *testing.T) {
-	s := gitRepo(t, map[string]string{".autopus/context/constraints.yaml": "keep: me\n"})
+	s := gitRepo(t, map[string]string{".autopus/context/constraints.yaml": "keep: me\n", ".gitignore": "/.claude/\n"})
 	rec, err := s.Record([]Fact{
 		proposal("fact-a", "", "a.yml:1"), proposal("fact-b", "", "b.yml:2"),
 		proposal("fact-c", "", "c.yml:3"), proposal("env-x", "env:X", EvidenceEnv+"X set"),
-	}, SourceScan, true, "/home/nobody")
+	}, SourceScan, scanOpts())
 	require.NoError(t, err)
 	assert.Len(t, rec.Recorded, 4)
 	assert.Equal(t, ScopeMachine, rec.Recorded[3].Scope)
-	before := tree(t, filepath.Join(s.Root, FactsDir))
-	assert.Len(t, before, 1, "recording proposals writes nothing under the context directory")
+	assert.Len(t, tree(t, filepath.Join(s.Root, FactsDir)), 1, "recording proposals writes nothing under the context directory")
 
-	for _, id := range []string{"fact-a", "fact-b"} {
+	for _, id := range []string{"fact-a", "fact-b", "env-x"} {
 		_, err := s.Approve(id, AdmittedByPerson, day)
 		require.NoError(t, err)
 	}
 	_, err = s.Reject("fact-c", day)
 	require.NoError(t, err)
-	d, err := s.Approve("env-x", AdmittedByPerson, day)
-	require.NoError(t, err)
-	assert.True(t, d.Machine)
 
 	after := tree(t, filepath.Join(s.Root, FactsDir))
 	assert.Len(t, after, 4, "two fact files and the index beside the existing file")
 	index := after[filepath.Join(s.Root, FactsDir, IndexName)]
 	assert.Contains(t, index, "- [fact-a](fact-a.md): Claim of fact-a.")
-	assert.Contains(t, index, "- [fact-b](fact-b.md): Claim of fact-b.")
 	assert.NotContains(t, index, "fact-c")
 	assert.NotContains(t, index, "env-x")
-	f, err := ParseFact([]byte(after[filepath.Join(s.Root, FactsDir, "fact-a.md")]))
-	require.NoError(t, err)
-	assert.Equal(t, []string{"a.yml:1"}, f.Evidence)
-	assert.Equal(t, AdmittedByPerson, f.Admitted)
 
 	rule, err := os.ReadFile(RulePath(s.Root))
 	require.NoError(t, err)
 	assert.Contains(t, string(rule), "(.autopus/context/fact-a.md): Claim of fact-a.")
-	assert.Contains(t, string(rule), "This machine only")
-	assert.Contains(t, string(rule), "env-x: Claim of env-x.")
+	assert.Contains(t, string(rule), "env-x: Claim of env-x.", "the rule is ignored here, so machine lines may go in")
 	assert.NotContains(t, string(rule), "a.yml:1", "a fact's evidence stays in its file")
 
-	rec, err = s.Record([]Fact{proposal("fact-a", "", "a.yml:1"), proposal("fact-c", "", "c.yml:3")}, SourceScan, true, "")
+	// C10: taking an admitted fact back out keeps it out of later runs.
+	_, err = s.Reject("fact-a", day)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"fact-a"}, rec.Known)
-	assert.Equal(t, []string{"fact-c"}, rec.Rejected)
+	rec, err = s.Record([]Fact{proposal("fact-a", "", "a.yml:1"), proposal("fact-b", "", "b.yml:2"), proposal("fact-c", "", "c.yml:3")},
+		SourceScan, scanOpts())
+	require.NoError(t, err)
+	assert.Equal(t, []string{"fact-b"}, rec.Known)
+	assert.Equal(t, []string{"fact-a", "fact-c"}, rec.Rejected)
 	assert.Empty(t, rec.Recorded)
-
-	_, err = s.Reject("fact-b", day)
-	require.NoError(t, err)
-	index, _ = readIndex(s)
-	assert.NotContains(t, index, "fact-b")
 }
 
-func readIndex(s Store) (string, error) {
-	data, err := os.ReadFile(filepath.Join(s.Root, filepath.FromSlash(IndexFile)))
-	return string(data), err
-}
-
-// AC-9: a proposal whose check passes enters without a person; one whose
-// check fails stays out and says so; a kept fact whose check fails is stale.
-func TestCheckAdmitsAndReportsStale(t *testing.T) {
+// C9: where git does not ignore the rule file, machine facts stay out of
+// it, so `git add -A` cannot commit them.
+func TestRule_MachineLinesOnlyWhenIgnored(t *testing.T) {
 	s := gitRepo(t, nil)
-	_, err := s.Record([]Fact{proposal("passes", "cmd:exit 0", "x:1"), proposal("fails", "cmd:exit 3", "y:1"),
-		proposal("dated", "", "measured 9m")}, SourceProbe, false, "")
+	_, err := s.Record([]Fact{proposal("fact-a", "", "a:1"), proposal("env-x", "env:X", EvidenceEnv+"X")}, SourceScan, scanOpts())
 	require.NoError(t, err)
-	rep, err := s.Check(t.Context(), os.Environ(), day)
-	require.NoError(t, err)
-	results := map[string]string{}
-	for _, o := range rep.Outcomes {
-		results[o.ID] = o.Result
+	for _, id := range []string{"fact-a", "env-x"} {
+		_, err := s.Approve(id, AdmittedByPerson, day)
+		require.NoError(t, err)
 	}
-	assert.Equal(t, map[string]string{"passes": "admitted", "fails": "check_failed"}, results)
-	assert.Equal(t, []string{"dated"}, rep.Unchecked)
-	approved, err := s.Approved()
+	rule, err := os.ReadFile(RulePath(s.Root))
 	require.NoError(t, err)
-	require.Equal(t, []string{"passes"}, ids(approved))
-	assert.Equal(t, AdmittedByCheck, approved[0].Admitted)
-	pending, err := s.Pending()
-	require.NoError(t, err)
-	assert.Contains(t, strings.Join(ids(pending), ","), "fails")
-	for _, p := range pending {
-		if p.ID == "fails" {
-			assert.Contains(t, p.CheckFailed, "exited 3")
-		}
-	}
+	assert.Contains(t, string(rule), "fact-a")
+	assert.NotContains(t, string(rule), "env-x")
+}
 
-	// The kept fact stops holding: its check now fails.
-	path := filepath.Join(s.Root, FactsDir, "passes.md")
-	data, err := os.ReadFile(path)
+// C1: a hand-written project-context rule is never replaced or removed.
+func TestRule_LeavesAPersonsFile(t *testing.T) {
+	hand := "---\nname: project-context\ndescription: my notes\n---\n\nkeep\n"
+	s := gitRepo(t, map[string]string{RuleFile: hand})
+	require.NoError(t, s.SyncRule(s.Root))
+	_, err := s.Record([]Fact{proposal("fact-a", "", "a:1")}, SourceScan, scanOpts())
 	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(path, []byte(strings.Replace(string(data), "cmd:exit 0", "cmd:exit 1", 1)), 0o644))
-	rep, err = s.Check(t.Context(), os.Environ(), day)
+	_, err = s.Approve("fact-a", AdmittedByPerson, day)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"passes"}, rep.Stale())
+	_, err = s.Reject("fact-a", day)
+	require.NoError(t, err)
+	data, err := os.ReadFile(RulePath(s.Root))
+	require.NoError(t, err)
+	assert.Equal(t, hand, string(data))
+}
+
+// C2: approve refuses to replace a file at the fact's path that is not
+// that fact, and an index a person wrote; reject never removes one.
+func TestApprove_RefusesFilesItDoesNotOwn(t *testing.T) {
+	note := "# my note about fact-a\n"
+	s := gitRepo(t, map[string]string{FactsDir + "/fact-a.md": note})
+	_, err := s.Record([]Fact{proposal("fact-a", "", "a:1"), proposal("fact-b", "", "b:1")}, SourceScan, scanOpts())
+	require.NoError(t, err)
+	_, err = s.Approve("fact-a", AdmittedByPerson, day)
+	require.Error(t, err)
+	data, _ := os.ReadFile(filepath.Join(s.Root, FactsDir, "fact-a.md"))
+	assert.Equal(t, note, string(data))
+
+	humanIndex := "# Our index\n- see wiki\n"
+	require.NoError(t, os.WriteFile(filepath.Join(s.Root, IndexFile), []byte(humanIndex), 0o644))
+	_, err = s.Approve("fact-b", AdmittedByPerson, day)
+	require.Error(t, err)
+	assert.NoFileExists(t, filepath.Join(s.Root, FactsDir, "fact-b.md"), "nothing is written when the index is a person's")
+	require.NoError(t, os.Remove(filepath.Join(s.Root, IndexFile)))
+	_, err = s.Approve("fact-b", AdmittedByPerson, day)
+	require.NoError(t, err)
+	require.NoError(t, os.WriteFile(filepath.Join(s.Root, IndexFile), []byte(humanIndex), 0o644))
+	_, err = s.Reject("fact-b", day)
+	require.Error(t, err)
+	data, _ = os.ReadFile(filepath.Join(s.Root, IndexFile))
+	assert.Equal(t, humanIndex, string(data))
+}
+
+// C12: a scan in one work tree drops only that work tree's proposals.
+func TestRecord_PrunesOnlyItsWorktree(t *testing.T) {
+	s := gitRepo(t, nil)
+	other := Store{Root: s.Root + "-other", Git: s.Git}
+	require.NoError(t, os.MkdirAll(other.Root, 0o755))
+	_, err := other.Record([]Fact{proposal("from-other", "", "x:1")}, SourceScan, scanOpts())
+	require.NoError(t, err)
+	rec, err := s.Record([]Fact{proposal("mine", "", "y:1")}, SourceScan, scanOpts())
+	require.NoError(t, err)
+	assert.Empty(t, rec.Dropped)
+	rec, err = s.Record(nil, SourceScan, scanOpts())
+	require.NoError(t, err)
+	assert.Equal(t, []string{"mine"}, rec.Dropped)
 }

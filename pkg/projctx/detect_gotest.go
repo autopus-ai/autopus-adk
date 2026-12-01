@@ -23,7 +23,8 @@ func detectGoTestFlags(r *Repo) []Fact {
 	if len(runs) == 0 {
 		return nil
 	}
-	_, local := localGoTest(r)
+	local := r.localFlags()
+	unfiltered := slices.ContainsFunc(runs, func(run GoTestRun) bool { return run.Flags["run"] == "" && run.Flags["skip"] == "" })
 	localCmd := "`auto verify` (`go test -json <changed packages>`)"
 	uses := map[string]*flagUse{}
 	add := func(key, value string, c Command) {
@@ -57,9 +58,13 @@ func detectGoTestFlags(r *Repo) []Fact {
 					}
 				}
 			case "p":
-				add("p:"+val, val, run.Cmd)
+				if val == "1" { // only -p 1 means one package at a time
+					add("p:"+val, val, run.Cmd)
+				}
 			case "run", "skip":
-				add("split", "-"+flag+" "+val, run.Cmd)
+				if !unfiltered { // a run without a filter catches every test
+					add("split", "-"+flag+" "+val, run.Cmd)
+				}
 			}
 		}
 	}
@@ -112,6 +117,24 @@ func goTestFact(r *Repo, key string, u *flagUse, localCmd string) (Fact, bool) {
 		return f, false
 	}
 	return f, true
+}
+
+// ciOnlyTags are the build tags CI passes to go test and the local
+// verification does not, with the files that build only with each.
+func ciOnlyTags(r *Repo) map[string][]LineMatch {
+	local := r.localFlags()
+	out := map[string][]LineMatch{}
+	for _, run := range goTestRuns(r.cmds) {
+		for _, tag := range strings.FieldsFunc(run.Flags["tags"], func(c rune) bool { return c == ',' || c == ' ' }) {
+			if _, done := out[tag]; done || strings.Contains(local["tags"], tag) {
+				continue
+			}
+			if files := r.filesWithTag(tag); len(files) > 0 {
+				out[tag] = files
+			}
+		}
+	}
+	return out
 }
 
 // pkgList names the packages of matches, at most three.

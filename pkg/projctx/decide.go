@@ -2,65 +2,98 @@ package projctx
 
 import (
 	"fmt"
-	"os"
 	"path"
-	"strings"
+	"slices"
 	"time"
 
 	"github.com/insajin/autopus-adk/pkg/harnessfb"
 )
 
+// RecordParams say how a run's proposals are kept.
+type RecordParams struct {
+	// Prune drops this work tree's earlier proposals of the same source
+	// that the run no longer finds (scan: they are no longer true).
+	Prune bool
+	// RunID names a probe run. A pending probe proposal that a second,
+	// separate run observes again is admitted without a person.
+	RunID string
+	// Local are the machine's own paths Classify looks for (MachinePaths).
+	Local []string
+	Now   time.Time
+}
+
 // RecordResult says what Record did with each proposal.
 type RecordResult struct {
 	Recorded []Fact `json:"recorded"`
-	// Known are proposals already approved with the same claim.
+	// Admitted are proposals a separate probe run observed again.
+	Admitted []DecideResult `json:"admitted,omitempty"`
+	// Known are facts already admitted under the same id.
 	Known []string `json:"known,omitempty"`
 	// Rejected are proposals a person rejected before; they stay out.
 	Rejected []string `json:"rejected,omitempty"`
-	// Dropped are earlier proposals of the same source that the new run
-	// no longer finds.
+	// Dropped are this work tree's earlier proposals of the same source
+	// that the run no longer finds.
 	Dropped []string `json:"dropped,omitempty"`
+	// Warnings are problems after the state changed (a rule file that
+	// could not be refreshed); the change itself stands.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // Record keeps proposals for a later decision; nothing under FactsDir
-// changes. Each fact's scope is decided here by Classify, not by the
-// detector. With prune, earlier pending proposals of the same source that
-// this run did not find again are dropped: they are no longer true.
-func (s Store) Record(facts []Fact, source Source, prune bool, home string) (RecordResult, error) {
-	var res RecordResult
+// changes unless a probe proposal is re-observed by a separate run. Each
+// fact's scope is decided here by Classify, not by the detector.
+func (s Store) Record(facts []Fact, source Source, opt RecordParams) (RecordResult, error) {
+	res := RecordResult{Recorded: []Fact{}}
 	approved, err := s.Approved()
 	if err != nil {
 		return res, err
 	}
 	machine, _ := s.Machine()
-	kept := map[string]string{}
+	pending, err := s.Pending()
+	if err != nil {
+		return res, err
+	}
+	kept := map[string]bool{}
 	for _, f := range append(approved, machine...) {
-		kept[f.ID] = f.Claim
+		kept[f.ID] = true
+	}
+	earlier := map[string]Fact{}
+	for _, p := range pending {
+		earlier[p.ID] = p
 	}
 	seen := map[string]bool{}
 	for _, f := range facts {
-		f.Scope = Classify(f, home)
-		f.Source = source
+		f.Scope, f.Source, f.Worktree = Classify(f, opt.Local), source, s.Root
 		seen[f.ID] = true
 		switch {
-		case kept[f.ID] == f.Claim:
+		case kept[f.ID]:
 			res.Known = append(res.Known, f.ID)
+			continue
 		case s.rejected(f.ID):
 			res.Rejected = append(res.Rejected, f.ID)
-		default:
-			if err := s.savePending(f); err != nil {
-				return res, err
-			}
-			res.Recorded = append(res.Recorded, f)
+			continue
 		}
-	}
-	if prune {
-		pending, err := s.Pending()
-		if err != nil {
+		if opt.RunID != "" {
+			f.Runs = append(slices.Clone(earlier[f.ID].Runs), opt.RunID)
+			f.Runs = slices.Compact(slices.Sorted(slices.Values(f.Runs)))
+		}
+		if err := s.savePending(f); err != nil {
 			return res, err
 		}
+		if source == SourceProbe && len(f.Runs) >= 2 {
+			d, err := s.Approve(f.ID, AdmittedByProbe, opt.Now)
+			if err != nil {
+				return res, err
+			}
+			res.Admitted = append(res.Admitted, d)
+			res.Warnings = append(res.Warnings, d.Warnings...)
+			continue
+		}
+		res.Recorded = append(res.Recorded, f)
+	}
+	if opt.Prune {
 		for _, p := range pending {
-			if p.Source == source && !seen[p.ID] {
+			if p.Source == source && p.Worktree == s.Root && !seen[p.ID] {
 				if err := s.dropPending(p.ID); err != nil {
 					return res, err
 				}
@@ -77,12 +110,15 @@ type DecideResult struct {
 	Where string `json:"where"` // the file written or removed
 	// Machine marks a fact kept on this machine only.
 	Machine bool `json:"machine,omitempty"`
+	// Warnings are problems after the decision took effect.
+	Warnings []string `json:"warnings,omitempty"`
 }
 
 // Approve admits a pending proposal. A repository fact becomes one file
 // under FactsDir and a line in the index; a machine fact goes to the
-// machine-local store and never into FactsDir. by is AdmittedByPerson or
-// AdmittedByCheck.
+// machine-local store and never into FactsDir. by says why (AdmittedBy*).
+// A file already at the fact's path that is not this fact, or an index a
+// person wrote, is refused rather than replaced.
 func (s Store) Approve(id, by string, now time.Time) (DecideResult, error) {
 	f, where, err := s.Find(id)
 	if err != nil {
@@ -105,7 +141,13 @@ func (s Store) Approve(id, by string, now time.Time) (DecideResult, error) {
 		err = harnessfb.WriteFile(s.Git, path.Join(machineDir, id+".md"), data)
 	} else {
 		d.Where = path.Join(FactsDir, id+".md")
-		if err = harnessfb.WriteFile(s.Root, d.Where, data); err == nil {
+		if err = s.writable(d.Where, id); err == nil {
+			err = s.indexWritable()
+		}
+		if err == nil {
+			err = harnessfb.WriteFile(s.Root, d.Where, data)
+		}
+		if err == nil {
 			err = s.WriteIndex()
 		}
 	}
@@ -115,22 +157,28 @@ func (s Store) Approve(id, by string, now time.Time) (DecideResult, error) {
 	if err := s.dropPending(id); err != nil {
 		return d, err
 	}
-	return d, s.SyncRules()
+	return d.warn(s.SyncRules()), nil
 }
 
-// Reject closes a pending proposal so later runs do not propose it again,
-// or takes an admitted fact back out (its file and index line go).
+// Reject closes a pending proposal, or takes an admitted fact back out
+// (its file and index line go). Either way a rejection is recorded, so no
+// later scan, probe or check brings the fact back without a person.
 func (s Store) Reject(id string, now time.Time) (DecideResult, error) {
 	f, where, err := s.Find(id)
 	if err != nil {
 		return DecideResult{}, err
 	}
 	d := DecideResult{Fact: f, Machine: where == "machine"}
-	switch where {
-	case "pending":
-		if err := harnessfb.WriteFile(s.Git, path.Join(rejectedDir, id), []byte(now.UTC().Format(time.RFC3339)+"\n")); err != nil {
+	if where == "repo" {
+		if err := s.indexWritable(); err != nil {
 			return d, err
 		}
+	}
+	if err := harnessfb.WriteFile(s.Git, path.Join(rejectedDir, id), []byte(now.UTC().Format(time.RFC3339)+"\n")); err != nil {
+		return d, err
+	}
+	switch where {
+	case "pending":
 		return d, s.dropPending(id)
 	case "machine":
 		d.Where = path.Join(s.Git, machineDir, id+".md")
@@ -144,43 +192,25 @@ func (s Store) Reject(id string, now time.Time) (DecideResult, error) {
 	if err != nil {
 		return d, err
 	}
-	return d, s.SyncRules()
+	return d.warn(s.SyncRules()), nil
 }
 
-const indexHeader = `# Project context
-
-Facts about this repository that change what an agent does, written by ` + "`auto context`" + `.
-Each line points at the fact's file, which holds its evidence and its check; read it when your
-change touches what the line names. Change facts with ` + "`auto context approve|reject`" + `, not here.
-
-`
-
-// WriteIndex rewrites the index from the fact files, one line per fact;
-// with no facts the index is removed.
-func (s Store) WriteIndex() error {
-	facts, err := s.Approved()
+func (d DecideResult) warn(err error) DecideResult {
 	if err != nil {
-		return err
+		d.Warnings = append(d.Warnings, "규칙 파일을 갱신하지 못했습니다: "+err.Error())
 	}
-	if len(facts) == 0 {
-		return harnessfb.RemoveFile(s.Root, IndexFile)
-	}
-	return harnessfb.WriteFile(s.Root, IndexFile, []byte(indexHeader+indexLines(facts, "")))
+	return d
 }
 
-// indexLines renders one line per fact; prefix is prepended to the link.
-func indexLines(facts []Fact, prefix string) string {
-	var b strings.Builder
-	for _, f := range facts {
-		fmt.Fprintf(&b, "- [%s](%s%s.md): %s\n", f.ID, prefix, f.ID, oneLine(f.Claim))
+// writable refuses a fact path that holds something other than the fact
+// id: a note a person keeps there, or a draft.
+func (s Store) writable(rel, id string) error {
+	data, err := harnessfb.ReadFile(s.Root, rel)
+	if err != nil {
+		return nil // absent (or unreadable: the write reports it)
 	}
-	return b.String()
-}
-
-func oneLine(s string) string { return strings.Join(strings.Fields(s), " ") }
-
-// Home is the home directory Classify compares evidence with, or "".
-func Home() string {
-	h, _ := os.UserHomeDir()
-	return h
+	if f, err := ParseFact(data); err == nil && f.ID == id {
+		return nil
+	}
+	return fmt.Errorf("%s에 사실 %s가 아닌 파일이 있어 덮어쓰지 않습니다; 옮긴 뒤 다시 승인하세요", rel, id)
 }

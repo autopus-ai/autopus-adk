@@ -1,9 +1,11 @@
 package projctx
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -31,9 +33,14 @@ evidence and the check.
 `
 
 // ruleContent is the rule for one work tree: its own committed facts
-// (a branch may add some) and this machine's facts; "" when both are empty.
+// (a branch may add some) and this machine's facts; "" when there is
+// nothing to say. Machine facts go in only while git ignores the rule
+// file: otherwise `git add -A` would commit one machine's facts.
 func ruleContent(worktree string, machine []Fact) string {
 	repo, _ := readFacts(worktree, FactsDir, ".md")
+	if len(machine) > 0 && !ignored(worktree, RuleFile) {
+		machine = nil
+	}
 	if len(repo) == 0 && len(machine) == 0 {
 		return ""
 	}
@@ -75,7 +82,12 @@ func (s Store) SyncRule(worktree string) error {
 }
 
 func syncRule(worktree, content string) error {
-	return harnessfb.SyncOwnedRule(worktree, RuleFile, ruleHeader, content)
+	return harnessfb.SyncOwnedRule(worktree, RuleFile, "", content)
+}
+
+// ignored reports whether git ignores rel in worktree.
+func ignored(worktree, rel string) bool {
+	return exec.CommandContext(context.Background(), "git", "-C", worktree, "check-ignore", "-q", "--", rel).Run() == nil
 }
 
 // RulePath is the rule file's absolute path in a work tree.

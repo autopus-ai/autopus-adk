@@ -35,9 +35,9 @@ func (r *Repo) testEnvReads() []TestEnvRead {
 
 // SkipEnvNames are the variables test code skips without, with the
 // packages that do, for probe.
-func SkipEnvNames(root string) map[string][]string {
+func SkipEnvNames(r *Repo) map[string][]string {
 	out := map[string][]string{}
-	for _, rd := range LoadRepo(root).testEnvReads() {
+	for _, rd := range r.testEnvReads() {
 		if !rd.Skips {
 			continue
 		}

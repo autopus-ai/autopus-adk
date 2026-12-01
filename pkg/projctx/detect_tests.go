@@ -2,6 +2,7 @@ package projctx
 
 import (
 	"fmt"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -43,7 +44,7 @@ func detectSQLMocks(r *Repo) []Fact {
 		ID: "sql-mock-pins-text",
 		Claim: fmt.Sprintf("Unit tests in %s match SQL text %s with %s; any change to a query's text breaks them even when "+
 			"integration tests pass — run those packages' unit tests after every SQL change.", strings.Join(limit(pkgs, 4), ", "), how, module[strings.LastIndex(module, "/")+1:]),
-		Evidence: []string{"go.mod (" + module + ")", hits[0].Loc.String()},
+		Evidence: []string{r.requiring(module), hits[0].Loc.String()},
 	}}
 }
 
@@ -75,10 +76,11 @@ func detectGoldens(r *Repo) []Fact {
 		}
 		var sw string
 		var at Loc
+		tags := r.buildTags(golden[0].Loc.File)
 		if m := r.Grep(files, updateEnv); len(m) > 0 {
-			sw, at = m[0].Groups[1]+"=1 go test "+p, m[0].Loc
+			sw, at = m[0].Groups[1]+"=1 go test"+tags+" "+p, m[0].Loc
 		} else if m := r.Grep(files, updateFlag); len(m) > 0 {
-			sw, at = "go test "+p+" -"+m[0].Groups[1], m[0].Loc
+			sw, at = "go test"+tags+" "+p+" -"+m[0].Groups[1], m[0].Loc
 		} else {
 			continue
 		}
@@ -94,4 +96,38 @@ func detectGoldens(r *Repo) []Fact {
 		})
 	}
 	return out
+}
+
+var buildIdent = regexp.MustCompile(`(!?)([A-Za-z_][A-Za-z0-9_.]*)`)
+
+// buildTags is " -tags a,b" for the tags a file's //go:build line requires,
+// so a command naming its package builds it; "" when it has none.
+func (r *Repo) buildTags(file string) string {
+	ms := r.Grep([]string{file}, buildLine)
+	if len(ms) == 0 {
+		return ""
+	}
+	var tags []string
+	for _, id := range buildIdent.FindAllStringSubmatch(ms[0].Groups[1], -1) {
+		if id[1] == "" && !slices.Contains(tags, id[2]) {
+			tags = append(tags, id[2])
+		}
+	}
+	if len(tags) == 0 {
+		return ""
+	}
+	return " -tags " + strings.Join(tags, ",")
+}
+
+// requiring is the file:line of the go.mod that requires module.
+func (r *Repo) requiring(module string) string {
+	var mods []string
+	for dir := range r.Modules {
+		mods = append(mods, path.Join(dir, "go.mod"))
+	}
+	slices.Sort(mods)
+	if ms := r.Grep(mods, regexp.MustCompile(regexp.QuoteMeta(module))); len(ms) > 0 {
+		return ms[0].Loc.String()
+	}
+	return "go.mod (" + module + ")"
 }

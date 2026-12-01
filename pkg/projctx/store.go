@@ -72,7 +72,7 @@ func (s Store) Pending() ([]Fact, error) {
 	if err != nil {
 		return nil, err
 	}
-	var out []Fact
+	out := []Fact{}
 	for _, name := range names {
 		data, err := harnessfb.ReadFile(s.Git, path.Join(proposalsDir, name))
 		if err != nil {
@@ -92,7 +92,7 @@ func readFacts(root, dir, suffix string) ([]Fact, error) {
 	if err != nil {
 		return nil, err
 	}
-	var out []Fact
+	out := []Fact{}
 	for _, name := range names {
 		if name == IndexName {
 			continue

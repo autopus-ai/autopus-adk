@@ -66,7 +66,8 @@ func newContextScanCmd() *cobra.Command {
 			res := projctx.Scan(root, contextNow())
 			out := contextRunOutput{Scan: &res}
 			if !noRecord && inGit {
-				rec, err := store.Record(res.Proposals, projctx.SourceScan, true, projctx.Home())
+				rec, err := store.Record(res.Proposals, projctx.SourceScan,
+					projctx.RecordParams{Prune: true, Local: projctx.MachinePaths(root), Now: contextNow()})
 				if err != nil {
 					return err
 				}
@@ -104,7 +105,8 @@ func newContextProbeCmd() *cobra.Command {
 				Progress: progress, Version: version.Version(), Now: contextNow})
 			out := contextRunOutput{Probe: &res}
 			if !noRecord && inGit {
-				rec, err := store.Record(res.Proposals, projctx.SourceProbe, false, projctx.Home())
+				rec, err := store.Record(res.Proposals, projctx.SourceProbe,
+					projctx.RecordParams{RunID: res.RunID, Local: projctx.MachinePaths(root), Now: contextNow()})
 				if err != nil {
 					return err
 				}
@@ -207,17 +209,22 @@ func newContextDecideCmd(action string) *cobra.Command {
 var errStaleFacts = errors.New("검사가 실패한 사실이 있습니다")
 
 func newContextCheckCmd() *cobra.Command {
-	var asJSON bool
+	var asJSON, allowCmd bool
 	cmd := &cobra.Command{
 		Use:   "check",
-		Short: "Run every fact's check: a passing proposal is admitted, a kept fact that fails is reported stale",
-		Args:  cobra.NoArgs,
+		Short: "Run every fact's check: a kept fact that fails is reported stale",
+		Long: "Runs each fact's check. A kept fact whose check fails is stale (exit 1). A check that repeats how a fact was found " +
+			"admits nothing: a scan proposal waits for a person, a probe proposal for a person or a second probe run. " +
+			"cmd: checks run a shell command from a fact file, which a pull request can change, so they run only with --allow-cmd; " +
+			"a proposal whose cmd: check passes is admitted.",
+		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			store, err := contextStore(cmd)
 			if err != nil {
 				return err
 			}
-			rep, err := store.Check(cmd.Context(), os.Environ(), contextNow())
+			rep, err := store.Check(cmd.Context(), projctx.CheckParams{Env: os.Environ(), Now: contextNow(), AllowCmd: allowCmd,
+				Progress: cmd.ErrOrStderr()})
 			if err != nil {
 				return err
 			}
@@ -235,5 +242,6 @@ func newContextCheckCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Print JSON")
+	cmd.Flags().BoolVar(&allowCmd, "allow-cmd", false, "Run cmd: checks (shell commands from fact files); printed before they run")
 	return cmd
 }

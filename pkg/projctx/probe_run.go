@@ -6,11 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
-	"github.com/insajin/autopus-adk/pkg/procgroup"
 	"github.com/insajin/autopus-adk/pkg/verifygate"
 )
 
@@ -22,8 +21,13 @@ type StepRun struct {
 	ExitCode int           `json:"exit_code"`
 	// Error says why the step did not pass: a failure, a timeout, a
 	// missing tool. Empty when it passed.
-	Error    string   `json:"error,omitempty"`
-	TimedOut bool     `json:"timed_out,omitempty"`
+	Error    string `json:"error,omitempty"`
+	TimedOut bool   `json:"timed_out,omitempty"`
+	// Interrupted marks a step a signal (Ctrl-C) or the caller stopped.
+	Interrupted bool `json:"interrupted,omitempty"`
+	// Skipped marks a step that could not run here (the machine's problem,
+	// not the code's): a missing tool, missing dependencies, a command
+	// inside it not found.
 	Skipped  bool     `json:"skipped,omitempty"`
 	Packages []PkgRun `json:"packages,omitempty"`
 	// Tail is the last lines a failed step printed.
@@ -35,26 +39,31 @@ func (s StepRun) Failed() bool { return !s.Skipped && s.Error != "" }
 
 const tailKeep = 20
 
-// waitAfterKill bounds the wait for a killed step's pipes.
-const waitAfterKill = 5 * time.Second
+// stepEnv is what runStep needs beyond the step and its environment: the
+// clock, whether a stop is an interrupt, and which packages declare tests.
+type stepEnv struct {
+	now      func() time.Time
+	hard     func() bool
+	declares func(string) bool
+}
 
-// runStep runs one step in its own process group; ctx's deadline kills the
-// whole group. Output is read as it arrives, so a step cut short still
-// reports what it printed and, for go test, the packages it finished.
-func runStep(ctx context.Context, step verifygate.Step, env []string, now func() time.Time) StepRun {
+// runStep runs one step through verifygate's process-group runner. Output
+// is read as it arrives, so a step cut short still reports what it printed
+// and, for go test, the packages it finished.
+func runStep(ctx context.Context, step verifygate.Step, env []string, se *stepEnv) StepRun {
+	if se == nil {
+		se = &stepEnv{}
+	}
+	if se.now == nil {
+		se.now = time.Now
+	}
 	run := StepRun{Name: step.Name, Command: displayCommand(step.Argv)}
-	if _, err := exec.LookPath(step.Argv[0]); err != nil {
-		run.Skipped, run.Error = true, step.Argv[0]+" is not installed"
+	if skip, ok := verifygate.Precheck(step); ok {
+		run.Skipped, run.Error = true, skip.Reason
 		return run
 	}
-	cmd := exec.CommandContext(ctx, step.Argv[0], step.Argv[1:]...)
-	cmd.Dir, cmd.Env = step.Dir, env
-	group := procgroup.New(cmd, procgroup.Options{Grace: procgroup.DefaultGrace})
-	cmd.WaitDelay = waitAfterKill
 	pr, pw := io.Pipe()
-	cmd.Stdout, cmd.Stderr = pw, pw
-	start := now()
-	watch := newGoTestWatch(now)
+	watch := newGoTestWatch(se.now, se.declares)
 	var tail []string
 	done := make(chan struct{})
 	go func() {
@@ -68,41 +77,39 @@ func runStep(ctx context.Context, step verifygate.Step, env []string, now func()
 				line = eventOutput(line)
 			}
 			if line = strings.TrimRight(line, "\n"); line != "" {
-				tail = append(tail, line)
-				if len(tail) > tailKeep {
-					tail = tail[1:]
-				}
+				tail = append(tail[max(0, len(tail)-tailKeep+1):], line)
 			}
 		}
 		_, _ = io.Copy(io.Discard, pr)
 	}()
-	err := group.Start()
+	start := se.now()
+	proc, err := verifygate.StartStep(ctx, step, env, pw, se.hard)
 	if err == nil {
-		err = cmd.Wait()
+		err = proc.Wait()
 	}
-	_ = group.Close()
 	_ = pw.Close()
 	<-done
-	run.Elapsed = now().Sub(start)
+	run.Elapsed = se.now().Sub(start)
 	if step.GoTestJSON {
 		run.Packages = watch.results()
 	}
-	var exit *exec.ExitError
 	switch {
-	case err == nil, errors.Is(err, exec.ErrWaitDelay) && cmd.ProcessState != nil && cmd.ProcessState.Success():
-		// A child holding the pipes after a clean exit is still a pass.
+	case err == nil, proc != nil && proc.ExitedClean(err):
+	case errors.Is(ctx.Err(), context.Canceled):
+		run.Interrupted, run.Error, run.ExitCode = true, "interrupted", -1
 	case ctx.Err() != nil:
 		run.TimedOut, run.Error, run.ExitCode = true, "stopped at the time limit", -1
-	case errors.As(err, &exit):
-		run.ExitCode = exit.ExitCode()
-		run.Error = "exited " + itoa(run.ExitCode)
-		for _, ok := range step.PassExit {
-			if ok == run.ExitCode {
-				run.Error = ""
-			}
-		}
+	case proc == nil:
+		run.Skipped, run.Error, run.ExitCode = true, "could not start: "+err.Error(), -1
 	default:
-		run.Error, run.ExitCode = err.Error(), -1
+		run.ExitCode = proc.ExitCode()
+		run.Error = "exited " + itoa(run.ExitCode)
+		switch {
+		case step.Unavailable(run.ExitCode):
+			run.Skipped, run.Error = true, "a command it runs was not found (exit "+itoa(run.ExitCode)+")"
+		case slices.Contains(step.PassExit, run.ExitCode):
+			run.Error = ""
+		}
 	}
 	if run.Error != "" {
 		run.Tail = tail
@@ -122,7 +129,7 @@ func eventOutput(line string) string {
 
 // displayCommand shortens a long package list for the screen.
 func displayCommand(argv []string) string {
-	const keep = 6
+	const keep = 10
 	if len(argv) <= keep+2 {
 		return strings.Join(argv, " ")
 	}

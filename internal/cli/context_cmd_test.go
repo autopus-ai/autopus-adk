@@ -93,6 +93,7 @@ func TestAutoContextCmd_ProbeMachineFact(t *testing.T) {
 		t.Skip("go is not on PATH")
 	}
 	dir := contextRepo(t, false)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("/.claude/\n"), 0o644))
 	t.Setenv("GOFLAGS", "-count=1")
 	out, err := runAuto(t, "context", "probe", "--timeout", "5m")
 	require.NoError(t, err)
@@ -108,13 +109,12 @@ func TestAutoContextCmd_ProbeMachineFact(t *testing.T) {
 
 	res, ok := contextFreshness(dir)
 	require.True(t, ok)
-	assert.Equal(t, "pass", res.status)
 	assert.True(t, strings.Contains(res.detail, "1 machine-only"))
 }
 
-// AC-9 through the command: a passing check admits the proposal and says
-// it came in by its check.
-func TestAutoContextCmd_CheckAdmits(t *testing.T) {
+// AC-9 through the command: a scan proposal is not admitted by its own
+// check; doctor reports it waiting; --allow-cmd gates cmd: checks.
+func TestAutoContextCmd_CheckDoesNotAdmitScan(t *testing.T) {
 	contextRepo(t, true)
 	_, err := runAuto(t, "context", "scan")
 	require.NoError(t, err)
@@ -123,8 +123,24 @@ func TestAutoContextCmd_CheckAdmits(t *testing.T) {
 	assert.Equal(t, "warn", res.status, "doctor reports the pending proposals")
 	out, err := runAuto(t, "context", "check")
 	require.NoError(t, err)
-	assert.Contains(t, out, "ci-go-test-race [pending] 검사 통과로 들어감 (사람 승인 없음)")
-	out, err = runAuto(t, "context", "list")
+	assert.Contains(t, out, "ci-go-test-race [pending] 대기 (검사로는 들어가지 않음)")
+	out, err = runAuto(t, "context", "list", "--json")
 	require.NoError(t, err)
-	assert.Contains(t, out, "들어간 경로: 검사 통과")
+	assert.Contains(t, out, `"approved": []`, "empty lists are arrays, not null")
+}
+
+// C1: a person's .claude/rules/project-context.md survives list and the
+// Stop hook's rule sync, in a project that ignores /.claude/.
+func TestAutoContextCmd_KeepsAHandWrittenRule(t *testing.T) {
+	dir := contextRepo(t, true)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".gitignore"), []byte("/.claude/\n"), 0o644))
+	hand := "---\nname: project-context\ndescription: my own\n---\n\nkeep\n"
+	require.NoError(t, os.MkdirAll(filepath.Dir(projctx.RulePath(dir)), 0o755))
+	require.NoError(t, os.WriteFile(projctx.RulePath(dir), []byte(hand), 0o644))
+	_, err := runAuto(t, "context", "list")
+	require.NoError(t, err)
+	syncContextRule(t.Context(), dir)
+	data, err := os.ReadFile(projctx.RulePath(dir))
+	require.NoError(t, err)
+	assert.Equal(t, hand, string(data))
 }

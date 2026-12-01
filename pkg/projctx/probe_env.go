@@ -1,9 +1,11 @@
 package projctx
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -27,14 +29,34 @@ var goEnv = map[string]string{
 	"GOARCH":       "go builds for another architecture",
 }
 
-// ambientFacts are the variables in env that change how git, go or the
-// tests behave here; testEnv maps a variable tests skip without to their
-// packages.
-func ambientFacts(env []string, testEnv map[string][]string) []Fact {
+// goEnvChanged is what `go env -changed -json` reports in dir: the Go
+// settings that differ from the defaults, those written with `go env -w`
+// included, which the shell's environment does not show.
+func goEnvChanged(ctx context.Context, dir string, env []string) map[string]string {
+	cmd := exec.CommandContext(ctx, "go", "env", "-changed", "-json")
+	cmd.Dir, cmd.Env = dir, env
+	out, err := cmd.Output()
+	vars := map[string]string{}
+	if err == nil {
+		_ = json.Unmarshal(out, &vars)
+	}
+	return vars
+}
+
+// ambientFacts are the variables in env, and the Go settings goenv
+// reports, that change how git, go or the tests behave here; testEnv maps a
+// variable tests skip without to their packages.
+func ambientFacts(env []string, goenv map[string]string, testEnv map[string][]string) []Fact {
 	vars := map[string]string{}
 	for _, kv := range env {
 		if k, v, ok := strings.Cut(kv, "="); ok {
 			vars[k] = v
+		}
+	}
+	fromGo := map[string]bool{}
+	for k, v := range goenv {
+		if _, inShell := vars[k]; !inShell && len(v) > 0 && (goEnv[k] != "" || k == "GOTMPDIR") {
+			vars[k], fromGo[k] = v, true
 		}
 	}
 	var out []Fact
@@ -59,9 +81,13 @@ func ambientFacts(env []string, testEnv map[string][]string) []Fact {
 	sort.Strings(names)
 	for _, k := range names {
 		if v, ok := vars[k]; ok && v != "" && !(k == "GOWORK" && v == "off") {
+			where, ev := "This shell sets", EvidenceEnv+k+"="+v
+			if fromGo[k] {
+				where, ev = "This machine's go env (go env -w) sets", EvidenceEnv+"go env "+k+"="+v
+			}
 			out = append(out, Fact{ID: Slug("probe-env", k), Check: "env:" + k,
-				Claim:    fmt.Sprintf("This shell sets %s=%s: %s, unlike CI and other shells.", k, v, goEnv[k]),
-				Evidence: []string{EvidenceEnv + k + "=" + v}})
+				Claim:    fmt.Sprintf("%s %s=%s: %s, unlike CI and other machines.", where, k, v, goEnv[k]),
+				Evidence: []string{ev}})
 		}
 	}
 	if f, ok := tmpDeviceFact(vars); ok {

@@ -8,9 +8,12 @@ package projctx
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"os"
+	"path/filepath"
 	"regexp"
 	"strings"
 	"time"
@@ -37,10 +40,12 @@ const (
 	SourcePerson Source = "person"
 )
 
-// How a fact was admitted.
+// How a fact was admitted: a person approved it, a later probe run saw it
+// again, or its cmd: check passed (run only with --allow-cmd).
 const (
 	AdmittedByPerson = "person"
-	AdmittedByCheck  = "check"
+	AdmittedByProbe  = "probe-reobserved"
+	AdmittedByCmd    = "cmd-check"
 )
 
 // Evidence prefixes that tie a fact to this machine: the shell's
@@ -68,6 +73,12 @@ type Fact struct {
 	Admitted   string    `yaml:"admitted,omitempty" json:"admitted,omitempty"`
 	// CheckFailed marks a proposal whose check ran and failed.
 	CheckFailed string `yaml:"-" json:"check_failed,omitempty"`
+	// Runs are the probe runs that observed a pending proposal; a second,
+	// separate run admits it.
+	Runs []string `yaml:"-" json:"runs,omitempty"`
+	// Worktree is the work tree whose run proposed it; a later scan there
+	// drops it when it is no longer found.
+	Worktree string `yaml:"-" json:"worktree,omitempty"`
 }
 
 var validID = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,79}$`)
@@ -78,26 +89,72 @@ func ValidID(id string) bool { return validID.MatchString(id) }
 var slugRun = regexp.MustCompile(`[^a-z0-9]+`)
 
 // Slug turns parts into an id: lower case, runs of other characters
-// collapsed to one dash, at most 80 characters.
+// collapsed to one dash. One longer than 80 characters keeps its start and
+// a hash of the whole, so two long ids that share a start stay apart.
 func Slug(parts ...string) string {
 	s := strings.Trim(slugRun.ReplaceAllString(strings.ToLower(strings.Join(parts, "-")), "-"), "-")
 	if len(s) > 80 {
-		s = strings.TrimRight(s[:80], "-")
+		s = strings.TrimRight(s[:71], "-") + "-" + shortHash(s)
 	}
 	return s
 }
 
-// Classify decides a fact's scope from its evidence, in code: evidence
-// from the shell environment, a locally installed tool, or an absolute
-// path under the home directory makes it a machine fact. Everything else
-// is the repository's.
-func Classify(f Fact, home string) Scope {
-	home = strings.TrimRight(home, `/\`)
+func shortHash(s string) string {
+	sum := sha256.Sum256([]byte(s))
+	return hex.EncodeToString(sum[:4])
+}
+
+// uniqueIDs gives facts that share an id but say different things an id
+// of their own (the id plus a hash of the claim and first evidence):
+// "./render-html" and "./render/html" slug the same.
+func uniqueIDs(facts []Fact) []Fact {
+	count := map[string]int{}
+	for _, f := range facts {
+		count[f.ID]++
+	}
+	for i, f := range facts {
+		if count[f.ID] > 1 {
+			key := f.Claim
+			if len(f.Evidence) > 0 {
+				key += "\x00" + f.Evidence[0]
+			}
+			facts[i].ID = strings.TrimRight(f.ID[:min(len(f.ID), 71)], "-") + "-" + shortHash(key)
+		}
+	}
+	return facts
+}
+
+// MachinePaths are the paths that only mean something on this machine: the
+// home and temporary directories, the work tree's absolute path and the
+// running binary.
+func MachinePaths(root string) []string {
+	var out []string
+	home, _ := os.UserHomeDir()
+	exe, _ := os.Executable()
+	for _, p := range []string{home, os.TempDir(), root, exe} {
+		if p = strings.TrimRight(p, `/\`); len(p) > 1 {
+			out = append(out, p)
+			if real, err := filepath.EvalSymlinks(p); err == nil && real != p {
+				out = append(out, real)
+			}
+		}
+	}
+	return out
+}
+
+// Classify decides a fact's scope in code: evidence from the shell
+// environment or a locally installed tool, or a claim or evidence that
+// names one of the machine's own paths (MachinePaths), makes it a machine
+// fact. Everything else is the repository's.
+func Classify(f Fact, local []string) Scope {
 	for _, e := range f.Evidence {
 		if strings.HasPrefix(e, EvidenceEnv) || strings.HasPrefix(e, EvidenceTool) {
 			return ScopeMachine
 		}
-		if len(home) > 1 && strings.Contains(e, home+string(os.PathSeparator)) {
+	}
+	text := f.Claim + "\n" + strings.Join(f.Evidence, "\n")
+	for _, p := range local {
+		if p != "" && strings.Contains(text, p) {
 			return ScopeMachine
 		}
 	}

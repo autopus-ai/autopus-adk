@@ -49,25 +49,26 @@ func Scan(root string, now time.Time) ScanResult {
 		}
 		res.Notes = append(res.Notes, note)
 	}
+	local := MachinePaths(root)
 	for _, d := range Detectors {
 		if d.NeedsCI && !r.HasCI {
 			continue
 		}
-		res.Proposals = append(res.Proposals, stamp(d.Detect(r), "scan:"+d.ID, now)...)
+		res.Proposals = append(res.Proposals, stamp(uniqueIDs(d.Detect(r)), "scan:"+d.ID, now, local)...)
 	}
 	sort.SliceStable(res.Proposals, func(i, j int) bool { return res.Proposals[i].ID < res.Proposals[j].ID })
 	return res
 }
 
-// RunDetector runs one detector by id, for a scan:<detector> check.
-func RunDetector(root, id string) ([]Fact, bool) {
+// runDetector runs one detector by id over a loaded repository, for a
+// scan:<detector> check.
+func runDetector(r *Repo, id string) ([]Fact, bool) {
 	for _, d := range Detectors {
 		if d.ID == id {
-			r := LoadRepo(root)
 			if d.NeedsCI && !r.HasCI {
 				return nil, true
 			}
-			return d.Detect(r), true
+			return uniqueIDs(d.Detect(r)), true
 		}
 	}
 	return nil, false
@@ -76,14 +77,14 @@ func RunDetector(root, id string) ([]Fact, bool) {
 // stamp fills what every scan proposal shares: its source, its check (the
 // detector finding it again) and when it was seen. Facts without evidence
 // are dropped: a claim nobody can trace is a description.
-func stamp(facts []Fact, check string, now time.Time) []Fact {
+func stamp(facts []Fact, check string, now time.Time, local []string) []Fact {
 	out := facts[:0]
 	for _, f := range facts {
 		if len(f.Evidence) == 0 || !ValidID(f.ID) {
 			continue
 		}
 		f.Source, f.ObservedAt = SourceScan, now.UTC()
-		f.Scope = Classify(f, Home())
+		f.Scope = Classify(f, local)
 		if f.Check == "" {
 			f.Check = check
 		}

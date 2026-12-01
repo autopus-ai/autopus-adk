@@ -16,7 +16,7 @@ type GoTestRun struct {
 	Flags map[string]string // -tags, -race, -p, -timeout, -run, -skip, -short
 }
 
-var goTestFlags = map[string]bool{"tags": true, "race": true, "p": true, "timeout": true, "run": true, "skip": true, "short": true}
+var goTestFlags = map[string]bool{"tags": true, "race": true, "p": true, "timeout": true, "run": true, "skip": true, "short": true, "list": true}
 
 // boolFlags take no value.
 var boolFlags = map[string]bool{"race": true, "short": true}
@@ -45,7 +45,11 @@ func goTestRuns(cmds []Command) []GoTestRun {
 			default:
 				continue
 			}
-			out = append(out, GoTestRun{Cmd: c, Flags: parseGoTestFlags(args)})
+			flags := parseGoTestFlags(args)
+			if _, listing := flags["list"]; listing {
+				continue // -list names tests, it runs none
+			}
+			out = append(out, GoTestRun{Cmd: c, Flags: flags})
 		}
 	}
 	return out
@@ -77,15 +81,27 @@ func parseGoTestFlags(args []string) map[string]string {
 	return flags
 }
 
-// localGoTest is what the local verification passes to `go test`, read
-// from the plan `auto verify` runs for a change to every Go package.
-func localGoTest(r *Repo) (argv []string, flags map[string]string) {
-	for _, step := range verifygate.Plan(r.Root, r.GoFiles) {
+// localFlags are what the local verification passes to `go test`, read
+// from the plan `auto verify` runs for a change to every source file.
+func (r *Repo) localFlags() map[string]string {
+	for _, step := range r.localPlan() {
 		if step.GoTestJSON && !step.CoveredLater {
-			return step.Argv, parseGoTestFlags(step.Argv[2:])
+			return parseGoTestFlags(step.Argv[2:])
 		}
 	}
-	return nil, map[string]string{}
+	return map[string]string{}
+}
+
+// localPlan is verifygate's plan for a change to one file of each kind the
+// repository has, computed once.
+func (r *Repo) localPlan() []verifygate.Step {
+	if r.plan == nil {
+		r.plan = verifygate.Plan(r.Root, r.Sample)
+		if r.plan == nil {
+			r.plan = []verifygate.Step{}
+		}
+	}
+	return r.plan
 }
 
 // goDefaultTimeout is `go test`'s own per-binary timeout.
