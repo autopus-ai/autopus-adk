@@ -68,3 +68,41 @@ func TestPlatforms_StopSyncLeavesRootDocs(t *testing.T) {
 	require.NoError(t, s.SyncRule(s.Root))
 	assert.Equal(t, managedDoc, read(t, s.Root, "AGENTS.md"))
 }
+
+// F6: a fact approved before labels and root-document blocks existed gets
+// both from an explicit refresh (list, check, auto update), not on a stop.
+func TestRefresh_BringsOldFactsAlong(t *testing.T) {
+	old := "---\nid: fact-a\nclaim: A.\nscope: repo\nsource: person\nevidence: [x]\n---\n"
+	s := gitRepo(t, map[string]string{"AGENTS.md": managedDoc, FactsDir + "/fact-a.md": old})
+	require.NoError(t, s.SyncRule(s.Root))
+	assert.Equal(t, old, read(t, s.Root, FactsDir+"/fact-a.md"), "a stop changes no committed file")
+	require.NoError(t, s.Refresh())
+	assert.Contains(t, read(t, s.Root, FactsDir+"/fact-a.md"), "\nrung: inform")
+	assert.Contains(t, read(t, s.Root, "AGENTS.md"), "- [fact-a](.autopus/context/fact-a.md): A.")
+}
+
+// F7, F8: a root document keeps its mode, and our block is still kept in
+// step after the adapter's section is gone (the platform was removed).
+func TestRootDocs_ModeAndOrphanBlock(t *testing.T) {
+	s := gitRepo(t, map[string]string{"AGENTS.md": managedDoc, "GEMINI.md": managedDoc})
+	require.NoError(t, os.Chmod(filepath.Join(s.Root, "AGENTS.md"), 0o664))
+	_, err := s.Record([]Fact{proposal("fact-a", "", "a:1"), proposal("fact-b", "", "b:1")}, SourceScan, scanOpts())
+	require.NoError(t, err)
+	_, err = s.Approve("fact-a", AdmittedByPerson, day)
+	require.NoError(t, err)
+	info, err := os.Stat(filepath.Join(s.Root, "AGENTS.md"))
+	require.NoError(t, err)
+	assert.Equal(t, os.FileMode(0o664), info.Mode().Perm())
+
+	gem := read(t, s.Root, "GEMINI.md")
+	section := gem[strings.Index(gem, adapter.MarkerBegin) : strings.Index(gem, adapter.MarkerEnd)+len(adapter.MarkerEnd)]
+	require.NoError(t, os.WriteFile(filepath.Join(s.Root, "GEMINI.md"), []byte(strings.Replace(gem, section, "", 1)), 0o644))
+	_, err = s.Approve("fact-b", AdmittedByPerson, day)
+	require.NoError(t, err)
+	assert.Contains(t, read(t, s.Root, "GEMINI.md"), "fact-b", "the orphan block still follows the facts")
+	for _, id := range []string{"fact-a", "fact-b"} {
+		_, err = s.Reject(id, day)
+		require.NoError(t, err)
+	}
+	assert.NotContains(t, read(t, s.Root, "GEMINI.md"), contextBegin, "and leaves with the last fact")
+}

@@ -52,7 +52,7 @@ func TestAutoContextCmd_StopHookHarvests(t *testing.T) {
 	assert.Contains(t, out, "- memory-a-needs-setup [repo, memory]")
 	assert.Contains(t, out, "- stop-block-slow-go-test-json-a [repo, stop-block]")
 	assert.Contains(t, out, "오를 수 있는 칸: 강제한다 (enforce)")
-	assert.Contains(t, out, "retired by moving up: 0 (eliminate 0, enforce 0)")
+	assert.Contains(t, out, "칸이 올라가 은퇴한 사실: 0 (없앤다 0, 강제한다 0)")
 	assert.Contains(t, out, "승인된 사실 (.autopus/context): 0개", "nothing is admitted without a person")
 }
 
@@ -83,20 +83,20 @@ func TestAutoContextCmd_HarvestCIOffline(t *testing.T) {
 	assert.Contains(t, out, "사실 제안 0개")
 }
 
-// AC-8 through the commands: check --retire retires a stale fact and status
-// counts it.
+// AC-8 through the commands: dropping -race from CI retires nothing; the
+// pre-push hook running it does, through check --retire, and status counts it.
 func TestAutoContextCmd_RetireCounts(t *testing.T) {
 	dir := contextRepo(t, true)
 	_, err := runAuto(t, "context", "scan")
 	require.NoError(t, err)
 	_, err = runAuto(t, "context", "approve", "ci-go-test-race")
 	require.NoError(t, err)
-	ci := filepath.Join(dir, ".github/workflows/ci.yml")
-	require.NoError(t, os.WriteFile(ci, []byte("on: [push]\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - run: go test ./...\n"), 0o644))
+	require.NoError(t, os.MkdirAll(filepath.Join(dir, ".githooks"), 0o755))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".githooks/pre-push"), []byte("#!/bin/sh\ngo test -race ./...\n"), 0o755))
 	out, err := runAuto(t, "context", "check", "--retire")
 	require.NoError(t, err)
 	assert.Contains(t, out, "ci-go-test-race [repo] 함정이 사라져 은퇴함")
 	out, err = runAuto(t, "context", "status")
 	require.NoError(t, err)
-	assert.Contains(t, out, "retired by moving up: 1 (eliminate 0, enforce 1)")
+	assert.Contains(t, out, "칸이 올라가 은퇴한 사실: 1 (없앤다 0, 강제한다 1)")
 }

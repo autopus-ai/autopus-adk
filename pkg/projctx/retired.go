@@ -11,11 +11,12 @@ import (
 	"github.com/insajin/autopus-adk/pkg/harnessfb"
 )
 
-// RetiredFile is the committed ledger of facts retired by moving up: their
-// trap was eliminated or enforced, so their staleness check stopped
-// holding. A fact a person rejected or removed is not in it. It is shared
-// with the facts, so every clone counts the same.
-const RetiredFile = FactsDir + "/retired.json"
+// retiredRel is the ledger of facts retired by moving up: their trap was
+// eliminated or enforced, so their staleness check stopped holding. A fact
+// a person rejected or removed is not in it. It lives in the git directory
+// with the proposals: the count is shown by `auto context`, not kept in
+// the repository's history.
+const retiredRel = "autopus/context/retired.json"
 
 // Retired is one fact retired by moving up.
 type Retired struct {
@@ -33,13 +34,13 @@ type retiredLedger struct {
 
 // RetiredFacts reads the ledger; a missing ledger is empty.
 func (s Store) RetiredFacts() ([]Retired, error) {
-	data, err := harnessfb.ReadFile(s.Root, RetiredFile)
+	data, err := harnessfb.ReadFile(s.Git, retiredRel)
 	if err != nil {
 		return []Retired{}, nil //nolint:nilerr // no ledger yet
 	}
 	var l retiredLedger
 	if err := json.Unmarshal(data, &l); err != nil {
-		return nil, fmt.Errorf("%s를 읽을 수 없습니다: %w", RetiredFile, err)
+		return nil, fmt.Errorf("은퇴 기록을 읽을 수 없습니다: %w", err)
 	}
 	if l.Retired == nil {
 		l.Retired = []Retired{}
@@ -61,6 +62,9 @@ func (s Store) Retire(ctx context.Context, id string, opt CheckParams) (DecideRe
 	if where != "repo" {
 		return DecideResult{Fact: f}, fmt.Errorf("%s는 %s에 있어 은퇴시킬 수 없습니다: 승인된 repo 사실만 은퇴합니다", id, where)
 	}
+	if f.Rung == RungInform {
+		return DecideResult{Fact: f}, fmt.Errorf("%s는 알린다 칸 사실이라 칸이 올라갈 수 없습니다; 지우려면 reject를 쓰세요", id)
+	}
 	if f.Check == "" {
 		return DecideResult{Fact: f}, fmt.Errorf("%s에는 검사가 없어 함정이 사라졌는지 증명할 수 없습니다; 지우려면 reject를 쓰세요", id)
 	}
@@ -68,12 +72,12 @@ func (s Store) Retire(ctx context.Context, id string, opt CheckParams) (DecideRe
 		opt.Progress = io.Discard
 	}
 	c := &checker{root: s.Root, env: opt.Env, allowCmd: opt.AllowCmd, progress: opt.Progress}
-	pass, detail := c.run(ctx, f)
-	switch {
-	case detail == notRunCmd:
-		return DecideResult{Fact: f}, fmt.Errorf("%s의 검사는 cmd라 --allow-cmd 없이 증명할 수 없습니다", id)
-	case pass:
+	v, detail := c.run(ctx, f)
+	switch v {
+	case Holds:
 		return DecideResult{Fact: f}, fmt.Errorf("%s의 검사가 아직 통과합니다 (%s): 함정이 남아 있어 은퇴시키지 않습니다", id, detail)
+	case Unknown:
+		return DecideResult{Fact: f}, fmt.Errorf("%s의 검사가 함정이 사라졌음을 증명하지 못했습니다 (%s); 은퇴시키지 않습니다", id, detail)
 	}
 	return s.retire(f, detail, opt.Now)
 }
@@ -92,7 +96,7 @@ func (s Store) retire(f Fact, proof string, now time.Time) (DecideResult, error)
 	if err != nil {
 		return DecideResult{Fact: f}, err
 	}
-	if err := harnessfb.WriteFile(s.Root, RetiredFile, append(data, '\n')); err != nil {
+	if err := harnessfb.WriteFile(s.Git, retiredRel, append(data, '\n')); err != nil {
 		return DecideResult{Fact: f}, err
 	}
 	d := DecideResult{Fact: f, Where: path.Join(FactsDir, f.ID+".md")}

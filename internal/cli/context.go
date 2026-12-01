@@ -153,8 +153,8 @@ func newContextListCmd() *cobra.Command {
 			if out.Machine, err = store.Machine(); err != nil {
 				return err
 			}
-			// A pull may have brought facts the rule does not show yet.
-			_ = store.SyncRule(store.Root)
+			// A pull may have brought facts the surfaces do not show yet.
+			warnings := refreshContext(cmd.Context(), store.Root)
 			if asJSON {
 				return printJSON(cmd.OutOrStdout(), out)
 			}
@@ -165,6 +165,7 @@ func newContextListCmd() *cobra.Command {
 			if st, err := store.Status(); err == nil {
 				printContextStatus(w, st)
 			}
+			printWarnings(w, warnings)
 			return nil
 		},
 	}
@@ -231,6 +232,7 @@ func newContextCheckCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			rep.Warnings = append(rep.Warnings, refreshContext(cmd.Context(), store.Root)...)
 			if asJSON {
 				if err := printJSON(cmd.OutOrStdout(), rep); err != nil {
 					return err

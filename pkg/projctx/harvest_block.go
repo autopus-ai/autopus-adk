@@ -18,7 +18,7 @@ var workflowBlocks = map[string]bool{"language": true, "followup": true, "test-f
 var (
 	failedSummary = regexp.MustCompile("^Verification failed: `([^`]*)` \\((.*)\\)\\.?$")
 	slowReason    = regexp.MustCompile(`(?i)did not finish within|no progress for|suspected hang|ran out of time|budget`)
-	envReason     = regexp.MustCompile(`(?i)not installed|does not exist|command not found|executable file not found|connection refused|cannot connect|no such host|permission denied`)
+	failName      = regexp.MustCompile(`--- FAIL: (Test[A-Za-z0-9_/]*)|\b([A-Za-z0-9_./-]+\.Test[A-Za-z0-9_]*)\b`)
 	numbers       = regexp.MustCompile(`\d+(\.\d+)?(ms|s|m|h)?`)
 )
 
@@ -27,36 +27,67 @@ var (
 const minBlockSessions = 2
 
 // blockFact reads one Stop block. A verification that ran out of the Stop
-// budget or failed for an environment reason is proposed at once; a failing
-// test only once the same normalised cause blocked a second session. The
-// reason a block is left out is returned instead.
+// budget is proposed at once. A failure is keyed on the tests that failed
+// and the message they printed, and proposed only once that same failure
+// blocked a second session; the claim says only that. (Environment
+// problems never block a stop: the gate reports them and lets it end.)
+// The reason a block is left out is returned instead.
 func (s Store) blockFact(in harnessfb.Incident, session string) (Fact, string) {
 	if workflowBlocks[in.BlockKind] || strings.HasPrefix(in.BlockKind, "hook:") {
 		return Fact{}, "workflow block"
 	}
-	first, _, _ := strings.Cut(strings.TrimSpace(in.Reason), "\n")
+	first, rest, _ := strings.Cut(strings.TrimSpace(in.Reason), "\n")
 	m := failedSummary.FindStringSubmatch(first)
 	if m == nil {
 		return Fact{}, "block names no verification step"
 	}
 	cmd, why := m[1], m[2]
-	norm := numbers.ReplaceAllString(why, "N")
-	key := cmd + "\x00" + norm
 	ev := []string{"stop-block: " + oneLine(first), "session " + session + " at " + in.At.UTC().Format("2006-01-02T15:04:05Z")}
-	switch {
-	case slowReason.MatchString(why):
+	if slowReason.MatchString(why) {
 		return Fact{ID: Slug("stop-block-slow", cmd), Evidence: ev,
 			Claim: "`" + cmd + "` cannot be verified whole within the Stop-hook budget: the Stop hook blocked when it ran out of time."}, ""
-	case envReason.MatchString(why) || envReason.MatchString(in.Reason):
-		return Fact{ID: Slug("stop-block-env", cmd), Evidence: ev,
-			Claim: "`" + cmd + "` fails here for an environment reason before any code is judged: " + oneLine(norm) + "."}, ""
 	}
+	tests, message := failure(rest)
+	more, whyMsg := failure(why)
+	for _, t := range more {
+		if !slices.Contains(tests, t) {
+			tests = append(tests, t)
+		}
+	}
+	if message == "" {
+		message = whyMsg
+	}
+	key := cmd + "\x00" + strings.Join(tests, ",") + "\x00" + message
 	if n := s.recur("stop-block-"+shortHash(key), session); n < minBlockSessions {
-		return Fact{}, "failing test seen in one session"
+		return Fact{}, "failure seen in one session"
 	}
-	return Fact{ID: Slug("stop-block-test", cmd, shortHash(key)), Evidence: ev,
-		Claim: "`" + cmd + "` blocked the Stop hook in several sessions with the same failure (" + oneLine(norm) +
-			"): it fails without the change at hand, so fix it on the base branch rather than in an unrelated change."}, ""
+	what := "`" + cmd + "`"
+	if len(tests) > 0 {
+		what = strings.Join(limit(tests, 3), ", ") + " in `" + cmd + "`"
+	}
+	return Fact{ID: Slug("stop-block-test", cmd, shortHash(key)), Evidence: append(ev, "message: "+message),
+		Claim: what + " blocked the Stop hook with the same failure in more than one session (" + message + ")."}, ""
+}
+
+// failure names the failed tests a block reports and its first message
+// line, numbers normalised.
+func failure(text string) ([]string, string) {
+	var tests []string
+	message := ""
+	for _, line := range strings.Split(text, "\n") {
+		line = strings.TrimSpace(line)
+		if m := failName.FindStringSubmatch(line); m != nil {
+			name := m[1] + m[2]
+			if !slices.Contains(tests, name) {
+				tests = append(tests, name)
+			}
+			continue
+		}
+		if message == "" && line != "" && !strings.HasPrefix(line, "=== ") && !strings.HasPrefix(line, "FAIL") {
+			message = numbers.ReplaceAllString(line, "N")
+		}
+	}
+	return tests, oneLine(message)
 }
 
 // recurDir keeps, per recurring cause, the distinct occurrences (sessions,

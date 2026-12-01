@@ -78,9 +78,7 @@ func syncDocBlock(worktree, doc, lines string) error {
 	}
 	text := string(data)
 	end := strings.Index(text, adapter.MarkerEnd)
-	if !strings.Contains(text, adapter.MarkerBegin) || end < 0 {
-		return nil // not managed by an adapter
-	}
+	managed := strings.Contains(text, adapter.MarkerBegin) && end >= 0
 	var block string
 	if lines != "" {
 		block = contextBegin + "\n" + harnessfb.Mark(lines) + contextEnd
@@ -101,7 +99,10 @@ func syncDocBlock(worktree, doc, lines string) error {
 		} else {
 			next = text[:b] + block + after
 		}
-	} else if block != "" {
+	} else if block != "" && managed {
+		// A new block goes only into a document an adapter manages; an
+		// existing block of ours is kept in step even after the adapter's
+		// section is gone (a platform removed).
 		cut := end + len(adapter.MarkerEnd)
 		next = text[:cut] + "\n\n" + block + text[cut:]
 	}

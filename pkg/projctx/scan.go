@@ -10,6 +10,11 @@ import (
 // system is supported by adding a detector to Detectors.
 type Detector struct {
 	ID string
+	// Proof says what a scan:<detector> check that no longer finds a fact
+	// proves: ProofGap (the local side gained what CI runs, checked against
+	// CI alone), ProofGone (the coupling is gone), ProofNone (nothing: the
+	// detector cannot tell a closed trap from a weaker CI).
+	Proof Proof
 	// NeedsCI marks a detector that compares CI with the local
 	// verification; it does not run when no CI configuration is read.
 	NeedsCI bool
@@ -18,14 +23,14 @@ type Detector struct {
 
 // Detectors are scan's detectors, in the order they run.
 var Detectors = []Detector{
-	{ID: "ci-go-test", NeedsCI: true, Detect: detectGoTestFlags},
-	{ID: "ci-test-env", NeedsCI: true, Detect: detectTestEnv},
-	{ID: "ci-lint", NeedsCI: true, Detect: detectLinters},
-	{ID: "ci-artifact", NeedsCI: true, Detect: detectCrossRunArtifacts},
-	{ID: "ci-secret-scan", NeedsCI: true, Detect: detectGitleaksFingerprints},
-	{ID: "sql-mock", Detect: detectSQLMocks},
-	{ID: "golden", Detect: detectGoldens},
-	{ID: "commit-msg", Detect: detectCommitMsgHook},
+	{ID: "ci-go-test", NeedsCI: true, Proof: ProofGap, Detect: detectGoTestFlags},
+	{ID: "ci-test-env", NeedsCI: true, Proof: ProofNone, Detect: detectTestEnv},
+	{ID: "ci-lint", NeedsCI: true, Proof: ProofGap, Detect: detectLinters},
+	{ID: "ci-artifact", NeedsCI: true, Proof: ProofGone, Detect: detectCrossRunArtifacts},
+	{ID: "ci-secret-scan", NeedsCI: true, Proof: ProofGone, Detect: detectGitleaksFingerprints},
+	{ID: "sql-mock", Proof: ProofGone, Detect: detectSQLMocks},
+	{ID: "golden", Proof: ProofGone, Detect: detectGoldens},
+	{ID: "commit-msg", Proof: ProofGone, Detect: detectCommitMsgHook},
 }
 
 // ScanResult is what a static read found.
@@ -60,18 +65,31 @@ func Scan(root string, now time.Time) ScanResult {
 	return res
 }
 
-// runDetector runs one detector by id over a loaded repository, for a
-// scan:<detector> check.
-func runDetector(r *Repo, id string) ([]Fact, bool) {
+// Proof kinds of a detector (see Detector.Proof).
+type Proof int
+
+const (
+	ProofNone Proof = iota
+	ProofGap
+	ProofGone
+)
+
+func detectorByID(id string) (Detector, bool) {
 	for _, d := range Detectors {
 		if d.ID == id {
-			if d.NeedsCI && !r.HasCI {
-				return nil, true
-			}
-			return uniqueIDs(d.Detect(r)), true
+			return d, true
 		}
 	}
-	return nil, false
+	return Detector{}, false
+}
+
+// runDetector runs one detector over a loaded repository, for a
+// scan:<detector> check.
+func runDetector(r *Repo, d Detector) []Fact {
+	if d.NeedsCI && !r.HasCI {
+		return nil
+	}
+	return uniqueIDs(d.Detect(r))
 }
 
 // stamp fills what every scan proposal shares: its source, its check (the

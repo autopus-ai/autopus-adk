@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"strings"
 
@@ -95,4 +96,28 @@ func ignored(worktree, rel string) bool {
 // RulePath is the rule file's absolute path in a work tree.
 func RulePath(worktree string) string {
 	return filepath.Join(worktree, filepath.FromSlash(RuleFile))
+}
+
+// Refresh brings what the facts feed in line after an explicit command
+// (list, check, `auto update`): fact files written before ladder labels get
+// theirs, and the rule files and this work tree's root-document blocks
+// follow the facts. The Stop hook does not call it: it never edits a
+// committed document.
+func (s Store) Refresh() error {
+	facts, err := s.Approved()
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, f := range facts {
+		rel := path.Join(FactsDir, f.ID+".md")
+		data, err := harnessfb.ReadFile(s.Root, rel)
+		if err != nil || strings.Contains(string(data), "\nrung: ") {
+			continue
+		}
+		if out, err := f.Marshal(); err == nil {
+			errs = append(errs, harnessfb.WriteFile(s.Root, rel, out))
+		}
+	}
+	return errors.Join(append(errs, s.SyncRules())...)
 }

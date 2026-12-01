@@ -61,7 +61,7 @@ func TestRunCheck_Scan(t *testing.T) {
 	f.ID = "ci-go-test-short"
 	ok, detail := RunCheck(t.Context(), root, f, nil)
 	assert.False(t, ok)
-	assert.Contains(t, detail, "no longer finds it")
+	assert.Contains(t, detail, "CI no longer runs it")
 	ok, _ = RunCheck(t.Context(), root, Fact{Check: "env:SOME_VAR"}, []string{"SOME_VAR=1"})
 	assert.True(t, ok)
 }

@@ -65,21 +65,6 @@ func detectLinters(r *Repo) []Fact {
 	return out
 }
 
-// localStepText is every command the local verification plan runs, with
-// the package scripts its steps call expanded (`npm run test` may run
-// eslint).
-func localStepText(r *Repo) string {
-	var b strings.Builder
-	for _, s := range r.localPlan() {
-		line := strings.Join(s.Argv, " ")
-		b.WriteString(line + "\n")
-		for _, l := range r.scriptsAt(".").calls(line) {
-			b.WriteString(l.text + "\n")
-		}
-	}
-	return b.String()
-}
-
 // makeLintTarget is the first command of the root Makefile's lint target.
 func (r *Repo) makeLintTarget() (string, string, bool) {
 	m := r.makefileAt(".")

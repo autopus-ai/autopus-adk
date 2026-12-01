@@ -27,7 +27,7 @@ func printContextStatus(w io.Writer, st projctx.Status) {
 	line("승인된 사실이 오를 수 있는 칸", st.Approved)
 	line("대기 제안이 오를 수 있는 칸", st.Pending)
 	fmt.Fprintf(w, "이 머신 전용 사실: %d\n", st.Machine)
-	fmt.Fprintf(w, "retired by moving up: %d (eliminate %d, enforce %d)\n",
+	fmt.Fprintf(w, "칸이 올라가 은퇴한 사실: %d (없앤다 %d, 강제한다 %d)\n",
 		st.RetiredTotal, st.Retired[projctx.RungEliminate], st.Retired[projctx.RungEnforce])
 }
 
@@ -64,7 +64,7 @@ func newContextRetireCmd() *cobra.Command {
 		Short: "Retire an approved fact whose trap is gone: its check must now fail; it is counted as retired by moving up",
 		Long: "Retire is for a fact that moved up the ladder: the trap it warned about was eliminated or is now enforced, so its " +
 			"staleness check fails. The check is run first and must fail; the fact then leaves " + projctx.FactsDir +
-			" and enters " + projctx.RetiredFile + " with the rung it left by. A fact that was simply wrong is removed with reject, " +
+			" and enters this machine's retired ledger (in the git directory) with the rung it left by. A fact that was simply wrong is removed with reject, " +
 			"which is not counted.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
