@@ -52,10 +52,33 @@ to give them a shared home and keep them true, not to find them.
 | Build discovery in measured order: static read and one observed run first, history mining second | 19 of 42 facts, with no model call needed for most; history adds 6 |
 | Static read compares what CI runs with what the local verification runs: build tags, services, env, timeouts, merge method, coupled goldens | Most static facts were exactly that gap; `auto ci report` and `auto verify plan` already parse both sides |
 | One observed run records per-package time against the Stop budget, tests reported `ok` with all subtests skipped, and env variables that change results | These are the run facts above; each is mechanical to detect |
-| A discovered fact is proposed, not committed: a person approves it, or it is encoded as a check (`auto harness encode`) | A wrong shared fact misleads every agent on the repo; the lesson loop already has propose, refute and approve |
+| A discovered fact is proposed, not committed: a person approves it, or a check independent of how it was found proves it | A wrong shared fact misleads every agent on the repo. A check that re-runs the proposing detector on the same tree always passes (in review it admitted 12 proposals, wrong ones included), so scan facts need a person and their `scan:` check only reports staleness; a probe fact enters when a separate probe run observes it again; a committed `cmd:` check runs only with `--allow-cmd` |
 | Staleness is a ratchet: a fact whose check fails or whose evidence is older than its window is reported by `auto doctor` and the weekly cleanup | Same mechanism as `auto debt`; facts must be removed as readily as added |
 | Machine facts go to a git-ignored local file; external tool facts become an ADK knowledge pack | 34 of 98 facts are not about the repository; committing them would leak one machine's layout into every clone |
 | Only the index is loaded each session; a fact's body is read when its paths or commands match | In Pilot C the extra verification steps cost 4-5x and only the review produced measured value, so context must not cost tokens when irrelevant |
+
+## A fact is debt: the ladder
+
+Other harnesses stop at two places: generated descriptions (Kiro steering, Claude Code `/init`, Devin
+repository knowledge) and memories learned from conversation that stay private and unverified (Claude
+Code auto memory, Cursor and Windsurf memories; Windsurf's own docs advise against relying on them for
+durable knowledge). The closest to preventing mistakes is environment as code (Copilot's
+`copilot-setup-steps.yml`, Devin's repository setup): the agent starts in a working environment instead
+of being told about a broken one.
+
+A fact an agent must know means the project or a tool still carries a trap. Each fact moves to the
+highest rung it can reach, and the metric is facts retired by moving up, not facts stored:
+
+1. **Eliminate**: fix the environment, script or tool so the trap is gone (a setup step provisions the
+   container socket; the rule text and the size gate agree).
+2. **Enforce**: a check, hook or test refuses the mistake (`auto doctor` flags a review model that
+   differs from the preset).
+3. **Inform**: a shared fact in `.autopus/context/` with evidence and a staleness check.
+4. **Remember**: private agent memory, the rung everything starts on today.
+
+The incident facts (40% of the measurement) are captured where the cost was paid: an agent writing a
+memory, a Stop-hook block, a CI failure. The next increment harvests repository-scoped facts from those
+signals (Claude Code auto memory first) into proposals labelled with the highest rung they can reach.
 
 ## Rejected
 
