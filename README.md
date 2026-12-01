@@ -54,6 +54,8 @@ the change, and it sends the agent back when the change does not hold up.
 | Build and test | `auto verify stop`: the toolchains of the changed files only | Every time a Claude Code session tries to stop with a changed tree |
 | User scenarios | `auto qa intent` writes criteria from your request; `auto qa go --no-loop` and `auto qa exec --all` run them on the working tree | On demand with `/auto qa`, or in the full verification round when the change has a user-runnable, security or data-loss surface |
 | Review | The `reviewer` agent on `git diff HEAD` | On demand with `/auto review`, or in every verification round, in the foreground, checking by running the real program |
+| Mutation check | `auto verify mutate` breaks the changed Go lines and runs the changed tests; survivors are lines they do not prove (report only) | After the build and tests pass in the Stop hook, within its budget; on demand |
+| Hostile environments | `auto verify hostile` runs the changed commands in a shallow clone, a linked worktree, a symlinked path, without gh, with an empty HOME and offline, and reports results that differ (report only) | On demand |
 | Real-input replay | `auto qa replay --driver '<cmd>'` runs a classifier or parser over real inputs (by default the Bash commands this machine's Claude Code sessions ran) at the base commit and in the work tree, and shows the decisions that changed | In the review, when a change classifies or parses inputs users or sessions produce |
 | QA bug hunt | The `qa-explorer` agent drives the product looking for bugs, policy mismatches and measured inefficiency; `auto qa hunt verify` re-runs each repro | On demand with `/auto qa`, or in the full verification round under the same condition as user scenarios |
 | Fix | The working agent fixes failing scenarios, blockers and confirmed findings, then re-runs the tests | Same round |
@@ -252,6 +254,65 @@ the language check reads only the final reply and `auto harness` does not measur
 not Claude Code's). Codex merges every `.codex` layer from the project root to the cwd, so a second ADK install
 in a subdirectory runs the gate twice. On OpenCode, run `/auto review`
 and `/auto qa` (or the platform's equivalent, below) yourself.
+
+## Mutation check and hostile environments
+
+Tests written by the agent that made a change tend to check its own assumptions: they pass, and an independent
+review still finds real defects. Two report-only checks show where the tests prove nothing. Neither fails a run;
+both hand what they find to the person and the reviewer. Design notes: [docs/design/verify-mutation.md](docs/design/verify-mutation.md).
+
+**`auto verify mutate`** breaks the Go lines the work tree adds or edits (against `--base`, default `HEAD`; a base the
+clone does not have, such as a shallow clone's parent, is reported, not taken as an empty change), one small edit at a
+time: flip a comparison, negate a condition, swap `&&` and `||`, return the zero value, skip an
+`if err != nil { return ... }`, flip a `0`/`1` constant. Lines a file only moved (`git mv`, or moved by hand) are not
+mutated. Each mutant is laid over the work tree with `go test -overlay` (the work tree is never written) and only the
+changed `Test` functions run, in the module that holds the package (nested `go.mod` files each get their own
+`go` commands). The changed tests first run once unmutated with `-json`: a test a build tag or `t.Skip` kept from
+running is named as not run, not blamed (`verify.mutation.tags` passes the tags CI uses). A mutant they still pass is
+printed with its `file:line` and the edit: the changed tests do not prove that line, and a test that only checks
+"none", "0" or "passed" shows up here. Mutants of one package run one after another (tests sharing a fixed path would
+otherwise fail each other and read as kills); different packages run in parallel. Changed Go code with no changed
+test reaching its package is reported as "no changed test proves this change"; deletion-only changes are said to have
+no line to break; vendored and fixture Go code is named as not mutated; other languages (Python, TypeScript, Java,
+Swift, shell, ...) are reported as not supported yet. A line carrying `autopus:equivalent-mutant <reason>` (or with
+that comment, of any length, alone right above it) is skipped. The count, time and parallelism are bounded
+(`verify.mutation.max`, `.budget`, `.parallel`; defaults 40 mutants, 5 minutes, 2 packages at once), sampled across
+every changed file and line first. "Passed" means every mutant ran and was killed; when the time or count limit left
+mutants out, the result is "incomplete" with the counts. Ctrl-C stops it, kills the test processes and removes its
+scratch directory.
+
+After the build and tests pass, the Stop hook runs the same check only for a small change: at most
+`verify.mutation.stop_max_lines` changed Go lines (default 40), within `verify.mutation.stop_budget` (default 60
+seconds) and what the hook's budget has left. It adds the result to the verification round's message, which tells the
+reviewer to read the surviving lines first; `auto verify stop --last` prints it again. A larger change gets one line
+asking the agent to run `auto verify mutate` itself, and no result is claimed for it. Turn the step off with
+`verify.mutation.stop: false` or `AUTOPUS_MUTATION_STOP=off`.
+
+**`auto verify hostile`** finds the cobra commands whose code, or any function they reach, the change touched (also
+commands registered through a variable, a helper, a wrapper call, an inline literal, or a constructor taking its name
+as a parameter; a test compares the result with ADK's real command tree), builds the CLI once and runs each in seven
+places: the normal checkout, a shallow clone (`git clone --depth 1`, the CI default), a linked worktree, a path reached
+through a symlink, `PATH` without `gh` and git extensions, an empty `HOME` (with every `*_HOME`, `*_CONFIG_DIR` and
+`ORCA_*` variable cleared), and offline. Only `--help` runs in your checkout and `HOME`. Every other run (`--dry-run`
+and `--no-record` when the command declares them, and any arguments a project declares) runs in throwaway clones that
+carry your uncommitted changes, reset before each run, each with an isolated `HOME`: a command that ignores its
+`--dry-run` cannot write into your checkout or home. Offline denies the network with `sandbox-exec` on macOS or a new
+network namespace (`unshare -rn`) on Linux when that works here, and always points every proxy variable at a closed
+port; the report says which, since with proxies alone raw TCP and DNS still get out. The exit code and the output
+are compared with the normal checkout, with paths, timestamps, measured durations (`1.25s`, `took 3s`; a setting
+such as `timeout 30s` is kept) and anything under the run's own temporary directory normalized, and every difference
+is printed with the scenario and the first differing line. "Every scenario matches" is said only when every pair ran;
+a run the budget cut short is "not run", and the result is then "incomplete". Commands the change did not touch are
+not run. A project can declare commands, arguments and the paths that touch them in `verify.hostile.commands`, and
+the main package in `verify.hostile.main`.
+
+```yaml
+verify:
+  mutation: {max: 40, budget: 5m, stop_max_lines: 40, stop_budget: 60s, tags: integration}
+  hostile:
+    commands:
+      - {name: "status", args: ["--dry-run"], paths: ["internal/status/**"]}
+```
 
 ## Real-input replay
 

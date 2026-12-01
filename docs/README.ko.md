@@ -54,6 +54,8 @@ $37는 하한입니다. 작은 Go 변경 4건(n=4)이라 벤치마크가 아니�
 | 빌드·테스트 | `auto verify stop`: 바뀐 파일이 속한 toolchain만 | Claude Code 세션이 바뀐 작업 트리를 둔 채 끝나려 할 때마다 |
 | 사용자 시나리오 | `auto qa intent`가 요청에서 수락 기준을 쓰고, `auto qa go --no-loop`와 `auto qa exec --all`이 작업 트리에서 실행 | `/auto qa`로 직접, 또는 사용자가 실행할 수 있거나 보안·데이터 손실에 닿는 변경의 full 검증 라운드에서 |
 | 리뷰 | `reviewer` 에이전트가 `git diff HEAD`를 검토 | `/auto review`로 직접, 또는 모든 검증 라운드에서(포그라운드, 실제 프로그램을 실행해 대조) |
+| Mutation 검사 | `auto verify mutate`가 바뀐 Go 줄을 망가뜨리고 바뀐 테스트를 돌림. 살아남은 변이는 테스트가 증명하지 못한 줄(보고만 함) | Stop hook에서 빌드·테스트가 통과한 뒤 남은 예산 안에서, 또는 직접 |
+| 적대적 환경 | `auto verify hostile`이 바뀐 명령을 얕은 clone, linked worktree, 심볼릭 링크 경로, gh 없음, 빈 HOME, 오프라인에서 돌리고 결과가 다른 곳을 보고(보고만 함) | 직접 |
 | QA 버그 헌트 | `qa-explorer` 에이전트가 제품을 조작하며 버그·정책 불일치·측정된 비효율을 찾고, `auto qa hunt verify`가 repro를 다시 돌림 | `/auto qa`로 직접, 또는 사용자 시나리오와 같은 조건의 full 검증 라운드에서 |
 | 수정 | 작업하던 에이전트가 실패한 시나리오, blocker, 확인된 finding을 고치고 테스트를 다시 돌림 | 같은 라운드 |
 
@@ -249,6 +251,62 @@ hook을 신뢰한 뒤에만 실행합니다. `auto init` 뒤, 그리고 hook을 
 언어 검사는 마지막 응답만 보고, `auto harness`는 그 세션을 재지 않습니다(세션 기록 형식이 Claude Code와 다릅니다). Codex는
 프로젝트 루트부터 cwd까지의 `.codex`를 모두 합치므로, 하위 디렉터리에 ADK를 따로 설치하면 게이트가 두 번 돕니다. OpenCode에서는 `/auto review`와 `/auto qa`(아래의
 플랫폼별 문법)를 직접 실행하세요.
+
+## Mutation 검사와 적대적 환경
+
+변경을 만든 에이전트가 쓴 테스트는 자기 가정만 확인하기 쉽습니다. 테스트는 다 통과하는데 독립 리뷰가 실제 결함을
+찾습니다. 두 가지 보고 전용 검사가 테스트가 아무것도 증명하지 못하는 곳을 보여 줍니다. 둘 다 실행을 실패시키지
+않고, 찾은 것을 사람과 리뷰어에게 넘깁니다. 설계 기록: [design/verify-mutation.md](design/verify-mutation.md).
+
+**`auto verify mutate`**는 작업 트리가 (`--base`, 기본 `HEAD`에 대해) 추가하거나 고친 Go 줄을 한 번에 하나씩
+조금 망가뜨립니다. 비교 뒤집기, 조건 부정, `&&`와 `||` 바꾸기, 반환값을 zero value로 바꾸기,
+`if err != nil { return ... }` 건너뛰기, 상수 `0`/`1` 바꾸기입니다. clone에 없는 base(얕은 clone의 부모 커밋
+등)는 빈 변경으로 취급하지 않고 그렇다고 보고합니다. 파일을 옮기기만 한 줄(`git mv`든 손으로 옮겼든)은 변이하지
+않습니다. 각 변이는 `go test -overlay`로 작업 트리 위에 겹쳐지고(작업 트리는 쓰지 않습니다) 바뀐 `Test` 함수만,
+그 패키지가 속한 모듈에서 실행됩니다(중첩된 `go.mod`마다 따로 `go` 명령을 돌립니다). 바뀐 테스트는 먼저 변이 없이
+`-json`으로 한 번 돌립니다. 빌드 태그나 `t.Skip` 때문에 실행되지 않은 테스트는 공허한 테스트로 지목하지 않고
+실행되지 않았다고 알립니다(`verify.mutation.tags`로 CI가 쓰는 태그를 넘길 수 있습니다). 그 테스트가 여전히
+통과하는 변이는 `file:line`과 변경 내용으로 출력됩니다. 바뀐 테스트가 그 줄을 증명하지 못한다는 뜻이고, "없음",
+"0", "통과"만 확인하는 테스트가 여기서 드러납니다. 한 패키지의 변이는 차례로 돌립니다(고정 경로를 함께 쓰는
+테스트가 서로를 실패시켜 잡힌 것처럼 보이는 일을 막습니다). 다른 패키지끼리는 동시에 돕니다. 패키지에 닿는 바뀐
+테스트가 없는 Go 변경은 "이 변경을 증명하는 바뀐 테스트가 없음"으로, 삭제만 한 변경은 망가뜨릴 줄이 없다고,
+vendor와 fixture의 Go 코드는 변이하지 않는다고, 다른 언어(Python, TypeScript, Java, Swift, shell 등)는 아직
+지원하지 않는다고 알립니다. 어떤 테스트로도 구별할 수 없는 변이라면 그 줄에 `autopus:equivalent-mutant <이유>`
+주석을 달거나 바로 윗줄에 그 주석만 두면(여러 줄이어도 됩니다) 건너뜁니다. 개수, 시간, 동시 실행 수에는 상한이
+있고(`verify.mutation.max`, `.budget`, `.parallel`; 기본 40개, 5분, 패키지 2개), 바뀐 파일과 줄을 고르게 먼저
+뽑습니다. "통과"는 모든 변이가 실행되고 잡혔다는 뜻입니다. 시간이나 개수 상한으로 빠진 변이가 있으면 결과는
+개수와 함께 "incomplete"입니다. Ctrl-C로 멈추면 테스트 프로세스를 끝내고 임시 디렉터리를 지웁니다.
+
+빌드와 테스트가 통과하면 Stop hook은 작은 변경에만 같은 검사를 돌립니다. 바뀐 Go 줄이
+`verify.mutation.stop_max_lines`(기본 40) 이하일 때, `verify.mutation.stop_budget`(기본 60초)과 남은 예산 안에서
+돌리고, 결과를 검증 라운드 메시지에 붙입니다. 그 메시지는 리뷰어가 살아남은 줄부터 읽게 합니다.
+`auto verify stop --last`로 다시 볼 수 있습니다. 더 큰 변경에는 에이전트가 `auto verify mutate`를 직접 돌리라는
+한 줄만 남기고, 돌리지 않은 것에 대해 결과를 말하지 않습니다. 끄려면 `verify.mutation.stop: false` 또는
+`AUTOPUS_MUTATION_STOP=off`를 씁니다.
+
+**`auto verify hostile`**은 변경이 코드나 그 코드가 닿는 함수를 건드린 cobra 명령을 찾습니다. 변수, 등록 helper,
+감싼 호출, 인라인 리터럴, 이름을 인자로 받는 생성자로 등록한 명령도 찾고, 테스트가 그 결과를 ADK의 실제 명령
+트리와 비교합니다. CLI를 한 번 빌드해 일곱 곳에서 실행합니다. 일반 checkout, 얕은 clone(`git clone --depth 1`,
+CI 기본값), linked worktree, 심볼릭 링크로 들어간 경로, `gh`와 git 확장이 없는 `PATH`, 빈 `HOME`(`*_HOME`,
+`*_CONFIG_DIR`, `ORCA_*` 변수도 비움), 오프라인입니다. 사용자의 checkout과 `HOME`에서는 `--help`만 실행합니다. 그
+밖의 실행(명령이 선언한 `--dry-run`과 `--no-record`, 프로젝트가 선언한 인자)은 모두 커밋하지 않은 변경까지 담은
+버리는 clone에서, 실행할 때마다 되돌린 뒤, 각자 격리된 `HOME`으로 돌립니다. `--dry-run`을 무시하는 명령도
+사용자의 checkout이나 home에 쓸 수 없습니다. 오프라인은 가능한 경우 macOS에서는 `sandbox-exec`, Linux에서는 새
+network namespace(`unshare -rn`)로 네트워크를 막고, 항상 모든 proxy 변수를 닫힌 포트로 보냅니다. proxy만으로는
+raw TCP와 DNS가 나가므로 보고서에 어느 쪽인지 적습니다. 종료 코드와 출력을 일반 checkout과 비교하며, 경로, 시각,
+측정된 소요 시간(`1.25s`, `took 3s`; `timeout 30s` 같은 설정값은 남김), 그 실행의 임시 디렉터리 아래 경로는
+정규화합니다. 다른 곳마다 시나리오와 처음 달라진 줄을 출력합니다. "모든 시나리오가 일치"는 모든 쌍이 실제로
+실행됐을 때만 말합니다. 예산에 잘린 실행은 "실행 안 됨"이고, 그때 결과는 "incomplete"입니다. 변경이 건드리지
+않은 명령은 실행하지 않습니다. 프로젝트는 `verify.hostile.commands`에 명령, 인자, 그 명령을 건드린 것으로 볼
+경로를, `verify.hostile.main`에 main 패키지를 선언할 수 있습니다.
+
+```yaml
+verify:
+  mutation: {max: 40, budget: 5m, stop_max_lines: 40, stop_budget: 60s, tags: integration}
+  hostile:
+    commands:
+      - {name: "status", args: ["--dry-run"], paths: ["internal/status/**"]}
+```
 
 ## 실제 입력 재생
 

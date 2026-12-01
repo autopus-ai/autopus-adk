@@ -42,11 +42,17 @@ func withoutHarnessPaths(files []string) []string {
 	return kept
 }
 
-// parsePorcelainZ reads `git status --porcelain=v1 -z` output. A rename or
-// copy entry is followed by its source path, which is skipped: only the new
-// path exists in the work tree.
+// parsePorcelainZ reads `git status --porcelain=v1 -z` output: the paths
+// that exist in the work tree.
 func parsePorcelainZ(out []byte) []string {
-	var files []string
+	present, _ := parseStatusZ(out)
+	return present
+}
+
+// parseStatusZ splits `git status --porcelain=v1 -z` output into paths
+// that exist in the work tree and paths the change deleted. A rename or
+// copy entry is followed by its source path: a rename's source is gone.
+func parseStatusZ(out []byte) (present, deleted []string) {
 	fields := bytes.Split(out, []byte{0})
 	for i := 0; i < len(fields); i++ {
 		entry := fields[i]
@@ -54,15 +60,31 @@ func parsePorcelainZ(out []byte) []string {
 			continue
 		}
 		status, path := string(entry[:2]), string(entry[3:])
-		if status[0] == 'R' || status[0] == 'C' {
+		if (status[0] == 'R' || status[0] == 'C') && i+1 < len(fields) {
 			i++
+			if status[0] == 'R' {
+				deleted = append(deleted, string(fields[i]))
+			}
 		}
 		if status[0] == 'D' || status[1] == 'D' {
+			deleted = append(deleted, path)
 			continue
 		}
-		files = append(files, path)
+		present = append(present, path)
 	}
-	return files
+	return present, deleted
+}
+
+// WorkTreeStatus lists every path root's work tree changes against HEAD,
+// harness directories included: the paths that exist (modified, added,
+// untracked) and the paths it deleted, relative to root.
+func WorkTreeStatus(ctx context.Context, root string) (present, deleted []string, err error) {
+	out, err := gitOutput(ctx, root, "status", "--porcelain=v1", "-z", "--untracked-files=all")
+	if err != nil {
+		return nil, nil, err
+	}
+	present, deleted = parseStatusZ(out)
+	return present, deleted, nil
 }
 
 func gitOutput(ctx context.Context, dir string, args ...string) ([]byte, error) {

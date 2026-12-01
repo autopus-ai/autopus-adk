@@ -46,6 +46,8 @@ func newVerifyCmd() *cobra.Command {
 	cmd.Flags().StringVar(&visualCritic, "visual-critic-report", "", "Optional VLM critic JSON report to merge into the visual gate")
 	cmd.AddCommand(newVerifyStopCmd())
 	cmd.AddCommand(newVerifyPlanCmd())
+	cmd.AddCommand(newVerifyMutateCmd())
+	cmd.AddCommand(newVerifyHostileCmd())
 	cmd.AddCommand(newVerifyLanguageCmd())
 
 	return cmd

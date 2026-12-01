@@ -14216,6 +14216,22 @@
     },
     {
       "kind": "unsafe-write",
+      "key": "unsafe-write\u0000pkg/changemutate/run.go\u00000dadaa1c0e6956ef",
+      "file": "pkg/changemutate/run.go",
+      "line": 93,
+      "lines": 1,
+      "text": "os.RemoveAll(scratch) }(); use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+    },
+    {
+      "kind": "unsafe-write",
+      "key": "unsafe-write\u0000pkg/changemutate/run.go\u00002a99ae0aa88c64c1",
+      "file": "pkg/changemutate/run.go",
+      "line": 265,
+      "lines": 1,
+      "text": "os.WriteFile(mutated, q.m.Apply(src), 0o600) != nil || os.Wr\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+    },
+    {
+      "kind": "unsafe-write",
       "key": "unsafe-write\u0000pkg/cireport/gh.go\u0000172ddb6a69055723",
       "file": "pkg/cireport/gh.go",
       "line": 87,
@@ -14709,6 +14725,46 @@
       "line": 120,
       "lines": 1,
       "text": "os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExis\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+    },
+    {
+      "kind": "unsafe-write",
+      "key": "unsafe-write\u0000pkg/hostile/copies.go\u00000246e3f20876ff22",
+      "file": "pkg/hostile/copies.go",
+      "line": 63,
+      "lines": 1,
+      "text": "os.RemoveAll(dir); err != nil {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+    },
+    {
+      "kind": "unsafe-write",
+      "key": "unsafe-write\u0000pkg/hostile/copies.go\u000021be5f52de726ce5",
+      "file": "pkg/hostile/copies.go",
+      "line": 96,
+      "lines": 1,
+      "text": "os.Remove(dst); use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+    },
+    {
+      "kind": "unsafe-write",
+      "key": "unsafe-write\u0000pkg/hostile/copies.go\u00006f6567750faab845",
+      "file": "pkg/hostile/copies.go",
+      "line": 109,
+      "lines": 1,
+      "text": "os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, info.Mo\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+    },
+    {
+      "kind": "unsafe-write",
+      "key": "unsafe-write\u0000pkg/hostile/copies.go\u0000c3467ea75b7c6c8a",
+      "file": "pkg/hostile/copies.go",
+      "line": 73,
+      "lines": 1,
+      "text": "os.RemoveAll(filepath.Join(dst, filepath.FromSlash(rel))); e\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+    },
+    {
+      "kind": "unsafe-write",
+      "key": "unsafe-write\u0000pkg/hostile/run.go\u00000dadaa1c0e6956ef",
+      "file": "pkg/hostile/run.go",
+      "line": 103,
+      "lines": 1,
+      "text": "os.RemoveAll(scratch) }(); use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15805,6 +15861,14 @@
       "line": 91,
       "lines": 1,
       "text": "os.RemoveAll(scratch) }(); use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+    },
+    {
+      "kind": "unsafe-write",
+      "key": "unsafe-write\u0000pkg/verifygate/change.go\u000070029cd39faf79bc",
+      "file": "pkg/verifygate/change.go",
+      "line": 147,
+      "lines": 1,
+      "text": "os.Remove(tmp.Name()) }(); use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
