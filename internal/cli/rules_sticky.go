@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"bytes"
 	"io"
 	"os"
 
@@ -17,6 +18,9 @@ import (
 // surface. The shared walk adds one non-directory fallback on top, the regular
 // autopus.yaml every configured project has.
 var stickyRootMarkers = []string{".claude"}
+
+// stickyPayloadBytes bounds the prompt payload read, as the runtime does.
+const stickyPayloadBytes = 1 << 20
 
 // unresolvedRootLine is the single diagnostic the unresolved-root case writes.
 // It names no path, so a misconfigured working directory is observable without
@@ -84,7 +88,13 @@ func fireStickyRules(event string, stdin io.Reader, stdout, stderr io.Writer) {
 		opts.Alert = stickyDiskAlert(root, disk)
 	}
 	opts.Alert = joinStickyAlerts(opts.Alert, stickyStaleSurfaceAlert(root))
-	_ = rulecond.StickyFireWithOptions(root, event, cadence, opts, stdin, stdout, stderr)
+	// The payload is read once here, for its session id, and handed on: the
+	// runtime reads the same bytes under the same bound.
+	payload, _ := io.ReadAll(io.LimitReader(stdin, stickyPayloadBytes))
+	stamp, notice, late := ruleVersionNotes(sessionIDOf(payload), cwd, root)
+	opts.Stamp, opts.Late = stamp, late
+	opts.Alert = joinStickyAlerts(notice, opts.Alert)
+	_ = rulecond.StickyFireWithOptions(root, event, cadence, opts, bytes.NewReader(payload), stdout, stderr)
 }
 
 // resolveStickyRoot walks up from start to the nearest ancestor holding a

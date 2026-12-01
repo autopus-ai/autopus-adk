@@ -103,3 +103,16 @@ func roundReason(reason string, need reviewNeed) string {
 	}
 	return strings.Replace(reason, followupReview, reviewStep(need), 1)
 }
+
+// reviewModelNote names the reviewer's model in the round: the model the
+// review of this change ran on when the transcript records it, otherwise
+// the model the reviewer agent is set to run on.
+func reviewModelNote(need reviewNeed, st harnessfb.ReviewState, root string) string {
+	if (need == reviewSettled || need == reviewFixFirst) && st.Model != "" {
+		return "\n\nThe review of this change ran on " + st.Model + "; say so when you state its result."
+	}
+	if note := reviewerRunsOn(root); note != "" {
+		return "\n\nReviewer model" + note + "."
+	}
+	return ""
+}

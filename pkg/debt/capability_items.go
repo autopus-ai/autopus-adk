@@ -195,7 +195,7 @@ func (im *impl) where() string { return fmt.Sprintf("%s:%d", im.hits[0].file, im
 // declaration that does not hold. The key is the role (without a group
 // label) and the unit, so an edit inside an implementation keeps its
 // identity and a new one is new.
-func capabilityItems(byRole map[string][]*impl, reg Concepts, kn known) []Item {
+func capabilityItems(byRole map[string][]*impl, reg Concepts, kn known, declared *[]string) []Item {
 	var out []Item
 	roles := make([]string, 0, len(byRole))
 	names := map[string]bool{RoleScheduler: true, RoleApproval: true, RoleNotification: true, RoleSimilarTable: true}
@@ -223,6 +223,8 @@ func capabilityItems(byRole map[string][]*impl, reg Concepts, kn known) []Item {
 			case confirmed && owns(owner.Owner, im.unit, append(im.files(), im.aliases...)):
 			case im.decl == nil:
 				rest = append(rest, im)
+			default:
+				noteDeclared(declared, capabilityKey(role, im.unit))
 			}
 		}
 		if len(rest) == 0 || (!confirmed && len(rest) < 2) {
@@ -240,12 +242,24 @@ func capabilityItems(byRole map[string][]*impl, reg Concepts, kn known) []Item {
 			if confirmed {
 				text += "; owner " + owner.Owner
 			}
-			out = append(out, Item{Kind: KindCapability, Key: string(KindCapability) + "\x00" + baseRole(role) + "\x00" + im.unit,
+			out = append(out, Item{Kind: KindCapability, Key: capabilityKey(role, im.unit),
 				File: h.file, Line: h.Line, Lines: im.lines, Text: text, Also: also, Members: []string{role, im.unit},
 				Ends: []int{h.End}})
 		}
 	}
 	return out
+}
+
+// capabilityKey is the key of a role implementation's capability item.
+func capabilityKey(role, unit string) string {
+	return string(KindCapability) + "\x00" + baseRole(role) + "\x00" + unit
+}
+
+// noteDeclared adds key to the declared keys a scan reports, when asked.
+func noteDeclared(declared *[]string, key string) {
+	if declared != nil {
+		*declared = append(*declared, key)
+	}
 }
 
 func roleUnitKey(role, unit string) string {
@@ -257,7 +271,7 @@ func roleUnitKey(role, unit string) string {
 // statement that last named them: the baseline lists the known ones, so
 // only a table a change adds is new. A declaration on a table that does
 // not hold is a bad-declaration item.
-func tableItems(files []string, entries map[string]*fileEntry, kn known, roleTables map[string]bool) []Item {
+func tableItems(files []string, entries map[string]*fileEntry, kn known, roleTables map[string]bool, declared *[]string) []Item {
 	live, _ := liveTables(files, entries)
 	var out []Item
 	for n, t := range live {
@@ -268,8 +282,11 @@ func tableItems(files []string, entries map[string]*fileEntry, kn known, roleTab
 			kind, target, _ := strings.Cut(d.How, "=")
 			_, isLive := live[target]
 			switch {
-			case kind == "new" || roleTables[t.Origin] || target != "" && (isLive || kn.tables[target] || kind == "extends"):
+			case roleTables[t.Origin]:
 				continue // a role's table: its declaration was checked with the role
+			case kind == "new" || target != "" && (isLive || kn.tables[target] || kind == "extends"):
+				noteDeclared(declared, string(KindTable)+"\x00"+t.Origin)
+				continue
 			default:
 				out = append(out, badDecl(d, fmt.Sprintf("%s=%s names no table", kind, target)))
 			}

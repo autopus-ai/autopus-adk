@@ -214,6 +214,7 @@ func runDoctorText(cmd *cobra.Command, opts doctorOptions) error {
 	renderDriftTextContext(ctx, out, opts.dir, cfg)
 
 	renderEvidenceFreshnessText(out, opts.dir, cfg)
+	renderReviewerModelsText(out, opts.dir, cfg)
 
 	fmt.Fprintln(out)
 	verdict := decideDoctorVerdict(doctorVerdictInput{

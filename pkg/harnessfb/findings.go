@@ -165,6 +165,9 @@ func (s *Session) readReports(text string, at time.Time) {
 		case s.Reviewers[m[1]] && !s.CurReviewers[m[1]] && verdictOf(body) != "":
 			s.Reviews++ // a teammate reviewing a change already ended
 		case s.CurReviewers[m[1]] && verdictOf(body) != "":
+			if model := s.ReviewerModels[m[1]]; model != "" {
+				s.LastReviewModel = model
+			}
 			if s.TurnRevs == 0 || s.LastEdit.After(s.LastReviewEnd) {
 				s.TurnRevs++
 				s.LastVerdict = ""
