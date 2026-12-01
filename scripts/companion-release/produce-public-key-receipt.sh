@@ -63,6 +63,7 @@ v0.51.8 0.51.8 A49
 v0.51.9 0.51.9 A50
 v0.51.10 0.51.10 A51
 v0.52.0 0.52.0 A52
+v0.53.0 0.53.0 A53
 '
 
 resolve_public_key_receipt_release_phase() {

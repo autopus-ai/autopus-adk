@@ -1,6 +1,21 @@
 # Release v0.52.0 (A52)
 
-Status: published 2026-11-30 (release `463258852`, tag object `9b62714d`, source `2c791112`; Release run 46407129491 and Upgrade Canary 46411043694 passed on the first attempt, tap `054bdb08`). A52 is `v0.52.0`. A51 is
+**Published 2026-11-30.** Immutable release `463258852` (15 assets, Latest: yes),
+published 2026-11-30T11:36:53Z, tag object
+`9b62714ddceb7a9503325ec66d957f445eca1e49`, source commit
+`2c791112514f18e5cb7d868cd16e674bc9b0618f`, tree
+`394b7769f88a459544baa1a476dfc3176404e498`.
+
+Release run `46407129491` concluded `success`. The Homebrew tap head is
+`054bdb08` ("Publish signed Cask for v0.52.0", parent `c5cc2b43`), and its Cask
+carries the four `checksums.txt` archive digests. Upgrade Canary
+`46411043694` (0.51.10 -> 0.52.0) concluded `success`. Ruleset
+`28382586` is sealed (no bypass actor), tag policy `68845846`.
+
+The next coordinate is A53 = `v0.53.0`; see
+[release-v0.53.0.md](release-v0.53.0.md).
+
+A52 is `v0.52.0`. A51 is
 `v0.51.10`, immutable release `454371053`; see
 [release-v0.51.10.md](release-v0.51.10.md).
 

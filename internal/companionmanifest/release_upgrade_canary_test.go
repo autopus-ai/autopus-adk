@@ -48,7 +48,7 @@ func upgradeCanaryStepNamed(t *testing.T, workflow upgradeCanaryWorkflow, name s
 	return upgradeCanaryStep{}
 }
 
-func TestUpgradeCanary_ManualExactPublicSignedA51ToA52(t *testing.T) {
+func TestUpgradeCanary_ManualExactPublicSignedA52ToA53(t *testing.T) {
 	raw, workflow := readUpgradeCanaryWorkflow(t)
 	dispatch, ok := workflow.On["workflow_dispatch"]
 	if len(workflow.On) != 1 || !ok || len(dispatch.Inputs) != 0 {
@@ -61,11 +61,11 @@ func TestUpgradeCanary_ManualExactPublicSignedA51ToA52(t *testing.T) {
 	if job.RunsOn != "macos-15" || len(job.Permissions) != 0 {
 		t.Fatalf("upgrade canary job boundary = runner %q permissions %#v", job.RunsOn, job.Permissions)
 	}
-	admission := upgradeCanaryStepNamed(t, workflow, "Admit exact public signed A51 to A52 upgrade")
+	admission := upgradeCanaryStepNamed(t, workflow, "Admit exact public signed A52 to A53 upgrade")
 	for _, required := range []string{
-		"posix-upgrade-canary.sh live 0.51.10 0.52.0",
-		`.previous_public_version == "0.51.10"`,
-		`.candidate_public_version == "0.52.0"`,
+		"posix-upgrade-canary.sh live 0.52.0 0.53.0",
+		`.previous_public_version == "0.52.0"`,
+		`.candidate_public_version == "0.53.0"`,
 		`.actual_release_executables_verified == true`,
 		`.public_signed_installers_verified == true`,
 	} {
@@ -89,12 +89,12 @@ func TestUpgradeCanary_BindsAvailablePublicPredecessorAndCandidateProvenance(t *
 	_, workflow := readUpgradeCanaryWorkflow(t)
 	step := upgradeCanaryStepNamed(t, workflow, "Bind public release and workflow provenance")
 	for _, required := range []string{
-		"releases/454371053",
-		"23552a21e11f9b554dbb6716dd5aa7b5922b3465",
-		"cf398d49e4036762b4bc8915f98d14055e087dc1",
-		"49c771e305c93485b652053c9cbdfef47328fcae",
-		"sha256:225c58e27bfee345b9aa7aa39a054403647a86883114f3740e8d02478a82961a",
-		"releases/tags/v0.52.0", "git/ref/tags/v0.51.10",
+		"releases/463258852",
+		"9b62714ddceb7a9503325ec66d957f445eca1e49",
+		"2c791112514f18e5cb7d868cd16e674bc9b0618f",
+		"394b7769f88a459544baa1a476dfc3176404e498",
+		"sha256:9b0c6af86df7297acc6fceb0cf85471edadc3f08433ea112922bf54e9baee7da",
+		"releases/tags/v0.53.0", "git/ref/tags/v0.52.0",
 		`schema_version:"autopus-upgrade-canary-provenance.v1"`,
 		"GITHUB_WORKFLOW_REF", "GITHUB_WORKFLOW_SHA", "GITHUB_RUN_ID", "GITHUB_RUN_ATTEMPT",
 	} {
@@ -124,7 +124,7 @@ func TestUpgradeCanary_PinsActionsAndUploadsDiagnosticReceipt(t *testing.T) {
 	}
 	upload := upgradeCanaryStepNamed(t, workflow, "Upload public asset admission receipt")
 	if upload.Uses != "actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02" ||
-		upload.With["name"] != "upgrade-canary-0.51.10-to-0.52.0" || upload.With["retention-days"] != 30 {
+		upload.With["name"] != "upgrade-canary-0.52.0-to-0.53.0" || upload.With["retention-days"] != 30 {
 		t.Fatalf("upgrade canary receipt upload = %#v", upload)
 	}
 	if !strings.Contains(raw, "not a\n      # substitute for the immutable public release") {
@@ -156,7 +156,7 @@ func TestUpgradeCanary_ModelsPublicV109WithoutManagedOMPConfig(t *testing.T) {
 		t.Fatal("the previous fixture check does not verify the previous OMP surface")
 	}
 	if strings.Contains(raw+omp, `cat "$PROJECT/.omp/config.yml"`) {
-		t.Fatal("upgrade canary still reads the absent v0.51.10 OMP config")
+		t.Fatal("upgrade canary still reads the absent v0.52.0 OMP config")
 	}
 	if !strings.Contains(
 		raw,
