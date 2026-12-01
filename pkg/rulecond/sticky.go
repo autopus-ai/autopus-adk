@@ -92,6 +92,12 @@ type StickyOptions struct {
 	// invocation, whether or not any rule is due (SPEC-DISK-002
 	// REQ-DISK2-ALERT-01). Empty leaves the output byte-identical.
 	Alert string
+	// Stamp follows the rule bodies only when bodies are injected: it names
+	// the generator version they came from. Empty leaves the output as is.
+	Stamp string
+	// Late, when set, is asked after the bodies are read whether any were
+	// injected, and its text follows the alert.
+	Late func(injected bool) string
 }
 
 // StickyFireWithOptions is StickyFire with the language values and an alert.
@@ -117,11 +123,21 @@ func stickyRun(root, event string, cadence int, opts StickyOptions, stdin io.Rea
 		event = EventUserPromptSubmit
 	}
 	context := stickyRulesContext(root, cadence, opts.Language, stdin, stderr)
-	if opts.Alert != "" {
+	injected := context != ""
+	if injected && opts.Stamp != "" {
+		context += "\n\n" + opts.Stamp
+	}
+	alert := opts.Alert
+	if opts.Late != nil {
+		if late := opts.Late(injected); late != "" {
+			alert = strings.TrimSpace(alert + "\n\n" + late)
+		}
+	}
+	if alert != "" {
 		if context != "" {
 			context += "\n\n"
 		}
-		context += opts.Alert
+		context += alert
 	}
 	var payloadBuf bytes.Buffer
 	if writeOutput(&payloadBuf, event, context) != nil {

@@ -6,6 +6,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/insajin/autopus-adk/pkg/fieldmetrics"
 	"github.com/insajin/autopus-adk/pkg/harnessfb"
 )
 
@@ -158,6 +159,7 @@ func (s Store) Approve(id, by string, now time.Time) (DecideResult, error) {
 	if err := s.dropPending(id); err != nil {
 		return d, err
 	}
+	_ = fieldmetrics.Record(s.Git, fieldmetrics.Event{At: now, Kind: fieldmetrics.ContextApproved, Subject: id, Detail: by})
 	return d.warn(s.SyncRules()), nil
 }
 
@@ -180,6 +182,7 @@ func (s Store) Reject(id string, now time.Time) (DecideResult, error) {
 	}
 	switch where {
 	case "pending":
+		_ = fieldmetrics.Record(s.Git, fieldmetrics.Event{At: now, Kind: fieldmetrics.ContextRejected, Subject: id})
 		return d, s.dropPending(id)
 	case "machine":
 		d.Where = path.Join(s.Git, machineDir, id+".md")

@@ -44,7 +44,8 @@ func newHarnessCmd() *cobra.Command {
 			harnessFeedbackEnv + "=off turns the loop off.",
 	}
 	cmd.AddCommand(newHarnessObserveCmd(), newHarnessReportCmd(), newHarnessProposeCmd(), newHarnessRefuteCmd(),
-		newHarnessStatusCmd(), newHarnessDecideCmd("approve"), newHarnessDecideCmd("reject"), newHarnessDecideCmd("retire"), newHarnessEncodeCmd())
+		newHarnessStatusCmd(), newHarnessDecideCmd("approve"), newHarnessDecideCmd("reject"), newHarnessDecideCmd("retire"), newHarnessEncodeCmd(),
+		newHarnessMetricsCmd())
 	return cmd
 }
 
@@ -109,6 +110,7 @@ func newHarnessObserveCmd() *cobra.Command {
 				_ = harnessfb.SyncRules(root, worktreeTop(ctx, cwd))
 				syncContextRule(ctx, cwd)
 				harvestSession(ctx, cwd, observed)
+				observeConcepts(ctx, cwd)
 				_ = debt.SyncRules(ctx, worktreeTop(ctx, cwd)) // the role owners a session sees first
 			}
 			if noPropose {

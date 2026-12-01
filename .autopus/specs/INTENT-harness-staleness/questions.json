@@ -1,0 +1,70 @@
+[
+  {
+    "id": "Q1",
+    "criterion": "AC-2",
+    "question": "When should the 'this session's rules are out of date' notice appear?",
+    "options": [
+      "As soon as a change is detected during the session",
+      "Only at session start or resume",
+      "On every turn until a new session starts"
+    ],
+    "details": [
+      "The user is told in the middle of the session, soon after the files change; this needs ongoing checks but catches the problem earliest.",
+      "The user sees the notice only when a session starts or resumes, so there is little noise, but a long session can keep running on old rules without any warning.",
+      "The user cannot miss the notice because it repeats, but it keeps cluttering every reply until they restart."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "user"
+  },
+  {
+    "id": "Q2",
+    "criterion": "AC-4",
+    "question": "When rules of different versions are mixed in one session, should the harness only warn or also stop work?",
+    "options": [
+      "Warn only",
+      "Warn and block work until resolved"
+    ],
+    "details": [
+      "The user sees a warning and can keep working, but may continue with inconsistent rules.",
+      "The user cannot keep working on mixed rules, which is safer, but it interrupts them, for example when they intentionally open an old checkout."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "user"
+  },
+  {
+    "id": "Q3",
+    "criterion": "AC-7",
+    "question": "Which blocks count as false positives?",
+    "options": [
+      "Only blocks lifted by a declaration",
+      "Blocks lifted by a declaration plus blocks the user manually overrides or dismisses"
+    ],
+    "details": [
+      "The count is narrow and clearly defined, but it may undercount false positives that were resolved in other ways.",
+      "The count catches more false positives, but it can include blocks that were dismissed for other reasons and were not actually wrong."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "user"
+  },
+  {
+    "id": "Q4",
+    "criterion": "AC-5",
+    "question": "Where should the user see the reviewer's model?",
+    "options": [
+      "In each review result and in a status or config check",
+      "Only in a status or config check",
+      "Only in each review result"
+    ],
+    "details": [
+      "The user can check the model before a review and confirm it afterwards, at the cost of one extra line in each review.",
+      "The user can check it on demand, but each review result does not prove which model actually ran.",
+      "Each review shows what actually ran, but the user cannot check before a review starts."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "user"
+  }
+]

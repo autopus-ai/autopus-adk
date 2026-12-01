@@ -213,7 +213,7 @@ func followupRound(cmd *cobra.Command, in stopHookInput, root string, flag bool,
 		if prev.tier == followupLight && need == reviewSettled && st.EditedAfter {
 			need = reviewGrown // escalated: the change grew past what was reviewed
 		}
-		out.Reason = roundReason(out.Reason, need) + parallelHint(cmd.Context(), root)
+		out.Reason = roundReason(out.Reason, need) + reviewModelNote(need, st, root) + parallelHint(cmd.Context(), root)
 		return out
 	}
 	if prev.tier != followupNone {

@@ -145,3 +145,6 @@ func ReadFile(root, rel string) ([]byte, error) { return readFile(root, rel) }
 
 // RemoveFile removes rel inside root; a missing file is not an error.
 func RemoveFile(root, rel string) error { return removeFile(root, rel) }
+
+// AppendFile appends data to rel inside root with the same checks.
+func AppendFile(root, rel string, data []byte) error { return appendFile(root, rel, data) }
