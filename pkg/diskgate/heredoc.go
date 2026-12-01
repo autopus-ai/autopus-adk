@@ -106,7 +106,7 @@ func heredocIsScript(tokens []token, at int) bool {
 // redirections are already gone from words (the lexer drops them).
 func stdinShell(words []string) bool {
 	words = stripPrefixes(words)
-	if len(words) == 0 || !isShell(filepath.Base(words[0])) {
+	if len(words) == 0 || !IsShell(filepath.Base(words[0])) {
 		return false
 	}
 	args := words[1:]

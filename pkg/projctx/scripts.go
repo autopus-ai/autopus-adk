@@ -108,8 +108,9 @@ func (r *Repo) makefileAt(dir string) *Makefile {
 	return m
 }
 
-// commands are the shell lines CI runs, with the Makefile targets and
-// package scripts they call expanded, each in the directory it runs in.
+// commands are the shell lines CI runs, with the Makefile targets, package
+// scripts and repository shell scripts they call expanded (one level),
+// each in the directory it runs in.
 func (r *Repo) commands() []Command {
 	var out []Command
 	for _, run := range r.CI.Runs {
@@ -137,6 +138,9 @@ func (r *Repo) commands() []Command {
 		}
 		if s := r.scriptsAt(dir); s != nil {
 			add(s.File, s.calls(run.Text))
+		}
+		for _, p := range r.shellScripts(run.Text, dir) {
+			add(p, r.scriptLines(p))
 		}
 	}
 	return out
