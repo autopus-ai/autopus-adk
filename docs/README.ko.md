@@ -324,8 +324,10 @@ auto verify absent --hit count --detector "jq '.data.proposals | length' {}" \
   --control testdata/with-proposals.json --target out/report.json
 ```
 
-- `{}`는 셸 인용된 control·target으로 바뀝니다. 검출기는 로그인 셸이 아니라 `/bin/sh -c`로, pipefail을 켜고(셸이
-  지원할 때) stdin 없이, 실행마다 `--timeout`(기본 60s) 안에서 돕니다.
+- `{}`는 셸 인용된 control·target으로 바뀝니다(다시 인용하면 사용법 오류, `-`로 시작하는 입력은 `./-name`으로).
+  검출기는 로그인 셸이 아니라 `/bin/bash -c`로 돕니다. bash가 없으면 `/bin/sh -c`이고, dash처럼 pipefail이 없는 셸이면
+  보고가 그렇다고 말합니다. stdin 없이, 실행마다 `--timeout`(기본 60s) 안에서 돌고, 셸이 끝난 뒤 남은 프로세스는
+  죽이고 검출기 오류로 칩니다. hit 판정은 보고에 남기는 64 KiB가 아니라 출력 전체를 봅니다.
 - `--hit output`(기본): 공백이 아닌 stdout이 hit. `--hit exit`: 종료 코드 0이 hit, 1이 miss. `--hit count`: stdout이
   정수 하나이고 0보다 크면 hit, `null`·빈 출력은 오류. 어느 규칙이든 답으로 치는 종료 코드는 0과 1뿐이고, stderr
   출력은 `--allow-stderr`가 없으면 오류입니다. timeout·signal·그 밖의 종료 코드는 결코 miss가 아닙니다.

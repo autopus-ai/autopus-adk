@@ -93,21 +93,34 @@ function createGate(ctx, isDisposed) {
   const children = new Set()
   let stream
 
+  // killTree stops a check and what it started: the check leads its own
+  // process group (POSIX), which gets SIGTERM and, two seconds later, SIGKILL.
+  function killTree(child) {
+    const send = (signal) => {
+      try {
+        if (process.platform !== "win32" && child.pid) process.kill(-child.pid, signal)
+        else child.kill(signal)
+      } catch {}
+    }
+    send("SIGTERM")
+    setTimeout(() => send("SIGKILL"), 2000).unref?.()
+  }
+
   function runAuto(args, payload, cwd, timeoutMs) {
     return new Promise((resolve) => {
       let out = ""
       let child
       try {
-        child = spawn("auto", args, { cwd, env: process.env, stdio: ["pipe", "pipe", "ignore"] })
+        child = spawn("auto", args, { cwd, env: process.env, detached: process.platform !== "win32", stdio: ["pipe", "pipe", "ignore"] })
       } catch {
         resolve({})
         return
       }
       children.add(child)
-      const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs)
+      const timer = setTimeout(() => killTree(child), timeoutMs)
       child.stdout.on("data", (chunk) => {
         out += chunk
-        if (out.length > GATE_OUTPUT_LIMIT) child.kill("SIGKILL")
+        if (out.length > GATE_OUTPUT_LIMIT) killTree(child)
       })
       const done = (value) => {
         clearTimeout(timer)
@@ -239,9 +252,7 @@ function createGate(ctx, isDisposed) {
   }
 
   async function stop() {
-    for (const child of children) {
-      try { child.kill("SIGKILL") } catch {}
-    }
+    for (const child of children) killTree(child)
     children.clear()
     try { await stream?.return?.() } catch {}
   }

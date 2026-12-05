@@ -51,14 +51,8 @@ const Placeholder = "{}"
 // DefaultTimeout bounds each detector run.
 const DefaultTimeout = 60 * time.Second
 
-// Shell is the fixed shell every detector runs in, whatever the user's
-// login shell is: POSIX word splitting and `$?` behave the same for every
-// caller. pipefail is set where the shell has it, so a failing stage of a
-// pipeline is not hidden behind the exit status of `wc -l`.
-const (
-	Shell        = "/bin/sh"
-	shellPrelude = "set -o pipefail 2>/dev/null || :\n"
-)
+// ShellDescription is how help text names the shell (see shell.go).
+const ShellDescription = "/bin/bash when it exists (for pipefail), otherwise /bin/sh"
 
 // Options is one absence check.
 type Options struct {
@@ -124,6 +118,7 @@ type Report struct {
 	Verdict  Verdict       `json:"verdict"`
 	Rule     Rule          `json:"rule"`
 	Shell    string        `json:"shell"`
+	Pipefail bool          `json:"pipefail"`
 	Detector string        `json:"detector"`
 	Timeout  string        `json:"timeout"`
 	Runs     []DetectorRun `json:"runs"`
@@ -147,6 +142,15 @@ func (o Options) Validate() error {
 		return fmt.Errorf("%w: at least one --target is required", ErrUsage)
 	case o.Timeout <= 0:
 		return fmt.Errorf("%w: --timeout must be positive", ErrUsage)
+	case strings.Contains(o.Detector, "'"+Placeholder+"'") || strings.Contains(o.Detector, `"`+Placeholder+`"`):
+		// {} is replaced by an already quoted word; quoting it again
+		// closes that quoting and leaves the input to the shell.
+		return fmt.Errorf("%w: write %s bare, not quoted: it is replaced by a shell-quoted word", ErrUsage, Placeholder)
+	}
+	for _, in := range append(append([]string{}, o.Controls...), o.Targets...) {
+		if strings.HasPrefix(in, "-") {
+			return fmt.Errorf("%w: input %q starts with a dash and would be read as an option; write it as ./%s", ErrUsage, in, in)
+		}
 	}
 	for _, r := range Rules {
 		if o.Rule == r {
@@ -163,7 +167,11 @@ func Check(ctx context.Context, o Options) (Report, error) {
 	if err := o.Validate(); err != nil {
 		return Report{}, err
 	}
-	rep := Report{Rule: o.Rule, Shell: Shell, Detector: o.Detector, Timeout: o.Timeout.String()}
+	shell, pipefail := Shell()
+	if shell == "" {
+		return Report{}, fmt.Errorf("no shell to run the detector in: none of %s exists", strings.Join(shellCandidates, ", "))
+	}
+	rep := Report{Rule: o.Rule, Shell: shell, Pipefail: pipefail, Detector: o.Detector, Timeout: o.Timeout.String()}
 	for _, in := range o.Controls {
 		run := runDetector(ctx, o, "control", in)
 		rep.Runs = append(rep.Runs, run)

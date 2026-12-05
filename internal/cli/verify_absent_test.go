@@ -48,6 +48,9 @@ func TestVerifyAbsentCmd_ExitCodePerVerdict(t *testing.T) {
 	}{
 		{"present", []string{"--detector", "grep -n NEEDLE {}", "--control", has, "--target", has}, absent.ExitPresent, "verdict: present"},
 		{"usage", []string{"--detector", "grep -n NEEDLE {}", "--target", none}, absent.ExitUsage, "at least one --control"},
+		{"unknown flag", []string{"--detecter", "grep -n NEEDLE {}", "--control", has, "--target", none}, absent.ExitUsage, "unknown flag"},
+		{"bad duration", []string{"--timeout", "5x", "--detector", "grep -n NEEDLE {}", "--control", has, "--target", none}, absent.ExitUsage, "timeout"},
+		{"positional", []string{"--detector", "grep -n NEEDLE {}", "--control", has, "--target", none, "extra"}, absent.ExitUsage, "unexpected argument"},
 		{"control failed", []string{"--detector", "grep -n NEEDEL {}", "--control", has, "--target", none}, absent.ExitControlFailed, "control-failed"},
 		{"detector error", []string{"--detector", "grep -n NEEDLE {}", "--control", has, "--target", none + ".missing"}, absent.ExitDetectorError, "detector-error"},
 	}

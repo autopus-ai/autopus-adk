@@ -10,8 +10,12 @@ import (
 // run, then the verdict. Nothing about the target is printed when a control
 // failed, because the target was not run.
 func WriteText(w io.Writer, rep Report) {
-	fmt.Fprintf(w, "auto verify absent: hit rule %s (%s); %s -c; timeout %s per run\n",
-		rep.Rule, rep.Rule.Describe(), rep.Shell, rep.Timeout)
+	pipefail := "pipefail on"
+	if !rep.Pipefail {
+		pipefail = "no pipefail in this shell: a failing pipeline stage before the last is not seen"
+	}
+	fmt.Fprintf(w, "auto verify absent: hit rule %s (%s); %s -c, %s; timeout %s per run\n",
+		rep.Rule, rep.Rule.Describe(), rep.Shell, pipefail, rep.Timeout)
 	for _, run := range rep.Runs {
 		fmt.Fprintf(w, "  %-7s %-6s %s (exit %d, stdout %q)\n", run.Role, runLabel(run), run.Input, run.ExitCode, clip(strings.TrimSpace(run.Stdout), 60))
 		if run.Error != "" {

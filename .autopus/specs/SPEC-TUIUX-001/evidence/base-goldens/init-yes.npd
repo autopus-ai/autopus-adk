@@ -2,9 +2,9 @@
 .agents/plugins/
 .agents/plugins/marketplace.json 7bac9f0f7c15eecf46023308f334e2122d112d03aa7b498f9e01adabd48ac03c
 .autopus/
-.autopus/claude-code-manifest.json 21a4383b053596b5975f3dce3f1da0321ab9c55a216ce98e264bfac9b4c13bf3
+.autopus/claude-code-manifest.json bf9e29e3899729aba9a605aa0e30c8550ddbc1546e85beacea5a752960acb6a2
 .autopus/claude-code-permissions.json 1f67bb93d7f5d12c791be89828931e8f7ef57710c2ead761fe38e38f7361a296
-.autopus/codex-manifest.json e163da63bab63ec11c889709dc1f0a75ff36ef19c867523562e1dc4f81e9542d
+.autopus/codex-manifest.json c355cdd4f5b620fb0599908137b93acf8587845bbea5ff856ce7bf1314879b6c
 .autopus/context/
 .autopus/context/constraints.yaml d8b3a0714389a30b7aca1986fbb71235900e14c9dddfe50fdbbb758698d0b26e
 .autopus/plugins/
@@ -16,9 +16,9 @@
 .autopus/plugins/auto/skills/auto/SKILL.md 6f29e4b9baa300865f114e0affa5872691e3136d50f9bea40d84c70e40e9d311
 .autopus/txns/
 .autopus/txns/<TX>-claude-code/
-.autopus/txns/<TX>-claude-code/journal.json 49214749df15514789310ee7b187c1d07e95e9b974c7a987ad79d86589a19108
+.autopus/txns/<TX>-claude-code/journal.json a06ca751f95bda2eadac3cb7298f071edf061ebcf57b7dbb898ca164c88bb80f
 .autopus/txns/<TX>-codex/
-.autopus/txns/<TX>-codex/journal.json 956b822c29bf2dcbffd4bca84e73942d46a409aefc0bb98d1f573dab619d7a3f
+.autopus/txns/<TX>-codex/journal.json 8e6a1b6f971414d09961fc45ae11b84cce5f96e1a010ab7819a6a3424640b55d
 .claude/
 .claude/agents/
 .claude/agents/autopus/
@@ -84,7 +84,7 @@
 .claude/skills/testing-strategy/
 .claude/skills/testing-strategy/SKILL.md a559d5ddc12c923f6dc863568594a08f81da7675c81cb110ee8213ccbf47ba33
 .claude/skills/verification/
-.claude/skills/verification/SKILL.md cb204b7f4e8145e12ced4c8c5051e37ac9d9b1b94ea93fad36f9f75b2e9d3e20
+.claude/skills/verification/SKILL.md 662031bb88f4921bc431393b2e180ddee8c02112861072cdc5757196a871f66d
 .claude/statusline-combined.sh 62219cb455d52cdc2ebcaeacc6e085da074a2c3409410ce152bba93e0d26f01b
 .claude/statusline-user-command.txt e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 .claude/statusline.sh 98814d06f77ac9f7d0edffbd7977ca9fe06617eda0b964e10c7b6306f41bba94
@@ -136,7 +136,7 @@
 .codex/skills/codex-testing-strategy/
 .codex/skills/codex-testing-strategy/SKILL.md 3811033cc035bb23e876c5a8c663a939738e89116c4508bb5c17a9038d689f56
 .codex/skills/codex-verification/
-.codex/skills/codex-verification/SKILL.md 5f64a27dd95bc272ca93ac4c467eed9e74649ef5c9669b19f29728fa01db72bc
+.codex/skills/codex-verification/SKILL.md 614ae316e10ff0b82447762b61351c29f214bda2bac5beb0b5516030e1307892
 .gitignore f4bcb68a8b040f2884b7ad368238a8efcfc2ad56cd66730b6a8b43c4a53bda20
 .mcp.json 1f22bf268cf4a1da19c1f70a80a5e4383569e1ff23a999a6563073ef2d74d7f4
 AGENTS.md 170df5b8dbb18fd9fc77fe13b184175c195382c49c46c8a6b0bc1589fb0f9e8f

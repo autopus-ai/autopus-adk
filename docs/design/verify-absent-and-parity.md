@@ -16,8 +16,13 @@ Decided:
   non-integer count, or stderr output without `--allow-stderr` is a detector error, never a miss. The historic false
   zeros were all errors that looked like "nothing": a missing file, `null`, a pipeline stage that failed in front of
   `wc -l`.
-- Fixed shell `/bin/sh -c` with `set -o pipefail` where the shell has it, no stdin, each run in its own process group
-  killed at `--timeout` (default 60s).
+- Fixed shell: `/bin/bash -c` when it exists, else `/bin/sh -c`, with `command set -o pipefail 2>/dev/null || :`.
+  dash (Debian's and Ubuntu's `/bin/sh`) has no pipefail and a bare `set -o pipefail` aborts it, which a review
+  reproduced on ubuntu:24.04; the report states whether pipefail is on. No stdin; each run in its own process group,
+  killed at `--timeout` (default 60s); a process still alive when the shell exits is killed and makes the run an
+  error (a hit it prints later would be lost).
+- `{}` quoted again (`'{}'`, `"{}"`) and inputs starting with `-` are usage errors; flag errors exit 2 too, never 1.
+- The output and stderr rules judge every byte written; only the report keeps the first 64 KiB.
 - Every control must hit, and all controls run before any target: a broken detector's side effects never reach the
   target.
 - Exit codes: 0 absent, 1 present, 2 usage, 3 control failed, 4 detector error on a target. An error on any target

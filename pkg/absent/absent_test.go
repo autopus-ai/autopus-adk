@@ -126,6 +126,14 @@ func TestFalseZerosAreNotAbsent(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			rep := check(t, Options{Detector: c.detector, Rule: c.rule, Controls: []string{has}, Targets: c.targets})
+			if _, pipefail := Shell(); !pipefail && c.name == "silent failing pipeline stage" {
+				// A shell without pipefail (dash, with no bash installed)
+				// cannot see it; the report must say so instead.
+				if rep.Pipefail {
+					t.Fatal("report claims pipefail in a shell without it")
+				}
+				return
+			}
 			if rep.Verdict != c.want {
 				t.Fatalf("got %s (%s), want %s", rep.Verdict, rep.Reason, c.want)
 			}
@@ -178,6 +186,9 @@ func TestValidateRejectsUsageErrors(t *testing.T) {
 		"no placeholder": func(o *Options) { o.Detector = "grep x file" },
 		"unknown rule":   func(o *Options) { o.Rule = "lines" },
 		"zero timeout":   func(o *Options) { o.Timeout = 0 },
+		"quoted {}":      func(o *Options) { o.Detector = "grep x '{}'" },
+		"dquoted {}":     func(o *Options) { o.Detector = `grep x "{}"` },
+		"dash input":     func(o *Options) { o.Targets = []string{"-s"} },
 	} {
 		o := base
 		mut(&o)
@@ -193,7 +204,8 @@ func TestWriteTextNamesRuleAndVerdict(t *testing.T) {
 	var buf bytes.Buffer
 	WriteText(&buf, check(t, Options{Detector: "grep -c NEEDLE {}", Rule: RuleCount, Controls: []string{has}, Targets: []string{none}}))
 	out := buf.String()
-	for _, want := range []string{"hit rule count", Shell + " -c", "HIT", "ABSENT", "verdict: absent"} {
+	shell, _ := Shell()
+	for _, want := range []string{"hit rule count", shell + " -c", "HIT", "ABSENT", "verdict: absent"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("report misses %q:\n%s", want, out)
 		}

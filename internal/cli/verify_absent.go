@@ -37,8 +37,10 @@ func newVerifyAbsentCmd() *cobra.Command {
 		Long: "Runs the detector on each --control (an input where the thing IS present) and fails loudly when any of them " +
 			"is not a hit, before the detector ever runs on a --target. Only then does a miss on the target count as absent.\n\n" +
 			"The detector is a shell command; {} in it is replaced by the shell-quoted control or target (a path or any text). " +
-			"It runs in " + absent.Shell + " -c, never your login shell, with pipefail set where the shell has it, no stdin, " +
-			"and --timeout per run (default " + absent.DefaultTimeout.String() + ").\n\n" +
+			"Write {} bare, not inside quotes; an input starting with a dash is refused (write ./-name). " +
+			"It runs in " + absent.ShellDescription + " with -c, never your login shell, with pipefail set where the shell has " +
+			"it, no stdin, and --timeout per run (default " + absent.DefaultTimeout.String() + "). Processes the detector " +
+			"leaves running when its shell exits are killed and make the run a detector error.\n\n" +
 			"Hit rules (--hit, default output):\n" +
 			"  output  " + absent.RuleOutput.Describe() + "\n" +
 			"  exit    " + absent.RuleExit.Describe() + "\n" +
@@ -50,7 +52,12 @@ func newVerifyAbsentCmd() *cobra.Command {
 		Example: "  auto verify absent --hit count --detector \"jq '.proposals | length' {}\" \\\n" +
 			"    --control testdata/with-proposals.json --target out/report.json\n" +
 			"  auto verify absent --detector 'grep -rn \"TODO(remove)\" {}' --control testdata/has-todo --target internal/",
-		Args:          cobra.NoArgs,
+		Args: func(_ *cobra.Command, args []string) error {
+			if len(args) > 0 {
+				return &verifyAbsentUsage{fmt.Errorf("unexpected argument %q: inputs go in --control and --target", args[0])}
+			}
+			return nil
+		},
 		SilenceUsage:  true,
 		SilenceErrors: false,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -81,6 +88,8 @@ func newVerifyAbsentCmd() *cobra.Command {
 			return nil
 		},
 	}
+	// A flag error is a usage error too: exit 1 would read as "present".
+	cmd.SetFlagErrorFunc(func(_ *cobra.Command, err error) error { return &verifyAbsentUsage{err} })
 	f := cmd.Flags()
 	f.StringVar(&opts.Detector, "detector", "", "Shell command that looks for the thing in {}")
 	f.StringArrayVar(&opts.Controls, "control", nil, "Input where the detector must report a hit (repeatable; every one must hit)")

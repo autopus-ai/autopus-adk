@@ -332,8 +332,11 @@ auto verify absent --hit count --detector "jq '.data.proposals | length' {}" \
   --control testdata/with-proposals.json --target out/report.json
 ```
 
-- `{}` is replaced by the shell-quoted control or target. Detectors run in `/bin/sh -c`, never the login shell, with
-  pipefail set where the shell has it, no stdin, and `--timeout` per run (default 60s).
+- `{}` is replaced by the shell-quoted control or target (quoting it again is a usage error; write an input that
+  starts with a dash as `./-name`). Detectors run in `/bin/bash -c`, never the login shell, with pipefail; without
+  bash they run in `/bin/sh -c`, and when that shell has no pipefail (dash) the report says so. No stdin, `--timeout`
+  per run (default 60s), and processes left running when the shell exits are killed and make the run a detector
+  error. A hit is judged on the whole output, not only the 64 KiB kept for the report.
 - `--hit output` (default): non-blank stdout is a hit. `--hit exit`: exit 0 is a hit, exit 1 a miss. `--hit count`:
   stdout is one integer, above 0 a hit; `null` or empty is an error. Under every rule only exit 0 and 1 are answers,
   and output on stderr is an error unless `--allow-stderr`; a timeout, a signal or any other status is never a miss.

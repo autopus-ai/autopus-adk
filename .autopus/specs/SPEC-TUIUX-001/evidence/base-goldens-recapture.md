@@ -537,3 +537,4 @@ RC에 TUIUX 밖의 생성 내용 변경이 더 들어오면 golden은 다시 깨
 - 기록: `TUIUX_WRITE_GOLDENS=1 go test ./internal/cli -run '^(TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput|TestInitReview_S6ShowsTheSettingsBeforeAnyWrite)$'`.
 - 차이: NPD 다섯 개에서 `implementation-checklist.md`, `.claude/skills/verification`, `.codex/skills/codex-verification`, `.codex/hooks.json`, `AGENTS.md`(체크리스트 블록)와 두 manifest·journal checksum(update 흐름은 backup 사본까지)만 바뀐다. 더해지거나 사라진 경로는 없고 stdout golden은 그대로다.
 - 검증: `TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput`·`TestInitReview_*`가 통과한다.
+- 다시 기록(리뷰 반영, 같은 날): `verification` 스킬의 `auto verify absent` 설명(bash 우선, 다시 인용 금지, 남은 프로세스)이 바뀌어 같은 명령으로 기록했다. 차이는 세 verification 스킬과 manifest·journal checksum이다. stdout golden은 그대로다.
