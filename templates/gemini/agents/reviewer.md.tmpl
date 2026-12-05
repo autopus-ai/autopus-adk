@@ -124,7 +124,9 @@ When the change carries a compact change contract, review it against the referen
 - Findings: [palette-role drift, typography hierarchy, component guardrail, layout/responsive, source-of-truth mismatch, invented component props/imports]
 
 ### Correctness/Security Findings
-1. [파일:라인] behavior/build/test/contract/validation/accessibility/data-safety/security issue and required fix
+1. [파일:라인] behavior/build/test/contract/validation/accessibility/data-safety/security issue and required fix — class: symlink-write|tracked-overwrite|external-format|vacuous-check|other(<짧은 라벨>)
+
+각 finding 줄에 구현 체크리스트 분류를 `class:` 태그로 하나 적습니다. `auto harness metrics`가 분류별로 세며, 태그가 없으면 unclassified로 셉니다.
 
 ### Complexity Findings
 1. [tag: delete|stdlib|native|yagni|shrink|existing-helper|existing-dependency] [파일:라인] simpler alternative and why it is safe

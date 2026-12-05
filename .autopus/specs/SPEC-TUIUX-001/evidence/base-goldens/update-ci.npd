@@ -9,14 +9,14 @@
 .autopus/backup/<TS>/transaction/
 .autopus/backup/<TS>/transaction/claude-code/
 .autopus/backup/<TS>/transaction/claude-code/.autopus/
-.autopus/backup/<TS>/transaction/claude-code/.autopus/claude-code-manifest.json 8a1f45cd5ea0fc877ef7839852dd08566dbcb91a42a656fc51961027d6f14a98
+.autopus/backup/<TS>/transaction/claude-code/.autopus/claude-code-manifest.json 8f590162589d77c6c13e0796ce3d743bd04e57a56d85cf18f22ca91cc4716484
 .autopus/backup/<TS>/transaction/claude-code/.autopus/claude-code-permissions.json 1f67bb93d7f5d12c791be89828931e8f7ef57710c2ead761fe38e38f7361a296
 .autopus/backup/<TS>/transaction/claude-code/.claude/
 .autopus/backup/<TS>/transaction/claude-code/.claude/agents/
 .autopus/backup/<TS>/transaction/claude-code/.claude/agents/autopus/
 .autopus/backup/<TS>/transaction/claude-code/.claude/agents/autopus/frontend-specialist.md ff3b875b029a032268bfcf3fd33878141f7aecb233d5f0d5e5d70fd54c5028b8
 .autopus/backup/<TS>/transaction/claude-code/.claude/agents/autopus/qa-explorer.md cd700db3afc6b5e729a8b9ad105466fd99c70f1c191d0e6f9dca7a82bf84d6ac
-.autopus/backup/<TS>/transaction/claude-code/.claude/agents/autopus/reviewer.md 00fe1dcbc6ab07f620f0e1455b98c00b11dba0944e729cc4a85200d3acfcd18c
+.autopus/backup/<TS>/transaction/claude-code/.claude/agents/autopus/reviewer.md 3bd0d9ecd0902b8517051587dfc6e48585d4a758a0caeb0d7fe4823a341db977
 .autopus/backup/<TS>/transaction/claude-code/.claude/agents/autopus/ux-validator.md 29b5088a7dfda07995d1b00eb8904a9df9d52a099fde3b370f5750d601694a2e
 .autopus/backup/<TS>/transaction/claude-code/.claude/hooks/
 .autopus/backup/<TS>/transaction/claude-code/.claude/hooks/README.md ece7b5b6b999a3cbbc8e194b2d3c02694026b30782cfd937334815b8aad1214c
@@ -86,7 +86,7 @@
 .autopus/backup/<TS>/transaction/codex/.agents/plugins/
 .autopus/backup/<TS>/transaction/codex/.agents/plugins/marketplace.json 7bac9f0f7c15eecf46023308f334e2122d112d03aa7b498f9e01adabd48ac03c
 .autopus/backup/<TS>/transaction/codex/.autopus/
-.autopus/backup/<TS>/transaction/codex/.autopus/codex-manifest.json d03d2ddfd7ac1470f874292fe6fe9ba3bcae59bd2b42b0c245012714e8254f78
+.autopus/backup/<TS>/transaction/codex/.autopus/codex-manifest.json 3f75da2ec9847ba163ab118effb0ad9cb7782269ea3b990c9a57e346eba0e595
 .autopus/backup/<TS>/transaction/codex/.autopus/plugins/
 .autopus/backup/<TS>/transaction/codex/.autopus/plugins/auto/
 .autopus/backup/<TS>/transaction/codex/.autopus/plugins/auto/.codex-plugin/
@@ -98,7 +98,7 @@
 .autopus/backup/<TS>/transaction/codex/.codex/agents/
 .autopus/backup/<TS>/transaction/codex/.codex/agents/frontend-specialist.toml cc98f072924693a70b9a200e11e63d0dd6f7bebc63f5682a0759c3427fb1afd0
 .autopus/backup/<TS>/transaction/codex/.codex/agents/qa-explorer.toml 1be1c94275614abfeeebee00541b4538d7ffc8ac1466ffbcddb46d0030556e7a
-.autopus/backup/<TS>/transaction/codex/.codex/agents/reviewer.toml 824673e4d18d48582b7dfcd64dcf987d9e182603951f65f6d6724fb7fec22784
+.autopus/backup/<TS>/transaction/codex/.codex/agents/reviewer.toml b3c4ca14e92610556bdf6fa87438877877df7bd28500e38690ba25e82a3225c8
 .autopus/backup/<TS>/transaction/codex/.codex/agents/ux-validator.toml 63287213bbabcab30a4fa186bd8eb97b9db4faf430beae52e6bd3c187b0e6be3
 .autopus/backup/<TS>/transaction/codex/.codex/config.toml c84d7fc9676780de25a8fd9e8b43f634a0bc914b7b462773bd70b408276d67bd
 .autopus/backup/<TS>/transaction/codex/.codex/hooks.json 5beb10ad3d8b158facab402ad49eb39da2faa59e188d64b30a3b1c5dccb9a71c
@@ -144,9 +144,9 @@
 .autopus/backup/<TS>/transaction/codex/.codex/skills/codex-verification/
 .autopus/backup/<TS>/transaction/codex/.codex/skills/codex-verification/SKILL.md d91fe963804c90cc79f355cd6c235fd6598b6b2ac19babe0b86db34390bc5ac3
 .autopus/backup/<TS>/transaction/codex/AGENTS.md 5f76956ffd34e39130c6e7787dd20d8924f09694b93d1fb15a92fd6b2b7b3de6
-.autopus/claude-code-manifest.json 8a1f45cd5ea0fc877ef7839852dd08566dbcb91a42a656fc51961027d6f14a98
+.autopus/claude-code-manifest.json 8f590162589d77c6c13e0796ce3d743bd04e57a56d85cf18f22ca91cc4716484
 .autopus/claude-code-permissions.json 1f67bb93d7f5d12c791be89828931e8f7ef57710c2ead761fe38e38f7361a296
-.autopus/codex-manifest.json c11dab88120d1c9cf74c8e31ac7380332f786b8fb1f9dc960af8c85b687d62c7
+.autopus/codex-manifest.json 9eabf4cefdd5da328b63d3fc3d2d890fff8be5e2b9fb95ef6669386d0990f34b
 .autopus/context/
 .autopus/context/constraints.yaml d8b3a0714389a30b7aca1986fbb71235900e14c9dddfe50fdbbb758698d0b26e
 .autopus/plugins/
@@ -159,18 +159,18 @@
 .autopus/txns/
 .autopus/txns/<TX>-claude-code/
 .autopus/txns/<TX>-claude-code/
-.autopus/txns/<TX>-claude-code/journal.json 9b274a61e0c09f6a5745672292a93d9073443829b0ed32388b5e07363be88ef7
-.autopus/txns/<TX>-claude-code/journal.json fc8af6e9aaa32d7fa0d9332a2e3877f8fb3ede0f9a72e3e1bd256de093744508
+.autopus/txns/<TX>-claude-code/journal.json a29ea8cb021697a994b975ed803bb19ccc5027c3bcdbc201136777d4454fd846
+.autopus/txns/<TX>-claude-code/journal.json a8a4442c1a8925131cbcdb36417b99da4457d0cea32600f3f969a32d45866a8d
 .autopus/txns/<TX>-codex/
 .autopus/txns/<TX>-codex/
-.autopus/txns/<TX>-codex/journal.json 3d84cabf36a7bef82df1ab8c95912e38bb3f9311e4d3f221170a004871b7cd4b
-.autopus/txns/<TX>-codex/journal.json 78c20834fab8c033f21945fed83bdc8e98fdc41a832b65a5513f02cde4788a15
+.autopus/txns/<TX>-codex/journal.json 52f83a51bfe64875c10c1fca4201403af031d10502abdd0cdf279da17ed07f78
+.autopus/txns/<TX>-codex/journal.json b5cdf8b00d977c44636ac0540b29994c1f5633e14cada50ad1596066ab0a96cd
 .claude/
 .claude/agents/
 .claude/agents/autopus/
 .claude/agents/autopus/frontend-specialist.md ff3b875b029a032268bfcf3fd33878141f7aecb233d5f0d5e5d70fd54c5028b8
 .claude/agents/autopus/qa-explorer.md cd700db3afc6b5e729a8b9ad105466fd99c70f1c191d0e6f9dca7a82bf84d6ac
-.claude/agents/autopus/reviewer.md 00fe1dcbc6ab07f620f0e1455b98c00b11dba0944e729cc4a85200d3acfcd18c
+.claude/agents/autopus/reviewer.md 3bd0d9ecd0902b8517051587dfc6e48585d4a758a0caeb0d7fe4823a341db977
 .claude/agents/autopus/ux-validator.md 29b5088a7dfda07995d1b00eb8904a9df9d52a099fde3b370f5750d601694a2e
 .claude/hooks/
 .claude/hooks/README.md ece7b5b6b999a3cbbc8e194b2d3c02694026b30782cfd937334815b8aad1214c
@@ -238,7 +238,7 @@
 .codex/agents/
 .codex/agents/frontend-specialist.toml cc98f072924693a70b9a200e11e63d0dd6f7bebc63f5682a0759c3427fb1afd0
 .codex/agents/qa-explorer.toml 1be1c94275614abfeeebee00541b4538d7ffc8ac1466ffbcddb46d0030556e7a
-.codex/agents/reviewer.toml 824673e4d18d48582b7dfcd64dcf987d9e182603951f65f6d6724fb7fec22784
+.codex/agents/reviewer.toml b3c4ca14e92610556bdf6fa87438877877df7bd28500e38690ba25e82a3225c8
 .codex/agents/ux-validator.toml 63287213bbabcab30a4fa186bd8eb97b9db4faf430beae52e6bd3c187b0e6be3
 .codex/config.toml c84d7fc9676780de25a8fd9e8b43f634a0bc914b7b462773bd70b408276d67bd
 .codex/hooks.json 5beb10ad3d8b158facab402ad49eb39da2faa59e188d64b30a3b1c5dccb9a71c
