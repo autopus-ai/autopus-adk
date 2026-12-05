@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **구현 체크리스트가 효과가 있는지 리뷰 지적으로 잰다** (2026-12-05): 하네스 관찰이 끝난 독립 리뷰 보고(판정이 있는 것)마다
+  지적 수와 분류별 수를 현장 지표 로그(git 공통 디렉터리)에 남긴다. 분류는 리뷰어가 지적 줄에 쓴 `class:` 태그
+  (`symlink-write`, `tracked-overwrite`, `external-format`, `vacuous-check`, `other(<라벨>)`)로만 정하고, 태그가 없으면
+  `unclassified`로 센다. Stop hook의 리뷰 지시가 태그를 요구한다. `auto harness metrics`가 리뷰별 지적 수, 분류별 합계,
+  여러 리뷰에서 나온 체크리스트 분류(lint 후보), 반복되는 other 라벨(새 항목 후보)을 보이고, 리뷰 10개 전에는 기준선
+  안내를 붙인다.
+- **불안정 테스트 장부** (2026-12-05): Stop hook이 실패한 Go 테스트를 HEAD에서 두 번 다시 돌릴 때 한 번은 실패하고 한 번은
+  통과한 테스트를 커밋·시간과 함께 기록한다. `auto verify flakes --ci`는 gh로 재실행되어 통과한 CI 실행의 앞선 시도
+  로그를 읽어 같은 커밋에서 실패 후 통과한 테스트를 기록한다. `auto verify flakes`와 `auto harness metrics`가 2회 이상
+  기록된 테스트를 처음·마지막 날짜와 함께 보인다. 보고만 하며 격리하지 않는다. gh가 없거나 오프라인이면 그렇게 알리고
+  기록된 것만 보인다.
 - **새 프로젝트는 검증 핵심만 설치한다** (2026-11-27): 새 최상위 키 `machine_ops`. `auto init`이 새 프로젝트에
   `machine_ops: false`를 쓰고, 그러면 디스크 게이트, 자동 디스크 회수, `disk-triage`·`ci-optimize` 스킬이 빠진다. 키가
   없는 기존 프로젝트는 지금처럼 모두 켜져 있다. `hooks.disk_gate`·`disk.reclaim.auto`를 직접 적으면 그 값이 이기고,

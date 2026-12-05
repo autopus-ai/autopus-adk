@@ -25,7 +25,7 @@ const sampleReport = "## 코드 리뷰 결과\n" +
 func TestReviewFindings_ReadsFileLineFindingsOnly(t *testing.T) {
 	got := reviewFindings(sampleReport, "/work/proj", nil)
 	require.Len(t, got, 2)
-	assert.Equal(t, Finding{File: "internal/cli/run.go", Line: 27, Summary: "C1 HIGH [internal/cli/run.go:27] the timer is never stopped"}, got[0])
+	assert.Equal(t, Finding{File: "internal/cli/run.go", Line: 27, Summary: "C1 HIGH [internal/cli/run.go:27] the timer is never stopped", Class: ClassUnclassified}, got[0])
 	assert.Equal(t, "pkg/store/db.go", got[1].File)
 	assert.Equal(t, "internal/cli", findingArea("internal/cli/run.go"))
 	assert.Equal(t, "pkg/adapter", findingArea("pkg/adapter/omp/omp.go"))

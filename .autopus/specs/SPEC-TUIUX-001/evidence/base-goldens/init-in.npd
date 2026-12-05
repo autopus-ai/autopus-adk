@@ -2,9 +2,9 @@
 .agents/plugins/
 .agents/plugins/marketplace.json 7bac9f0f7c15eecf46023308f334e2122d112d03aa7b498f9e01adabd48ac03c
 .autopus/
-.autopus/claude-code-manifest.json 20f940955e3e94e77c500922b75011c8c097887ae30946b699e0c5eca3bf7fee
+.autopus/claude-code-manifest.json 9f00451abed24b37076b3e95d2291b28dd5a68a6d5ef0f564e2343f1d14e8218
 .autopus/claude-code-permissions.json 1f67bb93d7f5d12c791be89828931e8f7ef57710c2ead761fe38e38f7361a296
-.autopus/codex-manifest.json fb12cb02ae6aa8e75e550b12cfce7198c58b8dbe75facb8e7a5c0f1c4b09d5cf
+.autopus/codex-manifest.json 1d5e7a17b0b2d22b511cbe308166be9f07a2640087d11103ac06cd93ae45f197
 .autopus/context/
 .autopus/context/constraints.yaml d8b3a0714389a30b7aca1986fbb71235900e14c9dddfe50fdbbb758698d0b26e
 .autopus/plugins/
@@ -16,15 +16,15 @@
 .autopus/plugins/auto/skills/auto/SKILL.md 6f29e4b9baa300865f114e0affa5872691e3136d50f9bea40d84c70e40e9d311
 .autopus/txns/
 .autopus/txns/<TX>-claude-code/
-.autopus/txns/<TX>-claude-code/journal.json 2ea6a5fab46ba78945c9aa00327bb2e09cc5e245245b8264b2343096bbd4f0a8
+.autopus/txns/<TX>-claude-code/journal.json 2c2d84890cbb929eebd7122ff743e2b99534f9a7c13e45374bf0459fba16f172
 .autopus/txns/<TX>-codex/
-.autopus/txns/<TX>-codex/journal.json 5289e354d49d2979c6ef061978ac9ea75febf50135273a8214e1997827149dcf
+.autopus/txns/<TX>-codex/journal.json 1a89264db3fe109ffdbb6089e0ddce79a1c6670fd08aacb5f1d28a34a5fd5798
 .claude/
 .claude/agents/
 .claude/agents/autopus/
 .claude/agents/autopus/frontend-specialist.md ff3b875b029a032268bfcf3fd33878141f7aecb233d5f0d5e5d70fd54c5028b8
 .claude/agents/autopus/qa-explorer.md cd700db3afc6b5e729a8b9ad105466fd99c70f1c191d0e6f9dca7a82bf84d6ac
-.claude/agents/autopus/reviewer.md 00fe1dcbc6ab07f620f0e1455b98c00b11dba0944e729cc4a85200d3acfcd18c
+.claude/agents/autopus/reviewer.md 3bd0d9ecd0902b8517051587dfc6e48585d4a758a0caeb0d7fe4823a341db977
 .claude/agents/autopus/ux-validator.md 29b5088a7dfda07995d1b00eb8904a9df9d52a099fde3b370f5750d601694a2e
 .claude/hooks/
 .claude/hooks/README.md ece7b5b6b999a3cbbc8e194b2d3c02694026b30782cfd937334815b8aad1214c
@@ -92,7 +92,7 @@
 .codex/agents/
 .codex/agents/frontend-specialist.toml cc98f072924693a70b9a200e11e63d0dd6f7bebc63f5682a0759c3427fb1afd0
 .codex/agents/qa-explorer.toml 1be1c94275614abfeeebee00541b4538d7ffc8ac1466ffbcddb46d0030556e7a
-.codex/agents/reviewer.toml 824673e4d18d48582b7dfcd64dcf987d9e182603951f65f6d6724fb7fec22784
+.codex/agents/reviewer.toml b3c4ca14e92610556bdf6fa87438877877df7bd28500e38690ba25e82a3225c8
 .codex/agents/ux-validator.toml 63287213bbabcab30a4fa186bd8eb97b9db4faf430beae52e6bd3c187b0e6be3
 .codex/config.toml 0879138f199dc7492f0d479ec0506de116679faa266992d52266eea006f9b57e
 .codex/hooks.json a7f721b1a8fbaede8675b9f0a70b6e3b7e4eba9ae7f990daa76880d16eedb574

@@ -23,6 +23,10 @@ type Finding struct {
 	File    string `json:"file"`
 	Line    int    `json:"line"`
 	Summary string `json:"summary"`
+	// Class is the checklist class the reviewer tagged the finding with, or
+	// other or unclassified; Label names an "other" finding.
+	Class string `json:"class,omitempty"`
+	Label string `json:"label,omitempty"`
 }
 
 const (
@@ -81,7 +85,8 @@ func reviewFindings(text, cwd string, idx *PathIndex) []Finding {
 		seen[key] = true
 		// The summary names the file as recorded, not by a home path.
 		cited := line[:loc[2]] + file + line[loc[3]:]
-		out = append(out, Finding{File: file, Line: n, Summary: summarize(cited)})
+		class, label := findingClass(line)
+		out = append(out, Finding{File: file, Line: n, Summary: summarize(cited), Class: class, Label: label})
 		if len(out) == maxReportFindings {
 			break
 		}
@@ -178,7 +183,14 @@ func (s *Session) readReports(text string, at time.Time) {
 		}
 	}
 	for _, r := range s.reviewerReports(text) {
-		s.addFindings(reviewFindings(r.text, s.Cwd, s.Paths))
+		found := reviewFindings(r.text, s.Cwd, s.Paths)
+		s.addFindings(found)
+		// A teammate's status message (idle_notification and the like)
+		// restates a report already read: it is not another review.
+		body := strings.TrimSpace(r.text)
+		if completed(text) && !(strings.HasPrefix(body, "{") && strings.Contains(body, `"type"`)) {
+			s.noteResult(r.text, found, at)
+		}
 		// Only a finished report of a reviewer of the current change gives
 		// its verdict.
 		if s.CurReviewers[r.from] && completed(text) {

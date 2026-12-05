@@ -538,3 +538,11 @@ RC에 TUIUX 밖의 생성 내용 변경이 더 들어오면 golden은 다시 깨
 - 차이: NPD 다섯 개에서 `implementation-checklist.md`, `.claude/skills/verification`, `.codex/skills/codex-verification`, `.codex/hooks.json`, `AGENTS.md`(체크리스트 블록)와 두 manifest·journal checksum(update 흐름은 backup 사본까지)만 바뀐다. 더해지거나 사라진 경로는 없고 stdout golden은 그대로다.
 - 검증: `TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput`·`TestInitReview_*`가 통과한다.
 - 다시 기록(리뷰 반영, 같은 날): `verification` 스킬의 `auto verify absent` 설명(bash 우선, 다시 인용 금지, 남은 프로세스)이 바뀌어 같은 명령으로 기록했다. 차이는 세 verification 스킬과 manifest·journal checksum이다. stdout golden은 그대로다.
+
+## 2026-12-05: reviewer 출력 형식의 class 태그 (feat/harness-quality-metrics)
+
+- 원인: `content/agents/reviewer.md`의 Correctness/Security Findings 형식에 구현 체크리스트 `class:` 태그 요청을 더했다. `make generate-templates`가 codex·gemini reviewer 템플릿을 다시 만들었다.
+- 기록: `TUIUX_WRITE_GOLDENS=1 go test ./internal/cli -run '^(TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput|TestInitReview_S6ShowsTheSettingsBeforeAnyWrite)$'`.
+- 차이: NPD 다섯 개에서 `.claude/agents/autopus/reviewer.md`·`.codex/agents/reviewer.toml` checksum과 그 둘을 담은 claude-code·codex manifest, txn journal(update 흐름은 backup 사본과 둘째 journal까지)만 바뀌었다. stdout golden은 그대로다.
+- 검증: 같은 두 테스트를 env 없이 돌려 통과했다.
+- 다시 기록(main의 #420 merge): verify absent·규칙 버전 알림이 들어온 main을 합친 tree에서 같은 명령으로 다시 기록했다. 두 쪽 checksum을 손으로 합치지 않았다. 차이는 위 두 절의 파일 checksum을 합친 것이고 stdout golden은 그대로다.

@@ -1,0 +1,47 @@
+[
+  {
+    "attempt": 1,
+    "conclusion": "success",
+    "createdAt": "2026-12-01T13:26:17Z",
+    "databaseId": 46656304246,
+    "headBranch": "main",
+    "headSha": "0995ab055e3e1f664daa4941ac50bc9ff18010ca",
+    "workflowName": "CI"
+  },
+  {
+    "attempt": 2,
+    "conclusion": "success",
+    "createdAt": "2026-12-01T12:47:46Z",
+    "databaseId": 46649701076,
+    "headBranch": "chore/harness-v0.53.0",
+    "headSha": "4aff5435bdd8bf0250072375e35ea37af6417791",
+    "workflowName": "CI"
+  },
+  {
+    "attempt": 2,
+    "conclusion": "success",
+    "createdAt": "2026-11-30T06:09:42Z",
+    "databaseId": 46364387171,
+    "headBranch": "refactor/debt-platform",
+    "headSha": "0cd2b4ac8d482057acb73fd6dadf06605f871ed8",
+    "workflowName": "CI"
+  },
+  {
+    "attempt": 2,
+    "conclusion": "success",
+    "createdAt": "2026-11-28T05:01:22Z",
+    "databaseId": 46110182312,
+    "headBranch": "feat/harness-encode",
+    "headSha": "0915d09689fe7e5f340b971a9c4d8c82906612c7",
+    "workflowName": "CI"
+  },
+  {
+    "attempt": 2,
+    "conclusion": "success",
+    "createdAt": "2026-11-27T11:10:30Z",
+    "databaseId": 45988271807,
+    "headBranch": "feat/core-profile",
+    "headSha": "d67ac5bd07553ef48f222e9caad1ee500e8bbe9b",
+    "workflowName": "CI"
+  }
+]

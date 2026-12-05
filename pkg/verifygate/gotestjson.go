@@ -15,6 +15,7 @@ type goTestEvent struct {
 	ImportPath string
 	Test       string
 	Output     string
+	Elapsed    float64
 }
 
 // renderGoTestJSON turns `go test -json` output back into the text a plain

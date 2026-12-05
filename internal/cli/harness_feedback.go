@@ -111,6 +111,7 @@ func newHarnessObserveCmd() *cobra.Command {
 				_ = harnessfb.SyncChecklist(root, worktreeTop(ctx, cwd)) // before the next session writes code
 				syncContextRule(ctx, cwd)
 				harvestSession(ctx, cwd, observed)
+				recordReviews(cwd, observed)
 				observeConcepts(ctx, cwd)
 				_ = debt.SyncRules(ctx, worktreeTop(ctx, cwd)) // the role owners a session sees first
 			}

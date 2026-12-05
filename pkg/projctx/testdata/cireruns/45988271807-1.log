@@ -1,0 +1,14 @@
+macos-runtime	Test macOS companion runtime contracts	2026-11-27T11:11:54.3720560Z   AUTOPUS_CI_RUNTIME_VERSION: ci-e2c1fc151989
+macos-runtime	Test macOS companion runtime contracts	2026-11-27T11:11:54.3720940Z ##[endgroup]
+macos-runtime	Test macOS companion runtime contracts	2026-11-27T11:20:16.0397090Z panic: test timed out after 8m0s
+macos-runtime	Test macOS companion runtime contracts	2026-11-27T11:20:16.0400440Z 	running tests:
+macos-runtime	Test macOS companion runtime contracts	2026-11-27T11:20:16.0407450Z 		TestReleaseSourceValidator_A4AcceptsAnnotatedA3DescendantAndExactPins (2s)
+macos-runtime	Test macOS companion runtime contracts	2026-11-27T11:20:16.0436540Z 
+macos-runtime	Test macOS companion runtime contracts	2026-11-27T11:20:16.0436950Z goroutine 1809 [running]:
+macos-runtime	Test macOS companion runtime contracts	2026-11-27T11:20:16.2090470Z 	/Users/runner/hostedtoolcache/go/1.27.4/arm64/src/testing/testing.go:2201 +0x190
+macos-runtime	Test macOS companion runtime contracts	2026-11-27T11:20:16.2095900Z created by testing.(*T).Run in goroutine 1
+macos-runtime	Test macOS companion runtime contracts	2026-11-27T11:20:16.2097110Z 	/Users/runner/hostedtoolcache/go/1.27.4/arm64/src/testing/testing.go:2260 +0x7c0
+macos-runtime	Test macOS companion runtime contracts	2026-11-27T11:20:16.2097700Z FAIL	github.com/insajin/autopus-adk/internal/companionmanifest	480.222s
+macos-runtime	Test macOS companion runtime contracts	2026-11-27T11:20:16.2105280Z ok  	github.com/insajin/autopus-adk/internal/companionmanifest/receiptverify	1.108s
+macos-runtime	Test macOS companion runtime contracts	2026-11-27T11:20:16.2106240Z ok  	github.com/insajin/autopus-adk/pkg/companionmanifest	220.567s
+macos-runtime	Test macOS companion runtime contracts	2026-11-27T11:20:16.2114500Z ok  	github.com/insajin/autopus-adk/pkg/selfupdate	20.691s

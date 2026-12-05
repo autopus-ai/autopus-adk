@@ -98,7 +98,9 @@ func (s *Session) result(b block, at time.Time) {
 		return
 	}
 	if sp.Kind == "review" && !b.IsError {
-		s.addFindings(reviewFindings(text, s.Cwd, s.Paths))
+		found := reviewFindings(text, s.Cwd, s.Paths)
+		s.addFindings(found)
+		s.noteResult(text, found, at)
 		if sp.Gen == s.Gen {
 			s.noteReview(text, at)
 		}

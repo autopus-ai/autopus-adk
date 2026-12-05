@@ -103,3 +103,28 @@ func TestHarvestCI_WithoutGH(t *testing.T) {
 	assert.Contains(t, res.Note, "gh")
 	assert.Empty(t, res.Proposed.Recorded)
 }
+
+// An older gh rejects the unknown attempt field; the run list must still be
+// read without it instead of failing the whole CI harvest.
+func TestListRuns_OldGHWithoutAttemptField(t *testing.T) {
+	var queries []string
+	gh := func(_ context.Context, args ...string) ([]byte, error) {
+		q := args[len(args)-1]
+		queries = append(queries, q)
+		if strings.Contains(q, "attempt") {
+			return nil, errors.New(`Unknown JSON field: "attempt"`)
+		}
+		return []byte(`[{"databaseId":7,"headSha":"abc","conclusion":"failure","createdAt":"2026-12-01T00:00:00Z"}]`), nil
+	}
+	runs, err := listRuns(context.Background(), gh, 5)
+	require.NoError(t, err)
+	require.Len(t, runs, 1)
+	assert.Equal(t, int64(7), runs[0].ID)
+	assert.Len(t, queries, 2)
+
+	// Positive control: a gh that fails for every query still reports the error.
+	_, err = listRuns(context.Background(), func(context.Context, ...string) ([]byte, error) {
+		return nil, errors.New("gh: not logged in")
+	}, 5)
+	assert.Error(t, err)
+}
