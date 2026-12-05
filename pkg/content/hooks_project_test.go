@@ -61,8 +61,11 @@ func TestGenerateProjectHookConfigs_TaskCreatedDisabledOutsideClaude(t *testing.
 	require.NoError(t, err)
 	// TaskCreated is disabled outside claude, and the retired completion and
 	// readiness hooks (SPEC-PANERM-001) leave Codex with no native hook here
-	// once its Stop gates are switched off.
-	assert.Empty(t, hooks, "no hook expected for codex: %v", eventNames(hooks))
+	// once its Stop gates are switched off. The rule notice on
+	// UserPromptSubmit is the one Codex hook left.
+	require.Len(t, hooks, 1, "only the rule notice expected for codex: %v", eventNames(hooks))
+	assert.Equal(t, "auto rules notice --platform codex", hooks[0].Command)
+	assert.Nil(t, findHook(hooks, "TaskCreated"))
 	assert.Empty(t, gitHooks)
 }
 

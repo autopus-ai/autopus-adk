@@ -28,6 +28,17 @@ existing V2 plugin; future unsupported majors stop before generation.
   disable controls are respected rather than silently re-enabled.
 - Managed path aliases (relative, absolute and file URL) do not create duplicate
   registration. Validation checks registration, not proof of hook execution.
+- The V2 plugin also carries the Stop gate and the rule-version notice. It
+  subscribes to `ctx.event.subscribe()`; on `session.execution.succeeded` it
+  runs `auto verify stop` (and `auto verify language` when configured) with a
+  Claude Code Stop payload built from the execution's `session.text.ended`
+  events, and a block goes back through `ctx.session.prompt` as the next user
+  turn. Failed and interrupted executions, and sessions with a `parentID`, are
+  not judged. The session `prompt` hook runs `auto rules notice --platform
+  opencode`, and the `context` hook puts the notice in the system prompt. The
+  live fixture `TestNativeOpenCodeV2StopGate` (opt-in, same switch as below)
+  checks this against the installed host with a fake `auto`. Not measured: a
+  real sub-agent session (the API offers no way to create one with a parent).
 - User text outside the root AGENTS.md managed marker is preserved. InstallHooks
   validates the target config before writing its generated plugin.
 

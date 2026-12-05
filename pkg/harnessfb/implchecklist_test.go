@@ -28,6 +28,9 @@ func TestChecklistText_BuiltinsAndProjectLessons(t *testing.T) {
 		assert.Contains(t, text, name)
 	}
 	assert.NotContains(t, text, "Reviews of this project")
+	// Item 4 points one-off "nothing found" shell checks at the command
+	// that proves its detector on a control first.
+	assert.Contains(t, text, "`auto verify absent --detector")
 	text = ChecklistText([]Candidate{
 		{Pattern: reviewAreaPrefix + "pkg/store", State: StateApproved, Evidence: []Hit{{}, {}}, Lesson: "Lock before\n writing."},
 		{Pattern: reviewAreaPrefix + "pkg/old", State: StateRejected, Evidence: []Hit{{}, {}}},

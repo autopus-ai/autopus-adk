@@ -13,6 +13,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/insajin/autopus-adk/pkg/detect"
 	"github.com/insajin/autopus-adk/pkg/privatedir"
 )
 
@@ -55,54 +56,107 @@ func sessionIDOf(payload []byte) string {
 	return p.SessionID
 }
 
-// manifestRel is the Claude Code manifest under a project root.
-var manifestRel = filepath.Join(".autopus", "claude-code-manifest.json")
+// ruleSurfaceSpec names what a platform's session loads at its start: the
+// platform's manifest under .autopus, and the files in it that are
+// instructions (root documents, rules, agent definitions), not skills that
+// are read on demand.
+type ruleSurfaceSpec struct {
+	platform string   // manifest name: .autopus/<platform>-manifest.json
+	files    []string // exact paths
+	dirs     []string // path prefixes, with a trailing slash
+	loads    string   // how the notice names them
+}
+
+// claudeRuleSurface is Claude Code's: CLAUDE.md, the rules and the agents.
+var claudeRuleSurface = ruleSurfaceSpec{platform: "claude-code", files: []string{"CLAUDE.md"},
+	dirs: []string{".claude/rules/", ".claude/agents/"}, loads: "CLAUDE.md, the rules and the agent definitions"}
 
 // surfaceAt reads root's Claude Code surface; false when root has none.
-func surfaceAt(root string) (ruleSurface, bool) {
-	path := filepath.Join(root, manifestRel)
-	info, err := os.Lstat(path)
-	if err != nil || !info.Mode().IsRegular() || info.Size() > maxStickyManifestBytes {
-		return ruleSurface{}, false
-	}
-	f, err := os.Open(path)
-	if err != nil {
-		return ruleSurface{}, false
-	}
-	defer func() { _ = f.Close() }()
-	data, err := io.ReadAll(io.LimitReader(f, maxStickyManifestBytes))
-	var m struct {
-		Generator string `json:"generator"`
-		Files     map[string]struct {
-			Checksum string `json:"checksum"`
-		} `json:"files"`
-	}
-	if err != nil || json.Unmarshal(data, &m) != nil {
+func surfaceAt(root string) (ruleSurface, bool) { return surfaceAtFor(root, claudeRuleSurface) }
+
+// surfaceAtFor reads root's surface for spec; false when root has none.
+func surfaceAtFor(root string, spec ruleSurfaceSpec) (ruleSurface, bool) {
+	m, ok := readRuleManifest(root, spec.platform)
+	if !ok {
 		return ruleSurface{}, false
 	}
 	var loaded []string
 	for p, file := range m.Files {
 		p = filepath.ToSlash(p)
-		if p == "CLAUDE.md" || strings.HasPrefix(p, ".claude/rules/") || strings.HasPrefix(p, ".claude/agents/") {
+		if spec.loadsPath(p) {
 			loaded = append(loaded, p+"\x00"+file.Checksum)
 		}
 	}
 	sort.Strings(loaded)
 	sum := sha256.Sum256([]byte(strings.Join(loaded, "\n")))
 	version := strings.TrimPrefix(m.Generator, "v")
+	if version == "" && spec.platform != claudeRuleSurface.platform {
+		// omp's manifest records no generator (its "version" is the
+		// manifest format); the same `auto update` wrote the other
+		// platforms' manifests beside it.
+		for _, other := range []string{detect.PlatformClaudeCode, detect.PlatformCodex, detect.PlatformOpenCode, detect.PlatformAntigravityCLI} {
+			if o, ok := readRuleManifest(root, other); ok && o.Generator != "" {
+				version = strings.TrimPrefix(o.Generator, "v")
+				break
+			}
+		}
+	}
 	if version == "" {
 		version = "unknown"
 	}
 	return ruleSurface{Root: root, Version: version, Digest: hex.EncodeToString(sum[:])}, true
 }
 
+// ruleManifest is the part of a platform manifest the notice reads.
+type ruleManifest struct {
+	Generator string `json:"generator"`
+	Files     map[string]struct {
+		Checksum string `json:"checksum"`
+	} `json:"files"`
+}
+
+// readRuleManifest reads root's manifest for platform: a regular file
+// within maxStickyManifestBytes, never through a symlink.
+func readRuleManifest(root, platform string) (ruleManifest, bool) {
+	var m ruleManifest
+	path := filepath.Join(root, ".autopus", platform+"-manifest.json")
+	info, err := os.Lstat(path)
+	if err != nil || !info.Mode().IsRegular() || info.Size() > maxStickyManifestBytes {
+		return m, false
+	}
+	f, err := os.Open(path)
+	if err != nil {
+		return m, false
+	}
+	defer func() { _ = f.Close() }()
+	data, err := io.ReadAll(io.LimitReader(f, maxStickyManifestBytes))
+	if err != nil || json.Unmarshal(data, &m) != nil {
+		return m, false
+	}
+	return m, true
+}
+
+func (spec ruleSurfaceSpec) loadsPath(p string) bool {
+	if slices.Contains(spec.files, p) {
+		return true
+	}
+	for _, d := range spec.dirs {
+		if strings.HasPrefix(p, d) {
+			return true
+		}
+	}
+	return false
+}
+
 // loadedSurface is the surface a session started in dir loads: the nearest
 // ancestor (dir included) that has one. A worktree with only autopus.yaml
 // loads its parent's.
-func loadedSurface(dir string) (ruleSurface, bool) {
+func loadedSurface(dir string) (ruleSurface, bool) { return loadedSurfaceFor(dir, claudeRuleSurface) }
+
+func loadedSurfaceFor(dir string, spec ruleSurfaceSpec) (ruleSurface, bool) {
 	home, _ := os.UserHomeDir()
 	for d := filepath.Clean(dir); ; d = filepath.Dir(d) {
-		if s, ok := surfaceAt(d); ok && d != home {
+		if s, ok := surfaceAtFor(d, spec); ok && d != home {
 			return s, true
 		}
 		if filepath.Dir(d) == d {

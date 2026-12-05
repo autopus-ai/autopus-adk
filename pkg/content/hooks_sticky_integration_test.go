@@ -58,7 +58,7 @@ func embeddedRuleSet(t *testing.T) []*rulecond.Rule {
 func ruleDrivenEntries(hooks []adapter.HookConfig) []adapter.HookConfig {
 	out := make([]adapter.HookConfig, 0, len(hooks))
 	for _, hook := range hooks {
-		if strings.HasPrefix(hook.Command, "auto rules ") {
+		if strings.HasPrefix(hook.Command, "auto rules ") && !strings.HasPrefix(hook.Command, "auto rules notice") {
 			out = append(out, hook)
 		}
 	}
