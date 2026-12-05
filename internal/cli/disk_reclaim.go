@@ -60,15 +60,19 @@ type reclaimOptions struct {
 	apply        bool
 	includeLarge bool
 	auto         bool
+	branches     bool
 }
 
 const diskReclaimLong = "Removes finished work, as a dry run unless --apply is given.\n\n" +
 	"Worktrees: an owned linked worktree (under .autopus/worktrees, .claude/worktrees, or .worktrees, or registered with " +
 	"`auto disk register`) that is clean, unlocked, does not hold the current directory, and is either released or merged " +
-	"and idle beyond disk.reclaim.worktree_idle_minutes. Any other linked worktree qualifies when its HEAD is in the " +
+	"and idle beyond disk.reclaim.worktree_idle_minutes, or, unmerged, idle with its branch tip equal to its " +
+	"remote-tracking tip (pushed_idle). Untracked files only under .autopus/qa/generate, .autopus/qa/hunt, or the " +
+	"scenario candidates directories are regenerable harness output: they do not make a worktree dirty and are deleted " +
+	"with it. Any other linked worktree qualifies when its HEAD is in the " +
 	"default remote branch (origin/HEAD or origin/main), it is clean with no untracked files, idle, and no running process " +
 	"has its working directory inside it. A Claude Code agent worktree, locked as `claude agent agent-<id> (pid N start T)`, " +
-	"is unlocked and removed when it is clean and merged and either its locking process is gone or, while it runs, the " +
+	"is unlocked and removed when it is clean and merged (or fully pushed) and either its locking process is gone or, while it runs, the " +
 	"worktree is idle and holds no process. Git removes each without --force; the branch is kept.\n\n" +
 	"Regenerable: node_modules, .next, dist (beside a package.json) and Cargo target directories that git ignores, inside " +
 	"linked worktrees idle beyond the same threshold.\n\n" +
@@ -76,13 +80,14 @@ const diskReclaimLong = "Removes finished work, as a dry run unless --apply is g
 	"beyond disk.reclaim.scratchpad_idle_minutes. Symlinks inside are unlinked, never followed.\n\n" +
 	"Large files: files of 1 GiB or more under the scratchpad root, unmodified for disk.reclaim.large_file_idle_minutes, " +
 	"are listed; they may be backups, so only --include-large-files removes them.\n\n" +
-	"Exit status: 0 done, 1 a refused root, a failed removal, or a usage, configuration, or measurement failure."
+	"Exit status: 0 done, 1 a refused root, a failed removal, or a usage, configuration, or measurement failure." +
+	diskReclaimBranchesHelp
 
 func newDiskReclaimCmd() *cobra.Command {
 	var flags diskFlags
 	var opts reclaimOptions
 	cmd := &cobra.Command{
-		Use:           "reclaim [--apply] [--include-large-files]",
+		Use:           "reclaim [--apply] [--include-large-files] [--branches]",
 		Short:         "Remove finished worktrees, idle build output, and idle session scratchpads (dry run by default)",
 		Long:          diskReclaimLong,
 		Args:          cobra.NoArgs,
@@ -95,7 +100,8 @@ func newDiskReclaimCmd() *cobra.Command {
 	flags.register(cmd)
 	cmd.Flags().BoolVar(&opts.apply, "apply", false, "remove the candidates instead of listing what would go")
 	cmd.Flags().BoolVar(&opts.includeLarge, "include-large-files", false, "also remove the listed large scratchpad files (they may be backups)")
-	cmd.Flags().BoolVar(&opts.auto, "auto", false, "only merged, clean worktrees and idle build output, as the Stop hook runs it")
+	cmd.Flags().BoolVar(&opts.branches, "branches", false, "list (with --apply, delete) local branches merged into the default remote branch or equal to their remote-tracking branch")
+	cmd.Flags().BoolVar(&opts.auto, "auto", false, "only clean, merged or pushed worktrees and idle build output, as the Stop hook runs it")
 	_ = cmd.Flags().MarkHidden("auto")
 	return cmd
 }
@@ -108,6 +114,12 @@ func runDiskReclaim(cmd *cobra.Command, flags diskFlags, opts reclaimOptions) er
 	dc, err := loadDiskContext(cmd, flags, jsonMode, "reclaim")
 	if err != nil {
 		return err
+	}
+	if opts.branches {
+		if opts.auto || opts.includeLarge {
+			return diskFail(cmd, jsonMode, 1, "disk_reclaim_usage", "disk reclaim: --branches cannot be combined with --auto or --include-large-files", nil)
+		}
+		return runDiskReclaimBranches(cmd, dc, jsonMode, opts.apply)
 	}
 	ctx := cmd.Context()
 	if opts.auto {
@@ -172,7 +184,7 @@ func planReclaim(ctx context.Context, dc diskContext, project ...diskspace.Workt
 }
 
 // automatic keeps what the automatic reclaim may remove: worktrees selected
-// as merged and clean, and idle build output. Released worktrees, which may
+// as clean and merged or fully pushed, and idle build output. Released worktrees, which may
 // hold unmerged commits, scratchpads, and large files stay for a person.
 func (p reclaimPlan) automatic() reclaimPlan {
 	var kept []diskspace.ReclaimCandidate

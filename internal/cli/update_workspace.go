@@ -165,7 +165,7 @@ func preflightWorkspaceUpdateTargets(cmd *cobra.Command, targets []workspaceUpda
 		ctx = context.Background()
 	}
 	for _, target := range targets {
-		if err := preflightWorkspaceUpdateTarget(ctx, cmd, target, statusLine); err != nil {
+		if err := preflightWorkspaceTargetBehind(ctx, cmd, target, statusLine); err != nil {
 			return fmt.Errorf("%s 사전 검증 실패: %w", target.Path, err)
 		}
 	}
@@ -275,7 +275,7 @@ func hasAutopusConfig(dir string) bool {
 }
 
 func runNestedUpdateCommand(parent *cobra.Command, target workspaceUpdateTarget, yes, preview bool, statusLine string) error {
-	args := []string{"update", "--dir", target.AbsPath, "--local"}
+	args := appendAllowBehind(parent, []string{"update", "--dir", target.AbsPath, "--local"})
 	if preview {
 		args = append(args, "--plan")
 	}
