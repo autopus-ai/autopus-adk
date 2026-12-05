@@ -46,6 +46,10 @@ func uncalledCode(files []srcFile) []Item {
 		file, name string
 		line       int
 		js         bool
+		// support marks a declaration in a test-support file: it counts as a
+		// declaration (so a mock mirroring a product name does not make the
+		// product one look called) but is never reported itself.
+		support bool
 	}
 	var decls []decl
 	count := map[string]int{}
@@ -54,7 +58,8 @@ func uncalledCode(files []srcFile) []Item {
 		if !goFile && !js {
 			continue
 		}
-		if f.product && !(js && frameworkFile(f.path)) && !testSupport(f.path) {
+		if f.product && !(js && frameworkFile(f.path)) {
+			support := testSupport(f.path)
 			for i, l := range f.lines {
 				var m []string
 				switch {
@@ -67,7 +72,7 @@ func uncalledCode(files []srcFile) []Item {
 				}
 				exported := i > 0 && (strings.HasPrefix(f.lines[i-1], "//export ") || strings.HasPrefix(f.lines[i-1], "//go:"))
 				if m != nil && !entryNames[m[1]] && !testName(m[1]) && !exported {
-					decls = append(decls, decl{f.path, m[1], i + 1, js})
+					decls = append(decls, decl{f.path, m[1], i + 1, js, support})
 				}
 			}
 		}
@@ -85,7 +90,7 @@ func uncalledCode(files []srcFile) []Item {
 	}
 	var out []Item
 	for _, d := range decls {
-		if count[d.name] > declared[d.name] {
+		if d.support || count[d.name] > declared[d.name] {
 			continue
 		}
 		out = append(out, orphanItem(OrphanCode, d.file, d.line, d.name, d.name+": no product code refers to it"))
@@ -94,11 +99,17 @@ func uncalledCode(files []srcFile) []Item {
 }
 
 // testSupport is a non-test file only tests use: a test-helper package
-// (testutil, a Go xxxtest package), end-to-end helpers, fixtures.
+// (testutil, a Go xxxtest package), end-to-end helpers, fixtures and mocks,
+// as a directory (fixtures, __fixtures__, __mocks__) or as a file named for
+// one (card.fixture.tsx, size.fixtures.mjs, runtime-fixture.mjs).
 func testSupport(f string) bool {
+	if fixtureFile(path.Base(f)) {
+		return true
+	}
 	for _, seg := range strings.Split(path.Dir(f), "/") {
 		switch {
-		case seg == "e2e" || seg == "testutil" || seg == "testutils" || seg == "testing" || seg == "testdata" || seg == "fixtures",
+		case seg == "e2e" || seg == "testutil" || seg == "testutils" || seg == "testing" || seg == "testdata" ||
+			seg == "fixtures" || seg == "__fixtures__" || seg == "__mocks__",
 			strings.HasSuffix(seg, "test") || strings.HasSuffix(seg, "tests") || strings.HasPrefix(seg, "e2e-"):
 			return true
 		}
@@ -243,3 +254,25 @@ func codePart(line string, opens []string) string {
 }
 
 func isWordByte(c byte) bool { return c == '_' || c >= 'a' && c <= 'z' || c >= '0' && c <= '9' }
+
+// fixtureFile is a file named for test support: a dotted part of its name
+// (extension aside, _ read as -) is, or ends in -word for, fixture(s),
+// test-helper(s) or test-support: card.fixture.tsx, runtime-fixture.mjs,
+// x.test-helpers.mjs, setup-test-support.mjs, db_test_helpers.go. A name
+// that merely contains the letters (fixtureless.ts) is product code.
+func fixtureFile(base string) bool {
+	parts := strings.Split(strings.ReplaceAll(strings.ToLower(base), "_", "-"), ".")
+	if len(parts) > 1 {
+		parts = parts[:len(parts)-1]
+	}
+	for _, p := range parts {
+		for _, w := range fixtureWords {
+			if p == w || strings.HasSuffix(p, "-"+w) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+var fixtureWords = []string{"fixture", "fixtures", "test-helper", "test-helpers", "test-support"}
