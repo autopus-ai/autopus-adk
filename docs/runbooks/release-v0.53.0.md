@@ -1,5 +1,20 @@
 # Release v0.53.0 (A53)
 
+**Published 2026-12-01.** Immutable release `464733289` (15 assets, Latest: yes),
+published 2026-12-01T12:44:53Z, tag object
+`1c4ae650c18bd1fd1dbea0ab6672f361d1292360`, source commit
+`768a0fde45642a4a8228fc806015bbd1173c3756`, tree
+`b319837bd644b99f32b2a32e230278a47ec92b3c`.
+
+Release run `46645485514` concluded `success`. The Homebrew tap head is
+`af3c7ed6` ("Publish signed Cask for v0.53.0", parent `054bdb08`), and its Cask
+carries the four `checksums.txt` archive digests. Upgrade Canary
+`46649451309` (0.52.0 -> 0.53.0) concluded `success`. Ruleset
+`28470433` is sealed (no bypass actor), tag policy `69025743`.
+
+The next coordinate is A54 = `v0.54.0`; see
+[release-v0.54.0.md](release-v0.54.0.md).
+
 Status: published 2026-12-01 (release `464733289`, tag object `1c4ae650`, source `768a0fde`; Release run 46645485514 and Upgrade Canary 46649451309 passed on the first attempt, tap `af3c7ed6`). A53 is `v0.53.0`. A52 is
 `v0.52.0`, immutable release `463258852`; see
 [release-v0.52.0.md](release-v0.52.0.md).
