@@ -13,7 +13,7 @@ import (
 // bootstraps without prior evidence; every later live phase must reach the
 // token check, and every failed or burned coordinate must be refused by the
 // frozen policy rather than silently treated as a new phase.
-func TestLineageVerifier_A0BootstrapsWhileA1ThroughA53WithoutLiveEvidenceFailClosed(t *testing.T) {
+func TestLineageVerifier_A0BootstrapsWhileA1ThroughA54WithoutLiveEvidenceFailClosed(t *testing.T) {
 	script := filepath.Join(repositoryRoot(t), "scripts/companion-release/verify-public-key-lineage.sh")
 	cases := []struct {
 		name    string
@@ -75,6 +75,7 @@ func TestLineageVerifier_A0BootstrapsWhileA1ThroughA53WithoutLiveEvidenceFailClo
 		{name: "A51", tag: "v0.51.10", message: "missing GITHUB_TOKEN"},
 		{name: "A52", tag: "v0.52.0", message: "missing GITHUB_TOKEN"},
 		{name: "A53", tag: "v0.53.0", message: "missing GITHUB_TOKEN"},
+		{name: "A54", tag: "v0.54.0", message: "missing GITHUB_TOKEN"},
 		{name: "failed_A6_tag_75", tag: "v0.50.75", message: frozenReleasePhasePolicy},
 		{name: "failed_A6_tag_76", tag: "v0.50.76", message: frozenReleasePhasePolicy},
 		{name: "failed_A22_tag_93", tag: "v0.50.93", message: frozenReleasePhasePolicy},
