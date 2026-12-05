@@ -31,6 +31,30 @@ Stack Profile 또는 project context에서 확인한 프로젝트 표준 명령�
 
 변경된 경로를 실제로 실행해 관찰합니다. CLI/TUI/UI 변경은 해당 표면을 직접 띄워 확인하고, 런타임이 없으면 일회성 스크립트로 확인한 뒤 시각 검증을 못 했다는 사실을 함께 보고합니다.
 
+### "없음"을 판정하는 일회성 검사: `auto verify absent`
+
+"찾은 것 없음", "0건", "에러 없음"을 셸 한 줄로 확인할 때는 그 검출기가 실제로 찾을 수 있다는 것부터
+증명합니다. `$(…)` 뒤에 읽은 `$?`, zsh가 나누지 않은 `set -- $var`, 경로가 틀려 `null`을 낸 jq는 모두
+깨끗한 "0"처럼 보였습니다. 직접 셸에서 돌리지 말고 `auto verify absent`로 돌립니다.
+
+```bash
+auto verify absent --hit count \
+  --detector "jq '.data.proposals | length' {}" \
+  --control testdata/with-proposals.json \
+  --target out/report.json
+```
+
+- `--detector`: 검출 명령. `{}`가 셸 인용된 control·target으로 바뀝니다. 사용자 셸이 아니라 `/bin/sh -c`로,
+  pipefail을 켜고 stdin 없이, 실행마다 `--timeout`(기본 60s) 안에서 돕니다.
+- `--control`: 찾는 것이 **있는** 입력(여러 번 줄 수 있음, 모두 hit여야 함). control이 먼저 돌고, 하나라도
+  hit가 아니면 target은 돌리지 않고 실패합니다.
+- `--target`: 실제로 확인할 입력(여러 번 줄 수 있음).
+- `--hit`: hit의 정의. `output`(기본, 공백이 아닌 stdout), `exit`(0이면 hit, 1이면 miss), `count`(stdout이
+  정수 하나, 0보다 크면 hit; `null`·빈 출력은 오류). 어느 규칙이든 종료 코드가 0·1이 아니거나, 시간이 넘거나,
+  stderr에 무언가 쓰면(`--allow-stderr`로 허용) miss가 아니라 검출기 오류입니다.
+- 종료 코드: 0 absent(증명됨), 1 present, 2 사용법 오류, 3 control 실패(검출기 고장, target 미실행),
+  4 target에서 검출기 오류·timeout(없음이 증명되지 않음). 보고에는 종료 코드 0과 control 이름을 함께 남깁니다.
+
 ### 4단계: 회귀 확인
 
 바뀐 범위의 테스트로 기존 동작이 유지되는지 확인합니다. 버그 수정이면 재현 케이스가 더 이상 실패하지 않는지 확인하고, 재현 테스트를 회귀 테스트로 남깁니다.

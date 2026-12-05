@@ -11,14 +11,23 @@ import (
 // for tool shell, the edit guard for the file-editing tools OpenCode 2.0.10
 // offered in probe A2, and the embedded conditional rules on a shell match.
 func renderHookPluginV2(hooks []adapter.HookConfig) (string, error) {
+	return renderHookPluginV2WithGate(hooks, openCodeGate{})
+}
+
+// renderHookPluginV2WithGate adds the Stop gate and the rule notice.
+func renderHookPluginV2WithGate(hooks []adapter.HookConfig, gate openCodeGate) (string, error) {
 	rules, err := openCodeConditionalRules()
 	if err != nil {
 		return "", err
 	}
-	return renderHookPluginV2WithRules(hooks, rules)
+	return renderHookPluginV2Full(hooks, rules, gate)
 }
 
 func renderHookPluginV2WithRules(hooks []adapter.HookConfig, rules []openCodeConditionalRule) (string, error) {
+	return renderHookPluginV2Full(hooks, rules, openCodeGate{})
+}
+
+func renderHookPluginV2Full(hooks []adapter.HookConfig, rules []openCodeConditionalRule, gate openCodeGate) (string, error) {
 	if rules == nil {
 		rules = []openCodeConditionalRule{}
 	}
@@ -54,7 +63,8 @@ func renderHookPluginV2WithRules(hooks []adapter.HookConfig, rules []openCodeCon
 	}
 	return strings.NewReplacer("__BEFORE_HOOKS__", string(encodedBefore), "__AFTER_HOOKS__", string(encodedAfter),
 		"__EDIT_GUARD__", guard, "__GUARD_RUNTIME__", openCodeGuardRuntime,
-		"__CONDITIONAL_RULES__", string(encodedRules), "__RULE_RUNTIME__", openCodeRuleRuntime).Replace(openCodePluginV2Source), nil
+		"__CONDITIONAL_RULES__", string(encodedRules), "__RULE_RUNTIME__", openCodeRuleRuntime,
+		"__GATE_RUNTIME__", gate.runtime()).Replace(openCodePluginV2Source), nil
 }
 
 // Hook signatures and session.location come from @opencode/plugin 2.0.10.
@@ -76,6 +86,8 @@ __GUARD_RUNTIME__
 
 __RULE_RUNTIME__
 
+__GATE_RUNTIME__
+
 function bounded(promise, milliseconds) {
   let timer
   return Promise.race([
@@ -92,6 +104,7 @@ export default {
     const running = new Map()
     const rules = createRuleTracker(CONDITIONAL_RULES)
     let disposed = false
+    const gate = createGate(ctx, () => disposed)
 
     function runCommand(hook, cwd) {
       if (disposed) return Promise.reject(new Error("Autopus hook plugin is disposed"))
@@ -204,12 +217,21 @@ export default {
         if (!cwd) throw new Error("Autopus shell hook has no verified before context")
         await runHooks(AFTER_HOOKS, cwd)
       }))
-      if (CONDITIONAL_RULES.length > 0) {
+      if (CONDITIONAL_RULES.length > 0 || RULE_NOTICE) {
         registrations.push(await ctx.session.hook("context", async (event) => {
-          if (!disposed) rules.inject(event)
+          if (disposed) return
+          rules.inject(event)
+          gate.injectNotice(event)
         }))
       }
+      if (RULE_NOTICE) {
+        registrations.push(await ctx.session.hook("prompt", async (event) => {
+          if (!disposed) await gate.notice(event)
+        }))
+      }
+      gate.subscribe()
     } catch (error) {
+      await gate.stop()
       await Promise.all(registrations.map(registration => registration.dispose()))
       throw error
     }
@@ -218,6 +240,7 @@ export default {
       contexts.clear()
       rules.clear()
       for (const stop of running.values()) stop("Autopus hook plugin unloaded")
+      await gate.stop()
       await Promise.all(registrations.map(registration => registration.dispose()))
     }
   },

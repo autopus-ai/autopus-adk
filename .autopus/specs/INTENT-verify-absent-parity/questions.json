@@ -1,0 +1,86 @@
+[
+  {
+    "id": "Q1",
+    "criterion": "AC-6",
+    "question": "How should the user choose what counts as a detector hit?",
+    "options": [
+      "Selectable, default non-empty stdout",
+      "Must always be chosen explicitly",
+      "One fixed rule only"
+    ],
+    "details": [
+      "Users can leave the rule unset for common grep-style detectors and the output always names the rule used, but someone who forgets to set it gets stdout semantics silently.",
+      "Every call must name a rule, so no rule is ever assumed, at the cost of one extra flag on every call.",
+      "Simplest to learn, but detectors that signal a match by exit code or by count would need to be wrapped to fit the one rule."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "recommended"
+  },
+  {
+    "id": "Q2",
+    "criterion": "AC-5",
+    "question": "When several controls are given, must all of them hit, or is one enough?",
+    "options": [
+      "All must hit",
+      "Any one hit is enough"
+    ],
+    "details": [
+      "Each control proves a separate case the detector must handle, so the check is stricter, but one bad fixture fails the whole run.",
+      "More forgiving, but a detector that fails on some kinds of input can still go on to report 'absent'."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "recommended"
+  },
+  {
+    "id": "Q3",
+    "criterion": "AC-8",
+    "question": "In count mode, what happens when the detector prints something that is not a number (e.g. 'null')?",
+    "options": [
+      "Error exit, not absent",
+      "Treat as zero (no hit)"
+    ],
+    "details": [
+      "Wrong-path bugs like 'null' are caught even on the target, but detectors must print a clean number.",
+      "More tolerant of messy output, but it repeats the exact 'null -\u003e 0 proposals' false zero the request describes."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "recommended"
+  },
+  {
+    "id": "Q4",
+    "criterion": "AC-10",
+    "question": "What exit code should a timeout on the target produce?",
+    "options": [
+      "Its own error code",
+      "Same as control-failed",
+      "Same as present"
+    ],
+    "details": [
+      "Scripts can tell a timeout apart from a broken detector or a real hit, at the cost of one more exit code to learn.",
+      "Fewer codes, but a slow target gets blamed on a broken detector.",
+      "Errs on the safe side by never claiming absence, but it falsely reports that the thing was found."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "recommended"
+  },
+  {
+    "id": "Q5",
+    "criterion": "AC-11",
+    "question": "Should the timeout be changeable by the user?",
+    "options": [
+      "Default, overridable by flag",
+      "Fixed value"
+    ],
+    "details": [
+      "Slow detectors (large repos, network calls) can still be used, at the cost of one more option.",
+      "Simpler, but detectors that legitimately take longer than the fixed limit can never pass."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "recommended"
+  }
+]

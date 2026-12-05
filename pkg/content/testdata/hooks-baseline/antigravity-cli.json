@@ -8,7 +8,7 @@
     {
       "platform": "antigravity-cli",
       "supports_hooks": true,
-      "hook_count": 3,
+      "hook_count": 4,
       "react_hooks": [
         {
           "event": "PostToolUse",
@@ -25,7 +25,7 @@
     {
       "platform": "gemini",
       "supports_hooks": true,
-      "hook_count": 3,
+      "hook_count": 4,
       "react_hooks": [
         {
           "event": "AfterTool",

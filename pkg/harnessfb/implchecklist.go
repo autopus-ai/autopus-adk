@@ -38,7 +38,9 @@ var DefectClasses = []DefectClass{
 		"you did not run proves nothing.", ""},
 	{"Vacuous checks", "Every \"none / 0 / no error / passes\" assertion needs a positive control in the same setup " +
 		"showing the thing is reported when present; a check that re-runs the detector it checks always passes. " +
-		"Break the implementation once and watch the test fail.",
+		"Break the implementation once and watch the test fail. A one-off shell check for \"nothing found\" or a zero count " +
+		"runs through `auto verify absent --detector '<cmd with {}>' --control <input that has it> --target <input>`: " +
+		"it runs the detector on the control first and exits 3 when the control is missed, 0 only for a proven absence.",
 		"`auto debt check` and the Stop hook block a new Go or TypeScript test that asserts nothing, or only that a function " +
 			"returns nothing while no test shows it returning something; a deliberate one says why: `autopus:allow vacuous-test <reason>`."},
 }
