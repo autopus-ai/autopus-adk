@@ -252,8 +252,13 @@ in the environment omp starts in to turn the round off there. Codex runs a proje
 trust it: approve it in `/hooks` after `auto init`, and again after an `auto update` that changes it. On Codex
 the language check reads only the final reply and `auto harness` does not measure the session (its transcript is
 not Claude Code's). Codex merges every `.codex` layer from the project root to the cwd, so a second ADK install
-in a subdirectory runs the gate twice. On OpenCode, run `/auto review`
-and `/auto qa` (or the platform's equivalent, below) yourself.
+in a subdirectory runs the gate twice. On OpenCode 2.x the generated plugin (`.opencode/plugins/autopus-hooks.js`)
+subscribes to the session event stream: when a session's execution ends with `session.execution.succeeded` it runs
+the same checks with a Claude Code Stop payload (the replies come from that execution's `session.text.ended` events)
+and sends a block back with `session.prompt` as the next user turn, judging the answer to it with
+`stop_hook_active` set. An execution that failed or was interrupted is not judged, and a session with a `parentID` (a
+sub-agent's) is left to its parent. OpenCode 1.x gets no gate: no 1.x host was available to check its events
+against, so there run `/auto review` and `/auto qa` (or the platform's equivalent, below) yourself.
 
 ## Mutation check and hostile environments
 
@@ -313,6 +318,32 @@ verify:
     commands:
       - {name: "status", args: ["--dry-run"], paths: ["internal/status/**"]}
 ```
+
+## Proving that something is absent
+
+A one-off shell check that prints "0" or nothing proves nothing until the same check has found the thing where it is
+known to be. Agents verifying their own work kept reporting false zeros: `$?` read after a `$(…)` inside `printf`
+arguments, zsh not splitting `set -- $var`, a wrong jq path printing `null` that became "0 proposals".
+**`auto verify absent`** runs the detector on each `--control` (an input that has the thing) first, fails when any of
+them is missed, and only then runs it on each `--target`:
+
+```bash
+auto verify absent --hit count --detector "jq '.data.proposals | length' {}" \
+  --control testdata/with-proposals.json --target out/report.json
+```
+
+- `{}` is replaced by the shell-quoted control or target (quoting it again is a usage error; write an input that
+  starts with a dash as `./-name`). Detectors run in `/bin/bash -c`, never the login shell, with pipefail; without
+  bash they run in `/bin/sh -c`, and when that shell has no pipefail (dash) the report says so. No stdin, `--timeout`
+  per run (default 60s), and processes left running when the shell exits are killed and make the run a detector
+  error. A hit is judged on the whole output, not only the 64 KiB kept for the report.
+- `--hit output` (default): non-blank stdout is a hit. `--hit exit`: exit 0 is a hit, exit 1 a miss. `--hit count`:
+  stdout is one integer, above 0 a hit; `null` or empty is an error. Under every rule only exit 0 and 1 are answers,
+  and output on stderr is an error unless `--allow-stderr`; a timeout, a signal or any other status is never a miss.
+- Exit status: 0 absent (proven), 1 present, 2 usage error, 3 control failed (the detector is broken and no target
+  ran), 4 detector error on a target. `--json` prints the runs.
+
+The implementation checklist's "Vacuous checks" item and the `verification` skill point agents at it.
 
 ## Real-input replay
 
@@ -551,6 +582,24 @@ One `autopus.yaml` generates native files for each supported CLI that `auto init
 | **Antigravity CLI** | `.agents/plugins/autopus/`, `.agents/hooks.json`, plus `.gemini/` / `GEMINI.md` compatibility files |
 | **OpenCode** | `.opencode/agents/`, `.opencode/commands/`, `.opencode/rules/`, `.opencode/plugins/`, `.agents/skills/`, `AGENTS.md`, `opencode.json` |
 | **Oh My Pi (OMP)** | `.omp/agents/`, `.omp/rules/autopus-*.md`, `.omp/skills/<name>/SKILL.md`, `.omp/commands/` |
+
+What each platform's hooks carry. The rule notice and the OpenCode gate were observed firing in the installed CLIs
+(Codex 0.170.0, Antigravity CLI 1.5.18, Gemini CLI 0.52.0, OpenCode 2.0.10, omp 18.18.6) with a loopback model:
+
+| Platform | Stop gate (`auto verify stop`) | Rule-version notice |
+| --- | --- | --- |
+| Claude Code | `Stop` in `.claude/settings.json` | `UserPromptSubmit`: `auto rules sticky` (also re-attaches rule bodies) |
+| Codex | `Stop` in `.codex/hooks.json` | `UserPromptSubmit`: `auto rules notice --platform codex` (after the hooks are trusted in `/hooks`) |
+| Antigravity CLI | `Stop` in `.agents/hooks.json` (`--dialect agy`) | `PreInvocation`: `auto rules notice --platform agy`; it fires before every model call, and only the first call of a turn is answered |
+| Gemini CLI (compatibility `.gemini/settings.json`) | none: the Antigravity adapter registers no Gemini `AfterAgent` gate | `BeforeAgent`: `auto rules notice --platform gemini` (in a trusted folder) |
+| OpenCode 2.x | plugin, on `session.execution.succeeded` | plugin: session `prompt` hook, delivered through the `context` hook's system prompt |
+| OpenCode 1.x | none (no 1.x host to verify against) | none (same reason) |
+| omp | extension `.omp/extensions/autopus-stop-gate.ts`, on `agent_end` | the same extension, on `before_agent_start`; only while a Stop check is on, and not under the OMP context policy, which locks `.omp/extensions` |
+
+The notice says at a session's first prompt which `auto` version generated the instructions it loaded (root document,
+rules, agent definitions; not skills) and, once, when those files have changed since. It never blocks.
+`AUTOPUS_RULE_NOTICE=off` turns it off. An older `auto` without `rules notice` on the same machine makes the hook fail
+(a warning, not a block) until it is upgraded.
 
 `auto platform add|remove|list` manages the platform list. `auto doctor` checks that the generated
 files are wired up. Antigravity also keeps the `rea-mcp-guard` rule for the optional REA

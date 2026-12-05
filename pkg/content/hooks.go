@@ -32,6 +32,7 @@ func GenerateProjectHookConfigs(cfg *config.HarnessConfig, platform string, supp
 		hooks = append(hooks, generateCC21Hooks(cfg.Features.CC21, platform)...)
 		hooks = append(hooks, generateVerifyStopHook(cfg.Hooks, platform)...)
 		hooks = append(hooks, generateLanguageStopHook(cfg, platform)...)
+		hooks = append(hooks, generateRuleNoticeHook(platform)...)
 		return hooks, generateGitOnlyHooks(cfg.Hooks), nil
 	}
 	return nil, generateGitHooks(cfg.Hooks), nil
@@ -113,8 +114,9 @@ func generateCLIHooks(cfg config.HooksConf, platform string) ([]adapter.HookConf
 // {"decision":"block","reason":...} sends the reason back as the next
 // prompt. Antigravity's Stop speaks another dialect (camelCase fields,
 // "continue"; `auto verify stop --dialect agy` translates it, and its payload
-// has no final reply for the language check), and OpenCode has no blocking
-// Stop event.
+// has no final reply for the language check), and OpenCode has no Stop hook
+// event: its V2 plugin runs the gate from the session event stream instead
+// (pkg/adapter/opencode/opencode_stop_gate.go).
 func stopHookPlatform(platform string) bool {
 	switch platform {
 	case "claude", "claude-code", "codex":

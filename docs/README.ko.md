@@ -249,8 +249,12 @@ Stop hook은 Claude Code, Codex(`.codex/hooks.json`; Stop 입력과 `{"decision"
 Antigravity CLI(`.agents/hooks.json`; `auto verify stop --dialect agy`가 camelCase 입력을 읽고, `fullyIdle`이 false인 동안 기다리며, 오류·단계 한도·취소로 끝난 실행은 건너뛰고 `{"decision":"continue"}`로 답합니다. `TDD-exempt:`·`version-pin:` 응답 줄은 agy transcript에서 마지막 응답을 읽어 확인하고, 사용자 입력이 없는 하위 에이전트의 Stop은 부모의 Stop에 맡깁니다. agy 응답에는 막지 않는 메모(미검증 등)를 보여 줄 자리가 없고, 언어 검사는 돌지 않습니다), 그리고 확장을 통해 omp에서 돕니다. omp에서 라운드를 끄려면 omp를 시작하는 환경에 `AUTOPUS_FOLLOWUP=off`를 두세요. Codex는 프로젝트
 hook을 신뢰한 뒤에만 실행합니다. `auto init` 뒤, 그리고 hook을 바꾼 `auto update` 뒤에 `/hooks`에서 승인하세요. Codex에서
 언어 검사는 마지막 응답만 보고, `auto harness`는 그 세션을 재지 않습니다(세션 기록 형식이 Claude Code와 다릅니다). Codex는
-프로젝트 루트부터 cwd까지의 `.codex`를 모두 합치므로, 하위 디렉터리에 ADK를 따로 설치하면 게이트가 두 번 돕니다. OpenCode에서는 `/auto review`와 `/auto qa`(아래의
-플랫폼별 문법)를 직접 실행하세요.
+프로젝트 루트부터 cwd까지의 `.codex`를 모두 합치므로, 하위 디렉터리에 ADK를 따로 설치하면 게이트가 두 번 돕니다. OpenCode 2.x에서는
+생성된 plugin(`.opencode/plugins/autopus-hooks.js`)이 세션 이벤트 스트림을 구독합니다. 세션의 실행이 `session.execution.succeeded`로
+끝나면 Claude Code Stop 입력(응답은 그 실행의 `session.text.ended` 이벤트에서 모읍니다)으로 같은 검사를 돌리고, 막으면
+`session.prompt`로 이유를 다음 사용자 턴으로 보냅니다. 그 답은 `stop_hook_active`를 켠 채 판정합니다. 실패하거나 중단된
+실행은 판정하지 않고, `parentID`가 있는 세션(하위 에이전트)은 부모에게 맡깁니다. OpenCode 1.x에는 게이트가 없습니다(대조할
+1.x host가 없었습니다). 거기서는 `/auto review`와 `/auto qa`(아래의 플랫폼별 문법)를 직접 실행하세요.
 
 ## Mutation 검사와 적대적 환경
 
@@ -307,6 +311,30 @@ verify:
     commands:
       - {name: "status", args: ["--dry-run"], paths: ["internal/status/**"]}
 ```
+
+## 없다는 것을 증명하기
+
+"0"이나 빈 출력을 내는 일회성 셸 검사는, 같은 검사가 그것이 있는 곳에서 그것을 찾아낸 뒤에야 증거가 됩니다. 자기
+작업을 검증하던 에이전트가 거짓 0을 거듭 보고했습니다. `printf` 인자 안의 `$(…)` 뒤에 읽은 `$?`, `set -- $var`를
+나누지 않는 zsh, 경로가 틀려 `null`을 내고 "제안 0건"이 된 jq였습니다. **`auto verify absent`**는 검출기를 먼저 각
+`--control`(그것이 있는 입력)에서 돌리고, 하나라도 놓치면 실패하며, 그다음에야 각 `--target`에서 돌립니다.
+
+```bash
+auto verify absent --hit count --detector "jq '.data.proposals | length' {}" \
+  --control testdata/with-proposals.json --target out/report.json
+```
+
+- `{}`는 셸 인용된 control·target으로 바뀝니다(다시 인용하면 사용법 오류, `-`로 시작하는 입력은 `./-name`으로).
+  검출기는 로그인 셸이 아니라 `/bin/bash -c`로 돕니다. bash가 없으면 `/bin/sh -c`이고, dash처럼 pipefail이 없는 셸이면
+  보고가 그렇다고 말합니다. stdin 없이, 실행마다 `--timeout`(기본 60s) 안에서 돌고, 셸이 끝난 뒤 남은 프로세스는
+  죽이고 검출기 오류로 칩니다. hit 판정은 보고에 남기는 64 KiB가 아니라 출력 전체를 봅니다.
+- `--hit output`(기본): 공백이 아닌 stdout이 hit. `--hit exit`: 종료 코드 0이 hit, 1이 miss. `--hit count`: stdout이
+  정수 하나이고 0보다 크면 hit, `null`·빈 출력은 오류. 어느 규칙이든 답으로 치는 종료 코드는 0과 1뿐이고, stderr
+  출력은 `--allow-stderr`가 없으면 오류입니다. timeout·signal·그 밖의 종료 코드는 결코 miss가 아닙니다.
+- 종료 코드: 0 absent(증명됨), 1 present, 2 사용법 오류, 3 control 실패(검출기 고장, target은 돌리지 않음),
+  4 target에서 검출기 오류. `--json`은 실행 기록을 출력합니다.
+
+구현 체크리스트의 "Vacuous checks" 항목과 `verification` 스킬이 에이전트에게 이 명령을 쓰게 합니다.
 
 ## 실제 입력 재생
 
@@ -529,6 +557,23 @@ model은 `auto quality review model <provider> <model>`로 바꿉니다.
 | **Antigravity CLI** | `.agents/plugins/autopus/`, `.agents/hooks.json`, 그리고 호환용 `.gemini/`·`GEMINI.md` |
 | **OpenCode** | `.opencode/agents/`, `.opencode/commands/`, `.opencode/rules/`, `.opencode/plugins/`, `.agents/skills/`, `AGENTS.md`, `opencode.json` |
 | **Oh My Pi (OMP)** | `.omp/agents/`, `.omp/rules/autopus-*.md`, `.omp/skills/<name>/SKILL.md`, `.omp/commands/` |
+
+플랫폼마다 hook이 싣는 것. 규칙 버전 알림과 OpenCode 게이트는 설치된 CLI(Codex 0.170.0, Antigravity CLI 1.5.18,
+Gemini CLI 0.52.0, OpenCode 2.0.10, omp 18.18.6)에서 loopback 모델로 실제로 도는 것을 확인했습니다.
+
+| 플랫폼 | Stop 게이트(`auto verify stop`) | 규칙 버전 알림 |
+| --- | --- | --- |
+| Claude Code | `.claude/settings.json`의 `Stop` | `UserPromptSubmit`: `auto rules sticky`(규칙 본문도 다시 붙임) |
+| Codex | `.codex/hooks.json`의 `Stop` | `UserPromptSubmit`: `auto rules notice --platform codex`(`/hooks`에서 hook을 신뢰한 뒤) |
+| Antigravity CLI | `.agents/hooks.json`의 `Stop`(`--dialect agy`) | `PreInvocation`: `auto rules notice --platform agy`. 모델 호출마다 불리므로 턴의 첫 호출에만 답합니다 |
+| Gemini CLI(호환용 `.gemini/settings.json`) | 없음: Antigravity adapter는 Gemini `AfterAgent` 게이트를 등록하지 않습니다 | `BeforeAgent`: `auto rules notice --platform gemini`(신뢰한 폴더에서) |
+| OpenCode 2.x | plugin, `session.execution.succeeded`에서 | plugin: 세션 `prompt` hook, `context` hook의 system prompt로 전달 |
+| OpenCode 1.x | 없음(확인할 1.x host가 없음) | 없음(같은 이유) |
+| omp | 확장 `.omp/extensions/autopus-stop-gate.ts`, `agent_end`에서 | 같은 확장, `before_agent_start`에서. Stop 검사가 하나라도 켜져 있을 때만, 그리고 `.omp/extensions`를 잠그는 OMP context policy에서는 없음 |
+
+알림은 세션의 첫 프롬프트에서 그 세션이 읽은 지시(루트 문서, 규칙, 에이전트 정의; 스킬은 제외)를 어느 `auto` 버전이
+만들었는지 말하고, 그 파일이 바뀌면 한 번 알립니다. 막지 않습니다. `AUTOPUS_RULE_NOTICE=off`로 끕니다. 같은 기계에
+`rules notice`가 없는 옛 `auto`가 있으면 업그레이드할 때까지 hook이 실패(막지 않는 경고)합니다.
 
 플랫폼 목록은 `auto platform add|remove|list`로 관리하고, `auto doctor`로 생성 파일이 제대로 연결됐는지
 확인합니다. Antigravity에는 선택 기능인 REA 역공학 MCP를 위한 `rea-mcp-guard` 규칙도 남아 있습니다. REA MCP는

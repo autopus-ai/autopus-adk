@@ -10,6 +10,11 @@ const updateCmdLong = "설치된 하네스 파일을 업데이트합니다.\n\n"
 	"    덮어쓰기 전 원본은 .autopus/backup/<timestamp>/transaction/<platform>/<경로>에 복사됩니다.\n" +
 	"  - 사용자가 삭제한 생성 파일: 다시 만들지 않고 건너뜁니다.\n\n" +
 	"--preview(--plan/--dry-run)로 변경 예정 파일과 각 파일의 처리 방식을 먼저 확인할 수 있습니다.\n\n" +
+	"현재 브랜치가 이미 가져온 upstream(remote-tracking ref)보다 뒤처져 있으면(앞서기도 한 경우 포함) 아무것도 쓰지 않고\n" +
+	"실패합니다. 거기에 쓴 하네스 파일은 upstream 위에 커밋할 수 없기 때문입니다. git pull로 먼저 따라잡거나 upstream에서\n" +
+	"새 브랜치를 만들어 실행하고, 그래도 쓰려면 --allow-behind를 줍니다. fetch는 하지 않습니다. git 밖, upstream 없는 브랜치,\n" +
+	"detached HEAD, git이 비교하지 못하는 경우와 CI(비어 있지 않고 0·false·no가 아닌 CI)는 확인하지 않습니다. shallow clone도\n" +
+	"같이 비교합니다(upstream과 같으면 진행).\n\n" +
 	"에이전트 모델 구성: 대화형 터미널의 update는 기본으로 바뀐 모델 기본값만 보이고 한 번 묻습니다. 예를 들어\n" +
 	"\"claude 리뷰 model claude-opus-5-5 · max → claude-fable-5-1 · max (preset의 reviewer model)\"이나 ADK가 쓴\n" +
 	"orchestra review provider 목록을 review gate 목록(spec.review_gate.providers)으로 바꾸는 줄이 나오고, 적용을\n" +

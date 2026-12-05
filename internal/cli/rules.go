@@ -45,6 +45,7 @@ func newRulesCmd() *cobra.Command {
 	cmd.AddCommand(newRulesFireCmd())
 	cmd.AddCommand(newRulesListCmd())
 	cmd.AddCommand(newRulesStickyCmd())
+	cmd.AddCommand(newRulesNoticeCmd())
 	return cmd
 }
 

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 )
@@ -117,6 +118,17 @@ func ScanWorktreeReclaim(ctx context.Context, in WorktreeReclaimInput) WorktreeR
 				Unlock: unlock, LockReason: item.LockReason, cwds: in.Cwds, alive: in.Alive, guardIgnored: wide,
 			}
 			c.agentPID, c.agentStart, _ = parseAgentLock(item.LockReason)
+			if item.Merged != True && item.Pushed == True && !wide {
+				c.PushedRef = item.PushedRef
+			}
+			if len(item.HarnessOutput) > 0 {
+				files, ok := harnessOutputCandidates(path, item.HarnessOutput, in.UID)
+				if !ok {
+					out.Skipped[SkipDirty]++
+					continue
+				}
+				c.harnessOutput, c.outputFiles = files, item.HarnessOutput
+			}
 			out.Candidates = append(out.Candidates, c)
 		}
 	}
@@ -144,6 +156,11 @@ func worktreeVerdict(item Worktree, entry LedgerEntry, registered bool, path, cw
 			return "", SkipDetached
 		}
 		return ReasonReleased, ""
+	case item.Merged != True && item.Pushed == True:
+		if !isIdle(now, activity, idleMinutes) {
+			return "", SkipRecent
+		}
+		return ReasonPushedIdle, ""
 	case item.Merged == Unknown:
 		return "", SkipUnknown
 	case item.Merged == False:
@@ -169,6 +186,11 @@ func ApplyWorktrees(ctx context.Context, run Runner, candidates []ReclaimCandida
 		}
 		if o := recheckWorktree(ctx, run, c, state, uid); o != outcomeDeleted {
 			counters.record(ReclaimWorktree, 0, o)
+			continue
+		}
+		if o, failures := removeHarnessOutput(c, uid); o != outcomeDeleted {
+			counters.record(ReclaimWorktree, 0, o)
+			counters.Failures = append(counters.Failures, failures...)
 			continue
 		}
 		if err := removeCandidate(ctx, run, c); err != nil {
@@ -201,8 +223,15 @@ func recheckWorktree(ctx context.Context, run Runner, c ReclaimCandidate, state 
 		return outcomeChanged
 	}
 	status, err := git(ctx, run, c.Path, "status", "--porcelain=v1", "-z", "--untracked-files=normal")
-	if err != nil || len(status) != 0 {
+	if err != nil {
 		return outcomeChanged
+	}
+	if len(status) != 0 {
+		// Only the harness output the scan listed may remain, file for file.
+		files, ok := harnessOutputOnly(ctx, run, c.Path)
+		if !ok || len(c.outputFiles) == 0 || !slices.Equal(files, c.outputFiles) {
+			return outcomeChanged
+		}
 	}
 	activity, crossed := worktreeActivity(c.Path)
 	if crossed {
@@ -213,17 +242,11 @@ func recheckWorktree(ctx context.Context, run Runner, c ReclaimCandidate, state 
 	}
 	switch c.Reason {
 	case ReasonAgentDead:
-		if c.BaseRef == "" {
+		if !stillReachable(ctx, run, c) {
 			return outcomeChanged
 		}
-		if _, err := git(ctx, run, c.Path, "merge-base", "--is-ancestor", "HEAD", c.BaseRef); err != nil {
-			return outcomeChanged
-		}
-	case ReasonMergedIdle, ReasonMergedLinked, ReasonAgentIdle:
-		if c.BaseRef == "" || activity.After(c.Cutoff) {
-			return outcomeChanged
-		}
-		if _, err := git(ctx, run, c.Path, "merge-base", "--is-ancestor", "HEAD", c.BaseRef); err != nil {
+	case ReasonMergedIdle, ReasonMergedLinked, ReasonAgentIdle, ReasonPushedIdle:
+		if activity.After(c.Cutoff) || !stillReachable(ctx, run, c) {
 			return outcomeChanged
 		}
 	case ReasonReleased:

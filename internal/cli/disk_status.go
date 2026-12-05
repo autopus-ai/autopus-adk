@@ -152,6 +152,10 @@ func statusData(s diskSurvey, worktrees diskspace.WorktreeScan, scratch diskspac
 			Harness: wt.Harness, Reason: wt.Reason, Base: wt.Base, Bytes: wt.Bytes, CargoTargetBytes: wt.CargoTargetBytes, Suggestion: wt.Suggestion}
 		if !wt.Main {
 			clean, merged := wt.Clean, wt.Merged
+			if len(wt.HarnessOutput) > 0 {
+				// Status reports git's meaning: untracked files are there.
+				clean = diskspace.False
+			}
 			item.Clean, item.Merged = &clean, &merged
 		}
 		c.Worktrees.Items = append(c.Worktrees.Items, item)

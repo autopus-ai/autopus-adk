@@ -3,7 +3,9 @@
 // The Claude Code Stop hooks for omp: when the lead agent finishes a run,
 // `auto verify stop` and `auto verify language` judge the work tree and the
 // replies of that run. A block is sent back as a follow-up message, so the
-// agent continues with the reason, exactly once per finished run.
+// agent continues with the reason, exactly once per finished run. Before
+// each run, `auto rules notice` says which harness rule version the session
+// loaded and, once, that the files changed since.
 import { spawn } from "node:child_process"
 
 const CHECKS: string[] = __AUTOPUS_STOP_CHECKS__
@@ -40,16 +42,20 @@ function replyTexts(messages: unknown): string[] {
 }
 
 function runCheck(check: string, payload: string, cwd: string): Promise<Decision> {
+  return runAuto(["verify", check], payload, cwd, TIMEOUT_MS)
+}
+
+function runAuto(args: string[], payload: string, cwd: string, timeoutMs: number): Promise<any> {
   return new Promise((resolve) => {
     let out = ""
     let child
     try {
-      child = spawn("auto", ["verify", check], { cwd, stdio: ["pipe", "pipe", "ignore"] })
+      child = spawn("auto", args, { cwd, stdio: ["pipe", "pipe", "ignore"] })
     } catch {
       resolve({})
       return
     }
-    const timer = setTimeout(() => child.kill("SIGKILL"), TIMEOUT_MS)
+    const timer = setTimeout(() => child.kill("SIGKILL"), timeoutMs)
     child.stdout.on("data", (chunk) => (out += chunk))
     child.on("error", () => {
       clearTimeout(timer)
@@ -72,6 +78,19 @@ export default function autopusStopGate(pi) {
   // it is checked with stop_hook_active set, so a misjudged reply costs one
   // retry, never a loop.
   let answering = false
+
+  // The prompt hook's notice: which harness rule version this session
+  // loaded, and once that the files changed since. A sub-agent's run is
+  // left to its parent's session.
+  pi.on("before_agent_start", async (_event, ctx) => {
+    if (ctx?.agentKind === "sub" || process.env.AUTOPUS_RULE_NOTICE === "off") return
+    const cwd = typeof ctx?.cwd === "string" ? ctx.cwd : process.cwd()
+    const payload = JSON.stringify({ session_id: ctx?.sessionManager?.getSessionId?.() ?? "", cwd })
+    const result = await runAuto(["rules", "notice", "--platform", "omp"], payload, cwd, 10000)
+    const text = result?.additionalContext
+    if (typeof text !== "string" || text === "") return
+    return { message: { customType: "autopus-rule-notice", content: text, display: false } }
+  })
 
   pi.on("agent_end", async (event, ctx) => {
     if (event?.willContinue === true || ctx?.agentKind === "sub") return

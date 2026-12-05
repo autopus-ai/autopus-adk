@@ -30,7 +30,7 @@ import (
 func stickyEntries(hooks []adapter.HookConfig) []adapter.HookConfig {
 	out := make([]adapter.HookConfig, 0, len(hooks))
 	for _, hook := range hooks {
-		if hook.Event == rulecond.EventUserPromptSubmit {
+		if hook.Event == rulecond.EventUserPromptSubmit && !strings.HasPrefix(hook.Command, "auto rules notice") {
 			out = append(out, hook)
 		}
 	}

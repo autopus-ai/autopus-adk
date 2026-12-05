@@ -15,7 +15,7 @@ func (a *Adapter) preparePluginMappings(cfg *config.HarnessConfig) ([]adapter.Fi
 	if err != nil {
 		return nil, fmt.Errorf("hook 생성 실패: %w", err)
 	}
-	mapping, err := a.prepareHookPluginMapping(hooks)
+	mapping, err := a.prepareHookPluginMappingWithGate(hooks, gateFor(cfg))
 	if err != nil {
 		return nil, err
 	}
@@ -23,9 +23,16 @@ func (a *Adapter) preparePluginMappings(cfg *config.HarnessConfig) ([]adapter.Fi
 }
 
 func (a *Adapter) prepareHookPluginMapping(hooks []adapter.HookConfig) (adapter.FileMapping, error) {
+	return a.prepareHookPluginMappingWithGate(hooks, openCodeGate{})
+}
+
+// prepareHookPluginMappingWithGate renders the plugin; the V2 plugin also
+// carries the Stop gate and the rule notice. The V1 plugin does not: no
+// OpenCode 1.x host was available to check its session events against.
+func (a *Adapter) prepareHookPluginMappingWithGate(hooks []adapter.HookConfig, gate openCodeGate) (adapter.FileMapping, error) {
 	plugin, err := renderHookPlugin(hooks)
 	if a.isV2() {
-		plugin, err = renderHookPluginV2(hooks)
+		plugin, err = renderHookPluginV2WithGate(hooks, gate)
 	}
 	if err != nil {
 		return adapter.FileMapping{}, err
