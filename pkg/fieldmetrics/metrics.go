@@ -32,6 +32,8 @@ const (
 	DebtRejected    = "debt-suggestion-rejected"
 	DebtBlock       = "debt-block"        // Subject: the blocked item
 	DebtBlockLifted = "debt-block-lifted" // by a declaration: a false positive
+	ReviewFindings  = "review-findings"   // Subject: the verdict; Count and Classes: its findings
+	TestFlake       = "test-flake"        // Subject: the test; Commit: where it failed and passed
 )
 
 // maxLogBytes bounds the log; an older half is dropped past it.
@@ -46,6 +48,16 @@ type Event struct {
 	Kind    string    `json:"kind"`
 	Subject string    `json:"subject,omitempty"`
 	Detail  string    `json:"detail,omitempty"`
+	// Key names one observation: an event recorded again under the same
+	// key (the same review report read twice, the same CI attempt scanned
+	// twice) is counted once.
+	Key     string         `json:"key,omitempty"`
+	Count   int            `json:"count,omitempty"`
+	Classes map[string]int `json:"classes,omitempty"`
+	Labels  []string       `json:"labels,omitempty"`
+	Commit  string         `json:"commit,omitempty"`
+	Seconds float64        `json:"seconds,omitempty"`
+	Source  string         `json:"source,omitempty"`
 }
 
 // Record appends events to the log in gitDir. A failure is returned for
@@ -169,6 +181,8 @@ type Summary struct {
 	Retired        int            `json:"retired"`
 	RetiredByRung  map[string]int `json:"retired_by_rung"`
 	EventsRecorded int            `json:"events"`
+	Reviews        ReviewSummary  `json:"reviews"`
+	Flakes         []Flake        `json:"flakes"`
 }
 
 // Summarize counts events at or after since (zero: all); pending counts
@@ -212,6 +226,8 @@ func Summarize(events []Event, since time.Time, contextPending, debtPending int)
 		g.ApprovalRate, g.RejectRate = Rate{g.Approved, decided}, Rate{g.Rejected, decided}
 	}
 	s.DebtBlocks.FalseRate = Rate{s.DebtBlocks.FalsePositives, s.DebtBlocks.Total}
+	s.Reviews = SummarizeReviews(events, since)
+	s.Flakes = Flakes(events, since, MinFlakes)
 	return s
 }
 

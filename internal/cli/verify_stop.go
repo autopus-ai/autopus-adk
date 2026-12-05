@@ -202,7 +202,7 @@ func verifyChanged(cmd *cobra.Command, in stopHookInput, root string, changed []
 	verifygate.BaselineCacheDir, verifygate.BaselineCacheSession = stopStateDir, in.SessionID
 	// Go test failures that HEAD has too are not charged to the change; the
 	// note says which, or why they could not be checked.
-	run := verifygate.RunCharged(cmd.Context(), root, changed, steps, budget)
+	run := runChargedNotingFlakes(cmd.Context(), root, changed, steps, budget)
 	out := judgeRun(cmd, in, root, changed, fingerprint, run, started, budget, followup)
 	if note := run.Note(); note != "" {
 		out = withBudgetNote(out, note)

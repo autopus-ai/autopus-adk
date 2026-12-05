@@ -30,6 +30,8 @@ type ChargedRun struct {
 	Unavailable string
 	Recalled    []string
 	RecallWhy   string
+	// Flaky are failed tests that both failed and passed on HEAD.
+	Flaky []FlakyTest `json:",omitempty"`
 }
 
 // RunCharged is Run that charges a change only with the Go test failures it
@@ -102,6 +104,7 @@ func RunCharged(ctx context.Context, root string, changed []string, steps []Step
 					return ChargedRun{Skipped: append(res.Skipped, interruptedSkips(rest)...)}
 				}
 				why, timeShort = head.unavailable, head.timeShort
+				res.Flaky = append(res.Flaky, head.flaky(fresh)...)
 				head.runs = view.runs(head.runs)
 			}
 			if why == "" {

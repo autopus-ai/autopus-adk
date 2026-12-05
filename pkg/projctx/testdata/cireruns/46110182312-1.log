@@ -1,0 +1,8 @@
+omp-native-smoke	Run pinned OMP native task hub, agent surface, and rule delivery smokes	2026-11-28T05:01:44.0720800Z === RUN   TestOMPNativeTaskHubLiveSmoke
+omp-native-smoke	Run pinned OMP native task hub, agent surface, and rule delivery smokes	2026-11-28T05:02:06.1572200Z     omp_native_task_hub_live_test.go:134: sanitized_native_task_hub_receipt={"version":"omp/18.12.3","child_ids":["NativeAlpha","NativeBeta"],"tool_sequence":["task","wait","wait"],"child_sources":{"NativeAlpha":"bundled","NativeBeta":"bundled"},"loopback_requests":6,"external_network_requests":0,"auth_headers":0,"credential_leaks":0,"residual_artifacts":0,"child_transcripts":6,"child_overrides_absent":true,"status":"completed"}
+omp-native-smoke	Run pinned OMP native task hub, agent surface, and rule delivery smokes	2026-11-28T05:02:06.1711550Z     testing.go:1619: TempDir RemoveAll cleanup: unlinkat /var/folders/9d/l02zfgrs7c16twd3wbpdmhkc0000gn/T/TestOMPNativeTaskHubLiveSmoke1567737421/002: directory not empty
+omp-native-smoke	Run pinned OMP native task hub, agent surface, and rule delivery smokes	2026-11-28T05:02:06.1733060Z --- FAIL: TestOMPNativeTaskHubLiveSmoke (22.08s)
+omp-native-smoke	Run pinned OMP native task hub, agent surface, and rule delivery smokes	2026-11-28T05:02:06.1733500Z FAIL
+omp-native-smoke	Run pinned OMP native task hub, agent surface, and rule delivery smokes	2026-11-28T05:02:06.1734260Z FAIL	github.com/insajin/autopus-adk/pkg/adapter/omp	22.095s
+omp-native-smoke	Run pinned OMP native task hub, agent surface, and rule delivery smokes	2026-11-28T05:02:06.1734750Z FAIL
+omp-native-smoke	Run pinned OMP native task hub, agent surface, and rule delivery smokes	2026-11-28T05:02:06.2778670Z ##[error]Process completed with exit code 1.

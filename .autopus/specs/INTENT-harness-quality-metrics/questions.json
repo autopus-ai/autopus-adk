@@ -1,0 +1,86 @@
+[
+  {
+    "id": "Q1",
+    "criterion": "AC-8",
+    "question": "How many recorded reviews are needed before the baseline note stops showing (the N in the request)?",
+    "options": [
+      "5",
+      "3",
+      "10"
+    ],
+    "details": [
+      "The note shows until 5 reviews exist: a fairly early trend, though still noisy.",
+      "The note goes away after 3 reviews: trends show soonest, but are easy to misread from too little data.",
+      "The note stays until 10 reviews exist: the most reliable baseline, but you wait longest before the numbers are treated as meaningful."
+    ],
+    "recommended": 0,
+    "answer": 2,
+    "answered_by": "user"
+  },
+  {
+    "id": "Q2",
+    "criterion": "AC-17",
+    "question": "Where should the list of flaky tests appear?",
+    "options": [
+      "Both `auto verify flakes` and `auto harness metrics`",
+      "Only `auto verify flakes`",
+      "Only `auto harness metrics`"
+    ],
+    "details": [
+      "You can see flakes in a command of their own and in the overall metrics report, at the cost of one more command to learn.",
+      "Flakes have their own command and the metrics report stays about review findings only, so you need two commands for the full picture.",
+      "Everything is in one report, but you cannot pull up just the flake list."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "user"
+  },
+  {
+    "id": "Q3",
+    "criterion": "AC-7",
+    "question": "How should recurring \"other\" findings be made visible?",
+    "options": [
+      "Group them by a short label the reviewer gives",
+      "Show only the total \"other\" count and list each finding's text"
+    ],
+    "details": [
+      "Repeat themes show up as counted groups you can turn straight into new checklist items, but this depends on the reviewer using the same labels each time.",
+      "Nothing is grouped, so you read through the list yourself to spot repeat themes, which takes more manual work."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "user"
+  },
+  {
+    "id": "Q4",
+    "criterion": "AC-5",
+    "question": "How should findings over time be shown?",
+    "options": [
+      "One line per reviewed change, in date order",
+      "Grouped by week, with average findings per review"
+    ],
+    "details": [
+      "You see every change and its count, which is precise but gets long as the history grows.",
+      "You get a compact trend, but you cannot see which change caused a spike."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "user"
+  },
+  {
+    "id": "Q5",
+    "criterion": "AC-14",
+    "question": "When `gh` is available, should CI reruns be checked every time flakes or metrics are shown?",
+    "options": [
+      "Yes, automatically when `gh` is available",
+      "Only when the user asks for it explicitly"
+    ],
+    "details": [
+      "CI flakes always show up without extra steps, but the command may be slower while it contacts GitHub.",
+      "The command stays fast and fully local by default, but CI flakes are missed unless you remember to ask for them."
+    ],
+    "recommended": 0,
+    "answer": 1,
+    "answered_by": "user"
+  }
+]

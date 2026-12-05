@@ -63,7 +63,9 @@ func newHarnessMetricsCmd() *cobra.Command {
 		Short: "Field metrics: suggestions approved and rejected, false-positive blocks, facts retired, across sessions",
 		Long: "Counts what the harness's suggestions and blocks came to in real sessions of this repository: auto context " +
 			"proposals and capability-debt role suggestions a person approved or rejected (with rates), capability-debt blocks " +
-			"and how many a declaration lifted (counted as false positives), and facts retired by moving up. Events are kept in " +
+			"and how many a declaration lifted (counted as false positives), facts retired by moving up, the findings of each " +
+			"independent review per implementation-checklist class (from the reviewer's class tags; untagged findings are " +
+			"unclassified), and tests recorded as flaky at least twice (see auto verify flakes). Events are kept in " +
 			"the git common directory, shared by worktrees, never committed. --since limits them to a recent period.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -111,4 +113,7 @@ func printFieldSummary(w io.Writer, s fieldmetrics.Summary) {
 		rungs = append(rungs, fmt.Sprintf("%s %d", r, s.RetiredByRung[string(r)]))
 	}
 	fmt.Fprintf(w, "- 은퇴한 사실: %d (%s)\n", s.Retired, strings.Join(rungs, ", "))
+	printReviewSummary(w, s.Reviews)
+	printFlakes(w, s.Flakes, fieldmetrics.MinFlakes)
+	fmt.Fprintln(w, "  "+flakesNoCI)
 }

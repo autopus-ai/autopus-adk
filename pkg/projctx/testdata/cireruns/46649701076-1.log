@@ -1,0 +1,14 @@
+test-packages	Test every package except internal/cli with Coverage	2026-12-01T12:55:41.4571680Z ok  	github.com/insajin/autopus-adk/pkg/config	3.163s	coverage: 93.2% of statements
+test-packages	Test every package except internal/cli with Coverage	2026-12-01T12:55:41.4597896Z ok  	github.com/insajin/autopus-adk/pkg/connect	34.092s	coverage: 80.5% of statements
+test-packages	Test every package except internal/cli with Coverage	2026-12-01T12:55:41.4710103Z ok  	github.com/insajin/autopus-adk/pkg/constraint	1.050s	coverage: 98.4% of statements
+test-packages	Test every package except internal/cli with Coverage	2026-12-01T12:55:41.4733369Z ok  	github.com/insajin/autopus-adk/pkg/content	5.803s	coverage: 88.4% of statements
+test-packages	Test every package except internal/cli with Coverage	2026-12-01T12:55:41.4750134Z ok  	github.com/insajin/autopus-adk/pkg/cost	1.055s	coverage: 100.0% of statements
+test-packages	Test every package except internal/cli with Coverage	2026-12-01T12:55:41.4840800Z --- FAIL: TestLists_LongBraceLineIsLinear (1.03s)
+test-packages	Test every package except internal/cli with Coverage	2026-12-01T12:55:41.4903360Z     parallel_test.go:204: a 256KB line of objects took 1.027210317s
+test-packages	Test every package except internal/cli with Coverage	2026-12-01T12:55:41.4931805Z FAIL
+test-packages	Test every package except internal/cli with Coverage	2026-12-01T12:55:41.4961432Z coverage: 90.2% of statements
+test-packages	Test every package except internal/cli with Coverage	2026-12-01T12:55:41.4962314Z FAIL	github.com/insajin/autopus-adk/pkg/debt	28.695s
+test-packages	Test every package except internal/cli with Coverage	2026-12-01T12:55:41.4991960Z ok  	github.com/insajin/autopus-adk/pkg/delivery	1.399s	coverage: 92.5% of statements
+test-packages	Test every package except internal/cli with Coverage	2026-12-01T12:55:41.5051866Z ok  	github.com/insajin/autopus-adk/pkg/design	7.940s	coverage: 89.5% of statements
+test-packages	Test every package except internal/cli with Coverage	2026-12-01T12:55:41.5063168Z ok  	github.com/insajin/autopus-adk/pkg/detect	1.032s	coverage: 17.2% of statements
+test-packages	Test every package except internal/cli with Coverage	2026-12-01T12:55:41.5111818Z ok  	github.com/insajin/autopus-adk/pkg/diskgate	1.053s	coverage: 94.4% of statements

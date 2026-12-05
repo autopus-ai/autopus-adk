@@ -17,6 +17,9 @@ var ChecklistFiles = []string{".claude/rules/implementation-checklist.md", ".omp
 // DefectClass is a kind of defect independent reviews keep finding after
 // the tests pass.
 type DefectClass struct {
+	// ID is the short name a reviewer tags a finding with ("class: <id>"),
+	// so findings can be counted per class without guessing from words.
+	ID    string
 	Name  string
 	Check string // what to do before calling the work done
 	Lint  string // what `auto debt check` and the Stop hook block, if anything
@@ -25,18 +28,18 @@ type DefectClass struct {
 // DefectClasses are the built-in classes, shown in every project: each
 // was found again and again by review after an implementer's tests passed.
 var DefectClasses = []DefectClass{
-	{"Writes that follow symbolic links", "Write, rename and delete files only through the project's safe write helper " +
+	{"symlink-write", "Writes that follow symbolic links", "Write, rename and delete files only through the project's safe write helper " +
 		"(an os.Root-style API that refuses a symlink anywhere on the path and keeps the file's mode); try a symlinked " +
 		"target and a symlinked parent directory yourself.",
 		"`auto debt check` and the Stop hook block a new raw file write, rename or removal, but only in a project that " +
 			"declares its safe write helper: a comment `autopus:safe-write-helper <reason>` in the helper's file, or its path " +
 			"under `lint.safe_write_helpers` in autopus.yaml. A raw call that must stay says why: `autopus:allow unsafe-write <reason>`."},
-	{"Overwriting tracked or human-written files", "Never overwrite or delete a file git tracks or a person wrote: " +
+	{"tracked-overwrite", "Overwriting tracked or human-written files", "Never overwrite or delete a file git tracks or a person wrote: " +
 		"generated files carry an ownership marker, and a file without one is left alone (write next to it instead).", ""},
-	{"Misreading external formats", "When code reads or writes YAML, Makefiles, SQL migrations, CI configuration, " +
+	{"external-format", "Misreading external formats", "When code reads or writes YAML, Makefiles, SQL migrations, CI configuration, " +
 		"shell, git output or another program's format, run the real program on your fixtures and compare; a fixture " +
 		"you did not run proves nothing.", ""},
-	{"Vacuous checks", "Every \"none / 0 / no error / passes\" assertion needs a positive control in the same setup " +
+	{"vacuous-check", "Vacuous checks", "Every \"none / 0 / no error / passes\" assertion needs a positive control in the same setup " +
 		"showing the thing is reported when present; a check that re-runs the detector it checks always passes. " +
 		"Break the implementation once and watch the test fail.",
 		"`auto debt check` and the Stop hook block a new Go or TypeScript test that asserts nothing, or only that a function " +

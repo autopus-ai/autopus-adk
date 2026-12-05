@@ -15,6 +15,8 @@ import (
 type testRun struct {
 	Failed bool
 	Lines  []string
+	// Seconds is the run's elapsed time as go test reported it.
+	Seconds float64 `json:",omitempty"`
 	// open marks a failure line that indented continuation lines extend;
 	// skipping marks a continuation under a label that is left out.
 	open, skipping bool
@@ -98,6 +100,7 @@ func testRuns(out []byte) map[string][]testRun {
 			run.Failed = true
 			fallthrough
 		case "pass", "skip":
+			run.Seconds = ev.Elapsed
 			runs[key] = append(runs[key], *run)
 			delete(pending, key)
 			delete(panicked, key)
@@ -124,7 +127,7 @@ func normalized(runs []testRun, dir string) []testRun {
 			}
 			lines = append(lines, normalizeTemp(l))
 		}
-		out = append(out, testRun{Failed: r.Failed, Lines: lines})
+		out = append(out, testRun{Failed: r.Failed, Lines: lines, Seconds: r.Seconds})
 	}
 	return out
 }

@@ -76,6 +76,9 @@ type Session struct {
 	// Incidents are the memory writes and Stop blocks of the bytes this
 	// read covered (see Incident).
 	Incidents []Incident `json:"-"`
+	// Reviewed are the finished review reports of the bytes this read
+	// covered, with their findings counted per checklist class.
+	Reviewed []ReviewTally `json:"-"`
 }
 
 // record is the part of a Claude Code transcript line the parser reads.
@@ -120,7 +123,7 @@ func ReadClaudeTranscriptUntil(path string, s *Session, deadline time.Time) (boo
 	}
 	defer f.Close()
 	if st, err := f.Stat(); err == nil && st.Size() < s.Offset {
-		*s = Session{Metrics: Metrics{SessionID: s.SessionID}, Paths: s.Paths, Incidents: s.Incidents}
+		*s = Session{Metrics: Metrics{SessionID: s.SessionID}, Paths: s.Paths, Incidents: s.Incidents, Reviewed: s.Reviewed}
 	}
 	if s.Platform == "" {
 		s.Platform = "claude-code"

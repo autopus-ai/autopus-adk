@@ -41,6 +41,25 @@ type ghRun struct {
 	WorkflowName string `json:"workflowName"`
 	CreatedAt    string `json:"createdAt"`
 	Conclusion   string `json:"conclusion"`
+	// Attempt is the run's latest attempt: above 1, the run was rerun.
+	Attempt int `json:"attempt"`
+}
+
+// listRuns reads the repository's recent CI runs through gh, oldest first.
+func listRuns(ctx context.Context, gh GH, limit int) ([]ghRun, error) {
+	lctx, cancel := context.WithTimeout(ctx, ciListTimeout)
+	defer cancel()
+	out, err := gh(lctx, "run", "list", "--limit", strconv.Itoa(limit),
+		"--json", "databaseId,headSha,headBranch,workflowName,createdAt,conclusion,attempt")
+	var runs []ghRun
+	if err == nil {
+		err = json.Unmarshal(out, &runs)
+	}
+	if err != nil {
+		return nil, err
+	}
+	sort.Slice(runs, func(i, j int) bool { return runs[i].CreatedAt < runs[j].CreatedAt })
+	return runs, nil
 }
 
 func (r ghRun) ref() string {
@@ -64,19 +83,11 @@ func (s Store) HarvestCI(ctx context.Context, gh GH, limit int, p HarvestParams)
 		limit = DefaultCIRuns
 	}
 	res := CIHarvest{Proposed: RecordResult{Recorded: []Fact{}}}
-	lctx, cancel := context.WithTimeout(ctx, ciListTimeout)
-	out, err := gh(lctx, "run", "list", "--limit", strconv.Itoa(limit),
-		"--json", "databaseId,headSha,headBranch,workflowName,createdAt,conclusion")
-	cancel()
-	var runs []ghRun
-	if err == nil {
-		err = json.Unmarshal(out, &runs)
-	}
+	runs, err := listRuns(ctx, gh, limit)
 	if err != nil {
 		res.Note = "gh로 CI 실행 목록을 읽지 못해 CI 실패를 수확하지 않았습니다 (gh 설치·로그인·네트워크를 확인하세요): " + oneLine(err.Error())
 		return res
 	}
-	sort.Slice(runs, func(i, j int) bool { return runs[i].CreatedAt < runs[j].CreatedAt })
 	res.Available, res.Runs = true, len(runs)
 	causes := map[signature]*cause{}
 	for _, run := range runs {
