@@ -88,7 +88,7 @@ func (in WorktreeReclaimInput) wideVerdict(ctx context.Context, item Worktree, w
 		return "", false, SkipUnknown, true
 	case item.Clean == False:
 		return "", false, SkipDirty, true
-	case item.Merged == False:
+	case item.Merged == False && (wide || item.Pushed != True):
 		return "", false, SkipUnmerged, true
 	case cwd == path || strings.HasPrefix(cwd, path+"/"):
 		return "", false, SkipCwd, true

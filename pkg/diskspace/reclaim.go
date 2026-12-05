@@ -53,8 +53,16 @@ type ReclaimCandidate struct {
 	// before its removal; LockReason is the lock it must still carry.
 	Unlock     bool   `json:"unlock,omitempty"`
 	LockReason string `json:"-"`
-	agentPID   int
-	agentStart string
+	// PushedRef is the remote-tracking ref that selected an unmerged
+	// worktree as pushed; it must still point at Head before removal.
+	PushedRef string `json:"-"`
+	// harnessOutput are the regenerable harness output files deleted right
+	// before the worktree's removal, outputFiles their worktree-relative
+	// names, which the re-check must find unchanged.
+	harnessOutput []ReclaimCandidate
+	outputFiles   []string
+	agentPID      int
+	agentStart    string
 	// guardIgnored marks a worktree neither in the harness directories nor
 	// registered, re-checked for ignored files right before its removal.
 	guardIgnored bool

@@ -99,6 +99,13 @@ type Worktree struct {
 	NodeModulesBytes int64
 	// LockReason is the reason recorded when the worktree was locked.
 	LockReason string
+	// HarnessOutput lists the untracked files of a worktree classified clean
+	// because they are all regenerable harness output (harnessOutputDirs).
+	HarnessOutput []string
+	// Pushed is True when an unmerged worktree's branch tip equals its
+	// remote-tracking tip, PushedRef.
+	Pushed    Tristate
+	PushedRef string
 	// Suggestion is the removal command an operator may paste for a merged,
 	// clean, unlocked, unprunable linked worktree, or the notice that
 	// replaces it for a path with control characters. Nothing runs it.
@@ -222,6 +229,9 @@ func classifyWorktree(ctx context.Context, run Runner, mainPath, base, baseRef s
 		wt.Clean = True
 	default:
 		wt.Clean = False
+		if files, ok := harnessOutputOnly(ctx, run, wt.Path); ok {
+			wt.Clean, wt.HarnessOutput = True, files
+		}
 	}
 	if baseRef == "" {
 		wt.setReason(ReasonNoBase)
@@ -236,8 +246,11 @@ func classifyWorktree(ctx context.Context, run Runner, mainPath, base, baseRef s
 			wt.setReason(ReasonMergeBaseFailed)
 		}
 	}
+	if wt.Merged != True {
+		wt.Pushed, wt.PushedRef = pushedState(ctx, run, wt.Path, wt.Branch, wt.Head)
+	}
 	wt.Bytes, wt.CargoTargetBytes, wt.NodeModulesBytes = worktreeUsage(wt.Path)
-	if wt.Clean == True && wt.Merged == True && !wt.Locked && !wt.Prunable {
+	if wt.Clean == True && len(wt.HarnessOutput) == 0 && wt.Merged == True && !wt.Locked && !wt.Prunable {
 		wt.Suggestion = removalSuggestion(wt.Path, base, wt.Bytes)
 	}
 }
