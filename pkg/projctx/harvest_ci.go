@@ -49,8 +49,13 @@ type ghRun struct {
 func listRuns(ctx context.Context, gh GH, limit int) ([]ghRun, error) {
 	lctx, cancel := context.WithTimeout(ctx, ciListTimeout)
 	defer cancel()
-	out, err := gh(lctx, "run", "list", "--limit", strconv.Itoa(limit),
-		"--json", "databaseId,headSha,headBranch,workflowName,createdAt,conclusion,attempt")
+	const fields = "databaseId,headSha,headBranch,workflowName,createdAt,conclusion"
+	out, err := gh(lctx, "run", "list", "--limit", strconv.Itoa(limit), "--json", fields+",attempt")
+	if err != nil && lctx.Err() == nil {
+		// gh before 2.50 has no attempt field and rejects the whole query;
+		// without it every run reads as its first attempt.
+		out, err = gh(lctx, "run", "list", "--limit", strconv.Itoa(limit), "--json", fields)
+	}
 	var runs []ghRun
 	if err == nil {
 		err = json.Unmarshal(out, &runs)
