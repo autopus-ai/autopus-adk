@@ -878,6 +878,36 @@ status는 이 표본으로 소비자를 증가량 순서로 보여 주고(예: `
 안내하고, 다른 세션의 작업, 백업, VM 디스크, 다른 빌드가 쓰는 캐시처럼 지우기 전에 사용자에게 물어야 할 것을
 알려 줍니다.
 
+## UX 선행: 새 화면은 승인된 프로토타입부터
+
+화면을 코드로 먼저 만들고 나중에 다시 설계하면 두 번 만들게 됩니다. **새** 화면이나 사용자 흐름이면 `ux-first`
+스킬(core)이 레퍼런스를 정해진 개수만 한 번 조사하고, 프로젝트 디자인 토큰으로 정적 HTML 프로토타입 하나를 만들고,
+구현 전에 사람이 브라우저에서 검토하게 합니다.
+
+```bash
+auto ux start checkout --flow "장바구니에서 결제 완료까지 비회원 결제" --screen "app/checkout/**"
+auto ux refs checkout --url https://example.com/checkout --pattern "결제 수단을 한 화면에" --why "단계를 줄인다"
+auto ux serve checkout     # http://127.0.0.1:<임의 포트>/ 에 주석 오버레이
+auto ux notes checkout     # 에이전트가 읽는 열린 메모: 내용, 요소 selector, 요소의 글자
+auto ux status             # 기록마다 상태, 레퍼런스(≤8), 변형(≤2), 열린 메모
+auto ux waive admin --reason "내부 운영자 화면" --screen "app/admin/**"
+```
+
+브라우저에서 **Annotate**로 요소를 클릭해 메모를 남기고, **Approve**를 누르면 `.autopus/ux/<id>/proto/`의 모든 파일
+sha256이 기록됩니다. 그 뒤 프로토타입이 바뀌면 다시 승인해야 합니다. 오버레이는 응답에만 넣고 파일에는 쓰지
+않습니다. 서버는 127.0.0.1에만 열리고, 다른 `Host`·`Origin`을 거절하며, 쓰기에는 페이지마다 다른 토큰이 필요합니다.
+`auto ux approve`는 대화형 터미널에서만 동작해서 명령을 돌리는 에이전트가 자기 프로토타입을 승인하지 못합니다.
+협조하는 에이전트를 위한 안내이지 보안 경계는 아닙니다.
+
+Stop hook은 화면 파일(Next.js `app/**/page.*`·`pages/`, React Router route 모듈, SvelteKit `+page.svelte`,
+`pages`/`views`/`routes`/`screens` 아래 Vue·Svelte 파일, Flutter `*_screen.dart`, `Screens/` 아래 SwiftUI `*View.swift`,
+Compose `*Screen.kt`, `views/` 아래 서버 템플릿)을 더한 변경을, 그 파일에 맞는 screen glob의 승인이나 면제가 없고
+파일에 `autopus:ux-exempt <이유>` 주석도 없으면 막습니다. `.js`/`.ts`는 UI 프레임워크가 있는 패키지에서만 세고,
+테스트·스토리·컴포넌트는 세지 않습니다. 기존 화면 수정은 `auto ux start`로 지정하지 않으면 대상이 아닙니다.
+설정은 `ux.gate: block|warn|off`(기본 block), 기본 규칙을 대신하는 `ux.screen_globs`, `AUTOPUS_UX_STOP=off`입니다.
+레퍼런스 스크린샷은 다른 제품의 저작물이라 git에서 빠집니다(`refs/.gitignore`). `auto harness metrics`가 프로토타입,
+수정 라운드, 승인, 면제, 차단을 셉니다. 설계 노트: `docs/design/ux-first.md`.
+
 ## 끝나지 않는 대기 루프
 
 `until ! pgrep -f "job"; do sleep 10; done`으로 기다리는 에이전트는 끝나지 않습니다. `pgrep -f`가 기다리는 셸

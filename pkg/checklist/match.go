@@ -65,6 +65,11 @@ func anyGlob(globs []string, name string) bool {
 	return false
 }
 
+// MatchGlob reports whether the slash-separated name matches pattern, with
+// "**" matching any number of segments; other packages that match project
+// paths against globs (the UX gate's screen globs) share this one.
+func MatchGlob(pattern, name string) bool { return matchGlob(pattern, name) }
+
 // matchGlob is path.Match per segment, with "**" matching any number of
 // segments, including none.
 func matchGlob(pattern, name string) bool {

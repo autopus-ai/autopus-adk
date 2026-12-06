@@ -27,6 +27,7 @@ Same exported type names in different packages (`Candidate`, `ValidationError`, 
 - skip-dir lists in internal/cli/canary_detect.go, internal/cli/check_rules_arch.go, pkg/design/path_policy.go, pkg/diskspace/reclaim_regen.go, pkg/freshness/manifest.go, pkg/qa/triage/locate.go, pkg/setup/scanner_tree.go, pkg/spec/context_collect.go — each walk skips a different set on purpose (build units, size gate, sensitive dirs, reclaimable dirs, manifest search, triage, tree summary, context).
 - pkg/arch/analyzer_go.go — Go layer dirs, not module-root prefixes.
 - pkg/techstack/policy.go, pkg/setup/validator.go — manifest sets for different judgements (greenfield; build files incl. Makefile).
+- pkg/uxfirst/detect.go `uiDeps` (feat/ux-first) — UI renderers only, deciding whether a `.js`/`.ts` file under `routes/` or `pages/` is a screen; pkg/qa/project/signals.go also counts test runners and bundlers (playwright, vite) as web signals, and pkg/setup/scanner_detect.go names display frameworks including backends (express, nestjs). Merging either would make an Express router a screen or a UI project lose QA signals.
 - pkg/qa/scaffold/stacks.go — intended dominant-stack order.
 - pkg/freshness/manifest.go toolVersionNames — asdf/mise plugin aliases.
 - pkg/qa/testscenario/types.go, pkg/verifygate/plan.go — allowed runners and package managers, not languages.

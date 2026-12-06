@@ -141,6 +141,8 @@ func NewRootCmd() *cobra.Command {
 	// `auto proc reap` stops background wait loops that agent sessions left
 	// behind; the autonomy rule tells agents how not to create them.
 	root.AddCommand(newProcCmd())
+	// The UX Stop gate points agents at `auto ux` before a new screen is built.
+	root.AddCommand(newUXCmd())
 	hideLegacyHarnessCommands(root)
 
 	return root

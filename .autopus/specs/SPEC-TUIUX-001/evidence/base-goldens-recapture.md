@@ -546,3 +546,10 @@ RC에 TUIUX 밖의 생성 내용 변경이 더 들어오면 golden은 다시 깨
 - 차이: NPD 다섯 개에서 `.claude/agents/autopus/reviewer.md`·`.codex/agents/reviewer.toml` checksum과 그 둘을 담은 claude-code·codex manifest, txn journal(update 흐름은 backup 사본과 둘째 journal까지)만 바뀌었다. stdout golden은 그대로다.
 - 검증: 같은 두 테스트를 env 없이 돌려 통과했다.
 - 다시 기록(main의 #420 merge): verify absent·규칙 버전 알림이 들어온 main을 합친 tree에서 같은 명령으로 다시 기록했다. 두 쪽 checksum을 손으로 합치지 않았다. 차이는 위 두 절의 파일 checksum을 합친 것이고 stdout golden은 그대로다.
+
+## 2026-12-06: ux-first core 스킬 (feat/ux-first)
+
+- 원인: core 스킬에 `ux-first`가 더해졌다(`content/skills/ux-first.md`, `make generate-templates`가 codex·gemini 템플릿을 만들었다). UX Stop 게이트가 기본으로 켜져 있고 이 스킬을 가리킨다.
+- 기록: `TUIUX_WRITE_GOLDENS=1 go test ./internal/cli -run '^(TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput|TestInitReview_S6ShowsTheSettingsBeforeAnyWrite)$'`.
+- 차이: NPD 다섯 개에 `.claude/skills/ux-first/SKILL.md`, `.codex/skills/codex-ux-first/SKILL.md`와 그 디렉터리가 더해지고, claude-code·codex manifest와 txn journal checksum(update 흐름은 backup 사본과 둘째 journal까지)이 바뀐다. 사라진 경로는 없고 stdout golden은 그대로다.
+- 검증: 같은 두 테스트를 env 없이 돌려 통과했다.

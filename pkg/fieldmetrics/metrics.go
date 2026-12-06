@@ -183,6 +183,7 @@ type Summary struct {
 	EventsRecorded int            `json:"events"`
 	Reviews        ReviewSummary  `json:"reviews"`
 	Flakes         []Flake        `json:"flakes"`
+	UX             UXSummary      `json:"ux"`
 }
 
 // Summarize counts events at or after since (zero: all); pending counts
@@ -228,6 +229,7 @@ func Summarize(events []Event, since time.Time, contextPending, debtPending int)
 	s.DebtBlocks.FalseRate = Rate{s.DebtBlocks.FalsePositives, s.DebtBlocks.Total}
 	s.Reviews = SummarizeReviews(events, since)
 	s.Flakes = Flakes(events, since, MinFlakes)
+	s.UX = SummarizeUX(events, since)
 	return s
 }
 
