@@ -32,19 +32,44 @@ func TestQAIntentAnswerCmd_NumbersOptionsFromOne(t *testing.T) {
   {"id":"Q2","criterion":"AC-1","question":"Layout?","options":["word count","count word"],"recommended":0}
 ]`), 0o644))
 
+	// Not a terminal (as when an agent runs it): the pick is the agent's.
 	out, err := runQAIntentAnswerCLI(t, "INTENT-words", "Q2=2", "--project-dir", dir)
 	require.NoError(t, err)
-	assert.Contains(t, out, "Q2 (AC-1) 2. count word (user)")
+	assert.Contains(t, out, "Q2 (AC-1) 2. count word (agent)")
 	assert.Contains(t, out, "still open: Q1")
 
 	out, err = runQAIntentAnswerCLI(t, "INTENT-words", "--recommended", "--project-dir", dir)
 	require.NoError(t, err)
 	assert.Contains(t, out, "Q1 (AC-3) 1. lowercase (recommended)")
-	assert.Contains(t, out, "Q2 (AC-1) 2. count word (user)")
+	assert.Contains(t, out, "Q2 (AC-1) 2. count word (agent)")
 	assert.Contains(t, out, "next: auto qa go INTENT-words")
 
 	for _, bad := range [][]string{{"INTENT-words", "Q1=3"}, {"INTENT-words", "Q1"}, {"INTENT-words", "Q1=x"}, {"INTENT-words"}} {
 		_, err := runQAIntentAnswerCLI(t, append(bad, "--project-dir", dir)...)
 		assert.Equal(t, intent.CodeAnswerInvalid, intent.ErrorCode(err), "%v", bad)
 	}
+}
+
+// A person answering at a terminal is recorded as the user; the same command
+// from a non-terminal caller is recorded as an agent (positive control).
+func TestQAIntentAnswerCmd_RecordsWhoAnswered(t *testing.T) {
+	dir := t.TempDir()
+	path := intent.QuestionsPath(dir, "INTENT-who")
+	require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o755))
+	require.NoError(t, os.WriteFile(path, []byte(`[
+  {"id":"Q1","criterion":"AC-1","question":"Which?","options":["a","b"],"recommended":0}
+]`), 0o644))
+
+	probe := composeTTYProbe
+	t.Cleanup(func() { composeTTYProbe = probe })
+
+	composeTTYProbe = func() bool { return false }
+	out, err := runQAIntentAnswerCLI(t, "INTENT-who", "Q1=2", "--project-dir", dir)
+	require.NoError(t, err)
+	assert.Contains(t, out, "2. b (agent)")
+
+	composeTTYProbe = func() bool { return true }
+	out, err = runQAIntentAnswerCLI(t, "INTENT-who", "Q1=1", "--project-dir", dir)
+	require.NoError(t, err)
+	assert.Contains(t, out, "1. a (user)")
 }

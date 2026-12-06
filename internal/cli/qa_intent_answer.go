@@ -3,6 +3,7 @@ package cli
 import (
 	"fmt"
 	"io"
+	"os"
 	"strconv"
 	"strings"
 
@@ -67,7 +68,7 @@ func runQAIntentAnswer(cmd *cobra.Command, id string, pairs []string, opts qaInt
 	}
 	var questions []intent.Question
 	if len(picks) > 0 {
-		if questions, err = intent.Answer(opts.ProjectDir, id, picks, intent.AnsweredByUser); err != nil {
+		if questions, err = intent.Answer(opts.ProjectDir, id, picks, qaIntentAnswerer(cmd)); err != nil {
 			return fail(err)
 		}
 	}
@@ -85,6 +86,18 @@ func runQAIntentAnswer(cmd *cobra.Command, id string, pairs []string, opts qaInt
 	}
 	writeQAIntentAnswerText(cmd.OutOrStdout(), payload, opts.ProjectDir)
 	return nil
+}
+
+// qaIntentAnswerer records who picked the answers: the person only when the
+// process's own stdin is an interactive terminal, an agent otherwise. An
+// agent running the command for the person must not be recorded as the
+// person's decision. Like every hook-side check, this is not a security
+// boundary; it keeps an honest agent's picks from reading as the person's.
+func qaIntentAnswerer(cmd *cobra.Command) string {
+	if f, ok := cmd.InOrStdin().(*os.File); ok && f == os.Stdin && composeTTYProbe() {
+		return intent.AnsweredByUser
+	}
+	return intent.AnsweredByAgent
 }
 
 // parseQAIntentPicks reads Q1=2 pairs into zero-based option indexes.
