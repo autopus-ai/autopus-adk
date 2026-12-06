@@ -17,6 +17,12 @@ var pinnedUIDeps = []string{"react", "react-dom", "next", "vue", "nuxt", "svelte
 	"solid-js", "preact", "react-native", "expo", "astro", "@remix-run/react", "react-router", "react-router-dom",
 	"@tanstack/react-router", "lit", "@builder.io/qwik"}
 
+// The derived list is the pinned set exactly, so a registry entry that
+// gains RendersUI fails here even when no fixture names it.
+func TestUIDeps_AreThePinnedSet(t *testing.T) {
+	assert.ElementsMatch(t, pinnedUIDeps, uiDeps)
+}
+
 func TestWebUI_PinnedDependencySet(t *testing.T) {
 	detects := func(field, dep string) bool {
 		root := t.TempDir()

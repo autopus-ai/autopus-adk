@@ -12,6 +12,27 @@ import (
 // passing after it.
 var browserSignalDeps = []string{"@playwright/test", "playwright", "next", "nuxt", "vite", "react", "vue", "svelte"}
 
+// The derived list is the pinned set exactly, so a registry entry that
+// gains the attribute fails here even when no fixture names it.
+func TestBrowserSignalPackages_AreThePinnedSet(t *testing.T) {
+	got := map[string]bool{}
+	for _, dep := range browserSignalPackages {
+		got[dep] = true
+	}
+	want := map[string]bool{}
+	for _, dep := range browserSignalDeps {
+		want[dep] = true
+	}
+	if len(got) != len(browserSignalPackages) || len(got) != len(want) {
+		t.Fatalf("browser signal packages %v, want %v", browserSignalPackages, browserSignalDeps)
+	}
+	for dep := range want {
+		if !got[dep] {
+			t.Errorf("missing %s", dep)
+		}
+	}
+}
+
 func TestHasBrowserSignals_PinnedDependencySet(t *testing.T) {
 	check := func(dep string, dev bool) bool {
 		dir := t.TempDir()
