@@ -546,3 +546,10 @@ RC에 TUIUX 밖의 생성 내용 변경이 더 들어오면 golden은 다시 깨
 - 차이: NPD 다섯 개에서 `.claude/agents/autopus/reviewer.md`·`.codex/agents/reviewer.toml` checksum과 그 둘을 담은 claude-code·codex manifest, txn journal(update 흐름은 backup 사본과 둘째 journal까지)만 바뀌었다. stdout golden은 그대로다.
 - 검증: 같은 두 테스트를 env 없이 돌려 통과했다.
 - 다시 기록(main의 #420 merge): verify absent·규칙 버전 알림이 들어온 main을 합친 tree에서 같은 명령으로 다시 기록했다. 두 쪽 checksum을 손으로 합치지 않았다. 차이는 위 두 절의 파일 checksum을 합친 것이고 stdout golden은 그대로다.
+
+## 2026-12-06: intent 답의 기록 주체와 `--asked` (fix/intent-answered-by)
+
+- 원인: qa-autopilot·auto-qa 스킬과 Claude workflow 명령이 `auto qa intent answer <id> --asked Q1=<n> ...`로 사람의 답을 전하라고 안내하도록 바뀌었다.
+- 기록: `TUIUX_WRITE_GOLDENS=1 go test ./internal/cli -run '^(TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput|TestInitReview_S6ShowsTheSettingsBeforeAnyWrite)$'`.
+- 차이: NPD 다섯 개에서 바뀐 스킬·명령 파일과 그 manifest·journal checksum만 바뀐다. stdout golden은 그대로다.
+- 검증: 같은 두 테스트를 env 없이 돌려 통과했다.
