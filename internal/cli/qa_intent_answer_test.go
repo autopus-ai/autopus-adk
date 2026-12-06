@@ -33,6 +33,9 @@ func TestQAIntentAnswerCmd_NumbersOptionsFromOne(t *testing.T) {
 ]`), 0o644))
 
 	// Not a terminal (as when an agent runs it): the pick is the agent's.
+	probe := composeTTYProbe
+	t.Cleanup(func() { composeTTYProbe = probe })
+	composeTTYProbe = func() bool { return false }
 	out, err := runQAIntentAnswerCLI(t, "INTENT-words", "Q2=2", "--project-dir", dir)
 	require.NoError(t, err)
 	assert.Contains(t, out, "Q2 (AC-1) 2. count word (agent)")
@@ -68,8 +71,13 @@ func TestQAIntentAnswerCmd_RecordsWhoAnswered(t *testing.T) {
 	require.NoError(t, err)
 	assert.Contains(t, out, "2. b (agent)")
 
-	composeTTYProbe = func() bool { return true }
-	out, err = runQAIntentAnswerCLI(t, "INTENT-who", "Q1=1", "--project-dir", dir)
+	// An agent relaying the person's choice from the question tool says so.
+	out, err = runQAIntentAnswerCLI(t, "INTENT-who", "--asked", "Q1=1", "--project-dir", dir)
 	require.NoError(t, err)
 	assert.Contains(t, out, "1. a (user)")
+
+	composeTTYProbe = func() bool { return true }
+	out, err = runQAIntentAnswerCLI(t, "INTENT-who", "Q1=2", "--project-dir", dir)
+	require.NoError(t, err)
+	assert.Contains(t, out, "2. b (user)")
 }

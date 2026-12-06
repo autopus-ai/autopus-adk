@@ -12,9 +12,10 @@ import (
 
 // Who resolved a question. A recommended answer is the reading the criterion
 // was written with, applied without asking anyone; it is recorded as such so
-// a reviewer can tell a choice from a default. An agent answer is a pick made
-// by a non-interactive caller (an agent choosing for the person), so it is
-// never shown as the person's decision.
+// a reviewer can tell a choice from a default. A user answer is the person's
+// choice: given at an interactive terminal, or relayed by an agent that asked
+// the person (`--asked`). An agent answer is any other non-interactive pick,
+// an agent choosing for the person, so it is never shown as their decision.
 const (
 	AnsweredByUser        = "user"
 	AnsweredByAgent       = "agent"

@@ -15,6 +15,7 @@ import (
 type qaIntentAnswerOptions struct {
 	ProjectDir  string
 	Recommended bool
+	Asked       bool
 	JSONOut     bool
 	Format      string
 }
@@ -30,11 +31,14 @@ func newQAIntentAnswerCmd() *cobra.Command {
 	var opts qaIntentAnswerOptions
 	cmd := &cobra.Command{
 		Use:   "answer <ID> [Q1=<n> ...]",
-		Short: "Record the user's answers to an intent's questions",
-		Long: "Records which option the user chose for each question in questions.json. Options are numbered " +
-			"from 1, as `auto qa intent` prints them. --recommended answers every question still open with its " +
-			"recommended option and records that nobody chose it. Scenario generation reads the answers; " +
-			"`auto qa go` will not generate while a question is open unless --auto is given.",
+		Short: "Record the answers to an intent's questions",
+		Long: "Records which option was chosen for each question in questions.json. Options are numbered " +
+			"from 1, as `auto qa intent` prints them. Each answer records who chose it: user when the command " +
+			"runs at an interactive terminal, or when --asked says the person chose these options in the " +
+			"question tool and the agent is relaying them; agent otherwise (an agent picking for the person). " +
+			"--recommended answers every question still open with its recommended option and records that nobody " +
+			"chose it. Scenario generation reads the answers; `auto qa go` will not generate while a question is " +
+			"open unless --auto is given.",
 		Args:          cobra.MinimumNArgs(1),
 		SilenceUsage:  true,
 		SilenceErrors: true,
@@ -43,6 +47,7 @@ func newQAIntentAnswerCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&opts.Recommended, "recommended", false, "Answer every open question with its recommended option")
+	cmd.Flags().BoolVar(&opts.Asked, "asked", false, "The person chose these options (asked in the question tool); record them as the user's")
 	cmd.Flags().StringVar(&opts.ProjectDir, "project-dir", ".", "Project directory")
 	addJSONFlags(cmd, &opts.JSONOut, &opts.Format)
 	return cmd
@@ -68,7 +73,7 @@ func runQAIntentAnswer(cmd *cobra.Command, id string, pairs []string, opts qaInt
 	}
 	var questions []intent.Question
 	if len(picks) > 0 {
-		if questions, err = intent.Answer(opts.ProjectDir, id, picks, qaIntentAnswerer(cmd)); err != nil {
+		if questions, err = intent.Answer(opts.ProjectDir, id, picks, qaIntentAnswerer(cmd, opts.Asked)); err != nil {
 			return fail(err)
 		}
 	}
@@ -88,12 +93,16 @@ func runQAIntentAnswer(cmd *cobra.Command, id string, pairs []string, opts qaInt
 	return nil
 }
 
-// qaIntentAnswerer records who picked the answers: the person only when the
-// process's own stdin is an interactive terminal, an agent otherwise. An
-// agent running the command for the person must not be recorded as the
-// person's decision. Like every hook-side check, this is not a security
-// boundary; it keeps an honest agent's picks from reading as the person's.
-func qaIntentAnswerer(cmd *cobra.Command) string {
+// qaIntentAnswerer records who picked the answers: the person when the
+// process's own stdin is an interactive terminal or the agent relays the
+// person's choice with --asked, an agent otherwise. An agent choosing for the
+// person must not be recorded as the person's decision. Like every hook-side
+// check this is not a security boundary: --asked is the agent's own claim, and
+// it keeps an honest agent's picks from reading as the person's.
+func qaIntentAnswerer(cmd *cobra.Command, asked bool) string {
+	if asked {
+		return intent.AnsweredByUser
+	}
 	if f, ok := cmd.InOrStdin().(*os.File); ok && f == os.Stdin && composeTTYProbe() {
 		return intent.AnsweredByUser
 	}
