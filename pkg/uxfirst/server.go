@@ -70,6 +70,9 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
+	// Another site must not frame the page and trick a click on Approve.
+	w.Header().Set("X-Frame-Options", "DENY")
+	w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
 	if !s.localHost(r.Host) {
 		http.Error(w, "forbidden host", http.StatusForbidden)
 		return
@@ -157,13 +160,28 @@ func (s *Server) static(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer func() { _ = pr.Close() }()
+	// Every component down to proto/ must be a real directory: os.Root
+	// follows links inside the project, and a linked proto/ would serve it all.
+	if err := realDir(pr, rel(s.id, protoDir)); err != nil {
+		http.NotFound(w, r)
+		return
+	}
 	proto, err := pr.OpenRoot(rel(s.id, protoDir))
 	if err != nil {
 		http.NotFound(w, r)
 		return
 	}
 	defer func() { _ = proto.Close() }()
+	if dir := path.Dir(name); dir != "." && realDir(proto, dir) != nil {
+		http.NotFound(w, r)
+		return
+	}
 	if info, err := proto.Lstat(name); err == nil && info.IsDir() {
+		if !strings.HasSuffix(r.URL.Path, "/") {
+			// Relative links in the page resolve against the directory.
+			http.Redirect(w, r, "/"+name+"/", http.StatusMovedPermanently)
+			return
+		}
 		name = path.Join(name, "index.html")
 	}
 	info, err := proto.Lstat(name)
@@ -180,7 +198,8 @@ func (s *Server) static(w http.ResponseWriter, r *http.Request) {
 	if ctype == "" {
 		ctype = "application/octet-stream"
 	}
-	if strings.HasPrefix(ctype, "text/html") {
+	if isHTML(name) {
+		ctype = "text/html; charset=utf-8"
 		data = s.inject(data, name)
 	}
 	w.Header().Set("Content-Type", ctype)

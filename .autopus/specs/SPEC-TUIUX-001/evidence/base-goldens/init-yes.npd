@@ -2,9 +2,9 @@
 .agents/plugins/
 .agents/plugins/marketplace.json 7bac9f0f7c15eecf46023308f334e2122d112d03aa7b498f9e01adabd48ac03c
 .autopus/
-.autopus/claude-code-manifest.json 9ec12a189f07eb61ffe258d55d07d843efc179f7bb1c6898e56a2802c636ded9
+.autopus/claude-code-manifest.json 0f56731d7587016a00b91e2b6c94d015bc3af9998289e27050a247773af69e40
 .autopus/claude-code-permissions.json 1f67bb93d7f5d12c791be89828931e8f7ef57710c2ead761fe38e38f7361a296
-.autopus/codex-manifest.json c72604b8191602cb235cf9217f1c53743c913ba12a2eb514e113feadfa21730d
+.autopus/codex-manifest.json 50c9df077e3a3f9b4e561c8a3fe4a54b11cd04f401f22c871a98319725e390fa
 .autopus/context/
 .autopus/context/constraints.yaml d8b3a0714389a30b7aca1986fbb71235900e14c9dddfe50fdbbb758698d0b26e
 .autopus/plugins/
@@ -16,9 +16,9 @@
 .autopus/plugins/auto/skills/auto/SKILL.md 6f29e4b9baa300865f114e0affa5872691e3136d50f9bea40d84c70e40e9d311
 .autopus/txns/
 .autopus/txns/<TX>-claude-code/
-.autopus/txns/<TX>-claude-code/journal.json 9b31a87a7d20ef06f1419d2537651d03ea614f0fd11ca0594287c289c4347a3d
+.autopus/txns/<TX>-claude-code/journal.json a56729a8a541fe28c8e9d8ca7c5c83b3963ddcbd58260f33554c668d10b9755b
 .autopus/txns/<TX>-codex/
-.autopus/txns/<TX>-codex/journal.json 2aeea3be531008bf85aa1bf422cd5a9aa1b5c8a13438b0b62e1acf72029632d2
+.autopus/txns/<TX>-codex/journal.json 306ced41685d67b84e8bdaf52b92fd494d0a97e5f145ec190abd74b8ab159d96
 .claude/
 .claude/agents/
 .claude/agents/autopus/
@@ -84,7 +84,7 @@
 .claude/skills/testing-strategy/
 .claude/skills/testing-strategy/SKILL.md a559d5ddc12c923f6dc863568594a08f81da7675c81cb110ee8213ccbf47ba33
 .claude/skills/ux-first/
-.claude/skills/ux-first/SKILL.md 01f4a315b419353c48a42009367ee68cf80e26245613a28c3ada9a833c4be3d1
+.claude/skills/ux-first/SKILL.md 80e67832110d43c906329eab3efd01b2cc9e2dc7c45e5f87c92c2fba36dff24f
 .claude/skills/verification/
 .claude/skills/verification/SKILL.md 662031bb88f4921bc431393b2e180ddee8c02112861072cdc5757196a871f66d
 .claude/statusline-combined.sh 62219cb455d52cdc2ebcaeacc6e085da074a2c3409410ce152bba93e0d26f01b
@@ -138,7 +138,7 @@
 .codex/skills/codex-testing-strategy/
 .codex/skills/codex-testing-strategy/SKILL.md 3811033cc035bb23e876c5a8c663a939738e89116c4508bb5c17a9038d689f56
 .codex/skills/codex-ux-first/
-.codex/skills/codex-ux-first/SKILL.md 56b4933e6a1151ff076fe9659bc366eaf770d833bcf4de7dda83d876568d607b
+.codex/skills/codex-ux-first/SKILL.md b8669fde983048ab4f79ffdaed703238ade6132e50e9648ec11dfb034feda396
 .codex/skills/codex-verification/
 .codex/skills/codex-verification/SKILL.md 614ae316e10ff0b82447762b61351c29f214bda2bac5beb0b5516030e1307892
 .gitignore f4bcb68a8b040f2884b7ad368238a8efcfc2ad56cd66730b6a8b43c4a53bda20

@@ -1,6 +1,10 @@
 package uxfirst
 
-import "time"
+import (
+	"slices"
+	"strings"
+	"time"
+)
 
 // Record states, most settled first.
 const (
@@ -37,7 +41,7 @@ func StatusOf(root string, rec Record, now time.Time) Status {
 	open, _ := OpenNotes(root, rec.ID)
 	p := ReadProto(root, rec.ID)
 	s.Refs, s.OpenNotes, s.Variants = len(refs), len(open), len(p.Variants)
-	if len(p.Files) > 0 {
+	if len(p.Files) > 0 || p.Problem != "" {
 		s.Problem = p.Approvable()
 	}
 	a, approved := LoadApproval(root, rec.ID)
@@ -45,8 +49,13 @@ func StatusOf(root string, rec Record, now time.Time) Status {
 	switch {
 	case waived:
 		s.State, s.Waiver = StateWaived, w.Reason
+	case approved && a.Stale(p) == "" && len(a.Screens) == 0:
+		s.State, s.Problem = StateStale, "the approval covers no screens; name them with --screen and approve again"
 	case approved && a.Stale(p) == "":
 		s.State = StateApproved
+		if !slices.Equal(a.Screens, rec.Screens) {
+			s.Problem = "the approval covers " + strings.Join(a.Screens, ", ") + "; the record's screens changed since, approve again to cover them"
+		}
 	case approved:
 		s.State, s.Problem = StateStale, a.Stale(p)
 	case len(open) > 0:

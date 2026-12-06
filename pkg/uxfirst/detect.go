@@ -10,6 +10,7 @@ import (
 	"path"
 	"regexp"
 	"strings"
+	"unicode"
 )
 
 // uiDeps are package.json dependencies that make a package a web UI.
@@ -77,13 +78,15 @@ func manifestUI(root, rel string) (ui, found bool) {
 }
 
 // NewFiles lists the changed files that HEAD does not have: added to the
-// index or untracked (not ignored). Without a HEAD every changed file is new.
+// index or untracked (not ignored). A staged rename of an existing screen
+// (moving a page into a route group) is not new. Without a HEAD every
+// changed file is new.
 func NewFiles(ctx context.Context, root string, changed []string) []string {
 	if exec.CommandContext(ctx, "git", "-C", root, "rev-parse", "--verify", "--quiet", "HEAD").Run() != nil {
 		return changed
 	}
 	added := map[string]bool{}
-	if out, err := exec.CommandContext(ctx, "git", "-C", root, "diff", "--name-only", "--diff-filter=A", "--no-renames",
+	if out, err := exec.CommandContext(ctx, "git", "-C", root, "diff", "--name-only", "--diff-filter=A", "--find-renames",
 		"-z", "HEAD", "--").Output(); err == nil {
 		for _, f := range bytes.Split(out, []byte{0}) {
 			added[string(f)] = true
@@ -127,13 +130,26 @@ func Exemption(root, file string) (reason string, found bool) {
 	if m == nil {
 		return "", false
 	}
-	reason = strings.TrimSpace(string(m[1]))
-	// Strip comment closers: `*/}` in JSX, `-->` in HTML, `%>` in ERB.
-	for trimmed := ""; trimmed != reason; {
-		trimmed = reason
-		for _, closer := range []string{"*/", "-->", "%>", "#}", "}", "*"} {
-			reason = strings.TrimSpace(strings.TrimSuffix(reason, closer))
+	return exemptReason(string(m[1])), true
+}
+
+// commentClosers end the comment the marker sits in: `*/` (JSX, CSS, C-like),
+// `-->` (HTML), `--}}` and `}}` (Handlebars, Blade), `%>` (ERB, JSP), `#}`
+// (Jinja), `{%` (Liquid's endcomment).
+var commentClosers = []string{"*/", "-->", "--}}", "}}", "--%>", "%>", "#}", "{%"}
+
+// exemptReason is the marker's text up to the comment's end; text without a
+// letter or digit (a bare marker, stray punctuation) is no reason.
+func exemptReason(rest string) string {
+	cut := len(rest)
+	for _, closer := range commentClosers {
+		if i := strings.Index(rest, closer); i >= 0 && i < cut {
+			cut = i
 		}
 	}
-	return reason, true
+	reason := strings.TrimSpace(rest[:cut])
+	if !strings.ContainsFunc(reason, func(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }) {
+		return ""
+	}
+	return reason
 }

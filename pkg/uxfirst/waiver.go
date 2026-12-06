@@ -26,6 +26,10 @@ func Waive(root, id, reason string, screens []string, now time.Time) (Waiver, er
 	if reason == "" {
 		return Waiver{}, errors.New("a waiver needs --reason: why this flow ships without an approved prototype")
 	}
+	screens, err := NormalizeGlobs(screens)
+	if err != nil {
+		return Waiver{}, err
+	}
 	rec, err := Load(root, id)
 	if err != nil && !errors.Is(err, ErrNoRecord) {
 		return Waiver{}, err
@@ -45,7 +49,8 @@ func Waive(root, id, reason string, screens []string, now time.Time) (Waiver, er
 	if err := writeJSON(root, rel(id, waiverFile), w); err != nil {
 		return Waiver{}, err
 	}
-	record(root, event(KindWaived, id, "waive:"+id+":"+now.UTC().Format(time.RFC3339Nano), now))
+	// Keyed by content: running the same waiver again is one waiver.
+	record(root, event(KindWaived, id, "waive:"+id+":"+reason+"\x00"+strings.Join(screens, "\x00"), now))
 	return w, nil
 }
 

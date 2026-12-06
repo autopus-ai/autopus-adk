@@ -28,6 +28,16 @@ than 2 variants refuses approval, Q5 a revision is a prototype change after open
 | Metrics (`auto harness metrics`): prototypes (records first served), revisions (prototype changed after open notes were read), approvals, waivers (command and exemption comments) and blocks, each counted once per key | The same field-metrics log as the debt blocks, so a waiver is visible next to the blocks it lifted. |
 | New config key `ux` is never written by `auto init`/`auto update` | Older `auto` binaries reject unknown keys; the defaults apply when the key is absent (the `verify.mutation` precedent). |
 
+Review fixes (one independent review, findings reproduced by execution): `serve` followed a committed
+`proto -> ../../..` link and served `.env` and `.git/config` (os.Root follows links that stay inside the root), so
+every component down to `proto/` and below is now Lstat-checked; a record without screen globs could be "approved"
+while covering nothing, so approval now needs globs, globs are normalized (`./` dropped, absolute and `..` refused)
+and status names screens added after approval; test, e2e, fixture, `*Tests` and layout/partial directories were
+judged screens; `{{!-- --}}`, `--%>` and Liquid comment closers let a bare exemption marker through, so the reason is
+cut at the comment's end and must contain a letter or digit; the page could be framed by another site (now
+`X-Frame-Options: DENY`, `frame-ancestors 'none'`); a staged rename of an existing screen counted as new; `.htm`
+variants escaped the bound; a repeated identical waiver counted twice.
+
 Rejected: a UI-presence probe over the whole tree (slow on a large repository and redundant); blocking edits to
 existing screens (the user excluded small edits); writing the overlay into the prototype (it would change the hashes
 and leak into the design); committing screenshots by default (copyright); a CLI approval for non-interactive callers

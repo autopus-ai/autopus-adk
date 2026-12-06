@@ -12,17 +12,21 @@ import (
 // Directories whose UI files are screens in most frameworks.
 var screenDirs = []string{"screens", "pages", "views", "routes"}
 
-// Directories of UI building blocks and test support, beside the test
-// directories gates.IsTestPath already knows; ignored output directories
-// (node_modules, dist) never show up as new files in git status.
-var nonScreenDirs = []string{"components", "component", "stories", "__mocks__", "androidTest"}
+// Directories of UI building blocks, layouts and test support, beside the
+// test directories gates.IsTestPath already knows (matched ignoring case;
+// a directory ending in Tests, such as AppUITests, is test code too).
+// Ignored output directories (node_modules, dist) never show up as new
+// files in git status.
+var nonScreenDirs = []string{"components", "component", "stories", "__mocks__", "androidTest", "layouts", "partials",
+	"spec", "e2e", "cypress", "playwright", "fixtures", "__fixtures__", "integration_test"}
 
 // Next.js app router files beside page.* that are not screens.
 var nextSpecial = []string{"layout", "loading", "error", "not-found", "template", "default", "route", "head",
 	"global-error", "middleware", "instrumentation"}
 
 // Server-side template extensions; a new one under a screen directory is a page.
-var templateExts = []string{".html", ".erb", ".haml", ".slim", ".hbs", ".ejs", ".pug", ".twig", ".jinja", ".njk", ".liquid"}
+var templateExts = []string{".html", ".erb", ".haml", ".slim", ".hbs", ".ejs", ".pug", ".twig", ".jinja", ".njk", ".liquid",
+	".mustache", ".jsp"}
 
 // IsScreen reports whether the project-relative file is a screen. Globs,
 // when given, replace the framework defaults; tests, stories and other
@@ -60,7 +64,9 @@ func notScreen(file string) bool {
 			return true
 		}
 	}
-	return slices.ContainsFunc(dirs(file), func(d string) bool { return slices.Contains(nonScreenDirs, d) })
+	return slices.ContainsFunc(dirs(file), func(d string) bool {
+		return strings.HasSuffix(d, "Tests") || slices.ContainsFunc(nonScreenDirs, func(n string) bool { return strings.EqualFold(n, d) })
+	})
 }
 
 func dirs(file string) []string {
@@ -71,12 +77,12 @@ func dirs(file string) []string {
 	return strings.Split(d, "/")
 }
 
+// hasDir reports a directory named one of names, ignoring case (Pages/,
+// Screens/ and pages/ are the same convention).
 func hasDir(file string, names ...string) bool {
-	return slices.ContainsFunc(dirs(file), func(d string) bool { return slices.Contains(names, d) })
-}
-
-func hasDirFold(file, name string) bool {
-	return slices.ContainsFunc(dirs(file), func(d string) bool { return strings.EqualFold(d, name) })
+	return slices.ContainsFunc(dirs(file), func(d string) bool {
+		return slices.ContainsFunc(names, func(n string) bool { return strings.EqualFold(n, d) })
+	})
 }
 
 func defaultScreen(file string, webUI func(string) bool) bool {
@@ -94,15 +100,15 @@ func defaultScreen(file string, webUI func(string) bool) bool {
 	case ".dart":
 		return strings.HasSuffix(base, "_screen.dart") || strings.HasSuffix(base, "_page.dart") || hasDir(file, "screens", "pages")
 	case ".swift":
-		return strings.HasSuffix(stem, "Screen") || (hasDirFold(file, "screens") && strings.HasSuffix(stem, "View"))
+		return strings.HasSuffix(stem, "Screen") || (hasDir(file, "screens") && strings.HasSuffix(stem, "View"))
 	case ".kt":
-		return strings.HasSuffix(stem, "Screen") || hasDirFold(file, "screens")
+		return strings.HasSuffix(stem, "Screen") || hasDir(file, "screens")
 	case ".tsx", ".jsx", ".astro":
 		return webScreen(file, stem)
 	case ".js", ".ts", ".mjs", ".mdx":
 		return webScreen(file, stem) && webUI != nil && webUI(file)
 	}
-	if slices.Contains(templateExts, ext) {
+	if slices.Contains(templateExts, ext) || strings.HasSuffix(strings.ToLower(base), ".blade.php") {
 		return hasDir(file, "views", "pages", "screens")
 	}
 	return false

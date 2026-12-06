@@ -25,7 +25,8 @@ React Router route 모듈, SvelteKit `+page.svelte`, Vue `pages/`·`views/`, Flu
 auto ux start checkout --flow "장바구니에서 결제 완료까지 비회원 결제" --screen "app/checkout/**"
 ```
 
-`--screen`에는 이 흐름이 만들 화면 파일의 glob을 적습니다. 승인은 이 glob에 맞는 파일만 덮습니다.
+`--screen`에는 이 흐름이 만들 화면 파일의 glob을 적습니다. 승인은 이 glob에 맞는 파일만 덮고, glob이 없는
+기록은 승인할 수 없습니다. 승인 뒤에 glob을 바꾸면 다시 승인해야 합니다.
 `.autopus/ux/checkout/`에 `brief.md`, `refs/`, `proto/`가 생깁니다.
 
 ## 2. 레퍼런스를 조사한다 (한 번, 최대 8개)

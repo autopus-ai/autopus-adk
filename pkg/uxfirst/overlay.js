@@ -56,6 +56,7 @@
   // selectorOf builds a selector that survives small edits: an id, a
   // data-testid, or an nth-of-type path from the nearest ancestor with an id.
   function selectorOf(el) {
+    if (el === document.documentElement || el === document.body) { return el.tagName.toLowerCase(); }
     var parts = [];
     while (el && el.nodeType === 1 && el !== document.documentElement) {
       if (el.id && document.querySelectorAll("#" + CSS.escape(el.id)).length === 1) {
@@ -86,9 +87,12 @@
       if (el) { return el; }
     } catch (e) { /* a selector from an older page may not parse */ }
     if (!note.snippet) { return null; }
+    // The server keeps a shortened snippet ending in "…"; match its start.
+    var want = note.snippet.replace(/…$/, "");
+    if (!want) { return null; }
     var all = document.body.querySelectorAll("*");
     for (var i = all.length - 1; i >= 0; i--) {
-      if (snippetOf(all[i]) === note.snippet) { return all[i]; }
+      if (snippetOf(all[i]).indexOf(want) === 0) { return all[i]; }
     }
     return null;
   }

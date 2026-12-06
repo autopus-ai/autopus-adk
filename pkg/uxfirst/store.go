@@ -13,6 +13,7 @@ import (
 	"os"
 	"path"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -67,6 +68,24 @@ func ValidID(id string) error {
 	return nil
 }
 
+// NormalizeGlobs makes screen globs comparable with git's project-relative
+// paths: a leading "./" is dropped, and an empty, absolute or ".." glob,
+// which could never match, is refused.
+func NormalizeGlobs(globs []string) ([]string, error) {
+	out := make([]string, 0, len(globs))
+	for _, g := range globs {
+		g = strings.TrimSpace(g)
+		for strings.HasPrefix(g, "./") {
+			g = strings.TrimPrefix(g, "./")
+		}
+		if g == "" || strings.HasPrefix(g, "/") || slices.Contains(strings.Split(g, "/"), "..") {
+			return nil, fmt.Errorf("screen glob %q must be a project-relative path such as app/checkout/**", g)
+		}
+		out = append(out, g)
+	}
+	return out, nil
+}
+
 func rel(id string, parts ...string) string {
 	return path.Join(append([]string{Dir, id}, parts...)...)
 }
@@ -76,6 +95,10 @@ func rel(id string, parts ...string) string {
 // edit. refs/ gets its own .gitignore and proto/ is created empty.
 func Start(root, id, flow string, screens []string, now time.Time) (Record, bool, error) {
 	if err := ValidID(id); err != nil {
+		return Record{}, false, err
+	}
+	screens, err := NormalizeGlobs(screens)
+	if err != nil {
 		return Record{}, false, err
 	}
 	rec, err := Load(root, id)

@@ -29,7 +29,11 @@ func uxGateMode(root string) (mode string, globs []string) {
 		return config.UXGateOff, nil
 	}
 	if cfg := nearestConfig(root); cfg != nil {
-		return cfg.UX.GateMode(), cfg.UX.ScreenGlobs
+		globs, err := uxfirst.NormalizeGlobs(cfg.UX.ScreenGlobs)
+		if err != nil {
+			globs = cfg.UX.ScreenGlobs
+		}
+		return cfg.UX.GateMode(), globs
 	}
 	return config.UXGateBlock, nil
 }

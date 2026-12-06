@@ -3,10 +3,12 @@ package config
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
 )
 
 func TestUXConf_GateModeAndValidation(t *testing.T) {
@@ -39,6 +41,16 @@ func TestUXConf_LoadsFromAutopusYAML(t *testing.T) {
 }
 
 // The defaults never write the key: an older binary rejects unknown keys.
+// The serialized file is checked, with a positive control that a set gate
+// does produce the line.
 func TestUXConf_DefaultConfigDoesNotWriteTheKey(t *testing.T) {
-	assert.Equal(t, UXConf{}, DefaultFullConfig("x").UX)
+	hasUXLine := func(cfg *HarnessConfig) bool {
+		data, err := yaml.Marshal(cfg)
+		require.NoError(t, err)
+		return regexp.MustCompile(`(?m)^ux:`).Match(data)
+	}
+	cfg := DefaultFullConfig("x")
+	assert.False(t, hasUXLine(cfg))
+	cfg.UX.Gate = UXGateWarn
+	assert.True(t, hasUXLine(cfg), "positive control")
 }

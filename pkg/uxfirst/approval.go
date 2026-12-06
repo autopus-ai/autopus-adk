@@ -49,8 +49,10 @@ func ReadProto(root, id string) Proto {
 	}
 	defer func() { _ = r.Close() }()
 	base := rel(id, protoDir)
-	if info, err := r.Lstat(base); err == nil && !info.IsDir() {
-		p.Problem = "proto/ is not a directory (a link is not followed)"
+	if err := realDir(r, base); err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			p.Problem = err.Error()
+		}
 		return p
 	}
 	total := int64(0)
@@ -91,12 +93,18 @@ func ReadProto(root, id string) Proto {
 		switch {
 		case name == "index.html":
 			p.HasIndex = true
-		case !strings.Contains(name, "/") && strings.EqualFold(path.Ext(name), ".html"):
+		case !strings.Contains(name, "/") && isHTML(name):
 			p.Variants = append(p.Variants, name)
 		}
 	}
 	sort.Strings(p.Variants)
 	return p
+}
+
+// isHTML reports an HTML page by extension (.html or .htm).
+func isHTML(name string) bool {
+	ext := strings.ToLower(path.Ext(name))
+	return ext == ".html" || ext == ".htm"
 }
 
 // Approvable says why the prototype cannot be approved, or "".
@@ -118,6 +126,10 @@ func Approve(root, id, via string, now time.Time) (Approval, error) {
 	rec, err := Load(root, id)
 	if err != nil {
 		return Approval{}, err
+	}
+	if len(rec.Screens) == 0 {
+		return Approval{}, fmt.Errorf("cannot approve: the record names no screens, so the approval would cover nothing; "+
+			"run `auto ux start %s --screen <glob>` first", id)
 	}
 	ObserveRevision(root, id, now) // a revision made before approving still counts
 	p := ReadProto(root, id)

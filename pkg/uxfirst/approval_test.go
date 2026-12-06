@@ -60,7 +60,7 @@ func TestReadProto_RefusesALink(t *testing.T) {
 
 func TestStatusOf_States(t *testing.T) {
 	root := t.TempDir()
-	rec, _, err := Start(root, "checkout", "flow", nil, t0)
+	rec, _, err := Start(root, "checkout", "flow", []string{"./app/checkout/**"}, t0)
 	require.NoError(t, err)
 	assert.Equal(t, StateStarted, StatusOf(root, rec, t0).State)
 	_, err = AddRef(root, "checkout", Ref{URL: "https://example.com", Pattern: "p", Why: "w"})
