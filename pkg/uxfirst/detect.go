@@ -11,12 +11,13 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+
+	"github.com/insajin/autopus-adk/pkg/detect"
 )
 
-// uiDeps are package.json dependencies that make a package a web UI.
-var uiDeps = []string{"react", "react-dom", "next", "vue", "nuxt", "svelte", "@sveltejs/kit", "@angular/core",
-	"solid-js", "preact", "react-native", "expo", "astro", "@remix-run/react", "react-router", "react-router-dom",
-	"@tanstack/react-router", "lit", "@builder.io/qwik"}
+// uiDeps are package.json dependencies that make a package a web UI: the
+// registry's packages that render screens.
+var uiDeps = detect.WebPackageNames(func(p detect.WebPackage) bool { return p.RendersUI })
 
 // maxManifestBytes bounds a package.json read by the Stop hook.
 const maxManifestBytes = 1 << 20

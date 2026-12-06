@@ -7395,30 +7395,6 @@
     },
     {
       "kind": "parallel",
-      "key": "parallel\u0000list\u0000d78104f69941ad64",
-      "file": "pkg/uxfirst/detect.go",
-      "line": 16,
-      "lines": 3,
-      "text": "a list of the same values (astro, expo, lit, next)",
-      "members": [
-        "astro",
-        "expo",
-        "lit",
-        "next",
-        "nuxt",
-        "preact",
-        "react",
-        "react-dom",
-        "react-native",
-        "react-router",
-        "react-router-dom",
-        "solid-js",
-        "svelte",
-        "vue"
-      ]
-    },
-    {
-      "kind": "parallel",
       "key": "parallel\u0000list\u0000d84ff6ed8a00b805",
       "file": "internal/cli/companion_omp_context_static_policy.go",
       "line": 43,
