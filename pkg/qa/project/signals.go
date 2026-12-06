@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/insajin/autopus-adk/pkg/detect"
 )
 
 // HasDesktopGUISignals detects project-local desktop GUI tooling without
@@ -41,6 +43,10 @@ func HasDesktopGUISignals(projectDir string) bool {
 	return false
 }
 
+// browserSignalPackages are the registry's packages QA counts as evidence
+// of a browser-facing project.
+var browserSignalPackages = detect.WebPackageNames(func(p detect.WebPackage) bool { return p.BrowserSignal })
+
 // HasBrowserSignals detects browser-facing project signals without inferring
 // concrete staging journeys from ADK itself.
 func HasBrowserSignals(projectDir string) bool {
@@ -62,7 +68,7 @@ func HasBrowserSignals(projectDir string) bool {
 	if !ok {
 		return false
 	}
-	for _, dep := range []string{"@playwright/test", "playwright", "next", "nuxt", "vite", "react", "vue", "svelte"} {
+	for _, dep := range browserSignalPackages {
 		if pkg.HasDependency(dep) {
 			return true
 		}

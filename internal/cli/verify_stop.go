@@ -97,7 +97,7 @@ func newVerifyStopCmd() *cobra.Command {
 			"once, naming file:line and rule but never the value (AUTOPUS_SECRET_STOP=off or hooks.secret_stop: false " +
 			"turns that off). Dependency, toolchain and image pins this turn adds or bumps that are a full release line behind " +
 			"the latest stable block the stop once, unless the reply has a `version-pin: <name> <reason>` line " +
-			"(AUTOPUS_VERSION_STOP=off or hooks.version_stop: false turns that off). Once the build passes (or when no build toolchain covers the changed files), a change that alters product code " +
+			"(AUTOPUS_VERSION_STOP=off or hooks.version_stop: false turns that off). " + uxStopHelp + " Once the build passes (or when no build toolchain covers the changed files), a change that alters product code " +
 			"in any language the file-size limit counts is sent on to verification, once per session " +
 			"(AUTOPUS_FOLLOWUP=off turns it off). Tests, comments, docs, configuration and generated files alone get no round. " +
 			"Fewer than 40 changed product code lines get the light round: one foreground reviewer that checks by executing. " +

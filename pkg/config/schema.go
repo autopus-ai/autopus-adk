@@ -95,6 +95,7 @@ type HarnessConfig struct {
 	HealthBand       HealthBandConf       `yaml:"health_band,omitempty"`
 	Disk             DiskConf             `yaml:"disk,omitempty"`
 	Lint             LintConf             `yaml:"lint,omitempty"`
+	UX               UXConf               `yaml:"ux,omitempty"`
 	// MachineOps turns on the helpers for a machine many agent sessions
 	// share: the disk gate, the automatic disk reclaim, and the disk-triage
 	// and ci-optimize skills. Unset is on, so a project written before the
@@ -329,6 +330,9 @@ func (c *HarnessConfig) Validate() error {
 		return err
 	}
 	if err := c.Verify.Validate(); err != nil {
+		return err
+	}
+	if err := c.UX.Validate(); err != nil {
 		return err
 	}
 	if err := c.Codex.Validate(); err != nil {

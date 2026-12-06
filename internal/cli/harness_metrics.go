@@ -65,7 +65,8 @@ func newHarnessMetricsCmd() *cobra.Command {
 			"proposals and capability-debt role suggestions a person approved or rejected (with rates), capability-debt blocks " +
 			"and how many a declaration lifted (counted as false positives), facts retired by moving up, the findings of each " +
 			"independent review per implementation-checklist class (from the reviewer's class tags; untagged findings are " +
-			"unclassified), and tests recorded as flaky at least twice (see auto verify flakes). Events are kept in " +
+			"unclassified), tests recorded as flaky at least twice (see auto verify flakes), and the UX-first counts " +
+			"(prototypes served, revision rounds after notes, approvals, waivers and exemption comments, UX gate blocks). Events are kept in " +
 			"the git common directory, shared by worktrees, never committed. --since limits them to a recent period.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -113,6 +114,9 @@ func printFieldSummary(w io.Writer, s fieldmetrics.Summary) {
 		rungs = append(rungs, fmt.Sprintf("%s %d", r, s.RetiredByRung[string(r)]))
 	}
 	fmt.Fprintf(w, "- 은퇴한 사실: %d (%s)\n", s.Retired, strings.Join(rungs, ", "))
+	u := s.UX
+	fmt.Fprintf(w, "- UX first(auto ux): 프로토타입 %d, 수정 라운드 %d, 승인 %d, 면제 %d, 차단 %d\n",
+		u.Prototypes, u.Revisions, u.Approvals, u.Waivers, u.Blocks)
 	printReviewSummary(w, s.Reviews)
 	printFlakes(w, s.Flakes, fieldmetrics.MinFlakes)
 	fmt.Fprintln(w, "  "+flakesNoCI)

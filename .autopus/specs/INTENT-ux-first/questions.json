@@ -1,0 +1,84 @@
+[
+  {
+    "id": "Q1",
+    "criterion": "AC-16",
+    "question": "Which approval counts as covering a new screen file?",
+    "options": [
+      "Any valid approval of an active UX record",
+      "Only a record linked to that specific screen file",
+      "Any valid approval that exists in the project"
+    ],
+    "details": [
+      "Users approve one active record and every new screen in the change passes; this is simple but less precise when several flows are in progress.",
+      "Each new screen must be tied to its own record, which is stricter but adds a linking step the user has to do.",
+      "One old approval would unblock all future screens, which costs the least effort but makes the gate weak."
+    ],
+    "recommended": 0,
+    "answer": 1,
+    "answered_by": "agent"
+  },
+  {
+    "id": "Q2",
+    "criterion": "AC-12",
+    "question": "Can a prototype be approved while it still has open notes?",
+    "options": [
+      "Yes, approval is allowed with open notes",
+      "No, approval is refused until all notes are resolved"
+    ],
+    "details": [
+      "The reviewer can approve at any time and leftover notes stay visible, but small open concerns may be shipped.",
+      "Every note must be resolved first, which makes reviews thorough but needs an extra revision round for minor notes."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "agent"
+  },
+  {
+    "id": "Q3",
+    "criterion": "AC-25",
+    "question": "Does an `autopus:ux-exempt` comment with no reason text exempt the screen?",
+    "options": [
+      "No, the gate still blocks and asks for a reason",
+      "Yes, it exempts and records the reason as empty"
+    ],
+    "details": [
+      "This matches the rule that waivers need a reason, at the cost of one extra edit for the user.",
+      "This is quicker for the user, but metrics end up with waivers that have no reason."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "agent"
+  },
+  {
+    "id": "Q4",
+    "criterion": "AC-7",
+    "question": "What happens when the prototype has more than 2 variants?",
+    "options": [
+      "Status reports it and approval is refused",
+      "Only a warning is shown and approval is still allowed"
+    ],
+    "details": [
+      "This enforces the token bound strictly, but the user has to delete extra variants before approving.",
+      "This is more flexible, but the stated bound on variants is only advisory."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "agent"
+  },
+  {
+    "id": "Q5",
+    "criterion": "AC-31",
+    "question": "What counts as one prototype revision in metrics?",
+    "options": [
+      "Each change to the prototype files after notes were read",
+      "Each save of any prototype file"
+    ],
+    "details": [
+      "Counts match feedback rounds, which are meaningful to compare, but quick edits between rounds are not counted.",
+      "Every edit is counted, which is simpler but inflates the numbers and makes them hard to compare."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "agent"
+  }
+]

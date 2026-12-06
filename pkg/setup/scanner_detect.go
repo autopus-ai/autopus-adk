@@ -95,20 +95,14 @@ func detectFrameworks(dir string) []Framework {
 		}
 		_ = json.Unmarshal(data, &pkg)
 
-		knownFrameworks := map[string]string{
-			"react":   "React",
-			"vue":     "Vue",
-			"next":    "Next.js",
-			"express": "Express",
-			"nestjs":  "NestJS",
-			"angular": "Angular",
-		}
 		allDeps := mergeMaps(pkg.Deps, pkg.DevDeps)
-		for key, name := range knownFrameworks {
+		// The registry's packages with a display name, in registry order.
+		for _, p := range frameworkdetect.WebPackagesWhere(func(p frameworkdetect.WebPackage) bool { return p.Display != "" }) {
+			name := p.Display
 			if seen[strings.ToLower(name)] {
 				continue
 			}
-			if ver, ok := allDeps[key]; ok {
+			if ver, ok := allDeps[p.Name]; ok {
 				frameworks = append(frameworks, Framework{Name: name, Version: ver})
 				seen[strings.ToLower(name)] = true
 			}

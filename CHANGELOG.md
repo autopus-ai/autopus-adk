@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **새 화면은 승인된 프로토타입부터 만든다** (2026-12-06): `auto ux` 명령군(start, refs, serve, notes, approve, status,
+  waive)과 core 스킬 `ux-first`. 새 화면·흐름마다 레퍼런스를 한 번 최대 8개 조사하고(Mobbin MCP가 있으면 그것, 없으면 웹
+  검색과 Playwright 스크린샷), 디자인 토큰으로 만든 HTML 프로토타입 하나(변형 최대 2개)를 `auto ux serve`의 127.0.0.1
+  서버에서 사람이 요소에 메모를 달고 승인한다. 승인은 프로토타입 파일마다 sha256을 남기고 바뀌면 무효가 된다. Stop hook이
+  새 화면 파일(프레임워크별 기본 규칙 또는 `ux.screen_globs`)을 승인·면제 없이 더한 변경을 막는다(`ux.gate: block|warn|off`,
+  세션당 최대 3번). 면제는 `auto ux waive --reason` 또는 `autopus:ux-exempt <이유>` 주석. `auto harness metrics`가
+  프로토타입·수정 라운드·승인·면제·차단을 센다. 새 최상위 키 `ux`는 init이 쓰지 않으며, 이 키를 적으면 오래된 `auto`는
+  파일을 거부한다.
 - **구현 체크리스트가 효과가 있는지 리뷰 지적으로 잰다** (2026-12-05): 하네스 관찰이 끝난 독립 리뷰 보고(판정이 있는 것)마다
   지적 수와 분류별 수를 현장 지표 로그(git 공통 디렉터리)에 남긴다. 분류는 리뷰어가 지적 줄에 쓴 `class:` 태그
   (`symlink-write`, `tracked-overwrite`, `external-format`, `vacuous-check`, `other(<라벨>)`)로만 정하고, 태그가 없으면

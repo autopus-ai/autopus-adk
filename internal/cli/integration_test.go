@@ -43,6 +43,7 @@ func TestInit_CreatesCorrectFiles(t *testing.T) {
 		".claude/skills/auto-secure/SKILL.md",
 		".claude/skills/secure-hunt/SKILL.md",
 		".claude/skills/stack-freshness/SKILL.md",
+		".claude/skills/ux-first/SKILL.md",
 		".claude/agents/autopus/reviewer.md",
 		".claude/agents/autopus/qa-explorer.md",
 		".claude/settings.json",

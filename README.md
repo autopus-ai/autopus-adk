@@ -911,6 +911,38 @@ Turn it off with `disk.reclaim.auto: false` or `AUTOPUS_DISK_AUTO_RECLAIM=off`. 
 (core, installed by default) walks an agent through the same steps and tells it what to ask you before deleting:
 other sessions' work, backups, VM disks, and caches other builds are using.
 
+## UX first: an approved prototype before a new screen
+
+A screen built straight in code and redesigned later is built twice. For a **new** screen or user flow, the
+`ux-first` skill (core) has the agent research a bounded set of references once, build one static HTML
+prototype with the project's design tokens, and let you review it in the browser before implementing:
+
+```bash
+auto ux start checkout --flow "guest checkout from cart to confirmation" --screen "app/checkout/**"
+auto ux refs checkout --url https://example.com/checkout --pattern "all payment methods on one page" --why "fewer steps"
+auto ux serve checkout     # http://127.0.0.1:<random port>/ with an annotation overlay
+auto ux notes checkout     # open notes for the agent: text, element selector, element text
+auto ux status             # every record: state, references (≤8), variants (≤2), open notes
+auto ux waive admin --reason "internal operator screen" --screen "app/admin/**"
+```
+
+In the browser, **Annotate** lets you click an element and leave a note; **Approve** records the sha256 of every
+file under `.autopus/ux/<id>/proto/`, so any later change to the prototype needs a new approval. The overlay is
+injected into the response only, never into the files. The server binds 127.0.0.1, refuses other `Host` and
+`Origin` values, and needs the page's per-run token for writes. `auto ux approve` works only from an interactive
+terminal, so an agent running commands cannot approve its own prototype; this steers a cooperative agent and is
+not a security boundary.
+
+The Stop hook blocks a change that adds a screen file (Next.js `app/**/page.*` and `pages/`, React Router route
+modules, SvelteKit `+page.svelte`, Vue/Svelte files under `pages`/`views`/`routes`/`screens`, Flutter
+`*_screen.dart`, SwiftUI `*View.swift` under `Screens/`, Compose `*Screen.kt`, server templates under `views/`)
+when no approval or waiver whose screen globs match it exists, or the file has no `autopus:ux-exempt <reason>`
+comment. `.js`/`.ts` files count only in a package with a UI framework, and tests, stories and components never
+count. Editing an existing screen is out of scope unless `auto ux start` named it. Settings: `ux.gate:
+block|warn|off` (default block), `ux.screen_globs` to replace the defaults, `AUTOPUS_UX_STOP=off`. Reference
+screenshots stay out of git (`refs/.gitignore`), since they are other products' work. `auto harness metrics`
+counts prototypes, revision rounds, approvals, waivers and blocks. Design notes: `docs/design/ux-first.md`.
+
 ## Leftover wait loops
 
 An agent that waits with `until ! pgrep -f "job"; do sleep 10; done` never finishes: `pgrep -f` matches the
