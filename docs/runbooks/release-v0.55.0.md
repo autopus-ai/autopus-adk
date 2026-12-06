@@ -1,6 +1,6 @@
 # Release v0.55.0 (A55)
 
-Status: prepared 2026-12-06, not published. A55 is `v0.55.0`. A54 is
+Status: published 2026-12-06 (release `470932813`, tag object `af11e510`, source `15d27089`; Release run 47614055988 passed on attempt 2 after a Linux ETXTBSY flake in `TestProbeVersion` on attempt 1, Upgrade Canary 47617323037 passed, tap `60172cce`). A55 is `v0.55.0`. A54 is
 `v0.54.0`, immutable release `470322003`; see
 [release-v0.54.0.md](release-v0.54.0.md).
 
