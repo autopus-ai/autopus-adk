@@ -2,9 +2,9 @@
 .agents/plugins/
 .agents/plugins/marketplace.json 7bac9f0f7c15eecf46023308f334e2122d112d03aa7b498f9e01adabd48ac03c
 .autopus/
-.autopus/claude-code-manifest.json 0f56731d7587016a00b91e2b6c94d015bc3af9998289e27050a247773af69e40
+.autopus/claude-code-manifest.json d897420525f832ca89c9b4f8b4b34ff443bdb0f8528754be4fffb20c35246100
 .autopus/claude-code-permissions.json 1f67bb93d7f5d12c791be89828931e8f7ef57710c2ead761fe38e38f7361a296
-.autopus/codex-manifest.json 50c9df077e3a3f9b4e561c8a3fe4a54b11cd04f401f22c871a98319725e390fa
+.autopus/codex-manifest.json 57e2087f2e4a3c90b3b218095380cf5513989f83534d9d817d5779026e219401
 .autopus/context/
 .autopus/context/constraints.yaml d8b3a0714389a30b7aca1986fbb71235900e14c9dddfe50fdbbb758698d0b26e
 .autopus/plugins/
@@ -16,9 +16,9 @@
 .autopus/plugins/auto/skills/auto/SKILL.md 6f29e4b9baa300865f114e0affa5872691e3136d50f9bea40d84c70e40e9d311
 .autopus/txns/
 .autopus/txns/<TX>-claude-code/
-.autopus/txns/<TX>-claude-code/journal.json a56729a8a541fe28c8e9d8ca7c5c83b3963ddcbd58260f33554c668d10b9755b
+.autopus/txns/<TX>-claude-code/journal.json 19e8bfbadec2b71e1ae0f88ea390997342e1e793c8582cb2e351b4deeffa9f20
 .autopus/txns/<TX>-codex/
-.autopus/txns/<TX>-codex/journal.json 306ced41685d67b84e8bdaf52b92fd494d0a97e5f145ec190abd74b8ab159d96
+.autopus/txns/<TX>-codex/journal.json 9496b387d64692a019ff6f6027655d16a397600362c30edf61f0c8ce0e7dd43d
 .claude/
 .claude/agents/
 .claude/agents/autopus/
@@ -48,7 +48,7 @@
 .claude/skills/auto-doctor/
 .claude/skills/auto-doctor/SKILL.md 9796d1b85cf212c04b25af789c6b67febd53a933c791b78e22d9b83b713443ee
 .claude/skills/auto-qa/
-.claude/skills/auto-qa/SKILL.md e672d2f4e3c95ac64fa914b6a23ab1ba7f2084e19aabebd775ed55232d3fd7f7
+.claude/skills/auto-qa/SKILL.md 4cbbd8974895c3cfe38c5f5fada2a9a14218808cd9728d32f735d5460eb24564
 .claude/skills/auto-review/
 .claude/skills/auto-review/SKILL.md eede2abea8c43ff2a1c053aa1ee868a98f367629dbf43063d53cbfc0302f9d4b
 .claude/skills/auto-secure/
@@ -72,7 +72,7 @@
 .claude/skills/playwright-cli/
 .claude/skills/playwright-cli/SKILL.md 6abb5edd9762ac45b36a7fbf5612c857d04890843bbd544885d9772a514e7f36
 .claude/skills/qa-autopilot/
-.claude/skills/qa-autopilot/SKILL.md 9e5560d6667696de01e998d46fb3f712b514b627f1b7708cf9e68df3994fa93f
+.claude/skills/qa-autopilot/SKILL.md 08188f9a896b49c5455c68c96519e261a7afe814eaf47eeeae42ee63440e26ad
 .claude/skills/qa-hunt/
 .claude/skills/qa-hunt/SKILL.md 8613cc644392173b061caff1e4d4f918b71259605558f38ae64804d272dfc24d
 .claude/skills/review/
@@ -102,7 +102,7 @@
 .codex/skills/codex-auto-doctor/
 .codex/skills/codex-auto-doctor/SKILL.md 18b2d22f98ede268b235110b56fe31fc9dd90c903a811a4ed0224751d77c3640
 .codex/skills/codex-auto-qa/
-.codex/skills/codex-auto-qa/SKILL.md fde2d169a9750822e30e1315e447eae271430ca1468f7236ab8842b3b0fc5059
+.codex/skills/codex-auto-qa/SKILL.md 3153f1c06cf1c652642ad2c483080bc48b2bbe6ae3e4964e049dcba9f5d6d0fe
 .codex/skills/codex-auto-review/
 .codex/skills/codex-auto-review/SKILL.md c3157b995f8c1d6604b58bdc2930bef420c20eed772a173d3268f8e2a2588563
 .codex/skills/codex-auto-secure/
@@ -126,7 +126,7 @@
 .codex/skills/codex-playwright-cli/
 .codex/skills/codex-playwright-cli/SKILL.md 8cdcd557efa6bb17ec809331a577682a0eaae6e52adea6b064022909ac92348d
 .codex/skills/codex-qa-autopilot/
-.codex/skills/codex-qa-autopilot/SKILL.md 42c12954529d08f589b6cd317f58cc81460f447a99ce3ebfb75be1b8f1b4bc4e
+.codex/skills/codex-qa-autopilot/SKILL.md 7cff8ae07dffd5c26d656bb0f363c36f313adcdfa7bb6574cc8b6498c541ce29
 .codex/skills/codex-qa-hunt/
 .codex/skills/codex-qa-hunt/SKILL.md 53cac4062561cccf1777c885d061ff2141bd7414e3c18db9f08211e0175b253c
 .codex/skills/codex-review/
