@@ -55,6 +55,7 @@ readonly A51_A50_ANCESTOR_SHA='7b017f1751a16a3651913abd4e86a35c43c3ecd6'
 readonly A52_A51_ANCESTOR_SHA='cf398d49e4036762b4bc8915f98d14055e087dc1'
 readonly A53_A52_ANCESTOR_SHA='2c791112514f18e5cb7d868cd16e674bc9b0618f'
 readonly A54_A53_ANCESTOR_SHA='768a0fde45642a4a8228fc806015bbd1173c3756'
+readonly A55_A54_ANCESTOR_SHA='35b70010c446bbc5d387fc363809917e1b52901d'
 
 fail() {
   printf 'companion release source: %s\n' "$1" >&2
@@ -121,7 +122,8 @@ case "$GITHUB_REF_NAME" in
   v0.52.0) release_phase='A52' ;;
   v0.53.0) release_phase='A53' ;;
   v0.54.0) release_phase='A54' ;;
-  *) fail 'release tag is outside the frozen A0/A1/A2/A3/A4/A5/A6/A7/A8/A9/A10/A11/A12/A13/A14/A15/A16/A17/A18/A19/A20/A21/A22/A23/A24/A25/A26/A27/A28/A29/A30/A31/A32/A33/A34/A35/A36/A37/A38/A39/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54 policy' ;;
+  v0.55.0) release_phase='A55' ;;
+  *) fail 'release tag is outside the frozen A0/A1/A2/A3/A4/A5/A6/A7/A8/A9/A10/A11/A12/A13/A14/A15/A16/A17/A18/A19/A20/A21/A22/A23/A24/A25/A26/A27/A28/A29/A30/A31/A32/A33/A34/A35/A36/A37/A38/A39/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55 policy' ;;
 esac
 [[ "$GITHUB_REF_TYPE" == 'tag' ]] || fail 'release ref is not a tag'
 [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]] || fail 'source commit is not exact 40-hex'
@@ -151,7 +153,7 @@ if [[ "$release_phase" == 'A2' || "$release_phase" == 'A3' ||
       "$release_phase" == 'A28' || "$release_phase" == 'A29' ||
       "$release_phase" == 'A30' || "$release_phase" == 'A31' ||
       "$release_phase" == 'A32' || "$release_phase" == 'A33' ||
-      "$release_phase" == 'A34' || "$release_phase" == 'A35' || "$release_phase" == 'A36' || "$release_phase" == 'A37' || "$release_phase" == 'A38' || "$release_phase" == 'A39' || "$release_phase" == 'A40' || "$release_phase" == 'A41' || "$release_phase" == 'A42' || "$release_phase" == 'A43' || "$release_phase" == 'A44' || "$release_phase" == 'A45' || "$release_phase" == 'A46' || "$release_phase" == 'A47' || "$release_phase" == 'A48' || "$release_phase" == 'A49' || "$release_phase" == 'A50' || "$release_phase" == 'A51' || "$release_phase" == 'A52' || "$release_phase" == 'A53' || "$release_phase" == 'A54' ]]; then
+      "$release_phase" == 'A34' || "$release_phase" == 'A35' || "$release_phase" == 'A36' || "$release_phase" == 'A37' || "$release_phase" == 'A38' || "$release_phase" == 'A39' || "$release_phase" == 'A40' || "$release_phase" == 'A41' || "$release_phase" == 'A42' || "$release_phase" == 'A43' || "$release_phase" == 'A44' || "$release_phase" == 'A45' || "$release_phase" == 'A46' || "$release_phase" == 'A47' || "$release_phase" == 'A48' || "$release_phase" == 'A49' || "$release_phase" == 'A50' || "$release_phase" == 'A51' || "$release_phase" == 'A52' || "$release_phase" == 'A53' || "$release_phase" == 'A54' || "$release_phase" == 'A55' ]]; then
   tag_object_type=$(git cat-file -t "refs/tags/$GITHUB_REF_NAME" 2>/dev/null) \
     || fail "cannot resolve exact ${release_phase} tag object"
   [[ "$tag_object_type" == 'tag' ]] \
@@ -223,6 +225,7 @@ if [[ "$release_phase" == 'A2' || "$release_phase" == 'A3' ||
     A52) git merge-base --is-ancestor "$A52_A51_ANCESTOR_SHA" "$GITHUB_SHA" >/dev/null 2>&1 || fail 'A52 source does not contain the immutable A51 release' ;;
     A53) git merge-base --is-ancestor "$A53_A52_ANCESTOR_SHA" "$GITHUB_SHA" >/dev/null 2>&1 || fail 'A53 source does not contain the immutable A52 release' ;;
     A54) git merge-base --is-ancestor "$A54_A53_ANCESTOR_SHA" "$GITHUB_SHA" >/dev/null 2>&1 || fail 'A54 source does not contain the immutable A53 release' ;;
+    A55) git merge-base --is-ancestor "$A55_A54_ANCESTOR_SHA" "$GITHUB_SHA" >/dev/null 2>&1 || fail 'A55 source does not contain the immutable A54 release' ;;
     *) fail "${release_phase} predecessor ancestry pin is not provisioned" ;;
   esac
   # A24 signs with R2 like its predecessors. An earlier commit removed it from
@@ -234,7 +237,7 @@ if [[ "$release_phase" == 'A2' || "$release_phase" == 'A3' ||
         "$release_phase" == 'A28' || "$release_phase" == 'A29' ||
         "$release_phase" == 'A30' || "$release_phase" == 'A31' ||
         "$release_phase" == 'A32' || "$release_phase" == 'A33' ||
-        "$release_phase" == 'A34' || "$release_phase" == 'A35' || "$release_phase" == 'A36' || "$release_phase" == 'A37' || "$release_phase" == 'A38' || "$release_phase" == 'A39' || "$release_phase" == 'A40' || "$release_phase" == 'A41' || "$release_phase" == 'A42' || "$release_phase" == 'A43' || "$release_phase" == 'A44' || "$release_phase" == 'A45' || "$release_phase" == 'A46' || "$release_phase" == 'A47' || "$release_phase" == 'A48' || "$release_phase" == 'A49' || "$release_phase" == 'A50' || "$release_phase" == 'A51' || "$release_phase" == 'A52' || "$release_phase" == 'A53' || "$release_phase" == 'A54' ]]; then
+        "$release_phase" == 'A34' || "$release_phase" == 'A35' || "$release_phase" == 'A36' || "$release_phase" == 'A37' || "$release_phase" == 'A38' || "$release_phase" == 'A39' || "$release_phase" == 'A40' || "$release_phase" == 'A41' || "$release_phase" == 'A42' || "$release_phase" == 'A43' || "$release_phase" == 'A44' || "$release_phase" == 'A45' || "$release_phase" == 'A46' || "$release_phase" == 'A47' || "$release_phase" == 'A48' || "$release_phase" == 'A49' || "$release_phase" == 'A50' || "$release_phase" == 'A51' || "$release_phase" == 'A52' || "$release_phase" == 'A53' || "$release_phase" == 'A54' || "$release_phase" == 'A55' ]]; then
     if [[ "$release_phase" == 'A22' &&
           "${COMPANION_RELEASE_TAG_SIGNATURE_REQUIRED-0}" == '1' ]]; then
       [[ "${ADK_KEY_ROTATION_VERIFIED-}" == '1' ]] ||

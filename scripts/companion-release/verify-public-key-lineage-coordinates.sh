@@ -103,6 +103,21 @@ readonly A53_LINUX_AMD64_ARCHIVE_SHA256='c57c6ed66f60dfd9c5ff96c89a98ea3102e87cc
 readonly A53_LINUX_ARM64_ARCHIVE_SHA256='5c501e241c75d199c46a41a987d1d048aebe683ba1a8f801749d33c684c26339'
 readonly A53_AMD64_MANIFEST_SHA256='cb77ade71b082f6859027fe357e6a22652ea8d23be88275ba95c0845d1f036fb'
 readonly A53_ARM64_MANIFEST_SHA256='a51dcde39b9898bda6acc54885fe910b4253ed52f3a3ccd67313e785e9a6afb6'
+readonly A54_REPOSITORY='autopus-ai/autopus-adk' A55_TAG='v0.55.0' A55_VERSION='0.55.0'
+# A54 shipped the same fifteen-asset set as A53 under the same owner, all
+# measured from the immutable release 470322003. The two manifest digests come
+# from inside the darwin archives, where the companion manifest travels.
+readonly A54_RELEASE_ID='470322003'
+readonly A54_COMMIT_SHA='35b70010c446bbc5d387fc363809917e1b52901d'
+readonly A54_TREE_SHA='fc4143d16515c2ffe5828591858f19b7a483d373'
+readonly A54_TAG_OBJECT_SHA='1b880692de72b12bd780197b02f34ad585f6b072'
+readonly A54_CHECKSUMS_SHA256='341a71a6ae13b939cf13e7f58f19106d4d2ce9cf9a71b19713de133bdba09211'
+readonly A54_AMD64_ARCHIVE_SHA256='137db337ba1fd5495df8ef2d64b8fade8682ee6762263a6c8a10c18b16bae001'
+readonly A54_ARM64_ARCHIVE_SHA256='eb4e052ed541b6353ea48a3d3c83d3e4c453911121a78ebaf4ff9228fd8afd37'
+readonly A54_LINUX_AMD64_ARCHIVE_SHA256='3786fe1e758aaa76765f6c7b14adabb6f5e89ad156a800c193b89041afe88f37'
+readonly A54_LINUX_ARM64_ARCHIVE_SHA256='ff38422d8efcddd54ebbfa573508bff5d3c7dd6f34759db3d123c751d252ddb1'
+readonly A54_AMD64_MANIFEST_SHA256='f8f7a0ed25e49f1dcbc724f4e93cae4a54eeb6214da2804ccfe083ee66d248f7'
+readonly A54_ARM64_MANIFEST_SHA256='9927634e3f2d596dc6521e0bef1bb80d2f4dd6283cfa8b0aef794fe4987fdf3c'
 readonly A0_EVIDENCE_SOURCE='immutable A0 GitHub release'
 
 require_environment GITHUB_REF_NAME
@@ -342,6 +357,11 @@ elif [[ "$GITHUB_REF_NAME" == "$A54_TAG" && "$COMPANION_VERSION" == "$A54_VERSIO
   # A53 shipped the same shape as A52: four archives, checksums, and the
   # companion manifest inside each darwin bundle.
   prior_tag_object="$A53_TAG_OBJECT_SHA" prior_checksums="$A53_CHECKSUMS_SHA256" prior_amd64_archive="$A53_AMD64_ARCHIVE_SHA256" prior_arm64_archive="$A53_ARM64_ARCHIVE_SHA256" prior_linux_amd64_archive="$A53_LINUX_AMD64_ARCHIVE_SHA256" prior_linux_arm64_archive="$A53_LINUX_ARM64_ARCHIVE_SHA256" prior_amd64_manifest="$A53_AMD64_MANIFEST_SHA256" prior_arm64_manifest="$A53_ARM64_MANIFEST_SHA256"
+elif [[ "$GITHUB_REF_NAME" == "$A55_TAG" && "$COMPANION_VERSION" == "$A55_VERSION" ]]; then
+  release_phase='A55' prior_phase='A54' prior_repository="$A54_REPOSITORY" prior_evidence_source='immutable A54 GitHub release' prior_tag="$A54_TAG" prior_version="$A54_VERSION" prior_commit="$A54_COMMIT_SHA" prior_release_id="$A54_RELEASE_ID" prior_tree="$A54_TREE_SHA"
+  # A54 shipped the same shape as A53: four archives, checksums, and the
+  # companion manifest inside each darwin bundle.
+  prior_tag_object="$A54_TAG_OBJECT_SHA" prior_checksums="$A54_CHECKSUMS_SHA256" prior_amd64_archive="$A54_AMD64_ARCHIVE_SHA256" prior_arm64_archive="$A54_ARM64_ARCHIVE_SHA256" prior_linux_amd64_archive="$A54_LINUX_AMD64_ARCHIVE_SHA256" prior_linux_arm64_archive="$A54_LINUX_ARM64_ARCHIVE_SHA256" prior_amd64_manifest="$A54_AMD64_MANIFEST_SHA256" prior_arm64_manifest="$A54_ARM64_MANIFEST_SHA256"
 else
-  fail prior_release_identity_mismatch 'release is outside the frozen A0/A1/A2/A3/A4/A5/A6/A7/A8/A9/A10/A11/A12/A13/A14/A15/A16/A17/A18/A19/A20/A21/A22/A23/A24/A25/A26/A27/A28/A29/A30/A31/A32/A33/A34/A35/A36/A37/A38/A39/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54 policy'
+  fail prior_release_identity_mismatch 'release is outside the frozen A0/A1/A2/A3/A4/A5/A6/A7/A8/A9/A10/A11/A12/A13/A14/A15/A16/A17/A18/A19/A20/A21/A22/A23/A24/A25/A26/A27/A28/A29/A30/A31/A32/A33/A34/A35/A36/A37/A38/A39/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55 policy'
 fi
