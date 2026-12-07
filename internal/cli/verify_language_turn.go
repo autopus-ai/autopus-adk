@@ -41,6 +41,29 @@ func turnReplies(path string) []string { return turnRepliesTail(path, turnTransc
 
 // turnRepliesTail is turnReplies over the last tail bytes of the file.
 func turnRepliesTail(path string, tail int64) []string {
+	lines := transcriptTail(path, tail)
+	var replies []string
+	for i := len(lines) - 1; i >= 0; i-- {
+		var entry transcriptEntry
+		if json.Unmarshal(lines[i], &entry) != nil || entry.IsSidechain {
+			continue
+		}
+		texts, prompt := entryTexts(entry)
+		if prompt {
+			break
+		}
+		// A "<synthetic>" assistant entry is Claude Code's own notice (an
+		// API error), not something the agent wrote.
+		if entry.Type == "assistant" && entry.Message.Model != "<synthetic>" {
+			replies = append(texts, replies...)
+		}
+	}
+	return replies
+}
+
+// transcriptTail returns the whole lines in the last tail bytes of a
+// transcript. A missing or unreadable file yields nil.
+func transcriptTail(path string, tail int64) [][]byte {
 	if path == "" {
 		return nil
 	}
@@ -62,23 +85,7 @@ func turnRepliesTail(path string, tail int64) []string {
 	if offset > 0 && len(lines) > 0 {
 		lines = lines[1:] // the first line was cut by the offset
 	}
-	var replies []string
-	for i := len(lines) - 1; i >= 0; i-- {
-		var entry transcriptEntry
-		if json.Unmarshal(lines[i], &entry) != nil || entry.IsSidechain {
-			continue
-		}
-		texts, prompt := entryTexts(entry)
-		if prompt {
-			break
-		}
-		// A "<synthetic>" assistant entry is Claude Code's own notice (an
-		// API error), not something the agent wrote.
-		if entry.Type == "assistant" && entry.Message.Model != "<synthetic>" {
-			replies = append(texts, replies...)
-		}
-	}
-	return replies
+	return lines
 }
 
 // entryTexts returns an assistant entry's text blocks, and reports whether a

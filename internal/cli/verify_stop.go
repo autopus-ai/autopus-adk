@@ -23,41 +23,6 @@ import (
 // failure the agent cannot fix ends the session with a warning instead of a loop.
 const verifyStopMaxBlocks = 3
 
-// stopHookInput is the part of the Claude Code Stop hook payload the gate reads.
-type stopHookInput struct {
-	SessionID            string `json:"session_id"`
-	Cwd                  string `json:"cwd"`
-	LastAssistantMessage string `json:"last_assistant_message"`
-	// TranscriptPath is the session's transcript, which the harness
-	// feedback loop reads in the background (see maybeStartHarnessObserve).
-	TranscriptPath string `json:"transcript_path"`
-	// TurnID is in Codex's Stop payload only: its transcript is a Codex
-	// rollout, which the harness feedback loop cannot read.
-	TurnID string `json:"turn_id"`
-	// BackgroundTasks lists tasks still in flight when the session stops.
-	BackgroundTasks []struct {
-		Type string `json:"type"`
-	} `json:"background_tasks"`
-}
-
-// treeWriters are the background task types that may still be editing the
-// work tree: verifying it now would judge a change that is not finished. A
-// long-running shell or monitor (a dev server, a log tail) is not one, or it
-// would turn the gate off for the whole session.
-var treeWriters = []string{"subagent", "workflow", "teammate"}
-
-func backgroundWriters(in stopHookInput) int {
-	// Codex reports no background tasks; its SubagentStart/SubagentStop
-	// hooks leave one marker per running sub-agent instead.
-	n := runningSubagents(in.SessionID)
-	for _, task := range in.BackgroundTasks {
-		if slices.Contains(treeWriters, task.Type) {
-			n++
-		}
-	}
-	return n
-}
-
 // stopHookOutput is the Stop hook decision. An empty object lets the session end.
 type stopHookOutput struct {
 	Decision      string `json:"decision,omitempty"`
@@ -93,7 +58,8 @@ func newVerifyStopCmd() *cobra.Command {
 			"(Ctrl-C, SIGTERM) records nothing and does not block. Under methodology: tdd with " +
 			"enforce: true, the changed tests must also fail against the code before the change (HEAD); a source change " +
 			"without a test change is blocked unless the reply has a `TDD-exempt: <reason>` line. Set " +
-			"AUTOPUS_VERIFY_STOP=off to disable. Before the build, added lines that look like credentials block the stop " +
+			"AUTOPUS_VERIFY_STOP=off to disable. A turn that pushed, opened a pull request or started a CI run and left no background task, " +
+			"monitor or watch to wake the session is blocked once, even with nothing changed (AUTOPUS_WAITER_STOP=off turns that off). Before the build, added lines that look like credentials block the stop " +
 			"once, naming file:line and rule but never the value (AUTOPUS_SECRET_STOP=off or hooks.secret_stop: false " +
 			"turns that off). Dependency, toolchain and image pins this turn adds or bumps that are a full release line behind " +
 			"the latest stable block the stop once, unless the reply has a `version-pin: <name> <reason>` line " +
@@ -148,6 +114,9 @@ func runVerifyStop(cmd *cobra.Command, stdin io.Reader, budget time.Duration, fo
 	maybeStartHarnessObserve(in, dir)
 	if strings.EqualFold(os.Getenv("AUTOPUS_VERIFY_STOP"), "off") {
 		return stopHookOutput{}
+	}
+	if block := waiterGate(in); block != nil {
+		return *block
 	}
 	root, changed, ok := verifygate.ChangedFiles(cmd.Context(), dir)
 	if !ok || len(changed) == 0 {

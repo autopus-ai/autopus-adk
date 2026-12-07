@@ -142,6 +142,8 @@ baseline is stale and only warns. The hook sees the change against `HEAD`, so de
 the same turn reaches it only through CI: run `auto debt check` there. Turn the ratchet off with `AUTOPUS_DEBT_STOP=off`, or `hooks.debt_stop: false`
 once every `auto` that reads the config knows the key (an older binary refuses unknown keys).
 
+**Promises nothing will keep.** In Claude Code, `auto verify stop` blocks a turn once, even with no changed file, when it ran `git push`, `gh pr create`/`ready`, `gh pr merge --auto`, `gh workflow run` or `gh run rerun` and nothing after it will wake the session: no background task, Monitor, `gh run watch` or `gh pr checks --watch`. The agent either starts a background waiter or says in one line that it is stopping. The reply to that block is not blocked again. Turn it off with `AUTOPUS_WAITER_STOP=off`.
+
 **Same role built again, and half-wired code.** `auto debt` also groups code by the role it plays, whatever
 its names: schedulers (a cron library, a stored schedule table), approval queues (a table of pending and decided
 requests with a decision column), notification paths (a mail, chat or push provider, a webhook POST) and tables of one

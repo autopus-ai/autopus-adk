@@ -244,6 +244,8 @@ POST), 같은 목적의 테이블(`notes`와 `team_notes`)입니다. 한 역할�
 한 세션에서만 끄려면 `AUTOPUS_LANGUAGE_STOP=off`. Claude Code는 hook 설정을 세션을 시작할 때 읽으므로,
 `auto update`로 hook을 새로 등록했으면 세션을 다시 시작하거나 `/hooks`에서 확인해야 적용됩니다.
 
+**깨울 것 없는 약속.** Claude Code에서 `auto verify stop`은 그 턴에 push, PR 생성·ready, `gh pr merge --auto`, `gh workflow run`, `gh run rerun`을 실행하고 그 뒤에 백그라운드 작업·Monitor·`gh run watch`·`gh pr checks --watch`가 하나도 없으면, 바뀐 파일이 없어도 한 번 막습니다. 결과를 이어서 처리할 거면 백그라운드 대기를 걸고, 아니면 끝낸다고 한 줄로 말하게 합니다. 막은 뒤의 응답은 다시 막지 않습니다. 끄려면 `AUTOPUS_WAITER_STOP=off`.
+
 Stop hook은 Claude Code, Codex(`.codex/hooks.json`; Stop 입력과 `{"decision":"block"}` 응답이 같습니다. Codex는 백그라운드
 작업을 알려 주지 않아 `SubagentStart`/`SubagentStop` hook으로 실행 중인 하위 에이전트를 기록하고, 게이트는 그동안 기다립니다. 중단된 하위 에이전트에는 SubagentStop이 오지 않으므로 하위 에이전트 하나당 stop 두 번까지만 기다리고, 하위 에이전트의 두 번째 턴부터는 SubagentStart가 오지 않아 추적하지 못합니다),
 Antigravity CLI(`.agents/hooks.json`; `auto verify stop --dialect agy`가 camelCase 입력을 읽고, `fullyIdle`이 false인 동안 기다리며, 오류·단계 한도·취소로 끝난 실행은 건너뛰고 `{"decision":"continue"}`로 답합니다. `TDD-exempt:`·`version-pin:` 응답 줄은 agy transcript에서 마지막 응답을 읽어 확인하고, 사용자 입력이 없는 하위 에이전트의 Stop은 부모의 Stop에 맡깁니다. agy 응답에는 막지 않는 메모(미검증 등)를 보여 줄 자리가 없고, 언어 검사는 돌지 않습니다), 그리고 확장을 통해 omp에서 돕니다. omp에서 라운드를 끄려면 omp를 시작하는 환경에 `AUTOPUS_FOLLOWUP=off`를 두세요. Codex는 프로젝트

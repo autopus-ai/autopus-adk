@@ -562,3 +562,10 @@ RC에 TUIUX 밖의 생성 내용 변경이 더 들어오면 golden은 다시 깨
 - 검증: 같은 두 테스트를 env 없이 돌려 통과했다.
 - 다시 기록(리뷰 반영, 같은 날): `ux-first` 스킬 본문(승인에 screen glob 필요)이 바뀌어 같은 명령으로 기록했다. 차이는 두 ux-first 스킬과 manifest·journal checksum이다. stdout golden은 그대로다.
 - 다시 기록(main의 #424 merge): intent 답 기록 주체가 들어온 main을 합친 tree에서 `make generate-templates` 뒤 같은 명령으로 다시 기록했다. 두 쪽 checksum을 손으로 합치지 않았다. 차이는 위 두 절의 파일 checksum을 합친 것이고 stdout golden은 그대로다.
+
+## 2026-12-07: 외부 작업을 깨울 것 없이 기다리지 않는다 (feat/stop-waiter-gate)
+
+- 원인: `content/rules/autonomy.md`의 "Waiting on background work"에 깨울 것 없는 약속으로 턴을 끝내지 말라는 문장이 더해졌다. 규칙 본문 4000바이트 상한 안에 들도록 같은 절의 폴링·pgrep 문장과 리뷰 문장을 줄였다.
+- 기록: `TUIUX_WRITE_GOLDENS=1 go test ./internal/cli -run 'TUIUX'`.
+- 차이: NPD 다섯 개에서 `.claude/rules/autopus/autonomy.md` checksum과 claude-code manifest, txn journal(update 흐름은 backup 사본까지)만 바뀐다. 더해지거나 사라진 경로는 없고 stdout golden은 그대로다.
+- 검증: 같은 테스트를 env 없이 돌려 통과했다.
