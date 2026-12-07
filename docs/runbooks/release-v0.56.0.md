@@ -1,6 +1,6 @@
 # Release v0.56.0 (A56)
 
-Status: prepared 2026-12-07, not published. A56 is `v0.56.0`. A55 is
+Status: published 2026-12-07 (release `471846392`, tag object `15986f76`, source `7c671c52`; Release run 47755774755 passed on attempt 1, Upgrade Canary 47758801322 passed, tap `e773fbb1`). A56 is `v0.56.0`. A55 is
 `v0.55.0`, immutable release `470932813`; see
 [release-v0.55.0.md](release-v0.55.0.md).
 
