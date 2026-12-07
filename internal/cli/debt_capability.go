@@ -103,6 +103,14 @@ func printRoles(w io.Writer, reports []debt.RoleReport) {
 			}
 			fmt.Fprintf(w, "  - %s:%d %s, %d lines%s\n", im.File, im.Line, im.What, im.Lines, mark)
 		}
+		for _, n := range r.Excluded {
+			target := n.Target()
+			stale := ""
+			if !n.Matched {
+				stale = " [matches nothing: remove it]"
+			}
+			fmt.Fprintf(w, "  not %s: %s (%s:%d)%s\n", target, n.Reason, debt.ConceptsPath, n.Line, stale)
+		}
 	}
 }
 

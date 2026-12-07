@@ -252,6 +252,9 @@ func ScanWith(ctx context.Context, root string, opt Options) ([]Item, error) {
 	kn := knownFrom(opt.Baseline)
 	byRole := gather(files, x.Files, x.custom)
 	relabel(byRole, reg)
+	// An excluded table is a plain table again: a declaration on it is
+	// checked as a table's.
+	items = append(items, excludeMembers(byRole, reg)...)
 	items = append(items, capabilityItems(byRole, reg, kn, opt.Declared)...)
 	items = append(items, tableItems(files, x.Files, kn, roleTables(byRole), opt.Declared)...)
 	if regErr != nil {

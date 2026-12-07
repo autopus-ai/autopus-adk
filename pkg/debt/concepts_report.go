@@ -35,6 +35,9 @@ type RoleReport struct {
 	Confirmed bool       `json:"confirmed"`
 	Declared  bool       `json:"declared,omitempty"` // a role a code comment declared new, not yet confirmed
 	Impls     []RoleImpl `json:"implementations,omitempty"`
+	// Excluded are the registry's not-a-member entries, each with whether
+	// it still matches an implementation.
+	Excluded []NotMember `json:"excluded,omitempty"`
 }
 
 // Roles reports every role the registry names or the tree implements. A
@@ -50,6 +53,7 @@ func Roles(ctx context.Context, root string) ([]RoleReport, Concepts, error) {
 	defer x.save(root)
 	byRole := gather(files, x.Files, x.custom)
 	relabel(byRole, reg)
+	excludeMembers(byRole, reg)
 	capabilityItems(byRole, reg, knownFrom(nil), nil) // validates the declarations
 	reports := roleReports(byRole, reg)
 	live, _ := liveTables(files, x.Files)
@@ -82,6 +86,7 @@ func roleReports(byRole map[string][]*impl, reg Concepts) []RoleReport {
 	for _, r := range reg.Roles {
 		rr := get(r.Name)
 		rr.Owner, rr.Confirmed = r.Owner, !r.Draft && r.Owner != ""
+		rr.Excluded = append(rr.Excluded, r.Not...)
 	}
 	for role, ims := range byRole {
 		rr := get(role)
