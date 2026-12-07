@@ -19,19 +19,19 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Admit exact public signed A55 to A56 upgrade
+      - name: Admit exact public signed A56 to A57 upgrade
         shell: bash
         env:
           UPGRADE_CANARY_RECEIPT_DIR: ${{ runner.temp }}/upgrade-canary-live-receipt
           UPGRADE_CANARY_GITHUB_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          scripts/release-signing/tests/posix-upgrade-canary.sh live 0.55.0 0.56.0
+          scripts/release-signing/tests/posix-upgrade-canary.sh live 0.56.0 0.57.0
           jq -e '
             .mode == "live" and .status == "admitted" and
             .proof == "public asset admission" and
-            .previous_public_version == "0.55.0" and
-            .candidate_public_version == "0.56.0" and
+            .previous_public_version == "0.56.0" and
+            .candidate_public_version == "0.57.0" and
             .actual_release_executables_verified == true and
             .public_signed_installers_verified == true
           ' "$UPGRADE_CANARY_RECEIPT_DIR/provenance.json" >/dev/null
@@ -43,40 +43,40 @@ jobs:
           RECEIPT_DIR: ${{ runner.temp }}/upgrade-canary-live-receipt
         run: |
           set -euo pipefail
-          previous_release=$(gh api 'repos/autopus-ai/autopus-adk/releases/470932813')
-          previous_ref=$(gh api 'repos/autopus-ai/autopus-adk/git/ref/tags/v0.55.0')
-          previous_tag=$(gh api 'repos/autopus-ai/autopus-adk/git/tags/af11e51081c947ba9213ab58be2da4bc8dc531d4')
-          previous_commit=$(gh api 'repos/autopus-ai/autopus-adk/commits/15d27089349d2e2d5b73a3f0b9fd380571396b2f')
+          previous_release=$(gh api 'repos/autopus-ai/autopus-adk/releases/471846392')
+          previous_ref=$(gh api 'repos/autopus-ai/autopus-adk/git/ref/tags/v0.56.0')
+          previous_tag=$(gh api 'repos/autopus-ai/autopus-adk/git/tags/15986f76866e22ce9168cb3c06d4ec53b6bc053c')
+          previous_commit=$(gh api 'repos/autopus-ai/autopus-adk/commits/7c671c52835158bebcba40df35df5b4ef69b5e94')
           jq -e '
-            .id == 470932813 and .tag_name == "v0.55.0" and
-            .target_commitish == "15d27089349d2e2d5b73a3f0b9fd380571396b2f" and
+            .id == 471846392 and .tag_name == "v0.56.0" and
+            .target_commitish == "7c671c52835158bebcba40df35df5b4ef69b5e94" and
             .draft == false and .prerelease == false and .immutable == true and
-            ([.assets[] | select(.name == "autopus-adk_0.55.0_darwin_arm64.tar.gz" and
-              .digest == "sha256:84e4b62693323224c304b3fa0e8862a82375788e8801249085963d3b350889c2")] | length) == 1
+            ([.assets[] | select(.name == "autopus-adk_0.56.0_darwin_arm64.tar.gz" and
+              .digest == "sha256:075d013f1628fe754f1856f6e2f5fadd0ee596db8cad7d907ac88573ff105914")] | length) == 1
           ' <<<"$previous_release" >/dev/null
           jq -e '
             .object.type == "tag" and
-            .object.sha == "af11e51081c947ba9213ab58be2da4bc8dc531d4"
+            .object.sha == "15986f76866e22ce9168cb3c06d4ec53b6bc053c"
           ' <<<"$previous_ref" >/dev/null
           jq -e '
-            .sha == "af11e51081c947ba9213ab58be2da4bc8dc531d4" and
+            .sha == "15986f76866e22ce9168cb3c06d4ec53b6bc053c" and
             .object.type == "commit" and
-            .object.sha == "15d27089349d2e2d5b73a3f0b9fd380571396b2f"
+            .object.sha == "7c671c52835158bebcba40df35df5b4ef69b5e94"
           ' <<<"$previous_tag" >/dev/null
           jq -e '
-            .sha == "15d27089349d2e2d5b73a3f0b9fd380571396b2f" and
-            .commit.tree.sha == "d3154b19dc87b2402ab33aaa59ae4bd3b51485eb"
+            .sha == "7c671c52835158bebcba40df35df5b4ef69b5e94" and
+            .commit.tree.sha == "e8269b43aeadaaf17ad15f27c18bfee500ac70df"
           ' <<<"$previous_commit" >/dev/null
 
-          candidate_release=$(gh api 'repos/autopus-ai/autopus-adk/releases/tags/v0.56.0')
-          candidate_ref=$(gh api 'repos/autopus-ai/autopus-adk/git/ref/tags/v0.56.0')
+          candidate_release=$(gh api 'repos/autopus-ai/autopus-adk/releases/tags/v0.57.0')
+          candidate_ref=$(gh api 'repos/autopus-ai/autopus-adk/git/ref/tags/v0.57.0')
           candidate_commit=$(jq -er '.target_commitish | select(test("^[0-9a-f]{40}$"))' \
             <<<"$candidate_release")
           candidate_commit_json=$(gh api "repos/autopus-ai/autopus-adk/commits/$candidate_commit")
           jq -e '
-            .tag_name == "v0.56.0" and .draft == false and
+            .tag_name == "v0.57.0" and .draft == false and
             .prerelease == false and .immutable == true and
-            ([.assets[] | select(.name == "autopus-adk_0.56.0_darwin_arm64.tar.gz" and
+            ([.assets[] | select(.name == "autopus-adk_0.57.0_darwin_arm64.tar.gz" and
               (.digest | type == "string" and test("^sha256:[0-9a-f]{64}$")))] | length) == 1
           ' <<<"$candidate_release" >/dev/null
           candidate_tag_object=$(jq -er '.object.sha | select(test("^[0-9a-f]{40}$"))' \
@@ -91,7 +91,7 @@ jobs:
           candidate_release_id=$(jq -er '.id | select(type == "number" and . > 0)' \
             <<<"$candidate_release")
           candidate_archive_digest=$(jq -er '
-            [.assets[] | select(.name == "autopus-adk_0.56.0_darwin_arm64.tar.gz")][0].digest
+            [.assets[] | select(.name == "autopus-adk_0.57.0_darwin_arm64.tar.gz")][0].digest
           ' <<<"$candidate_release")
 
           jq -n \
@@ -104,12 +104,12 @@ jobs:
             --argjson candidate_release_id "$candidate_release_id" \
             '{schema_version:"autopus-upgrade-canary-provenance.v1",repository:$repository,
               workflow_ref:$workflow_ref,workflow_sha:$workflow_sha,run_id:$run_id,
-              run_attempt:$run_attempt,previous:{version:"0.55.0",release_id:470932813,
-              tag_object:"af11e51081c947ba9213ab58be2da4bc8dc531d4",
-              source_commit:"15d27089349d2e2d5b73a3f0b9fd380571396b2f",
-              source_tree:"d3154b19dc87b2402ab33aaa59ae4bd3b51485eb",
-              darwin_arm64_digest:"sha256:84e4b62693323224c304b3fa0e8862a82375788e8801249085963d3b350889c2"},
-              candidate:{version:"0.56.0",release_id:$candidate_release_id,
+              run_attempt:$run_attempt,previous:{version:"0.56.0",release_id:471846392,
+              tag_object:"15986f76866e22ce9168cb3c06d4ec53b6bc053c",
+              source_commit:"7c671c52835158bebcba40df35df5b4ef69b5e94",
+              source_tree:"e8269b43aeadaaf17ad15f27c18bfee500ac70df",
+              darwin_arm64_digest:"sha256:075d013f1628fe754f1856f6e2f5fadd0ee596db8cad7d907ac88573ff105914"},
+              candidate:{version:"0.57.0",release_id:$candidate_release_id,
               tag_object:$candidate_tag_object,source_commit:$candidate_commit,
               source_tree:$candidate_tree,darwin_arm64_digest:$candidate_archive_digest}}' \
             > "$RECEIPT_DIR/workflow-provenance.json"
@@ -120,7 +120,7 @@ jobs:
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: upgrade-canary-0.55.0-to-0.56.0
+          name: upgrade-canary-0.56.0-to-0.57.0
           path: ${{ runner.temp }}/upgrade-canary-live-receipt
           if-no-files-found: error
           retention-days: 30
