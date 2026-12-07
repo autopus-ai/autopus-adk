@@ -175,7 +175,10 @@ POST), 같은 목적의 테이블(`notes`와 `team_notes`)입니다. 한 역할�
 `extends=<owner>`, `new` 가운데 하나를 주석으로 선언할 때까지 Stop hook을 막고 `auto debt check`를 실패시킵니다. 확정된 주인은
 `.claude/rules/capabilities.md`로 모든 세션에 보입니다. 기준선에 없는 새 테이블도 새 migration의 CREATE TABLE(또는 RENAME) 바로 위에
 같은 선언이 필요합니다. 선언은 검사합니다(`extends=`는 주인을, `replaces=`는 있는 구현을, `new`는 아직 없는 역할을 가리켜야 함). 맞지
-않는 선언도 막습니다. 이 버전 이전에 쓴 기준선에서는 `auto debt check`와 `auto debt baseline`이 변경이 시작된 브랜치(`--base <ref>`, 없으면
+않는 선언도 막습니다. 규칙이 잡았지만 실제로는 그 역할이 아닌 것(승인 대기열 규칙에 걸린 모델 카탈로그, 이미 적용된 migration이 만들어
+주석을 달 수 없는 테이블)은 `.autopus/concepts.yaml`의 그 역할 아래 `not:`에 적습니다. 항목마다 `table: <이름>`이나 `path: <파일
+또는 디렉터리>` 하나와 `reason:`(필수)을 씁니다. 적은 구현은 세지도 보고하지도 않고, `auto debt concepts`가 목록을 보여 주며, 더는
+아무것도 가리키지 않는 항목은 지울 때까지 잘못된 선언으로 보고합니다. 이 버전 이전에 쓴 기준선에서는 `auto debt check`와 `auto debt baseline`이 변경이 시작된 브랜치(`--base <ref>`, 없으면
 `origin/HEAD`와의 merge base) 이후에 더한 줄로 역할과 테이블을 판단합니다. base를 찾지 못하면 `check`는 검사하지 않았다고 경고하고
 `baseline`은 `--force`가 있어야 씁니다. 프로젝트는 `match:`
 패턴으로 자기 역할을 더합니다. 아무도 부르지 않는 함수, 어떤 클라이언트도 요청하지 않는 라우트(다른 repo의 checkout은 등록부의

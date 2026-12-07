@@ -42,6 +42,9 @@ type Concept struct {
 	Replaces   []string     `yaml:"replaces,omitempty"`
 	Extends    string       `yaml:"extends,omitempty"`
 	Note       string       `yaml:"note,omitempty"`
+	// Not lists implementations the heuristics match that a person says
+	// are not this role, each with a reason.
+	Not []NotMember `yaml:"not,omitempty"`
 }
 
 // ConceptMatch recognises a project's own role: an import path or package
@@ -64,6 +67,7 @@ type conceptsFile struct {
 		Replaces   []string     `yaml:"replaces"`
 		Extends    string       `yaml:"extends"`
 		Note       string       `yaml:"note"`
+		Not        yaml.Node    `yaml:"not"`
 	} `yaml:"roles"`
 	Callers []string `yaml:"callers,omitempty"`
 }
@@ -94,6 +98,11 @@ func ParseConcepts(data []byte) (Concepts, error) {
 	var order []string
 	for _, r := range raw.Roles {
 		k := Concept{Name: r.Name, Draft: r.Draft, Candidates: r.Candidates, Match: r.Match, Replaces: r.Replaces, Extends: r.Extends, Note: r.Note}
+		not, err := parseNot(r.Name, r.Not)
+		if err != nil {
+			return Concepts{}, err
+		}
+		k.Not = not
 		var list []string
 		switch r.Owner.Kind {
 		case yaml.ScalarNode:
@@ -123,6 +132,7 @@ func ParseConcepts(data []byte) (Concepts, error) {
 			if c.Roles[i].Owner == "" {
 				c.Roles[i].Owner = k.Owner
 			}
+			c.Roles[i].Not = append(c.Roles[i].Not, k.Not...)
 			continue
 		}
 		c.Roles = append(c.Roles, k)
@@ -133,7 +143,7 @@ func ParseConcepts(data []byte) (Concepts, error) {
 		switch n := len(owners[name]); {
 		case n > 1:
 			bad = append(bad, fmt.Sprintf("role %q has %d owners (%s); a role has exactly one owner", name, n, strings.Join(owners[name], ", ")))
-		case n == 0 && !r.Draft:
+		case n == 0 && !r.Draft && len(r.Not) == 0:
 			bad = append(bad, fmt.Sprintf("role %q has no owner; name one, or mark it draft: true", name))
 		}
 	}

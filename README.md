@@ -155,6 +155,11 @@ a new implementation outside it blocks the Stop hook and fails `auto debt check`
 `.claude/rules/capabilities.md`. A table the baseline does not list needs the same declaration, written above its
 CREATE TABLE (or the RENAME) in the new migration. A declaration is checked (`extends=` must name the owner,
 `replaces=` an existing implementation, `new` a role that does not exist yet) and one that does not hold blocks too.
+Something the heuristics match that is not the role at all (a model catalog the approval-queue rule caught, a table
+an applied migration created and no comment can be added to) is listed under the role in `.autopus/concepts.yaml`:
+`not:` entries, each with `table: <name>` or `path: <file or directory>` and a required `reason:`. A listed member is
+not counted or reported; `auto debt concepts` shows the entries, and one that no longer matches anything is reported
+as a bad declaration until it is removed.
 With a baseline written before this version, `auto debt check` and `auto debt baseline` judge roles and tables by the
 lines added since the branch the change started from (`--base <ref>`, or the merge base with `origin/HEAD`); where no
 base can be found, `check` warns that they are not checked and `baseline` needs `--force`. A project adds its
