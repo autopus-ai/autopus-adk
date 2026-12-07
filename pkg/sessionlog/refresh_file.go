@@ -110,12 +110,12 @@ func indexFrom(tx *sql.Tx, src Source, path string, f *os.File, row *fileRow) (i
 	if err != nil {
 		return 0, err
 	}
-	defer stmt.Close()
+	defer func() { _ = stmt.Close() }()
 	fts, err := tx.Prepare(`INSERT INTO entries_fts (rowid, text) VALUES (?, ?)`)
 	if err != nil {
 		return 0, err
 	}
-	defer fts.Close()
+	defer func() { _ = fts.Close() }()
 	r := bufio.NewReaderSize(f, 1<<20)
 	added := 0
 	for {

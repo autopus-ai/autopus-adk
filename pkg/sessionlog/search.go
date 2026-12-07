@@ -122,7 +122,7 @@ func (ix *SessionIndex) Search(q Query) ([]SessionHit, error) {
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var hits []SessionHit
 	for rows.Next() {
 		var h SessionHit
@@ -214,7 +214,7 @@ func (ix *SessionIndex) Around(session string, line, n int) ([]SessionHit, error
 	if err != nil {
 		return nil, err
 	}
-	defer rows.Close()
+	defer func() { _ = rows.Close() }()
 	var hits []SessionHit
 	for rows.Next() {
 		var h SessionHit

@@ -65,7 +65,7 @@ func newMemSessionsSearchCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer ix.Close()
+			defer func() { _ = ix.Close() }()
 			hits, err := ix.Search(q)
 			if err != nil {
 				return err
@@ -102,7 +102,7 @@ func newMemSessionsShowCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			defer ix.Close()
+			defer func() { _ = ix.Close() }()
 			hits, err := ix.Around(args[0], line, o.around)
 			if err != nil {
 				return err

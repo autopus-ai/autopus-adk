@@ -121,7 +121,7 @@ func TestOpen_ParallelFirstRuns(t *testing.T) {
 				errs[i] = err
 				return
 			}
-			defer ix.Close()
+			defer func() { _ = ix.Close() }()
 			_, errs[i] = ix.Refresh(t.Context(), f.roots)
 		}()
 	}
