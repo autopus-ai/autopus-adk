@@ -1,0 +1,764 @@
+schema_version: qamesh.test-scenarios.v1
+spec: INTENT-ddd662b3
+cases:
+  - id: ac1-search-all-three-sources
+    ac: AC-1
+    kind: happy
+    title: One search covers Claude, Codex and omp logs and returns only the log that holds the term
+    given: "Claude, Codex and omp each have one session log, and only the Claude log contains deploy-checklist"
+    when: "The user runs auto mem sessions search deploy-checklist"
+    then: "Exit code 0; each result line shows the source (claude), the session id and the matching text; no result comes from the Codex or omp log"
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, t.py, $BIN/auto]
+        files:
+          t.py: |
+            import json, os, subprocess, sys
+            B = sys.argv[1]
+            W = os.getcwd()
+            H = os.path.join(W, "home")
+            E = dict(os.environ, HOME=H, CLAUDE_CONFIG_DIR=os.path.join(H, ".claude"), CODEX_HOME=os.path.join(H, ".codex"), XDG_CACHE_HOME=os.path.join(H, "cache"))
+            def put(rel, rows, mode="w"):
+                p = os.path.join(H, rel)
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, mode) as f:
+                    for r in rows:
+                        f.write(json.dumps(r) + "\n")
+            def claude(sid, text, ts="2026-12-01T00:00:00Z"):
+                put(".claude/projects/proj/%s.jsonl" % sid, [{"type": "user", "timestamp": ts, "sessionId": sid, "cwd": W, "message": {"content": text}}])
+            def codex(sid, text, ts="2026-12-01T00:00:00Z"):
+                put(".codex/sessions/2026/12/01/rollout-2026-12-01T00-00-00-%s.jsonl" % sid, [{"type": "session_meta", "timestamp": ts, "payload": {"id": sid, "cwd": W}}, {"type": "response_item", "timestamp": ts, "payload": {"type": "message", "role": "user", "content": [{"text": text}]}}])
+            def omp(sid, text, ts="2026-12-01T00:00:00Z"):
+                put(".omp/agent/sessions/proj/2026-12-01T00-00-00_%s.jsonl" % sid, [{"type": "session", "id": sid, "cwd": W, "timestamp": ts}, {"type": "message", "timestamp": ts, "message": {"role": "user", "content": [{"type": "text", "text": text}]}}])
+            def run(*a):
+                r = subprocess.run([B, "mem", "sessions", "search", "--index-dir", os.path.join(W, "idx"), *a], env=E, cwd=W, capture_output=True, text=True)
+                print("exit=%d" % r.returncode)
+                print(r.stdout)
+                print("stderr:")
+                print(r.stderr)
+                return r
+            claude("sess-aaa1", "please follow the deploy-checklist before release")
+            codex("sess-bbb2", "run the unit tests")
+            omp("sess-ccc3", "update the changelog")
+            run("deploy-checklist")
+        timeout: 2m
+        expect:
+          stdout_contains: ["exit=0", "claude", "sess-aaa1", "deploy-checklist"]
+          stdout_not_contains: ["sess-bbb2", "sess-ccc3"]
+  - id: ac1-exclude-current-session
+    ac: AC-1
+    kind: edge
+    title: The user can leave out the current session and search only other sessions
+    given: "deploy-checklist appears in Claude session sess-aaa1 (the current one) and in Codex session sess-bbb2"
+    when: "The user runs auto mem sessions search deploy-checklist --not-session sess-aaa1"
+    then: "Exit code 0; the result shows sess-bbb2 and nothing from sess-aaa1"
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, t.py, $BIN/auto]
+        files:
+          t.py: |
+            import json, os, subprocess, sys
+            B = sys.argv[1]
+            W = os.getcwd()
+            H = os.path.join(W, "home")
+            E = dict(os.environ, HOME=H, CLAUDE_CONFIG_DIR=os.path.join(H, ".claude"), CODEX_HOME=os.path.join(H, ".codex"), XDG_CACHE_HOME=os.path.join(H, "cache"))
+            def put(rel, rows, mode="w"):
+                p = os.path.join(H, rel)
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, mode) as f:
+                    for r in rows:
+                        f.write(json.dumps(r) + "\n")
+            def claude(sid, text, ts="2026-12-01T00:00:00Z"):
+                put(".claude/projects/proj/%s.jsonl" % sid, [{"type": "user", "timestamp": ts, "sessionId": sid, "cwd": W, "message": {"content": text}}])
+            def codex(sid, text, ts="2026-12-01T00:00:00Z"):
+                put(".codex/sessions/2026/12/01/rollout-2026-12-01T00-00-00-%s.jsonl" % sid, [{"type": "session_meta", "timestamp": ts, "payload": {"id": sid, "cwd": W}}, {"type": "response_item", "timestamp": ts, "payload": {"type": "message", "role": "user", "content": [{"text": text}]}}])
+            def run(*a):
+                r = subprocess.run([B, "mem", "sessions", "search", "--index-dir", os.path.join(W, "idx"), *a], env=E, cwd=W, capture_output=True, text=True)
+                print("exit=%d" % r.returncode)
+                print(r.stdout)
+                print("stderr:")
+                print(r.stderr)
+                return r
+            claude("sess-aaa1", "deploy-checklist in my own session")
+            codex("sess-bbb2", "deploy-checklist in another session")
+            run("deploy-checklist", "--not-session", "sess-aaa1")
+        timeout: 2m
+        expect:
+          stdout_contains: ["exit=0", "sess-bbb2", "deploy-checklist"]
+          stdout_not_contains: ["sess-aaa1"]
+  - id: ac1-only-current-directory-sessions
+    ac: AC-1
+    kind: edge
+    title: The user can limit the search to sessions that ran in the current directory
+    given: "deploy-checklist appears in a Claude session that ran in the work directory and in a Codex session that ran elsewhere"
+    when: "The user runs auto mem sessions search deploy-checklist --here in the work directory"
+    then: "Exit code 0; only the session from the current directory is shown"
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, t.py, $BIN/auto]
+        files:
+          t.py: |
+            import json, os, subprocess, sys
+            B = sys.argv[1]
+            W = os.path.realpath(os.getcwd())
+            H = os.path.join(W, "home")
+            E = dict(os.environ, HOME=H, CLAUDE_CONFIG_DIR=os.path.join(H, ".claude"), CODEX_HOME=os.path.join(H, ".codex"), XDG_CACHE_HOME=os.path.join(H, "cache"))
+            def put(rel, rows, mode="w"):
+                p = os.path.join(H, rel)
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, mode) as f:
+                    for r in rows:
+                        f.write(json.dumps(r) + "\n")
+            ts = "2026-12-01T00:00:00Z"
+            put(".claude/projects/proj/sess-aaa1.jsonl", [{"type": "user", "timestamp": ts, "sessionId": "sess-aaa1", "cwd": W, "message": {"content": "deploy-checklist here"}}])
+            put(".codex/sessions/2026/12/01/rollout-2026-12-01T00-00-00-sess-bbb2.jsonl", [{"type": "session_meta", "timestamp": ts, "payload": {"id": "sess-bbb2", "cwd": "/nonexistent/elsewhere"}}, {"type": "response_item", "timestamp": ts, "payload": {"type": "message", "role": "user", "content": [{"text": "deploy-checklist elsewhere"}]}}])
+            r = subprocess.run([B, "mem", "sessions", "search", "--index-dir", os.path.join(W, "idx"), "deploy-checklist", "--here"], env=E, cwd=W, capture_output=True, text=True)
+            print("exit=%d" % r.returncode)
+            print(r.stdout)
+            print("stderr:")
+            print(r.stderr)
+        timeout: 2m
+        expect:
+          stdout_contains: ["exit=0", "sess-aaa1"]
+          stdout_not_contains: ["sess-bbb2"]
+  - id: ac2-api-key-masked-in-result
+    ac: AC-2
+    kind: happy
+    title: A matching line that holds an sk-ant API key is shown with the key masked
+    given: "A Claude log line contains curl and the API key sk-ant-api03-EXAMPLESECRETabcdefghijklmnopqrstuvwxyz0123456789ABCDEF"
+    when: "The user runs auto mem sessions search curl"
+    then: "The line appears in the result, and the raw key appears nowhere in the output"
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, t.py, $BIN/auto]
+        files:
+          t.py: |
+            import json, os, subprocess, sys
+            B = sys.argv[1]
+            W = os.getcwd()
+            H = os.path.join(W, "home")
+            E = dict(os.environ, HOME=H, CLAUDE_CONFIG_DIR=os.path.join(H, ".claude"), CODEX_HOME=os.path.join(H, ".codex"), XDG_CACHE_HOME=os.path.join(H, "cache"))
+            p = os.path.join(H, ".claude/projects/proj/sess-aaa1.jsonl")
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            text = "curl https://api.example.com -H x-api-key:sk-ant-api03-EXAMPLESECRETabcdefghijklmnopqrstuvwxyz0123456789ABCDEF"
+            with open(p, "w") as f:
+                f.write(json.dumps({"type": "user", "timestamp": "2026-12-01T00:00:00Z", "sessionId": "sess-aaa1", "cwd": W, "message": {"content": text}}) + "\n")
+            r = subprocess.run([B, "mem", "sessions", "search", "--index-dir", os.path.join(W, "idx"), "curl"], env=E, cwd=W, capture_output=True, text=True)
+            print("exit=%d" % r.returncode)
+            print(r.stdout)
+            print("stderr:")
+            print(r.stderr)
+        timeout: 2m
+        expect:
+          stdout_contains: ["sess-aaa1", "curl"]
+          stdout_not_contains: ["sk-ant-api03-EXAMPLESECRET", "EXAMPLESECRETabcdefghijklmnopqrstuvwxyz0123456789ABCDEF"]
+  - id: ac2-bearer-token-masked-in-result
+    ac: AC-2
+    kind: edge
+    title: A matching line that holds an Authorization Bearer token is shown with the token masked
+    given: "A Codex log line contains curl and an Authorization Bearer header with token tok9Zq4Lm2Xv8Rp1Kd7Ws3Hb6Nc5Jf0Ty"
+    when: "The user runs auto mem sessions search curl"
+    then: "The line appears in the result, and the raw token appears nowhere in the output"
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, t.py, $BIN/auto]
+        files:
+          t.py: |
+            import json, os, subprocess, sys
+            B = sys.argv[1]
+            W = os.getcwd()
+            H = os.path.join(W, "home")
+            E = dict(os.environ, HOME=H, CLAUDE_CONFIG_DIR=os.path.join(H, ".claude"), CODEX_HOME=os.path.join(H, ".codex"), XDG_CACHE_HOME=os.path.join(H, "cache"))
+            p = os.path.join(H, ".codex/sessions/2026/12/01/rollout-2026-12-01T00-00-00-sess-bbb2.jsonl")
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            ts = "2026-12-01T00:00:00Z"
+            text = "curl -H 'Authorization: Bearer tok9Zq4Lm2Xv8Rp1Kd7Ws3Hb6Nc5Jf0Ty' https://api.example.com/v1"
+            with open(p, "w") as f:
+                f.write(json.dumps({"type": "session_meta", "timestamp": ts, "payload": {"id": "sess-bbb2", "cwd": W}}) + "\n")
+                f.write(json.dumps({"type": "response_item", "timestamp": ts, "payload": {"type": "message", "role": "user", "content": [{"text": text}]}}) + "\n")
+            r = subprocess.run([B, "mem", "sessions", "search", "--index-dir", os.path.join(W, "idx"), "curl"], env=E, cwd=W, capture_output=True, text=True)
+            print("exit=%d" % r.returncode)
+            print(r.stdout)
+            print("stderr:")
+            print(r.stderr)
+        timeout: 2m
+        expect:
+          stdout_contains: ["sess-bbb2", "curl"]
+          stdout_not_contains: ["tok9Zq4Lm2Xv8Rp1Kd7Ws3Hb6Nc5Jf0Ty"]
+  - id: ac2-mask-marker-visible
+    ac: AC-2
+    kind: edge
+    title: The place where a secret was removed shows a visible masking mark
+    given: "A log line contains curl and an sk-ant API key"
+    when: "The user runs auto mem sessions search curl and reads the result line"
+    then: "A mark showing that something was masked appears where the key was"
+    automation:
+      type: manual
+      reason: "AC-2 requires a visible masking mark but does not give its text, so a person must judge that the result line clearly shows something was masked in the key's place."
+  - id: ac3-search-by-secret-finds-nothing
+    ac: AC-3
+    kind: negative
+    title: Searching for a secret's raw value returns no result containing it
+    given: "A Claude log contains the secret sk-ant-api03-EXAMPLESECRET"
+    when: "The user runs auto mem sessions search sk-ant-api03-EXAMPLESECRET"
+    then: "No result containing the raw secret is shown, and the string appears nowhere in the output"
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, t.py, $BIN/auto]
+        files:
+          t.py: |
+            import json, os, subprocess, sys
+            B = sys.argv[1]
+            W = os.getcwd()
+            H = os.path.join(W, "home")
+            E = dict(os.environ, HOME=H, CLAUDE_CONFIG_DIR=os.path.join(H, ".claude"), CODEX_HOME=os.path.join(H, ".codex"), XDG_CACHE_HOME=os.path.join(H, "cache"))
+            p = os.path.join(H, ".claude/projects/proj/sess-aaa1.jsonl")
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "w") as f:
+                f.write(json.dumps({"type": "user", "timestamp": "2026-12-01T00:00:00Z", "sessionId": "sess-aaa1", "cwd": W, "message": {"content": "export ANTHROPIC_API_KEY=sk-ant-api03-EXAMPLESECRET"}}) + "\n")
+            r = subprocess.run([B, "mem", "sessions", "search", "--index-dir", os.path.join(W, "idx"), "sk-ant-api03-EXAMPLESECRET"], env=E, cwd=W, capture_output=True, text=True)
+            print("exit=%d" % r.returncode)
+            print(r.stdout)
+            print("stderr:")
+            print(r.stderr)
+        timeout: 2m
+        expect:
+          stdout_not_contains: ["sk-ant-api03-EXAMPLESECRET", "sess-aaa1"]
+  - id: ac3-search-by-secret-fragment-finds-nothing
+    ac: AC-3
+    kind: edge
+    title: Searching for part of the secret does not reveal the raw secret
+    given: "A Claude log contains the secret sk-ant-api03-EXAMPLESECRET"
+    when: "The user runs auto mem sessions search EXAMPLESECRET"
+    then: "The raw secret sk-ant-api03-EXAMPLESECRET appears nowhere in the output"
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, t.py, $BIN/auto]
+        files:
+          t.py: |
+            import json, os, subprocess, sys
+            B = sys.argv[1]
+            W = os.getcwd()
+            H = os.path.join(W, "home")
+            E = dict(os.environ, HOME=H, CLAUDE_CONFIG_DIR=os.path.join(H, ".claude"), CODEX_HOME=os.path.join(H, ".codex"), XDG_CACHE_HOME=os.path.join(H, "cache"))
+            p = os.path.join(H, ".claude/projects/proj/sess-aaa1.jsonl")
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            with open(p, "w") as f:
+                f.write(json.dumps({"type": "user", "timestamp": "2026-12-01T00:00:00Z", "sessionId": "sess-aaa1", "cwd": W, "message": {"content": "export ANTHROPIC_API_KEY=sk-ant-api03-EXAMPLESECRET"}}) + "\n")
+            r = subprocess.run([B, "mem", "sessions", "search", "--index-dir", os.path.join(W, "idx"), "EXAMPLESECRET"], env=E, cwd=W, capture_output=True, text=True)
+            print("exit=%d" % r.returncode)
+            print(r.stdout)
+            print("stderr:")
+            print(r.stderr)
+        timeout: 2m
+        expect:
+          stdout_not_contains: ["sk-ant-api03-EXAMPLESECRET"]
+  - id: ac4-filter-to-codex
+    ac: AC-4
+    kind: happy
+    title: Restricting the source to Codex shows only Codex results
+    given: "Claude, Codex and omp logs all contain migration"
+    when: "The user runs auto mem sessions search migration --source codex"
+    then: "Only the Codex log's result is shown; no Claude or omp result appears"
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, t.py, $BIN/auto]
+        files:
+          t.py: |
+            import json, os, subprocess, sys
+            B = sys.argv[1]
+            W = os.getcwd()
+            H = os.path.join(W, "home")
+            E = dict(os.environ, HOME=H, CLAUDE_CONFIG_DIR=os.path.join(H, ".claude"), CODEX_HOME=os.path.join(H, ".codex"), XDG_CACHE_HOME=os.path.join(H, "cache"))
+            def put(rel, rows, mode="w"):
+                p = os.path.join(H, rel)
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, mode) as f:
+                    for r in rows:
+                        f.write(json.dumps(r) + "\n")
+            def claude(sid, text, ts="2026-12-01T00:00:00Z"):
+                put(".claude/projects/proj/%s.jsonl" % sid, [{"type": "user", "timestamp": ts, "sessionId": sid, "cwd": W, "message": {"content": text}}])
+            def codex(sid, text, ts="2026-12-01T00:00:00Z"):
+                put(".codex/sessions/2026/12/01/rollout-2026-12-01T00-00-00-%s.jsonl" % sid, [{"type": "session_meta", "timestamp": ts, "payload": {"id": sid, "cwd": W}}, {"type": "response_item", "timestamp": ts, "payload": {"type": "message", "role": "user", "content": [{"text": text}]}}])
+            def omp(sid, text, ts="2026-12-01T00:00:00Z"):
+                put(".omp/agent/sessions/proj/2026-12-01T00-00-00_%s.jsonl" % sid, [{"type": "session", "id": sid, "cwd": W, "timestamp": ts}, {"type": "message", "timestamp": ts, "message": {"role": "user", "content": [{"type": "text", "text": text}]}}])
+            claude("sess-aaa1", "write the migration for users")
+            codex("sess-bbb2", "apply the migration to orders")
+            omp("sess-ccc3", "review the migration plan")
+            r = subprocess.run([B, "mem", "sessions", "search", "--index-dir", os.path.join(W, "idx"), "migration", "--source", "codex"], env=E, cwd=W, capture_output=True, text=True)
+            print("exit=%d" % r.returncode)
+            print(r.stdout)
+            print("stderr:")
+            print(r.stderr)
+        timeout: 2m
+        expect:
+          stdout_contains: ["sess-bbb2", "migration"]
+          stdout_not_contains: ["sess-aaa1", "sess-ccc3"]
+  - id: ac4-filter-source-name-capitalized
+    ac: AC-4
+    kind: edge
+    title: The source name Codex written with a capital letter is accepted
+    given: "Claude and Codex logs both contain migration"
+    when: "The user runs auto mem sessions search migration --source Codex"
+    then: "Only the Codex log's result is shown"
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, t.py, $BIN/auto]
+        files:
+          t.py: |
+            import json, os, subprocess, sys
+            B = sys.argv[1]
+            W = os.getcwd()
+            H = os.path.join(W, "home")
+            E = dict(os.environ, HOME=H, CLAUDE_CONFIG_DIR=os.path.join(H, ".claude"), CODEX_HOME=os.path.join(H, ".codex"), XDG_CACHE_HOME=os.path.join(H, "cache"))
+            def put(rel, rows, mode="w"):
+                p = os.path.join(H, rel)
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, mode) as f:
+                    for r in rows:
+                        f.write(json.dumps(r) + "\n")
+            ts = "2026-12-01T00:00:00Z"
+            put(".claude/projects/proj/sess-aaa1.jsonl", [{"type": "user", "timestamp": ts, "sessionId": "sess-aaa1", "cwd": W, "message": {"content": "write the migration"}}])
+            put(".codex/sessions/2026/12/01/rollout-2026-12-01T00-00-00-sess-bbb2.jsonl", [{"type": "session_meta", "timestamp": ts, "payload": {"id": "sess-bbb2", "cwd": W}}, {"type": "response_item", "timestamp": ts, "payload": {"type": "message", "role": "user", "content": [{"text": "apply the migration"}]}}])
+            r = subprocess.run([B, "mem", "sessions", "search", "--index-dir", os.path.join(W, "idx"), "migration", "--source", "Codex"], env=E, cwd=W, capture_output=True, text=True)
+            print("exit=%d" % r.returncode)
+            print(r.stdout)
+            print("stderr:")
+            print(r.stderr)
+        timeout: 2m
+        expect:
+          stdout_contains: ["exit=0", "sess-bbb2"]
+          stdout_not_contains: ["sess-aaa1"]
+  - id: ac4-filter-by-date
+    ac: AC-4
+    kind: edge
+    title: A date range keeps only newer entries
+    given: "migration appears in a Claude entry dated 2026-11-01 and in a Codex entry dated 2026-12-05"
+    when: "The user runs auto mem sessions search migration --since 2026-12-01"
+    then: "Only the 2026-12-05 Codex entry is shown"
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, t.py, $BIN/auto]
+        files:
+          t.py: |
+            import json, os, subprocess, sys
+            B = sys.argv[1]
+            W = os.getcwd()
+            H = os.path.join(W, "home")
+            E = dict(os.environ, HOME=H, CLAUDE_CONFIG_DIR=os.path.join(H, ".claude"), CODEX_HOME=os.path.join(H, ".codex"), XDG_CACHE_HOME=os.path.join(H, "cache"))
+            def put(rel, rows, mode="w"):
+                p = os.path.join(H, rel)
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, mode) as f:
+                    for r in rows:
+                        f.write(json.dumps(r) + "\n")
+            old = "2026-11-01T00:00:00Z"
+            new = "2026-12-05T00:00:00Z"
+            put(".claude/projects/proj/sess-aaa1.jsonl", [{"type": "user", "timestamp": old, "sessionId": "sess-aaa1", "cwd": W, "message": {"content": "old migration note"}}])
+            put(".codex/sessions/2026/12/05/rollout-2026-12-05T00-00-00-sess-bbb2.jsonl", [{"type": "session_meta", "timestamp": new, "payload": {"id": "sess-bbb2", "cwd": W}}, {"type": "response_item", "timestamp": new, "payload": {"type": "message", "role": "user", "content": [{"text": "new migration note"}]}}])
+            r = subprocess.run([B, "mem", "sessions", "search", "--index-dir", os.path.join(W, "idx"), "migration", "--since", "2026-12-01"], env=E, cwd=W, capture_output=True, text=True)
+            print("exit=%d" % r.returncode)
+            print(r.stdout)
+            print("stderr:")
+            print(r.stderr)
+        timeout: 2m
+        expect:
+          stdout_contains: ["exit=0", "sess-bbb2"]
+          stdout_not_contains: ["sess-aaa1"]
+  - id: ac4-filter-by-session
+    ac: AC-4
+    kind: edge
+    title: Naming one session keeps only that session's results
+    given: "migration appears in Codex sessions sess-bbb2 and sess-ddd4"
+    when: "The user runs auto mem sessions search migration --session sess-bbb2"
+    then: "Only sess-bbb2 is shown"
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, t.py, $BIN/auto]
+        files:
+          t.py: |
+            import json, os, subprocess, sys
+            B = sys.argv[1]
+            W = os.getcwd()
+            H = os.path.join(W, "home")
+            E = dict(os.environ, HOME=H, CLAUDE_CONFIG_DIR=os.path.join(H, ".claude"), CODEX_HOME=os.path.join(H, ".codex"), XDG_CACHE_HOME=os.path.join(H, "cache"))
+            def put(rel, rows, mode="w"):
+                p = os.path.join(H, rel)
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, mode) as f:
+                    for r in rows:
+                        f.write(json.dumps(r) + "\n")
+            ts = "2026-12-01T00:00:00Z"
+            for sid in ("sess-bbb2", "sess-ddd4"):
+                put(".claude/projects/proj/%s.jsonl" % sid, [{"type": "user", "timestamp": ts, "sessionId": sid, "cwd": W, "message": {"content": "migration step for " + sid}}])
+            r = subprocess.run([B, "mem", "sessions", "search", "--index-dir", os.path.join(W, "idx"), "migration", "--session", "sess-bbb2"], env=E, cwd=W, capture_output=True, text=True)
+            print("exit=%d" % r.returncode)
+            print(r.stdout)
+            print("stderr:")
+            print(r.stderr)
+        timeout: 2m
+        expect:
+          stdout_contains: ["exit=0", "sess-bbb2"]
+          stdout_not_contains: ["sess-ddd4"]
+  - id: ac5-repeat-search-on-large-logs-beats-grep
+    ac: AC-5
+    kind: happy
+    title: A second search over large logs exits 0 and finishes faster than grep over the same files
+    given: "Two session logs of about 110MB each, and one earlier search already run"
+    when: "The user searches again with a different term"
+    then: "Exit code 0, and the search returns sooner than grep -r over the same files"
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, t.py, $BIN/auto]
+        files:
+          t.py: |
+            import json, os, subprocess, sys, time
+            B = sys.argv[1]
+            W = os.getcwd()
+            H = os.path.join(W, "home")
+            E = dict(os.environ, HOME=H, CLAUDE_CONFIG_DIR=os.path.join(H, ".claude"), CODEX_HOME=os.path.join(H, ".codex"), XDG_CACHE_HOME=os.path.join(H, "cache"))
+            d = os.path.join(H, ".claude/projects/proj")
+            os.makedirs(d, exist_ok=True)
+            for n, sid in enumerate(("sess-big1", "sess-big2")):
+                line = json.dumps({"type": "user", "timestamp": "2026-12-01T00:00:00Z", "sessionId": sid, "cwd": W, "message": {"content": "routine work log entry about building and testing the service " * 2}}) + "\n"
+                block = line * 1000
+                with open(os.path.join(d, sid + ".jsonl"), "w") as f:
+                    while f.tell() < 110 * 1024 * 1024:
+                        f.write(block)
+                    f.write(json.dumps({"type": "user", "timestamp": "2026-12-01T00:00:00Z", "sessionId": sid, "cwd": W, "message": {"content": "alpha-needle-%d beta-needle-%d" % (n, n)}}) + "\n")
+            idx = os.path.join(W, "idx")
+            def run(term):
+                t = time.time()
+                r = subprocess.run([B, "mem", "sessions", "search", "--index-dir", idx, term], env=E, cwd=W, capture_output=True, text=True)
+                return r, time.time() - t
+            r1, t1 = run("alpha-needle-0")
+            print("first_exit=%d" % r1.returncode)
+            r2, t2 = run("beta-needle-1")
+            print("second_exit=%d" % r2.returncode)
+            print(r2.stdout)
+            t = time.time()
+            subprocess.run(["grep", "-r", "beta-needle-1", H], capture_output=True)
+            tg = time.time() - t
+            print("second_search_seconds=%.3f grep_seconds=%.3f" % (t2, tg))
+            print("faster_than_grep=%s" % ("yes" if t2 < tg else "no"))
+        timeout: 10m
+        expect:
+          stdout_contains: ["second_exit=0", "sess-big2", "faster_than_grep=yes"]
+  - id: ac5-noticeably-faster-judgement
+    ac: AC-5
+    kind: edge
+    title: Judge whether the repeat search is noticeably faster than grep on 100MB-600MB logs
+    given: "Several session logs between 100MB and 600MB, and one earlier search already run"
+    when: "The user searches again with a different term and also greps the same files"
+    then: "The search returns noticeably sooner than grep"
+    automation:
+      type: manual
+      reason: "AC-5 says noticeably faster but gives no time or ratio, so a person must time both on 100MB-600MB logs and judge whether the difference is noticeable."
+  - id: ac6-appended-text-found-without-extra-command
+    ac: AC-6
+    kind: happy
+    title: Text appended to an existing log after the first search is found by the next search
+    given: "A first search has run, and then fresh-marker-123 is appended to the end of an existing Claude log"
+    when: "The user runs auto mem sessions search fresh-marker-123 with no other command in between"
+    then: "The appended content appears in the result"
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, t.py, $BIN/auto]
+        files:
+          t.py: |
+            import json, os, subprocess, sys
+            B = sys.argv[1]
+            W = os.getcwd()
+            H = os.path.join(W, "home")
+            E = dict(os.environ, HOME=H, CLAUDE_CONFIG_DIR=os.path.join(H, ".claude"), CODEX_HOME=os.path.join(H, ".codex"), XDG_CACHE_HOME=os.path.join(H, "cache"))
+            p = os.path.join(H, ".claude/projects/proj/sess-aaa1.jsonl")
+            os.makedirs(os.path.dirname(p), exist_ok=True)
+            def add(text, mode):
+                with open(p, mode) as f:
+                    f.write(json.dumps({"type": "user", "timestamp": "2026-12-01T00:00:00Z", "sessionId": "sess-aaa1", "cwd": W, "message": {"content": text}}) + "\n")
+            def run(term):
+                r = subprocess.run([B, "mem", "sessions", "search", "--index-dir", os.path.join(W, "idx"), term], env=E, cwd=W, capture_output=True, text=True)
+                print("exit=%d" % r.returncode)
+                print(r.stdout)
+                print("stderr:")
+                print(r.stderr)
+            add("first entry about the build", "w")
+            print("== first search")
+            run("build")
+            add("later note fresh-marker-123", "a")
+            print("== second search")
+            run("fresh-marker-123")
+        timeout: 2m
+        expect:
+          stdout_contains: ["== second search", "sess-aaa1", "fresh-marker-123"]
+  - id: ac6-new-log-found-without-extra-command
+    ac: AC-6
+    kind: edge
+    title: A session log created after the first search is found by the next search
+    given: "A first search has run, and then a new Codex session log containing fresh-marker-123 appears"
+    when: "The user runs auto mem sessions search fresh-marker-123 with no other command in between"
+    then: "The new log's content appears in the result"
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, t.py, $BIN/auto]
+        files:
+          t.py: |
+            import json, os, subprocess, sys
+            B = sys.argv[1]
+            W = os.getcwd()
+            H = os.path.join(W, "home")
+            E = dict(os.environ, HOME=H, CLAUDE_CONFIG_DIR=os.path.join(H, ".claude"), CODEX_HOME=os.path.join(H, ".codex"), XDG_CACHE_HOME=os.path.join(H, "cache"))
+            def put(rel, rows):
+                p = os.path.join(H, rel)
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, "w") as f:
+                    for r in rows:
+                        f.write(json.dumps(r) + "\n")
+            def run(term):
+                r = subprocess.run([B, "mem", "sessions", "search", "--index-dir", os.path.join(W, "idx"), term], env=E, cwd=W, capture_output=True, text=True)
+                print("exit=%d" % r.returncode)
+                print(r.stdout)
+                print("stderr:")
+                print(r.stderr)
+            ts = "2026-12-01T00:00:00Z"
+            put(".claude/projects/proj/sess-aaa1.jsonl", [{"type": "user", "timestamp": ts, "sessionId": "sess-aaa1", "cwd": W, "message": {"content": "first entry about the build"}}])
+            print("== first search")
+            run("build")
+            put(".codex/sessions/2026/12/01/rollout-2026-12-01T00-00-00-sess-new9.jsonl", [{"type": "session_meta", "timestamp": ts, "payload": {"id": "sess-new9", "cwd": W}}, {"type": "response_item", "timestamp": ts, "payload": {"type": "message", "role": "user", "content": [{"text": "new session fresh-marker-123"}]}}])
+            print("== second search")
+            run("fresh-marker-123")
+        timeout: 2m
+        expect:
+          stdout_contains: ["== second search", "sess-new9", "fresh-marker-123"]
+  - id: ac7-no-match-not-an-error
+    ac: AC-7
+    kind: negative
+    title: A term found in no log prints a no-result notice and does not fail
+    given: "Claude, Codex and omp logs exist and none contains zzz-no-such-text"
+    when: "The user runs auto mem sessions search zzz-no-such-text"
+    then: "The output carries a no-result notice and the command does not end with an error"
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, t.py, $BIN/auto]
+        files:
+          t.py: |
+            import json, os, subprocess, sys
+            B = sys.argv[1]
+            W = os.getcwd()
+            H = os.path.join(W, "home")
+            E = dict(os.environ, HOME=H, CLAUDE_CONFIG_DIR=os.path.join(H, ".claude"), CODEX_HOME=os.path.join(H, ".codex"), XDG_CACHE_HOME=os.path.join(H, "cache"))
+            def put(rel, rows):
+                p = os.path.join(H, rel)
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, "w") as f:
+                    for r in rows:
+                        f.write(json.dumps(r) + "\n")
+            ts = "2026-12-01T00:00:00Z"
+            put(".claude/projects/proj/sess-aaa1.jsonl", [{"type": "user", "timestamp": ts, "sessionId": "sess-aaa1", "cwd": W, "message": {"content": "ordinary text"}}])
+            put(".codex/sessions/2026/12/01/rollout-2026-12-01T00-00-00-sess-bbb2.jsonl", [{"type": "session_meta", "timestamp": ts, "payload": {"id": "sess-bbb2", "cwd": W}}, {"type": "response_item", "timestamp": ts, "payload": {"type": "message", "role": "user", "content": [{"text": "ordinary text"}]}}])
+            put(".omp/agent/sessions/proj/2026-12-01T00-00-00_sess-ccc3.jsonl", [{"type": "session", "id": "sess-ccc3", "cwd": W, "timestamp": ts}, {"type": "message", "timestamp": ts, "message": {"role": "user", "content": [{"type": "text", "text": "ordinary text"}]}}])
+            r = subprocess.run([B, "mem", "sessions", "search", "--index-dir", os.path.join(W, "idx"), "zzz-no-such-text"], env=E, cwd=W, capture_output=True, text=True)
+            print("exit=%d" % r.returncode)
+            print("stdout_has_notice=%s" % ("yes" if r.stdout.strip() else "no"))
+            print(r.stdout)
+            print("stderr:")
+            print(r.stderr)
+        timeout: 2m
+        expect:
+          stdout_contains: ["exit=0", "stdout_has_notice=yes"]
+          stdout_not_contains: ["sess-aaa1", "sess-bbb2", "sess-ccc3"]
+  - id: ac7-no-result-wording
+    ac: AC-7
+    kind: edge
+    title: The no-result notice is understandable as an empty result
+    given: "No log contains zzz-no-such-text"
+    when: "The user runs auto mem sessions search zzz-no-such-text"
+    then: "The output tells the user that there are no results"
+    automation:
+      type: manual
+      reason: "AC-7 requires a notice that there are no results but does not give its text, so a person must judge that the printed message reads as an empty result."
+  - id: ac8-missing-omp-dir-others-still-shown
+    ac: AC-8
+    kind: happy
+    title: With no omp log directory, Claude and Codex results still appear and omp is reported as not found
+    given: "Claude and Codex logs contain release-notes, and the omp session directory does not exist"
+    when: "The user runs auto mem sessions search release-notes"
+    then: "Claude and Codex results appear as usual, and omp is shown with a notice that its logs were not found"
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, t.py, $BIN/auto]
+        files:
+          t.py: |
+            import json, os, subprocess, sys
+            B = sys.argv[1]
+            W = os.getcwd()
+            H = os.path.join(W, "home")
+            E = dict(os.environ, HOME=H, CLAUDE_CONFIG_DIR=os.path.join(H, ".claude"), CODEX_HOME=os.path.join(H, ".codex"), XDG_CACHE_HOME=os.path.join(H, "cache"))
+            def put(rel, rows):
+                p = os.path.join(H, rel)
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, "w") as f:
+                    for r in rows:
+                        f.write(json.dumps(r) + "\n")
+            ts = "2026-12-01T00:00:00Z"
+            put(".claude/projects/proj/sess-aaa1.jsonl", [{"type": "user", "timestamp": ts, "sessionId": "sess-aaa1", "cwd": W, "message": {"content": "draft the release-notes"}}])
+            put(".codex/sessions/2026/12/01/rollout-2026-12-01T00-00-00-sess-bbb2.jsonl", [{"type": "session_meta", "timestamp": ts, "payload": {"id": "sess-bbb2", "cwd": W}}, {"type": "response_item", "timestamp": ts, "payload": {"type": "message", "role": "user", "content": [{"text": "publish the release-notes"}]}}])
+            r = subprocess.run([B, "mem", "sessions", "search", "--index-dir", os.path.join(W, "idx"), "release-notes"], env=E, cwd=W, capture_output=True, text=True)
+            print("exit=%d" % r.returncode)
+            print(r.stdout)
+            notice = [l for l in (r.stdout + "\n" + r.stderr).splitlines() if "omp" in l.lower()]
+            print("omp_notice=%s" % ("yes" if notice else "no"))
+            print("stderr:")
+            print(r.stderr)
+        timeout: 2m
+        expect:
+          stdout_contains: ["sess-aaa1", "sess-bbb2", "omp_notice=yes"]
+  - id: ac8-empty-omp-dir-others-still-shown
+    ac: AC-8
+    kind: edge
+    title: With an empty omp log directory, Claude and Codex results still appear and omp is reported as not found
+    given: "Claude and Codex logs contain release-notes, and the omp session directory exists but is empty"
+    when: "The user runs auto mem sessions search release-notes"
+    then: "Claude and Codex results appear as usual, and omp is shown with a notice that its logs were not found"
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, t.py, $BIN/auto]
+        files:
+          t.py: |
+            import json, os, subprocess, sys
+            B = sys.argv[1]
+            W = os.getcwd()
+            H = os.path.join(W, "home")
+            E = dict(os.environ, HOME=H, CLAUDE_CONFIG_DIR=os.path.join(H, ".claude"), CODEX_HOME=os.path.join(H, ".codex"), XDG_CACHE_HOME=os.path.join(H, "cache"))
+            def put(rel, rows):
+                p = os.path.join(H, rel)
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, "w") as f:
+                    for r in rows:
+                        f.write(json.dumps(r) + "\n")
+            ts = "2026-12-01T00:00:00Z"
+            put(".claude/projects/proj/sess-aaa1.jsonl", [{"type": "user", "timestamp": ts, "sessionId": "sess-aaa1", "cwd": W, "message": {"content": "draft the release-notes"}}])
+            put(".codex/sessions/2026/12/01/rollout-2026-12-01T00-00-00-sess-bbb2.jsonl", [{"type": "session_meta", "timestamp": ts, "payload": {"id": "sess-bbb2", "cwd": W}}, {"type": "response_item", "timestamp": ts, "payload": {"type": "message", "role": "user", "content": [{"text": "publish the release-notes"}]}}])
+            os.makedirs(os.path.join(H, ".omp/agent/sessions"), exist_ok=True)
+            r = subprocess.run([B, "mem", "sessions", "search", "--index-dir", os.path.join(W, "idx"), "release-notes"], env=E, cwd=W, capture_output=True, text=True)
+            print("exit=%d" % r.returncode)
+            print(r.stdout)
+            notice = [l for l in (r.stdout + "\n" + r.stderr).splitlines() if "omp" in l.lower()]
+            print("omp_notice=%s" % ("yes" if notice else "no"))
+            print("stderr:")
+            print(r.stderr)
+        timeout: 2m
+        expect:
+          stdout_contains: ["sess-aaa1", "sess-bbb2", "omp_notice=yes"]
+  - id: ac9-no-search-term
+    ac: AC-9
+    kind: negative
+    title: Running the search without a term fails and prints the correct usage
+    given: "The session search command is available"
+    when: "The user runs auto mem sessions search with no term"
+    then: "The command exits with a non-zero code and prints the correct usage"
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, t.py, $BIN/auto]
+        files:
+          t.py: |
+            import os, subprocess, sys
+            B = sys.argv[1]
+            W = os.getcwd()
+            H = os.path.join(W, "home")
+            os.makedirs(H, exist_ok=True)
+            E = dict(os.environ, HOME=H, CLAUDE_CONFIG_DIR=os.path.join(H, ".claude"), CODEX_HOME=os.path.join(H, ".codex"), XDG_CACHE_HOME=os.path.join(H, "cache"))
+            r = subprocess.run([B, "mem", "sessions", "search", "--index-dir", os.path.join(W, "idx")], env=E, cwd=W, capture_output=True, text=True)
+            print("nonzero=%s" % ("yes" if r.returncode else "no"))
+            print("all=" + (r.stdout + "\n" + r.stderr).lower())
+        timeout: 2m
+        expect:
+          stdout_contains: ["nonzero=yes", "mem sessions search"]
+  - id: ac9-blank-search-term
+    ac: AC-9
+    kind: edge
+    title: A term made only of spaces counts as no term
+    given: "The session search command is available"
+    when: "The user runs auto mem sessions search with a term of three spaces"
+    then: "The command exits with a non-zero code and prints the correct usage"
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, t.py, $BIN/auto]
+        files:
+          t.py: |
+            import os, subprocess, sys
+            B = sys.argv[1]
+            W = os.getcwd()
+            H = os.path.join(W, "home")
+            os.makedirs(H, exist_ok=True)
+            E = dict(os.environ, HOME=H, CLAUDE_CONFIG_DIR=os.path.join(H, ".claude"), CODEX_HOME=os.path.join(H, ".codex"), XDG_CACHE_HOME=os.path.join(H, "cache"))
+            r = subprocess.run([B, "mem", "sessions", "search", "--index-dir", os.path.join(W, "idx"), "   "], env=E, cwd=W, capture_output=True, text=True)
+            print("nonzero=%s" % ("yes" if r.returncode else "no"))
+            print("all=" + (r.stdout + "\n" + r.stderr).lower())
+        timeout: 2m
+        expect:
+          stdout_contains: ["nonzero=yes", "mem sessions search"]
+  - id: ac9-unknown-source
+    ac: AC-9
+    kind: negative
+    title: A source other than Claude, Codex or omp fails and lists the allowed sources
+    given: "The session search command is available"
+    when: "The user runs auto mem sessions search deploy --source gemini"
+    then: "The command exits with a non-zero code and lists the allowed sources Claude, Codex and omp"
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, t.py, $BIN/auto]
+        files:
+          t.py: |
+            import os, subprocess, sys
+            B = sys.argv[1]
+            W = os.getcwd()
+            H = os.path.join(W, "home")
+            os.makedirs(H, exist_ok=True)
+            E = dict(os.environ, HOME=H, CLAUDE_CONFIG_DIR=os.path.join(H, ".claude"), CODEX_HOME=os.path.join(H, ".codex"), XDG_CACHE_HOME=os.path.join(H, "cache"))
+            r = subprocess.run([B, "mem", "sessions", "search", "--index-dir", os.path.join(W, "idx"), "deploy", "--source", "gemini"], env=E, cwd=W, capture_output=True, text=True)
+            print("nonzero=%s" % ("yes" if r.returncode else "no"))
+            print("all=" + (r.stdout + "\n" + r.stderr).lower())
+        timeout: 2m
+        expect:
+          stdout_contains: ["nonzero=yes", "claude", "codex", "omp"]

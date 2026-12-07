@@ -22,6 +22,7 @@ func newMemCmd() *cobra.Command {
 	cmd.AddCommand(newMemSearchCmd())
 	cmd.AddCommand(newMemContextCmd())
 	cmd.AddCommand(newMemStatusCmd())
+	cmd.AddCommand(newMemSessionsCmd())
 	return cmd
 }
 
