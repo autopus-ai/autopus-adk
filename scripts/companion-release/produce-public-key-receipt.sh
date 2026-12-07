@@ -67,6 +67,7 @@ v0.53.0 0.53.0 A53
 v0.54.0 0.54.0 A54
 v0.55.0 0.55.0 A55
 v0.56.0 0.56.0 A56
+v0.57.0 0.57.0 A57
 '
 
 resolve_public_key_receipt_release_phase() {
