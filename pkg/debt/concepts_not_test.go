@@ -114,3 +114,61 @@ func TestScan_StaleNotEntryIsReported(t *testing.T) {
 	assert.Equal(t, 6, decl[0].Line)
 	assert.Contains(t, decl[0].Text, "table:gone_table")
 }
+
+// Review regressions.
+
+// B1: an excluded member keeps its role-unit record, so the baseline still
+// knows it and removing the entry later brings it back as known.
+func TestScan_ExcludedMemberKeepsItsRoleUnit(t *testing.T) {
+	root := capRepo(t)
+	write(t, root, ConceptsPath, "roles:\n  - name: approval-queue\n    not:\n      - table: expense_claims\n        reason: a ledger\n")
+	items, err := Scan(context.Background(), root, 0)
+	require.NoError(t, err)
+	found := false
+	for _, it := range kindItems(items, KindRoleUnit) {
+		if it.Key == roleUnitKey(RoleApproval, "table:expense_claims") {
+			found = true
+		}
+	}
+	assert.True(t, found)
+}
+
+// B2: a renamed table is excluded by its current name too, compared the way
+// SQL names are read.
+func TestScan_NotEntryMatchesARenamedTable(t *testing.T) {
+	root := capRepo(t)
+	write(t, root, "db/migrations/002_rename.sql", "ALTER TABLE expense_claims RENAME TO expense_ledger;\n")
+	for _, name := range []string{"expense_ledger", "public.Expense_Ledger", "expense_claims"} {
+		write(t, root, ConceptsPath, "roles:\n  - name: approval-queue\n    not:\n      - table: "+name+"\n        reason: a ledger\n")
+		items, err := Scan(context.Background(), root, 0)
+		require.NoError(t, err)
+		assert.Empty(t, byRole(items)[RoleApproval], name)
+		assert.Empty(t, kindItems(items, KindDeclaration), name)
+	}
+}
+
+// B3, B4: a draft keeps one entry per role and never drops a person's
+// exclusions, and a registry with exclusions counts as a person's.
+func TestDraft_KeepsNotEntries(t *testing.T) {
+	reg, err := ParseConcepts([]byte("roles:\n  - name: approval-queue\n    not:\n      - table: ai_models\n        reason: catalog\n" +
+		"  - name: scheduler\n    draft: true\n    owner: jobs\n    not:\n      - path: vendor\n        reason: vendored\n"))
+	require.NoError(t, err)
+	reports := []RoleReport{{Role: RoleApproval, Impls: []RoleImpl{{Unit: "table:a"}, {Unit: "table:b"}}}}
+	d := Draft(reports, reg)
+	names := map[string]int{}
+	for _, r := range d.Roles {
+		names[r.Name]++
+		assert.Len(t, r.Not, 1, r.Name)
+	}
+	assert.Equal(t, map[string]int{RoleApproval: 1, RoleScheduler: 1}, names)
+	assert.True(t, personal(nil, Concepts{Roles: []Concept{{Name: "x", Draft: true, Not: []NotMember{{Table: "t", Reason: "r"}}}}}))
+	assert.False(t, personal(nil, Concepts{Roles: []Concept{{Name: "x", Draft: true}}}), "the control: a bare draft is not a person's")
+}
+
+func TestParseConcepts_NullNotIsEmpty(t *testing.T) {
+	for _, v := range []string{"", " null", " ~"} {
+		c, err := ParseConcepts([]byte("roles:\n  - name: scheduler\n    owner: jobs\n    not:" + v + "\n"))
+		require.NoError(t, err, v)
+		assert.Empty(t, c.Roles[0].Not)
+	}
+}

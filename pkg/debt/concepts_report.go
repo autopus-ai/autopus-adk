@@ -125,7 +125,8 @@ func roleReports(byRole map[string][]*impl, reg Concepts) []RoleReport {
 func Draft(reports []RoleReport, reg Concepts) Concepts {
 	out := Concepts{Callers: reg.Callers}
 	for _, r := range reg.Roles {
-		if !r.Draft {
+		// A person's exclusions are kept whatever happens to the draft.
+		if !r.Draft || len(r.Not) > 0 {
 			out.Roles = append(out.Roles, r)
 		}
 	}
@@ -144,7 +145,11 @@ func Draft(reports []RoleReport, reg Concepts) Concepts {
 		for _, im := range impls[1:] {
 			c.Candidates = append(c.Candidates, unitPath(im.Unit, im.File))
 		}
-		out.Roles = append(out.Roles, c)
+		if i := out.index(c.Name); i >= 0 {
+			out.Roles[i] = c // one entry per role, keeping its not: list
+		} else {
+			out.Roles = append(out.Roles, c)
+		}
 	}
 	sort.SliceStable(out.Roles, func(a, b int) bool { return out.Roles[a].Name < out.Roles[b].Name })
 	return out
@@ -189,7 +194,7 @@ func WriteDraft(root string, c Concepts) (string, error) {
 // personal reports a registry with a confirmed role or a comment of its own.
 func personal(data []byte, c Concepts) bool {
 	for _, r := range c.Roles {
-		if !r.Draft {
+		if !r.Draft || len(r.Not) > 0 {
 			return true
 		}
 	}

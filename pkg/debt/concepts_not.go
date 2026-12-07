@@ -2,6 +2,7 @@ package debt
 
 import (
 	"fmt"
+	"path"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -33,7 +34,7 @@ func (n NotMember) Target() string {
 // parseNot reads a role's `not:` entries: each names exactly one of table
 // or path, and gives a reason.
 func parseNot(role string, node yaml.Node) ([]NotMember, error) {
-	if node.Kind == 0 {
+	if node.Kind == 0 || node.Kind == yaml.ScalarNode && node.Tag == "!!null" {
 		return nil, nil
 	}
 	if node.Kind != yaml.SequenceNode {
@@ -46,6 +47,9 @@ func parseNot(role string, node yaml.Node) ([]NotMember, error) {
 			return nil, fmt.Errorf("%w: role %q: not entry at line %d: %v", ErrConcepts, role, item.Line, err)
 		}
 		n.Table, n.Path, n.Reason = strings.TrimSpace(n.Table), strings.TrimSpace(n.Path), strings.TrimSpace(n.Reason)
+		if n.Path != "" {
+			n.Path = path.Clean(n.Path)
+		}
 		n.Line = item.Line
 		switch {
 		case (n.Table == "") == (n.Path == ""):
@@ -84,6 +88,7 @@ func excludeMembers(byRole map[string][]*impl, reg Concepts) []Item {
 			reg.Roles[i].Not[j].Matched = false
 		}
 	}
+	var excluded []Item
 	for role, ims := range byRole {
 		nots := reg.notFor(role)
 		if len(nots) == 0 {
@@ -93,13 +98,17 @@ func excludeMembers(byRole map[string][]*impl, reg Concepts) []Item {
 		for _, im := range ims {
 			if n := excludedBy(nots, im); n != nil {
 				n.Matched = true
+				// The baseline still records it as one of the role's units:
+				// dropping the entry later must bring it back as known, not new.
+				excluded = append(excluded, Item{Kind: KindRoleUnit, Key: roleUnitKey(role, im.unit), File: im.hits[0].file,
+					Line: im.hits[0].Line, Members: []string{baseRole(role), im.unit}})
 				continue
 			}
 			kept = append(kept, im)
 		}
 		byRole[role] = kept
 	}
-	var out []Item
+	out := excluded
 	for _, r := range reg.Roles {
 		for _, n := range r.Not {
 			if n.Matched {
@@ -115,9 +124,32 @@ func excludeMembers(byRole map[string][]*impl, reg Concepts) []Item {
 
 func excludedBy(nots []*NotMember, im *impl) *NotMember {
 	for _, n := range nots {
-		if owns(n.Target(), im.unit, append(im.files(), im.aliases...)) {
+		if n.Table != "" {
+			if isTableOf(n.Table, im) {
+				return n
+			}
+			continue
+		}
+		if owns(n.Path, im.unit, im.files()) {
 			return n
 		}
 	}
 	return nil
+}
+
+// isTableOf reports whether a table entry names an implementation's table
+// by the name it was created with or any name it was renamed to, compared
+// the way table names are read from SQL (no schema, no quotes, any case).
+func isTableOf(table string, im *impl) bool {
+	origin, ok := strings.CutPrefix(im.unit, "table:")
+	if !ok {
+		return false
+	}
+	want := tableName(strings.TrimPrefix(table, "table:"))
+	for _, name := range append([]string{origin}, im.aliases...) {
+		if tableName(name) == want {
+			return true
+		}
+	}
+	return false
 }
