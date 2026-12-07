@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -40,17 +41,23 @@ func TestWaiterGate_OutwardCommands(t *testing.T) {
 	cases := map[string]bool{
 		"git push":                         true,
 		"git -C /repo/wt push origin HEAD": true,
-		"git -c core.hooksPath=x push --force-with-lease": true,
-		"gh pr create --fill":                             true,
-		"gh pr ready 12":                                  true,
-		"gh pr merge 12 --auto --merge":                   true,
-		"gh workflow run release.yml -f tag=v1":           true,
-		"gh run rerun 123 --failed":                       true,
-		"git stash push -m wip":                           false,
-		"gh pr merge 12 --merge --match-head-commit abc":  false,
-		"gh pr view 12":                                   false,
-		"echo 'git pushed nothing'":                       false,
-		"git pull --ff-only":                              false,
+		"git -c core.hooksPath=x push --force-with-lease":        true,
+		"gh pr create --fill":                                    true,
+		"gh pr ready 12":                                         true,
+		"gh pr merge 12 --auto --merge":                          true,
+		"gh workflow run release.yml -f tag=v1":                  true,
+		"gh run rerun 123 --failed":                              true,
+		"git push origin --delete feat/x":                        false,
+		"git push -d origin x":                                   false,
+		"git push origin :x":                                     false,
+		"git push --dry-run":                                     false,
+		"git push origin --delete old && git push -u origin new": true,
+		"git push -u origin new && git push origin --delete old": true,
+		"git stash push -m wip":                                  false,
+		"gh pr merge 12 --merge --match-head-commit abc":         false,
+		"gh pr view 12":                                          false,
+		"echo 'git pushed nothing'":                              false,
+		"git pull --ff-only":                                     false,
 	}
 	for command, want := range cases {
 		out := waiterGate(stopHookInput{TranscriptPath: waiterTurn(t, bash(command))})
@@ -69,6 +76,7 @@ func TestWaiterGate_PassesWhenSomethingWillWakeTheSession(t *testing.T) {
 			Type string `json:"type"`
 		}{{Type: "shell"}}},
 		"answers a block": {TranscriptPath: waiterTurn(t, push), StopHookActive: true},
+		"scheduled wake":  {TranscriptPath: waiterTurn(t, push), SessionCrons: []json.RawMessage{json.RawMessage(`{"id":"c1"}`)}},
 		"no transcript":   {},
 	}
 	for name, in := range cases {

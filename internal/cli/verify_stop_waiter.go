@@ -29,6 +29,31 @@ var outwardCommand = regexp.MustCompile(
 		`|\bgh\s+workflow\s+run\b` +
 		`|\bgh\s+run\s+rerun\b`)
 
+// noWorkPush matches the arguments of a push that starts nothing outside
+// the session: deleting a remote ref (--delete, -d, :ref) finishes in the
+// call, and a dry run changes nothing.
+var noWorkPush = regexp.MustCompile(`(^|\s)(--delete|-d|--dry-run|-n|:\S+)(\s|$)`)
+
+// outwardIn returns the last command in a shell line that starts outside
+// work, skipping pushes that only delete refs or dry-run.
+func outwardIn(command string) string {
+	found := ""
+	for _, at := range outwardCommand.FindAllStringIndex(command, -1) {
+		m := command[at[0]:at[1]]
+		if strings.HasPrefix(m, "git") {
+			rest := command[at[1]:]
+			if end := strings.IndexAny(rest, "\n;&|"); end >= 0 {
+				rest = rest[:end]
+			}
+			if noWorkPush.MatchString(rest) {
+				continue
+			}
+		}
+		found = m
+	}
+	return found
+}
+
 // waitCommand matches a shell command that waits for such work in the turn.
 var waitCommand = regexp.MustCompile(`\bgh\s+run\s+watch\b|\bgh\s+pr\s+checks\b[^\n;&|]*--watch\b`)
 
@@ -54,7 +79,7 @@ func pendingOutward(path string) string {
 			use.Name == "Bash" && waitCommand.MatchString(use.Input.Command):
 			pending = ""
 		case use.Name == "Bash":
-			if m := outwardCommand.FindString(use.Input.Command); m != "" {
+			if m := outwardIn(use.Input.Command); m != "" {
 				pending = m
 			}
 		}
@@ -96,10 +121,10 @@ func turnToolUses(path string) []turnToolUse {
 // waiterGate blocks the stop once when the turn left outside work running
 // with nothing to wake the session. A stop that answers an earlier block,
 // a session with a background task still running, or a transcript it cannot
-// read passes.
+// read passes, and so does one with a scheduled wakeup (session_crons).
 func waiterGate(in stopHookInput) *stopHookOutput {
 	if strings.EqualFold(os.Getenv("AUTOPUS_WAITER_STOP"), "off") ||
-		in.StopHookActive || len(in.BackgroundTasks) > 0 {
+		in.StopHookActive || len(in.BackgroundTasks) > 0 || len(in.SessionCrons) > 0 {
 		return nil
 	}
 	cmd := pendingOutward(in.TranscriptPath)
