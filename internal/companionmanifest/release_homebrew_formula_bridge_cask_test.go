@@ -17,15 +17,15 @@ var frozenFormulaDigests = []string{
 	"8f331702c5d98418b45203d0b7b604f52a36d9e08b2a7dcbb6d5f6fe712ef878",
 }
 
-func TestHomebrewFormulaBridge_A55PinsCaskOnlyTapTransition(t *testing.T) {
+func TestHomebrewFormulaBridge_A56PinsCaskOnlyTapTransition(t *testing.T) {
 	source := readReleaseFile(t, "scripts/companion-release/publish-homebrew-formula-bridge.sh")
 	gitHelper := readReleaseFile(t,
 		"scripts/companion-release/publish-homebrew-formula-bridge-git.sh")
 	for _, required := range []string{
-		"readonly RELEASE_TAG='v0.55.0'",
-		"readonly RELEASE_VERSION='0.55.0'",
-		"readonly PRIOR_TAP_COMMIT='8e1d32737876eb92b051417c8bdf4b3714e7d930'",
-		"readonly PRIOR_CASK_BLOB='49c1d40629afa9e82f1de40398db5e48365b022f'",
+		"readonly RELEASE_TAG='v0.56.0'",
+		"readonly RELEASE_VERSION='0.56.0'",
+		"readonly PRIOR_TAP_COMMIT='60172ccea1b280265a15145dd635eee84bf522ae'",
+		"readonly PRIOR_CASK_BLOB='57ae53ed185b2b9d961641831354e01d7c1f3f22'",
 		"readonly FROZEN_FORMULA_BLOB='" + frozenFormulaBlob + "'",
 		"readonly FORMULA_PATH='Formula/auto.rb'",
 		"COMPANION_HOMEBREW_POLICY", "cask-only",
@@ -33,7 +33,7 @@ func TestHomebrewFormulaBridge_A55PinsCaskOnlyTapTransition(t *testing.T) {
 		`source "$git_helper"`,
 	} {
 		if !strings.Contains(source, required) {
-			t.Fatalf("A55 Homebrew caller policy missing %q", required)
+			t.Fatalf("A56 Homebrew caller policy missing %q", required)
 		}
 	}
 	for _, required := range []string{
@@ -47,7 +47,7 @@ func TestHomebrewFormulaBridge_A55PinsCaskOnlyTapTransition(t *testing.T) {
 		"'{sha:$sha,force:false}'",
 	} {
 		if !strings.Contains(gitHelper, required) {
-			t.Fatalf("A55 Homebrew Git CAS policy missing %q", required)
+			t.Fatalf("A56 Homebrew Git CAS policy missing %q", required)
 		}
 	}
 	implementation := source + "\n" + gitHelper
@@ -56,7 +56,7 @@ func TestHomebrewFormulaBridge_A55PinsCaskOnlyTapTransition(t *testing.T) {
 		"--method PUT",
 	} {
 		if strings.Contains(implementation, forbidden) {
-			t.Fatalf("A55 production path can mutate the frozen Formula via %q", forbidden)
+			t.Fatalf("A56 production path can mutate the frozen Formula via %q", forbidden)
 		}
 	}
 }
@@ -72,20 +72,20 @@ func TestHomebrewFormulaBridge_PublishedV05070CaskGolden(t *testing.T) {
 func TestHomebrewFormulaBridge_PublishedPredecessorTapPins(t *testing.T) {
 	cask := homebrewBridgeCask()
 	for _, required := range []string{
-		`version "0.54.0"`,
-		"137db337ba1fd5495df8ef2d64b8fade8682ee6762263a6c8a10c18b16bae001",
-		"eb4e052ed541b6353ea48a3d3c83d3e4c453911121a78ebaf4ff9228fd8afd37",
-		"3786fe1e758aaa76765f6c7b14adabb6f5e89ad156a800c193b89041afe88f37",
-		"ff38422d8efcddd54ebbfa573508bff5d3c7dd6f34759db3d123c751d252ddb1",
+		`version "0.55.0"`,
+		"660bd611b506dd3b1437fe8ef0dfeabe156e74f324f84c1c15dd633c1cf9b5f9",
+		"84e4b62693323224c304b3fa0e8862a82375788e8801249085963d3b350889c2",
+		"47eede3749a4088fafb0025e9cb2f1e77273852dc7fce13b57a3a8210834db50",
+		"66018f55918d56f69fb0a62ec5ae623b31e7a46b7aaa1a49841ef04a92a4cc96",
 	} {
 		if !strings.Contains(cask, required) {
-			t.Fatalf("published v0.54.0 Cask missing %q", required)
+			t.Fatalf("published v0.55.0 Cask missing %q", required)
 		}
 	}
 	command := exec.Command("git", "hash-object", "--stdin")
 	command.Stdin = strings.NewReader(cask)
-	if blob, err := command.CombinedOutput(); err != nil || strings.TrimSpace(string(blob)) != "49c1d40629afa9e82f1de40398db5e48365b022f" {
-		t.Fatalf("published v0.54.0 Cask blob = %q: %v", strings.TrimSpace(string(blob)), err)
+	if blob, err := command.CombinedOutput(); err != nil || strings.TrimSpace(string(blob)) != "57ae53ed185b2b9d961641831354e01d7c1f3f22" {
+		t.Fatalf("published v0.55.0 Cask blob = %q: %v", strings.TrimSpace(string(blob)), err)
 	}
 	formulaSum := sha256.Sum256([]byte(homebrewBridgeFormula(t)))
 	if got := fmt.Sprintf("%x", formulaSum); got != "6bc6a0fbf790ee144c74d802a2031ab61f57a2ebd0611b6f15e856c8ed3e8a7c" {
@@ -103,7 +103,7 @@ func TestHomebrewFormulaBridge_RejectsExecutableCaskStanzas(t *testing.T) {
 			fixture.writeAPIContent(t, "cask.json", strings.Repeat("c", 40), malicious)
 
 			output, err := fixture.run(nil)
-			if err == nil || !strings.Contains(string(output), "published Cask differs from canonical v0.55.0") {
+			if err == nil || !strings.Contains(string(output), "published Cask differs from canonical v0.56.0") {
 				t.Fatalf("%s Cask result: %v\n%s", stanza, err, output)
 			}
 			if got := fixture.updateCount(t, "cask"); got != "0" {
@@ -115,11 +115,11 @@ func TestHomebrewFormulaBridge_RejectsExecutableCaskStanzas(t *testing.T) {
 
 func homebrewBridgeCask() string {
 	return strings.NewReplacer(
-		`version "0.50.70"`, `version "0.54.0"`,
-		"9728aec2f36bb43b4fbb658ca8550527d371a4c570ee7fbd2aee2b6fe011e8bd", "137db337ba1fd5495df8ef2d64b8fade8682ee6762263a6c8a10c18b16bae001",
-		"a57c0c180c0d2bb8ef013b9ae706752c432ff43466e13314b8b6f9279761fe4c", "eb4e052ed541b6353ea48a3d3c83d3e4c453911121a78ebaf4ff9228fd8afd37",
-		"f6ff6aba2ce96831b33570c07c2ec33353c8ee1cbfe9a53a2c62227f82bcf69b", "3786fe1e758aaa76765f6c7b14adabb6f5e89ad156a800c193b89041afe88f37",
-		"027f26f0bc2d3f052b28bbc2da80b15063f42f818be30bea132a78a601fc1822", "ff38422d8efcddd54ebbfa573508bff5d3c7dd6f34759db3d123c751d252ddb1",
+		`version "0.50.70"`, `version "0.55.0"`,
+		"9728aec2f36bb43b4fbb658ca8550527d371a4c570ee7fbd2aee2b6fe011e8bd", "660bd611b506dd3b1437fe8ef0dfeabe156e74f324f84c1c15dd633c1cf9b5f9",
+		"a57c0c180c0d2bb8ef013b9ae706752c432ff43466e13314b8b6f9279761fe4c", "84e4b62693323224c304b3fa0e8862a82375788e8801249085963d3b350889c2",
+		"f6ff6aba2ce96831b33570c07c2ec33353c8ee1cbfe9a53a2c62227f82bcf69b", "47eede3749a4088fafb0025e9cb2f1e77273852dc7fce13b57a3a8210834db50",
+		"027f26f0bc2d3f052b28bbc2da80b15063f42f818be30bea132a78a601fc1822", "66018f55918d56f69fb0a62ec5ae623b31e7a46b7aaa1a49841ef04a92a4cc96",
 	).Replace(publishedV05070Cask)
 }
 
