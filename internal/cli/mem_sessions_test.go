@@ -73,6 +73,8 @@ func TestMemSessions_RejectsBadUse(t *testing.T) {
 		{"search", "x", "--kind", "thinking"},
 		{"search", "x", "--since", "yesterday"},
 		{"show", "s1"},
+		{"search", "x", "--limit", "0"},
+		{"show", "s1", "--line", "1", "--around", "-1"},
 	} {
 		_, _, err := runSessions(t, args...)
 		assert.Error(t, err, args)

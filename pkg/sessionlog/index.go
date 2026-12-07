@@ -1,12 +1,10 @@
 package sessionlog
 
 import (
-	"bufio"
 	"context"
 	"database/sql"
 	"errors"
 	"fmt"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -15,21 +13,27 @@ import (
 
 	"github.com/insajin/autopus-adk/pkg/filelock"
 	"github.com/insajin/autopus-adk/pkg/memindex/driver"
-	"github.com/insajin/autopus-adk/pkg/secretscan"
 )
 
-// filesSchema keeps one row per transcript file with how far it was read.
+// filesSchema keeps one row per transcript file: its session (the id the
+// transcript records, else the file name), the directory the session ran in
+// as recorded and with links resolved, and how far the file was read.
 // autopus:capability session-transcript-index new
 const filesSchema = `
 CREATE TABLE IF NOT EXISTS files (
 	path TEXT PRIMARY KEY,
 	source TEXT NOT NULL,
 	session TEXT NOT NULL,
+	name TEXT NOT NULL,
 	cwd TEXT NOT NULL DEFAULT '',
+	cwd_real TEXT NOT NULL DEFAULT '',
 	offset INTEGER NOT NULL DEFAULT 0,
-	line INTEGER NOT NULL DEFAULT 0
+	line INTEGER NOT NULL DEFAULT 0,
+	mtime INTEGER NOT NULL DEFAULT 0,
+	tail TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS files_session ON files(session);
+CREATE INDEX IF NOT EXISTS files_name ON files(name);
 `
 
 // entriesSchema keeps the redacted text of every entry, searched through a
@@ -51,6 +55,9 @@ CREATE VIRTUAL TABLE IF NOT EXISTS entries_fts USING fts5(
 );
 `
 
+// lockWait bounds how long a search waits for another session's refresh.
+const lockWait = 30 * time.Minute
+
 // SessionIndex is an open session index.
 type SessionIndex struct {
 	db  *sql.DB
@@ -59,16 +66,26 @@ type SessionIndex struct {
 
 // Open opens or creates the index in dir. The directory is created
 // private to the user: the index holds redacted, but still private, work.
-func Open(dir string) (*SessionIndex, error) {
+// Configuring and creating the schema happen under the refresh lock, so
+// parallel first searches do not race on an empty file.
+func Open(ctx context.Context, dir string) (*SessionIndex, error) {
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return nil, fmt.Errorf("create index dir: %w", err)
 	}
-	info, err := os.Lstat(dir)
-	if err != nil {
-		return nil, err
-	}
-	if !info.IsDir() {
+	if info, err := os.Lstat(dir); err != nil || !info.IsDir() {
 		return nil, fmt.Errorf("index dir %s is not a directory", dir)
+	}
+	lock, err := filelock.Acquire(ctx, filepath.Join(dir, "refresh.lock"), lockWait)
+	if err != nil {
+		return nil, fmt.Errorf("lock session index: %w", err)
+	}
+	defer func() { _ = lock.Unlock() }()
+	// SQLite follows a link at the database path; refuse anything there but
+	// a regular file, for the database and its side files.
+	for _, name := range []string{"sessions.db", "sessions.db-wal", "sessions.db-shm"} {
+		if info, err := os.Lstat(filepath.Join(dir, name)); err == nil && !info.Mode().IsRegular() {
+			return nil, fmt.Errorf("session index file %s is not a regular file", filepath.Join(dir, name))
+		}
 	}
 	db, err := driver.Open(filepath.Join(dir, "sessions.db"))
 	if err != nil {
@@ -102,8 +119,8 @@ type TranscriptDir struct {
 	Dir    string
 }
 
-// RefreshStats reports what a refresh did. Missing lists roots that do not
-// exist or hold no transcript.
+// RefreshStats reports what a refresh did. Missing lists sources none of
+// whose directories exists or holds a transcript.
 type RefreshStats struct {
 	Files   int
 	Entries int
@@ -111,36 +128,41 @@ type RefreshStats struct {
 }
 
 // Refresh reads what was added to every transcript under roots since the
-// last refresh. A file that shrank is read again from the start. Only one
-// refresh runs at a time; a second waits for the first.
+// last refresh, rereads a file that shrank or was rewritten, and drops files
+// that no longer exist. A root that is a symbolic link is followed; links
+// inside it are not. Only one refresh runs at a time.
 func (ix *SessionIndex) Refresh(ctx context.Context, roots []TranscriptDir) (RefreshStats, error) {
-	lock, err := filelock.Acquire(ctx, filepath.Join(ix.dir, "refresh.lock"), 10*time.Minute)
+	lock, err := filelock.Acquire(ctx, filepath.Join(ix.dir, "refresh.lock"), lockWait)
 	if err != nil {
 		return RefreshStats{}, fmt.Errorf("lock session index: %w", err)
 	}
 	defer func() { _ = lock.Unlock() }()
 	var st RefreshStats
+	found := map[Source]int{}
+	walked := map[string]bool{}
 	for _, root := range roots {
-		info, err := os.Stat(root.Dir)
-		if err != nil || !info.IsDir() {
-			st.Missing = append(st.Missing, root)
+		dir, err := filepath.EvalSymlinks(root.Dir)
+		if err != nil || walked[dir] {
 			continue
 		}
-		found := 0
-		err = filepath.WalkDir(root.Dir, func(path string, d fs.DirEntry, err error) error {
+		if info, err := os.Stat(dir); err != nil || !info.IsDir() {
+			continue
+		}
+		walked[dir] = true
+		err = filepath.WalkDir(dir, func(path string, d fs.DirEntry, err error) error {
 			if err != nil {
 				return nil // an unreadable subdirectory is skipped, not fatal
 			}
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			if d.IsDir() && d.Name() == "subagents" && root.Source == Claude {
-				return fs.SkipDir // sub-agent sidechains: most of the bytes, rarely searched
+			if d.IsDir() && sidechainDir(root.Source, dir, path, d.Name()) {
+				return fs.SkipDir // sub-agent transcripts: most of the bytes, rarely searched
 			}
 			if !d.Type().IsRegular() || !strings.HasSuffix(path, ".jsonl") {
 				return nil
 			}
-			found++
+			found[root.Source]++
 			n, err := ix.refreshFile(root.Source, path)
 			if err != nil {
 				return err
@@ -154,127 +176,92 @@ func (ix *SessionIndex) Refresh(ctx context.Context, roots []TranscriptDir) (Ref
 		if err != nil {
 			return st, err
 		}
-		if found == 0 {
+	}
+	for _, root := range roots {
+		if found[root.Source] == 0 && !hasSource(st.Missing, root.Source) {
 			st.Missing = append(st.Missing, root)
 		}
 	}
-	return st, nil
+	return st, ix.dropVanished()
 }
 
-type fileRow struct {
-	session, cwd string
-	offset       int64
-	line         int
+// sidechainDir reports a directory of sub-agent transcripts: Claude Code's
+// <project>/<session>/subagents, and omp's <project>/<session>/ task
+// transcripts (a directory two levels below the root).
+func sidechainDir(src Source, root, path, name string) bool {
+	switch src {
+	case Claude:
+		return name == "subagents"
+	case OMP:
+		rel, err := filepath.Rel(root, path)
+		return err == nil && strings.Count(rel, string(filepath.Separator)) == 1
+	}
+	return false
 }
 
-// refreshFile indexes the complete lines a transcript gained since its
-// recorded offset, in one transaction, and returns how many entries it added.
-func (ix *SessionIndex) refreshFile(src Source, path string) (int, error) {
-	f, err := os.Open(path)
-	if err != nil {
-		return 0, nil // removed or unreadable since the walk
-	}
-	defer f.Close()
-	info, err := f.Stat()
-	if err != nil || !info.Mode().IsRegular() {
-		return 0, nil
-	}
-	var row fileRow
-	err = ix.db.QueryRow(`SELECT session, cwd, offset, line FROM files WHERE path = ?`, path).
-		Scan(&row.session, &row.cwd, &row.offset, &row.line)
-	switch {
-	case errors.Is(err, sql.ErrNoRows):
-		row.session = sessionFromName(path)
-	case err != nil:
-		return 0, err
-	}
-	if info.Size() == row.offset {
-		return 0, nil
-	}
-	tx, err := ix.db.Begin()
-	if err != nil {
-		return 0, err
-	}
-	defer func() { _ = tx.Rollback() }()
-	if info.Size() < row.offset { // rewritten or truncated: start over
-		if _, err := tx.Exec(`INSERT INTO entries_fts (entries_fts, rowid, text)
-			SELECT 'delete', id, text FROM entries WHERE path = ?`, path); err != nil {
-			return 0, err
+func hasSource(dirs []TranscriptDir, src Source) bool {
+	for _, d := range dirs {
+		if d.Source == src {
+			return true
 		}
-		if _, err := tx.Exec(`DELETE FROM entries WHERE path = ?`, path); err != nil {
-			return 0, err
-		}
-		row.offset, row.line = 0, 0
 	}
-	added, err := indexFrom(tx, src, path, f, &row)
-	if err != nil {
-		return 0, err
-	}
-	if _, err := tx.Exec(`INSERT INTO files (path, source, session, cwd, offset, line) VALUES (?, ?, ?, ?, ?, ?)
-		ON CONFLICT(path) DO UPDATE SET session = excluded.session, cwd = excluded.cwd,
-		offset = excluded.offset, line = excluded.line`,
-		path, string(src), row.session, row.cwd, row.offset, row.line); err != nil {
-		return 0, err
-	}
-	return added, tx.Commit()
+	return false
 }
 
-// indexFrom reads complete lines from row.offset and inserts their redacted
-// entries. A last line without its newline is left for the next refresh: the
-// agent may still be writing it.
-func indexFrom(tx *sql.Tx, src Source, path string, f *os.File, row *fileRow) (int, error) {
-	if _, err := f.Seek(row.offset, io.SeekStart); err != nil {
-		return 0, err
-	}
-	stmt, err := tx.Prepare(`INSERT INTO entries (text, path, line, kind, ts) VALUES (?, ?, ?, ?, ?)`)
+// dropVanished removes the rows of transcripts that no longer exist: a
+// person who deletes a transcript deletes its copy here too.
+func (ix *SessionIndex) dropVanished() error {
+	rows, err := ix.db.Query(`SELECT path FROM files`)
 	if err != nil {
-		return 0, err
+		return err
 	}
-	defer stmt.Close()
-	fts, err := tx.Prepare(`INSERT INTO entries_fts (rowid, text) VALUES (?, ?)`)
-	if err != nil {
-		return 0, err
-	}
-	defer fts.Close()
-	r := bufio.NewReaderSize(f, 1<<20)
-	added := 0
-	for {
-		line, err := r.ReadBytes('\n')
-		if errors.Is(err, io.EOF) {
-			return added, nil // a partial line stays unread
+	var gone []string
+	for rows.Next() {
+		var p string
+		if err := rows.Scan(&p); err != nil {
+			_ = rows.Close()
+			return err
 		}
+		if _, err := os.Lstat(p); errors.Is(err, fs.ErrNotExist) {
+			gone = append(gone, p)
+		}
+	}
+	_ = rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, p := range gone {
+		tx, err := ix.db.Begin()
 		if err != nil {
-			return added, err
+			return err
 		}
-		row.offset += int64(len(line))
-		row.line++
-		entries, meta := parseLine(src, line)
-		if row.cwd == "" && meta.Cwd != "" {
-			row.cwd = meta.Cwd
+		if err := clearFile(tx, p); err != nil {
+			_ = tx.Rollback()
+			return err
 		}
-		for _, e := range entries {
-			text, _ := secretscan.Redact(strings.TrimSpace(e.Text))
-			if text == "" {
-				continue
-			}
-			res, err := stmt.Exec(text, path, row.line, e.Kind, e.TS)
-			if err != nil {
-				return added, err
-			}
-			id, err := res.LastInsertId()
-			if err != nil {
-				return added, err
-			}
-			if _, err := fts.Exec(id, text); err != nil {
-				return added, err
-			}
-			added++
+		if _, err := tx.Exec(`DELETE FROM files WHERE path = ?`, p); err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+		if err := tx.Commit(); err != nil {
+			return err
 		}
 	}
+	return nil
 }
 
-// sessionFromName is a transcript's session id: its file name without the
-// extension (Claude: the session uuid; Codex: rollout-<time>-<uuid>; omp:
+// clearFile deletes a transcript's entries from both tables.
+func clearFile(tx *sql.Tx, path string) error {
+	if _, err := tx.Exec(`INSERT INTO entries_fts (entries_fts, rowid, text)
+		SELECT 'delete', id, text FROM entries WHERE path = ?`, path); err != nil {
+		return err
+	}
+	_, err := tx.Exec(`DELETE FROM entries WHERE path = ?`, path)
+	return err
+}
+
+// sessionFromName is a transcript's file name without the extension
+// (Claude: the session uuid; Codex: rollout-<time>-<uuid>; omp:
 // <time>_<uuid>).
 func sessionFromName(path string) string {
 	return strings.TrimSuffix(filepath.Base(path), ".jsonl")

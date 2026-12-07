@@ -74,6 +74,7 @@ func newMemSessionsSearchCmd() *cobra.Command {
 		},
 	}
 	o.flags(cmd)
+	cmd.Flags().StringVar(&o.session, "session", "", "only sessions whose id starts with this")
 	cmd.Flags().StringSliceVar(&o.sources, "source", nil, "only these sources: claude, codex, omp")
 	cmd.Flags().StringVar(&o.notSess, "not-session", "", "drop sessions whose id starts with this (for example your own)")
 	cmd.Flags().BoolVar(&o.here, "here", false, "only sessions that ran in the current directory or below it")
@@ -94,6 +95,9 @@ func newMemSessionsShowCmd() *cobra.Command {
 			if line <= 0 {
 				return fmt.Errorf("--line is required: the line number a search result printed")
 			}
+			if o.around < 0 {
+				return fmt.Errorf("--around must be 0 or more")
+			}
 			ix, err := openSessionIndex(cmd, o)
 			if err != nil {
 				return err
@@ -113,13 +117,15 @@ func newMemSessionsShowCmd() *cobra.Command {
 }
 
 func (o *sessionsOptions) flags(cmd *cobra.Command) {
-	cmd.Flags().StringVar(&o.session, "session", "", "only sessions whose id starts with this")
 	cmd.Flags().BoolVar(&o.jsonOut, "json", false, "print JSON")
 	cmd.Flags().StringVar(&o.indexDir, "index-dir", "", "index directory (default: <user cache>/autopus/sessions)")
 	_ = cmd.Flags().MarkHidden("index-dir")
 }
 
 func (o *sessionsOptions) query(terms []string) (sessionlog.Query, error) {
+	if o.limit <= 0 {
+		return sessionlog.Query{}, fmt.Errorf("--limit must be 1 or more")
+	}
 	q := sessionlog.Query{Session: o.session, NotSession: o.notSess, Limit: o.limit}
 	for _, t := range terms {
 		if t = strings.TrimSpace(t); t != "" {
@@ -132,29 +138,29 @@ func (o *sessionsOptions) query(terms []string) (sessionlog.Query, error) {
 	for _, name := range o.sources {
 		src, ok := sessionlog.ParseSource(name)
 		if !ok {
-			return q, fmt.Errorf("unknown source %q: use claude, codex or omp", name)
+			return q, fmt.Errorf("unknown source %s: use claude, codex or omp", redactArgs([]string{name}))
 		}
 		q.Sources = append(q.Sources, src)
 	}
 	for _, k := range o.kinds {
-		switch k {
+		switch k = strings.ToLower(k); k {
 		case sessionlog.KindUser, sessionlog.KindAssistant, sessionlog.KindTool, sessionlog.KindToolResult:
 			q.Kinds = append(q.Kinds, k)
 		default:
-			return q, fmt.Errorf("unknown kind %q: use user, assistant, tool or tool_result", k)
+			return q, fmt.Errorf("unknown kind %s: use user, assistant, tool or tool_result", redactArgs([]string{k}))
 		}
 	}
 	if o.here {
-		wd, err := os.Getwd()
+		wd, err := os.Getwd() // the logical path when $PWD names this directory
 		if err != nil {
 			return q, err
 		}
-		if resolved, err := filepath.EvalSymlinks(wd); err == nil {
-			wd = resolved
+		q.CwdPrefixes = []string{wd}
+		if resolved, err := filepath.EvalSymlinks(wd); err == nil && resolved != wd {
+			q.CwdPrefixes = append(q.CwdPrefixes, resolved)
 		}
-		q.CwdPrefix = wd
 	}
-	since, err := parseSince(o.since, time.Now())
+	since, err := parseSince(o.since, time.Now().Local())
 	if err != nil {
 		return q, err
 	}
@@ -162,7 +168,8 @@ func (o *sessionsOptions) query(terms []string) (sessionlog.Query, error) {
 	return q, nil
 }
 
-// parseSince turns "36h", "7d" or "2026-12-01" into an RFC 3339 UTC time.
+// parseSince turns "36h", "7d" or a local date such as "2026-12-01" into an
+// RFC 3339 UTC time.
 func parseSince(s string, now time.Time) (string, error) {
 	if s == "" {
 		return "", nil
@@ -176,10 +183,10 @@ func parseSince(s string, now time.Time) (string, error) {
 	if d, err := time.ParseDuration(s); err == nil && d >= 0 {
 		return now.Add(-d).UTC().Format(time.RFC3339), nil
 	}
-	if t, err := time.Parse("2006-01-02", s); err == nil {
+	if t, err := time.ParseInLocation("2006-01-02", s, now.Location()); err == nil {
 		return t.UTC().Format(time.RFC3339), nil
 	}
-	return "", fmt.Errorf("--since %q: use a duration such as 36h or 7d, or a date such as 2026-12-01", s)
+	return "", fmt.Errorf("--since %s: use a duration such as 36h or 7d, or a date such as 2026-12-01", redactArgs([]string{s}))
 }
 
 // openSessionIndex opens the index and brings it up to date, reporting
@@ -192,7 +199,7 @@ func openSessionIndex(cmd *cobra.Command, o sessionsOptions) (*sessionlog.Sessio
 			return nil, err
 		}
 	}
-	ix, err := sessionlog.Open(dir)
+	ix, err := sessionlog.Open(cmd.Context(), dir)
 	if err != nil {
 		return nil, err
 	}

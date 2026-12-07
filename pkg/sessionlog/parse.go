@@ -161,7 +161,7 @@ func parseCodex(line []byte) ([]Entry, lineMeta) {
 		}
 		return []Entry{{Kind: p.Role, TS: l.Timestamp, Text: strings.Join(texts, "\n")}}, lineMeta{}
 	case "function_call", "custom_tool_call":
-		text := p.Name + " " + clip(p.Input)
+		text := p.Name + " " + clip(patchPaths(p.Input))
 		if p.Arguments != "" {
 			text = p.Name + " " + toolInput(json.RawMessage(p.Arguments))
 		}
@@ -178,14 +178,16 @@ type ompLine struct {
 	Cwd       string `json:"cwd"`
 	Timestamp string `json:"timestamp"`
 	Message   struct {
-		Role    string `json:"role"`
-		Content []struct {
-			Type      string          `json:"type"`
-			Text      string          `json:"text"`
-			Name      string          `json:"name"`
-			Arguments json.RawMessage `json:"arguments"`
-		} `json:"content"`
+		Role    string          `json:"role"`
+		Content json.RawMessage `json:"content"`
 	} `json:"message"`
+}
+
+type ompPart struct {
+	Type      string          `json:"type"`
+	Text      string          `json:"text"`
+	Name      string          `json:"name"`
+	Arguments json.RawMessage `json:"arguments"`
 }
 
 func parseOMP(line []byte) ([]Entry, lineMeta) {
@@ -203,8 +205,15 @@ func parseOMP(line []byte) ([]Entry, lineMeta) {
 	if kind == "" {
 		return nil, lineMeta{}
 	}
+	var parts []ompPart
+	var plain string
+	if json.Unmarshal(l.Message.Content, &plain) == nil { // task transcripts write a plain string
+		parts = []ompPart{{Type: "text", Text: plain}}
+	} else if json.Unmarshal(l.Message.Content, &parts) != nil {
+		return nil, lineMeta{}
+	}
 	var out []Entry
-	for _, c := range l.Message.Content {
+	for _, c := range parts {
 		switch {
 		case c.Type == "text" && kind == KindToolResult:
 			out = append(out, Entry{Kind: kind, TS: l.Timestamp, Text: clip(c.Text)})
@@ -230,8 +239,17 @@ func toolInput(raw json.RawMessage) string {
 	}
 	var parts []string
 	for _, k := range toolInputKeys {
-		if v, ok := in[k].(string); ok && v != "" {
-			parts = append(parts, v)
+		switch v := in[k].(type) {
+		case string:
+			if v != "" {
+				parts = append(parts, v)
+			}
+		case []any: // Codex shell: {"command": ["bash", "-lc", "..."]}
+			for _, item := range v {
+				if str, ok := item.(string); ok {
+					parts = append(parts, str)
+				}
+			}
 		}
 	}
 	return clip(strings.Join(parts, " "))
@@ -257,16 +275,52 @@ func rawText(raw json.RawMessage) string {
 	return string(raw)
 }
 
-// clip keeps the first maxPart bytes of s, cut at a rune boundary.
-func clip(s string) string {
+// clip bounds the raw text of a tool part before redaction to twice what is
+// kept, so the redactor sees a whole credential that straddles the final cut
+// (finalClip then drops it with the cut word).
+func clip(s string) string { return cutAt(s, 2*maxPart) }
+
+// finalClip keeps the first maxPart bytes of redacted text and drops a word
+// the cut went through: a cut credential could be too short to recognize.
+func finalClip(s string) string {
 	if len(s) <= maxPart {
 		return s
 	}
-	cut := maxPart
-	for cut > 0 && !utf8RuneStart(s[cut]) {
-		cut--
+	out := cutAt(s, maxPart)
+	if i := strings.LastIndexAny(out, " \t\n"); i >= 0 {
+		out = out[:i]
+	} else {
+		out = ""
 	}
-	return s[:cut]
+	return out
+}
+
+// cutAt keeps the first n bytes of s, cut at a rune boundary.
+func cutAt(s string, n int) string {
+	if len(s) <= n {
+		return s
+	}
+	for n > 0 && !utf8RuneStart(s[n]) {
+		n--
+	}
+	return s[:n]
 }
 
 func utf8RuneStart(b byte) bool { return b&0xC0 != 0x80 }
+
+// patchPaths reduces an apply_patch body to the files it touches: like a
+// Write or Edit, the content is in the file, not in the index.
+func patchPaths(input string) string {
+	if !strings.Contains(input, "*** Begin Patch") {
+		return input
+	}
+	var paths []string
+	for _, line := range strings.Split(input, "\n") {
+		for _, head := range []string{"*** Add File: ", "*** Update File: ", "*** Delete File: ", "*** Move to: "} {
+			if rest, ok := strings.CutPrefix(line, head); ok {
+				paths = append(paths, strings.TrimSpace(rest))
+			}
+		}
+	}
+	return strings.Join(paths, " ")
+}

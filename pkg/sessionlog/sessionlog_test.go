@@ -46,7 +46,7 @@ func newFixture(t *testing.T) *fixture {
 	f.write(Claude, "proj/c1.jsonl", claudeLines)
 	f.write(Codex, "2026/12/02/rollout-x1.jsonl", codexLines)
 	f.write(OMP, "proj/o1.jsonl", ompLines)
-	ix, err := Open(filepath.Join(base, "index"))
+	ix, err := Open(t.Context(), filepath.Join(base, "index"))
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = ix.Close() })
 	f.ix = ix
@@ -88,7 +88,7 @@ func sessions(hits []SessionHit) []string {
 func TestSearch_FindsEachSourceOnlyWhereTheTermIs(t *testing.T) {
 	f := newFixture(t)
 	assert.Equal(t, []string{"claude:c1"}, sessions(f.search(Query{Terms: []string{"deploy-checklist"}})))
-	assert.Equal(t, []string{"codex:rollout-x1"}, sessions(f.search(Query{Terms: []string{"go test"}})))
+	assert.Equal(t, []string{"codex:x1"}, sessions(f.search(Query{Terms: []string{"go test"}})))
 	assert.Equal(t, []string{"omp:o1"}, sessions(f.search(Query{Terms: []string{"omp says"}})))
 	// Reasoning and thinking blocks are not indexed.
 	assert.Empty(t, f.search(Query{Terms: []string{"hidden"}}))
@@ -119,15 +119,15 @@ func TestSearch_RedactsBeforeIndexing(t *testing.T) {
 
 func TestSearch_Filters(t *testing.T) {
 	f := newFixture(t)
-	assert.Equal(t, []string{"codex:rollout-x1", "claude:c1"}, sessions(f.search(Query{Terms: []string{"migration"}})))
-	assert.Equal(t, []string{"codex:rollout-x1"}, sessions(f.search(Query{Terms: []string{"migration"}, Sources: []Source{Codex}})))
+	assert.Equal(t, []string{"codex:x1", "claude:c1"}, sessions(f.search(Query{Terms: []string{"migration"}})))
+	assert.Equal(t, []string{"codex:x1"}, sessions(f.search(Query{Terms: []string{"migration"}, Sources: []Source{Codex}})))
 	assert.Equal(t, []string{"claude:c1"}, sessions(f.search(Query{Terms: []string{"migration"}, Session: "c"})))
-	assert.Equal(t, []string{"codex:rollout-x1"}, sessions(f.search(Query{Terms: []string{"migration"}, NotSession: "c1"})))
-	assert.Equal(t, []string{"codex:rollout-x1"}, sessions(f.search(Query{Terms: []string{"migration"}, Since: "2026-12-02T00:00:00Z"})))
+	assert.Equal(t, []string{"codex:x1"}, sessions(f.search(Query{Terms: []string{"migration"}, NotSession: "c1"})))
+	assert.Equal(t, []string{"codex:x1"}, sessions(f.search(Query{Terms: []string{"migration"}, Since: "2026-12-02T00:00:00Z"})))
 	assert.Equal(t, []string{"claude:c1"}, sessions(f.search(Query{Terms: []string{"migration"}, Kinds: []string{KindAssistant}})))
 	// --here: the session's own directory and below, not a sibling with the same prefix.
-	assert.Equal(t, []string{"omp:o1", "claude:c1"}, sessions(f.search(Query{Terms: []string{"o"}, CwdPrefix: "/work/app", Kinds: []string{KindAssistant}})))
-	assert.Empty(t, f.search(Query{Terms: []string{"migration"}, CwdPrefix: "/work/ap"}))
+	assert.Equal(t, []string{"omp:o1", "claude:c1"}, sessions(f.search(Query{Terms: []string{"o"}, CwdPrefixes: []string{"/work/app"}, Kinds: []string{KindAssistant}})))
+	assert.Empty(t, f.search(Query{Terms: []string{"migration"}, CwdPrefixes: []string{"/work/ap"}}))
 }
 
 // A line still being written is left for the next refresh; appended lines
