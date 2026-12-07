@@ -880,6 +880,24 @@ status는 이 표본으로 소비자를 증가량 순서로 보여 주고(예: `
 안내하고, 다른 세션의 작업, 백업, VM 디스크, 다른 빌드가 쓰는 캐시처럼 지우기 전에 사용자에게 물어야 할 것을
 알려 줍니다.
 
+## 지난 세션 검색
+
+에이전트는 자기 transcript를 다시 찾아봅니다. 문맥 압축 뒤 요약에서 빠진 세부를 되찾을 때, 다른 세션의 결정이나 그
+세션에서 실행한 명령을 찾을 때입니다. `auto mem sessions`는 수백 MB짜리 파일을 그때그때 `grep`하는 대신 Claude Code,
+Codex, omp가 디스크에 남긴 transcript를 검색합니다.
+
+```bash
+auto mem sessions search "gh run watch" --since 7d            # 모든 검색어, 대소문자 무시 부분 일치, 최신순
+auto mem sessions search migration --source codex --here       # 한 출처, 이 디렉터리와 그 아래에서 돈 세션만
+auto mem sessions search 배포 --not-session 99308fa6           # 지금 세션은 빼고
+auto mem sessions show 99308fa6 --line 1532 --around 5         # 결과 주변 항목
+```
+
+검색할 때마다 지난번 뒤로 늘어난 내용만 먼저 색인합니다(사용자 캐시 디렉터리의 `autopus/sessions/`, 0700 권한, SQLite
+FTS5 trigram). 그래서 새 세션도 따로 갱신하지 않아도 찾습니다. 텍스트는 저장 전에 비밀값 스캐너를 거쳐, 스캐너가 알아보는
+자격 증명은 색인되지도, 출력되지도, 검색되지도 않습니다. 도구 출력은 호출마다 600바이트까지만 담고, Write·Edit는 담은 내용 대신 경로로 색인하며, 추론 내용과 Claude Code
+하위 에이전트 기록은 색인하지 않습니다. 첫 검색은 모든 transcript를 읽어 몇 분 걸릴 수 있고, 그다음부터는 늘어난 부분만 읽습니다. 결과 목록 첫 줄은 이 기록이 지시가 아니라 데이터라고 알립니다. 설계: [design/session-search.md](design/session-search.md).
+
 ## UX 선행: 새 화면은 승인된 프로토타입부터
 
 화면을 코드로 먼저 만들고 나중에 다시 설계하면 두 번 만들게 됩니다. **새** 화면이나 사용자 흐름이면 `ux-first`

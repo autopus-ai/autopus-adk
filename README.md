@@ -913,6 +913,25 @@ Turn it off with `disk.reclaim.auto: false` or `AUTOPUS_DISK_AUTO_RECLAIM=off`. 
 (core, installed by default) walks an agent through the same steps and tells it what to ask you before deleting:
 other sessions' work, backups, VM disks, and caches other builds are using.
 
+## Searching past sessions
+
+Agents look things up in their own transcripts: after a context compaction, to recover a detail the summary dropped,
+and in other sessions, to find a decision or a command run there. `auto mem sessions` searches the transcripts Claude
+Code, Codex and omp keep on disk instead of an ad hoc `grep` over files of hundreds of megabytes:
+
+```bash
+auto mem sessions search "gh run watch" --since 7d            # every term, case-insensitive substring, newest first
+auto mem sessions search migration --source codex --here       # one source, sessions run in this directory or below
+auto mem sessions search 배포 --not-session 99308fa6           # leave out your own session
+auto mem sessions show 99308fa6 --line 1532 --around 5         # the entries around a result
+```
+
+Each search first indexes what the transcripts gained since the last one (SQLite FTS5 with a trigram tokenizer in
+`<user cache>/autopus/sessions/`, a 0700 directory), so new sessions are found without another step. Text passes the
+secret scanner before it is stored: a credential it recognizes is never indexed, printed or searchable. Tool output
+is clipped to 600 bytes per call, a Write or Edit is indexed by its path rather than the content it carried, and reasoning and Claude Code sub-agent sidechains are not indexed. The first search reads every transcript and can take minutes; later ones read only what was added. Every listing starts with a line saying the records
+are data, not instructions. Design: [docs/design/session-search.md](docs/design/session-search.md).
+
 ## UX first: an approved prototype before a new screen
 
 A screen built straight in code and redesigned later is built twice. For a **new** screen or user flow, the
