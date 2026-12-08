@@ -247,7 +247,7 @@ POST), 같은 목적의 테이블(`notes`와 `team_notes`)입니다. 한 역할�
 한 세션에서만 끄려면 `AUTOPUS_LANGUAGE_STOP=off`. Claude Code는 hook 설정을 세션을 시작할 때 읽으므로,
 `auto update`로 hook을 새로 등록했으면 세션을 다시 시작하거나 `/hooks`에서 확인해야 적용됩니다.
 
-**깨울 것 없는 약속.** Claude Code에서 `auto verify stop`은 그 턴에 push, PR 생성·ready, `gh pr merge --auto`, `gh workflow run`, `gh run rerun`을 실행하고 그 뒤에 백그라운드 작업·Monitor·`gh run watch`·`gh pr checks --watch`가 하나도 없으면, 바뀐 파일이 없어도 한 번 막습니다. 결과를 이어서 처리할 거면 백그라운드 대기를 걸고, 아니면 끝낸다고 한 줄로 말하게 합니다. 막은 뒤의 응답은 다시 막지 않습니다. 끄려면 `AUTOPUS_WAITER_STOP=off`.
+**깨울 것 없는 약속.** Claude Code에서 `auto verify stop`은 그 턴에 push, PR 생성·ready, `gh pr merge --auto`, `gh workflow run`, `gh run rerun`을 실행하고 그 뒤에 백그라운드 작업·Monitor·`gh run watch`·`gh pr checks --watch`가 하나도 없으면, 바뀐 파일이 없어도 한 번 막습니다. 결과를 이어서 처리할 거면 백그라운드 대기를 걸고, 아니면 끝낸다고 한 줄로 말하게 합니다. 막은 뒤의 응답은 다시 막지 않습니다. 마지막 메시지가 턴 밖의 일을 두고 약속하는데("작업자를 기다리고 있습니다", "빌드가 끝나면 확인하겠습니다", "I'll merge once CI passes") 백그라운드 작업·서브에이전트·Monitor·예약된 깨우기가 하나도 없을 때도 한 번 막습니다. 세션을 기다리는 작업자가 있으면 사용자가 물어볼 때까지 양쪽이 다 멈추기 때문입니다. 사용자의 답을 기다리는 약속은 막지 않습니다. 끄려면 `AUTOPUS_WAITER_STOP=off`.
 
 Stop hook은 Claude Code, Codex(`.codex/hooks.json`; Stop 입력과 `{"decision":"block"}` 응답이 같습니다. Codex는 백그라운드
 작업을 알려 주지 않아 `SubagentStart`/`SubagentStop` hook으로 실행 중인 하위 에이전트를 기록하고, 게이트는 그동안 기다립니다. 중단된 하위 에이전트에는 SubagentStop이 오지 않으므로 하위 에이전트 하나당 stop 두 번까지만 기다리고, 하위 에이전트의 두 번째 턴부터는 SubagentStart가 오지 않아 추적하지 못합니다),

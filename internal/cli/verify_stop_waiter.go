@@ -69,14 +69,19 @@ type turnToolUse struct {
 	} `json:"input"`
 }
 
+// isWaiter reports whether a tool call leaves something that wakes the
+// session: a monitor, a scheduled wakeup, a background shell or a watch.
+func isWaiter(use turnToolUse) bool {
+	return waiterTools[use.Name] || use.Name == "Bash" && (use.Input.RunInBackground || waitCommand.MatchString(use.Input.Command))
+}
+
 // pendingOutward returns the last command in the turn that started outside
 // work with no wait after it, or "" when there is none.
-func pendingOutward(path string) string {
+func pendingOutward(uses []turnToolUse) string {
 	pending := ""
-	for _, use := range turnToolUses(path) {
+	for _, use := range uses {
 		switch {
-		case waiterTools[use.Name], use.Name == "Bash" && use.Input.RunInBackground,
-			use.Name == "Bash" && waitCommand.MatchString(use.Input.Command):
+		case isWaiter(use):
 			pending = ""
 		case use.Name == "Bash":
 			if m := outwardIn(use.Input.Command); m != "" {
@@ -85,6 +90,16 @@ func pendingOutward(path string) string {
 		}
 	}
 	return pending
+}
+
+// turnHasWaiter reports whether any call in the turn left a waiter.
+func turnHasWaiter(uses []turnToolUse) bool {
+	for _, use := range uses {
+		if isWaiter(use) {
+			return true
+		}
+	}
+	return false
 }
 
 // turnToolUses returns the tool calls the main session made in the current
@@ -119,17 +134,25 @@ func turnToolUses(path string) []turnToolUse {
 }
 
 // waiterGate blocks the stop once when the turn left outside work running
-// with nothing to wake the session. A stop that answers an earlier block,
-// a session with a background task still running, or a transcript it cannot
-// read passes, and so does one with a scheduled wakeup (session_crons).
+// with nothing to wake the session, or ended on a promise nothing will keep
+// (see verify_stop_promise.go). A stop that answers an earlier block, a
+// session with a background task still running or a scheduled wakeup
+// (session_crons), or a transcript it cannot read passes. The promise check
+// runs only on a readable Claude Code transcript: other agents' payloads do
+// not say what is in flight.
 func waiterGate(in stopHookInput) *stopHookOutput {
 	if strings.EqualFold(os.Getenv("AUTOPUS_WAITER_STOP"), "off") ||
 		in.StopHookActive || len(in.BackgroundTasks) > 0 || len(in.SessionCrons) > 0 {
 		return nil
 	}
-	cmd := pendingOutward(in.TranscriptPath)
+	uses := turnToolUses(in.TranscriptPath)
+	cmd := pendingOutward(uses)
 	if cmd == "" {
-		return nil
+		promise := pendingPromise(in.LastAssistantMessage)
+		if promise == "" || !readableClaudeTranscript(in) || turnHasWaiter(uses) {
+			return nil
+		}
+		return &stopHookOutput{Decision: "block", Reason: promiseReason(promise)}
 	}
 	return &stopHookOutput{Decision: "block", Reason: fmt.Sprintf(
 		"This turn started work that finishes outside the session (`%s`), and nothing is left to wake you when it does: "+
