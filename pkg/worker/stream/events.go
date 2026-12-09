@@ -30,4 +30,3 @@ type ResultData struct {
 	IsError        bool    `json:"is_error,omitempty"`
 	APIErrorStatus int     `json:"api_error_status,omitempty"`
 }
-
