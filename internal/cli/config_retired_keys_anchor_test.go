@@ -39,7 +39,7 @@ func TestRawWriters_RefuseTheAnchorRebindExploitAndKeepTheFile(t *testing.T) {
 	_, err = pruneRetiredConfigFile(dir)
 	require.ErrorIs(t, err, config.ErrRetiredKeyAnchor)
 	err = persistUpdateConfigMigrations(&bytes.Buffer{}, dir, cfg, false)
-	require.ErrorContains(t, err, "retired orchestra key cleanup failed")
+	require.ErrorContains(t, err, "retired key cleanup failed")
 	require.ErrorIs(t, saveQualityScalar(dir, cfg, "default", "ultra"), config.ErrRetiredKeyAnchor)
 	require.ErrorIs(t, persistQualityProvider(dir, cfg, "claude", "ultra", false), config.ErrRetiredKeyAnchor)
 	_, err = replaceAutopusConfigSection([]byte(anchorRebindExploit), "quality", cfg.Quality)

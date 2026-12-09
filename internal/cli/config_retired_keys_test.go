@@ -167,7 +167,7 @@ func TestPruneRetiredConfigFile_ReportsWhatItCannotReadOrRewrite(t *testing.T) {
 
 	aliased := legacyPaneDir(t, []byte("orchestra:\n  providers:\n    claude:\n      pane_args: &a [x]\n      args: *a\n"))
 	err = persistUpdateConfigMigrations(&bytes.Buffer{}, aliased, &config.HarnessConfig{}, false)
-	require.ErrorContains(t, err, "retired orchestra key cleanup failed")
+	require.ErrorContains(t, err, "retired key cleanup failed")
 
 	cfg := config.DefaultFullConfig("broken")
 	require.ErrorContains(t, saveQualityScalar(broken, cfg, "default", "ultra"), "parse config")
