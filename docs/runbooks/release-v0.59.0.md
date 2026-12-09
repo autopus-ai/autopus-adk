@@ -1,6 +1,6 @@
 # Release v0.59.0 (A59)
 
-Status: prepared 2026-12-09, not published. A59 is `v0.59.0`. A58 is
+Status: published 2026-12-09 (release `475597271`, tag object `e55ba8d0`, source `35c21b02`; Release run 48367039287 passed on attempt 1, Upgrade Canary 48372463494 passed, tap `621fa871`; `--apply` committed on the first attempt). A59 is `v0.59.0`. A58 is
 `v0.58.0`, immutable release `474608716`; see
 [release-v0.58.0.md](release-v0.58.0.md).
 
@@ -29,6 +29,11 @@ beyond the coordinate move below this comment. -->
   leases are exempt; `AUTOPUS_LEASE_ALLOW_DUPLICATE=1` skips the check.
 - The A55 and A56 lineage pins moved unchanged to the shipped-pins helper,
   and the A40 through A45 phase rows to the published phases file.
+- omp live smokes (#442): the native task hub, agent surface and rules
+  smokes create their omp profile with `os.MkdirTemp` and retry its removal
+  for 15 seconds, so the detached omp daemon broker writing into it after
+  the session ends no longer fails a passing smoke with "directory not
+  empty" (seen on the v0.57.0 and v0.58.0 release PRs).
 
 No new config key. The contract doc
 `/Users/Shared/autopus-contracts/adk-request-teammate-wake-after-background-run-2026-12-09.md`
