@@ -144,6 +144,16 @@ once every `auto` that reads the config knows the key (an older binary refuses u
 
 **Promises nothing will keep.** In Claude Code, `auto verify stop` blocks a turn once, even with no changed file, when it ran `git push`, `gh pr create`/`ready`, `gh pr merge --auto`, `gh workflow run` or `gh run rerun` and nothing after it will wake the session: no background task, Monitor, `gh run watch` or `gh pr checks --watch`. The agent either starts a background waiter or says in one line that it is stopping. The reply to that block is not blocked again. It also blocks once when the last message promises to act on something outside the turn ("waiting for the worker", "I'll merge once CI passes", "빌드가 끝나면 확인하겠습니다") while no background task, subagent, monitor or scheduled wakeup is in flight: a worker that waits on the session would otherwise leave both idle until the user asks. A promise that waits on the user's answer passes. Turn it off with `AUTOPUS_WAITER_STOP=off`.
 
+**Wake after a background run.** A second Claude Code Stop handler, `auto verify rewake` (`asyncRewake`, timeout
+3600 s), runs in the background when a turn ends with a background task (other than a teammate) or on such a
+promise, and no scheduled wakeup. If after 20 minutes (`AUTOPUS_REWAKE_MINUTES`, at most 50) the session has
+not stopped again, nothing new (a prompt, a task notification, a reply) is in its transcript and the transcript
+has been quiet for two minutes, it wakes the session with what it waited on and asks it to check whether that
+finished. It does nothing under `claude -p`, where Claude Code would run the hook in the foreground. It wakes once per set of work, and a later stop takes the wait over. For agent-team
+teammates, which never run the Stop hook, `auto verify teammate-idle` on `TeammateIdle` keeps a teammate working
+when it goes idle on such a promise with nothing to wake it (once per message, at most three times an hour).
+Turn them off with `AUTOPUS_REWAKE=off` and `AUTOPUS_WAITER_STOP=off` ([design](docs/design/rewake.md)).
+
 **Work still in flight.** At every Claude Code stop, `auto verify stop` records the session's background tasks and scheduled wakeups (`<user cache dir>/autopus/inflight/`) and, when the stop is not blocked, adds one line the user sees, such as `⏳ 3 in flight: gh pr checks 434 --watch (12m) · reviewer · 1 scheduled wakeup`, in `language.ai_responses`. The ADK statusline shows the same through `auto statusline inflight`, refreshed every 30 seconds. No model call is involved. Turn it off with `AUTOPUS_INFLIGHT=off` ([design](docs/design/inflight-visibility.md)).
 
 **Same role built again, and half-wired code.** `auto debt` also groups code by the role it plays, whatever

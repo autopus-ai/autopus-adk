@@ -49,6 +49,9 @@ func TestGenerateProjectHookConfigs_EmitsNoOrchestraCompletionOrReadyHook(t *tes
 				(platform == "claude-code" || platform == "claude" || platform == "codex") {
 				continue // the verification gates, not a completion hook
 			}
+			if hook.Event == "Stop" && hook.Command == "auto verify rewake" && (platform == "claude-code" || platform == "claude") {
+				continue // the asyncRewake wake for work left in flight, not a completion hook
+			}
 			if platform == "antigravity-cli" && hook.Event == "Stop" && hook.Command == "auto verify stop --dialect agy" {
 				continue // the verification gate in Antigravity's dialect
 			}

@@ -41,11 +41,16 @@ func turnReplies(path string) []string { return turnRepliesTail(path, turnTransc
 
 // turnRepliesTail is turnReplies over the last tail bytes of the file.
 func turnRepliesTail(path string, tail int64) []string {
-	lines := transcriptTail(path, tail)
+	return turnRepliesIn(transcriptTail(path, tail), false)
+}
+
+// turnRepliesIn is turnReplies over transcript lines. sidechain keeps
+// sidechain entries, which is all an agent's own transcript holds.
+func turnRepliesIn(lines [][]byte, sidechain bool) []string {
 	var replies []string
 	for i := len(lines) - 1; i >= 0; i-- {
 		var entry transcriptEntry
-		if json.Unmarshal(lines[i], &entry) != nil || entry.IsSidechain {
+		if json.Unmarshal(lines[i], &entry) != nil || entry.IsSidechain && !sidechain {
 			continue
 		}
 		texts, prompt := entryTexts(entry)

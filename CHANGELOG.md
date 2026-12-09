@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **백그라운드 실행이 끝난 뒤 잠든 세션을 깨운다** (2026-12-09): Claude Code Stop hook에 `auto verify rewake`를
+  `asyncRewake`(timeout 3600초)로 더한다. 턴이 백그라운드 작업(팀원 제외)이나 외부 일을 두고 한 약속을 남기고 예약된
+  깨우기 없이 끝나면 뒤에서 기다리다가, 20분(`AUTOPUS_REWAKE_MINUTES`, 최대 50) 안에 세션이 다시 멈추지 않고 세션
+  기록에 새 프롬프트·작업 알림·응답도 없고 2분 넘게 조용하면 exit 2로 세션을 깨워 무엇을 기다렸는지(`language.ai_responses` 언어) 알리고 끝났는지
+  확인하게 한다. 같은 세션의 나중 stop이 기다림을 넘겨받고, 같은 작업 묶음에는 한 번만 깨운다. 에이전트 팀 팀원은
+  Stop이 아니라 SubagentStop을 돌리므로 `TeammateIdle` hook `auto verify teammate-idle`을 더한다. 팀원의 마지막 메시지가
+  깨울 것 없는 약속이면 exit 2로 계속 일하게 하며, 같은 메시지에 한 번, 팀원당 한 시간에 세 번까지만 막는다. 끄려면
+  `AUTOPUS_REWAKE=off`, `AUTOPUS_WAITER_STOP=off`. hook이 앞에서 도는 `claude -p`에서는 기다리지 않는다. `auto update` 뒤
+  새 세션부터 적용된다.
 - **디스크 lease 대기자도 선착순으로 들어가고, 같은 세션의 같은 대상 중복 lease를 거부한다** (2026-12-09): `--need`만 준
   대기자도 대기표를 받아 먼저 줄 선 디스크 대기자가 남아 있는 동안 들어가지 않는다. 전에는 5초마다 polling하다 공간이
   빈 뒤 먼저 polling한 쪽이 들어가서, 팀이 정한 순서를 믿을 수 없었다. `--cpu`도 준 요청은 두 줄에 서되 지금 기다리는
