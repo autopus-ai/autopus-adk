@@ -853,7 +853,8 @@ status는 이 표본으로 소비자를 증가량 순서로 보여 주고(예: `
 읽습니다. 다만 로컬 셸이 본문을 스크립트로 읽으면(`bash <<EOF`, `cat <<EOF | sh`) 명령으로 분류합니다. 도움말
 플래그(`auto qa exec --help`)와 경로 조회(`command -v pytest`, `which tsc`)는 통과합니다. 하위 디렉터리에서는 게이트와
 `auto disk`가 모두 그 위의 가장 가까운 `autopus.yaml`을 읽습니다. lease로 감싼 단계는 Bash 도구의 기본 제한 시간 2분보다 오래 기다릴 수 있으니 백그라운드나 긴 timeout으로
-실행합니다. 종료 코드 3은 대기 시간이 끝났다는 뜻입니다.
+실행합니다. 종료 코드 3은 대기 시간이 끝났다는 뜻이고, 4는 같은 세션·같은 대상의 중복 디스크 lease를 거부했다는
+뜻입니다.
 
 모든 세션이 물려받는 곳에 환경 변수를 두는 방법을 권합니다. 설정 키 `hooks.cpu_gate: true`도 동작하고 환경 변수가
 있으면 환경 변수가 이깁니다. 다만 이 키보다 오래된 `auto`는 키가 든 `autopus.yaml`을 거부하므로, 그 파일을 읽는 모든
@@ -1025,11 +1026,16 @@ lease는 기본으로 사용자 자신의 state dir에 있어서 한 사용자�
 바로 거부하고(exit 1), 그 밖의 맨 앞 대기자는 길어야 자기 `--wait` 동안만 줄을 붙잡습니다. 대기자는 디스크 줄에서
 자기 순서가 바뀔 때마다 알리고, `auto disk status`는 디스크 대기자를 순서와 함께 보여 줍니다.
 
-같은 에이전트 세션이 같은 빌드 대상에 두 번째 lease를 요청하면, 첫 번째가 아직 돌거나 기다리는 동안에는 바로
-거부하고(exit 1) 첫 lease의 pid, label, 돈 시간이나 기다린 시간을 알려 줍니다. 세션은 `CLAUDE_CODE_SESSION_ID`
+같은 에이전트 세션이 같은 빌드 대상에 두 번째 디스크 lease(`--need`나 `--for`)를 요청하면, 첫 디스크 lease가
+아직 돌거나 기다리는 동안에는 바로 exit 4로 거부합니다. 명령은 실행되지 않고, 메시지가 첫 lease의 pid, label,
+돈 시간이나 기다린 시간을 알리며 그것이 끝나기를 기다리라고(또는 `AUTOPUS_LEASE_ALLOW_DUPLICATE=1`) 안내합니다.
+CPU만 쓰는 lease(`--need` 없는 `--cpu`)는 검사하지도 세지도 않으므로 lint와 test 같은 병렬 단계는 각자 CPU lease를
+잡을 수 있습니다. 세션은 `CLAUDE_CODE_SESSION_ID`
 (Claude Code가 Bash 도구에 넣어 줌), 없으면 `CODEX_THREAD_ID`이고, 둘 다 없으면 검사하지 않습니다. 빌드 대상은
 `CARGO_TARGET_DIR`이 있으면 그것(cargo처럼 작업 디렉터리 기준), 없으면 절대 경로로 바꾼 `--dir`이나 작업
-디렉터리입니다. lease로 감싼 명령 안에서 잡는 lease는 바깥 lease가 이미 검사를 거쳤으므로 중복으로 보지 않고, `AUTOPUS_LEASE_ALLOW_DUPLICATE=1`이면 검사를 건너뜁니다. `auto disk status`는
+디렉터리입니다. lease로 감싼 명령 안에서 잡는 lease는 바깥 lease가 이미 검사를 거쳤으므로 중복으로 보지 않고, `AUTOPUS_LEASE_ALLOW_DUPLICATE=1`이면 검사를 건너뜁니다. Claude Code 하위 에이전트는 부모의
+`CLAUDE_CODE_SESSION_ID`를 그대로 쓰므로, 한 세션의 하위 에이전트 둘이 같은 대상에 디스크 lease를 잡으면 중복입니다.
+두 번째는 첫 번째가 끝나기를 기다렸다가 다시 시도하거나 자기 대상에서 작업합니다. `auto disk status`는
 lease와 대기자마다 세션(앞 8글자)과 대상을 보여 줍니다. 이전 `auto`가 잡은 lease에는 둘 다 없어서 중복으로 세지
 않습니다.
 

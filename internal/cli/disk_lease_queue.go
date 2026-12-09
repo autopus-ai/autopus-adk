@@ -83,15 +83,19 @@ func resolveExisting(path string) string {
 	}
 }
 
-// leaseDuplicateFailure reports a duplicate refusal as a usage failure,
-// exit 1, or returns nil when err is not one.
+// exitCodeLeaseDuplicate is the status of a duplicate refusal: the command
+// did not run, distinct from a usage failure (1) and a wait that ran out (3).
+const exitCodeLeaseDuplicate = 4
+
+// leaseDuplicateFailure reports a duplicate refusal with exit 4, or returns
+// nil when err is not one.
 func leaseDuplicateFailure(cmd *cobra.Command, err error) error {
 	var dup *diskspace.DuplicateLeaseError
 	if !errors.As(err, &dup) {
 		return nil
 	}
-	return diskFail(cmd, false, 1, "", "disk lease: "+err.Error()+"; wait for it, or set "+
-		envLeaseAllowDuplicate+"=1 to queue another", nil)
+	return diskFail(cmd, false, exitCodeLeaseDuplicate, "", "disk lease: "+err.Error()+
+		"; the command did not run: wait for that lease to finish, or set "+envLeaseAllowDuplicate+"=1 to queue another", nil)
 }
 
 // reportDiskQueue prints the request's place in the disk queue when it

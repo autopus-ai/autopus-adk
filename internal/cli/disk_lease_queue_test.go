@@ -36,9 +36,9 @@ func resolved(t *testing.T, path string) string {
 	return real
 }
 
-// A second lease from the same session for the same target is refused at
-// once with exit 1 and names the first; another session, another target,
-// and the override all run.
+// A second disk lease from the same session for the same target is refused
+// at once with exit 4, names the first, and says to wait for it; another
+// session, another target, and the override all run.
 func TestDiskLease_DuplicateSessionTargetRefused(t *testing.T) {
 	dir := leaseProject(t, "")
 	target := resolved(t, filepath.Join(dir, "target"))
@@ -48,9 +48,16 @@ func TestDiskLease_DuplicateSessionTargetRefused(t *testing.T) {
 	t.Setenv(envCargoTargetDir, target)
 
 	dup := runDiskCLI(t, "disk", "lease", "--dir", dir, "--need", "1", "--wait", "1h", "--", "touch", marker)
-	assert.Equal(t, 1, dup.code, dup.stderr)
+	assert.Equal(t, 4, dup.code, dup.stderr)
 	assert.Contains(t, dup.stderr, "disk lease: this session already has a lease running for "+target+": pid "+
-		strconv.Itoa(os.Getpid())+`, label "cargo-test", running 3m0s; wait for it, or set AUTOPUS_LEASE_ALLOW_DUPLICATE=1`)
+		strconv.Itoa(os.Getpid())+`, label "cargo-test", running 3m0s; the command did not run: wait for that `+
+		`lease to finish, or set AUTOPUS_LEASE_ALLOW_DUPLICATE=1 to queue another`)
+
+	// A CPU-only lease of the same session and target is never a duplicate.
+	cpu := runDiskCLI(t, "disk", "lease", "--dir", dir, "--cpu", "1", "--", "touch", marker)
+	assert.Equal(t, 0, cpu.code, cpu.stderr)
+	assert.FileExists(t, marker)
+	require.NoError(t, os.Remove(marker))
 	assert.NoFileExists(t, marker)
 
 	t.Setenv(envCargoTargetDir, "other-target")

@@ -886,7 +886,8 @@ without `--cpu`; package installs, `npx playwright install`, and `git worktree a
 here-document body is data, not a command, unless a local shell reads it as its script (`bash <<EOF`,
 `cat <<EOF | sh`). Help flags (`auto qa exec --help`) and lookups (`command -v pytest`, `which tsc`) pass.
 In a subdirectory the gate and `auto disk` read the nearest `autopus.yaml` above it. A leased step can queue past the Bash tool's 2-minute default
-timeout, so run it in the background or with a long timeout; exit 3 means the wait expired.
+timeout, so run it in the background or with a long timeout; exit 3 means the wait expired, and exit 4
+that a duplicate disk lease of the same session and target was refused.
 
 Prefer the environment variable, set where every session inherits it: the config key `hooks.cpu_gate: true`
 works too (the variable wins when set), but an `auto` binary older than the key refuses an `autopus.yaml`
@@ -1069,13 +1070,18 @@ leaves the queue at once. A `--need` larger than the file system minus `disk.min
 (exit 1), and any other head waiter holds the queue for at most its own `--wait`. The waiter prints its
 place in the disk queue when it changes, and `auto disk status` lists disk waiters with their place.
 
-A second lease from the same agent session for the same build target, while the first still runs or
-waits, is refused at once (exit 1) with the first lease's pid, label, and how long it has run or waited.
-The session is `CLAUDE_CODE_SESSION_ID` (set by Claude Code in its Bash tool), else `CODEX_THREAD_ID`; with
+A second disk lease (`--need` or `--for`) from the same agent session for the same build target, while
+the first disk lease still runs or waits, is refused at once with exit 4: the command does not run, and
+the message names the first lease's pid, label, and how long it has run or waited, and says to wait for
+it to finish (or set `AUTOPUS_LEASE_ALLOW_DUPLICATE=1`). CPU-only leases (`--cpu` without `--need`) are
+never checked and never count, so parallel steps such as lint and test can each take a CPU lease. The
+session is `CLAUDE_CODE_SESSION_ID` (set by Claude Code in its Bash tool), else `CODEX_THREAD_ID`; with
 neither there is no check. The target is `CARGO_TARGET_DIR` when set (relative to the working directory, as
 cargo reads it), else the absolute `--dir` or working directory. A lease requested inside a leased command
 is never a duplicate (the outer lease already passed the check), and
-`AUTOPUS_LEASE_ALLOW_DUPLICATE=1` skips the check. `auto disk status` shows each lease's and waiter's
+`AUTOPUS_LEASE_ALLOW_DUPLICATE=1` skips the check. Claude Code subagents share their parent's
+`CLAUDE_CODE_SESSION_ID`, so two subagents of one session leasing disk for the same target are duplicates:
+the second waits for the first to finish and retries, or works on its own target. `auto disk status` shows each lease's and waiter's
 session (first 8 characters) and target; leases taken by older `auto` versions carry neither and never
 count as duplicates.
 

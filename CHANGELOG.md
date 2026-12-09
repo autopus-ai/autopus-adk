@@ -11,8 +11,9 @@ All notable changes to this project will be documented in this file.
   `.dwait` 접미사를 써서 이전 `auto`가 CPU 대기자로 세지 않고, 대기자의 aging 간격을 대기표에 남겨 설정이 다른
   프로젝트끼리도 순서가 엇갈리지 않는다. 죽은 대기자는 바로 빠지고, 파일 시스템보다 큰 `--need`는 바로
   exit 1로 거부한다. 같은 세션(`CLAUDE_CODE_SESSION_ID`, 없으면 `CODEX_THREAD_ID`)이 같은 빌드 대상(`CARGO_TARGET_DIR`,
-  없으면 `--dir`이나 작업 디렉터리)에 lease를 하나 더 요청하면 기존 lease의 pid·label·경과 시간을 알리며 exit 1로
-  거부한다. lease로 감싼 명령 안에서 잡는 lease는 예외이고, `AUTOPUS_LEASE_ALLOW_DUPLICATE=1`로 끌 수 있다. 대기자는 디스크
+  없으면 `--dir`이나 작업 디렉터리)에 디스크 lease를 하나 더 요청하면 기존 lease의 pid·label·경과 시간을 알리고 끝나기를
+  기다리라고 안내하며 새 종료 코드 4로 거부한다. CPU만 쓰는 lease는 검사하지도 세지도 않는다. Claude Code 하위
+  에이전트는 부모의 세션 ID를 쓰므로 같은 대상의 하위 에이전트끼리도 중복이 된다. lease로 감싼 명령 안에서 잡는 lease는 예외이고, `AUTOPUS_LEASE_ALLOW_DUPLICATE=1`로 끌 수 있다. 대기자는 디스크
   줄의 순서를 알리고, `auto disk status`는 lease와 대기자의 세션(앞 8글자)과 대상, 디스크 대기 순서를 보여 준다.
 - **오래된 autopus.yaml이 업데이트를 막지 않는다** (2026-12-09): 2026-08 이전에 만든 `autopus.yaml`의 최상위 `router:`(모델
   티어)와 `telemetry:` 블록을 은퇴한 키로 다룬다. 전에는 엄격한 로더가 `field router not found`로 파일을 거부해 `auto update`

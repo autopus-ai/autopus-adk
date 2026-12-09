@@ -5,8 +5,8 @@ import (
 	"time"
 )
 
-// DuplicateLeaseError refuses a request from a session that already holds,
-// or waits for, a lease on the same build target: queuing the same build
+// DuplicateLeaseError refuses a disk request from a session that already
+// holds, or waits for, a disk lease on the same build target: queuing the same build
 // twice only doubles the wait and the reservation.
 type DuplicateLeaseError struct {
 	Existing LeaseInfo
@@ -26,14 +26,19 @@ func (e *DuplicateLeaseError) Error() string {
 		e.For.Round(time.Second))
 }
 
-// checkDuplicate finds a live lease or waiter with the request's session
-// and target. A request without both, or one allowed to duplicate, is never
-// refused; nor are files that predate the fields, which carry neither.
+// checkDuplicate finds a live disk lease or disk waiter with the request's
+// session and target. Only disk requests are checked: CPU-only leases are
+// how parallel steps of one session (lint and test, say) share the
+// machine, so they never count either way. A request without session and
+// target, or one allowed to duplicate, is never refused; nor are files that
+// predate the fields, which carry neither.
 func checkDuplicate(req AdmitRequest, live, waiters []LeaseInfo) error {
-	if req.AllowDuplicate || req.Session == "" || req.Target == "" {
+	if req.AllowDuplicate || req.NeedBytes <= 0 || req.Session == "" || req.Target == "" {
 		return nil
 	}
-	same := func(info LeaseInfo) bool { return info.Session == req.Session && info.Target == req.Target }
+	same := func(info LeaseInfo) bool {
+		return info.NeedBytes > 0 && info.Session == req.Session && info.Target == req.Target
+	}
 	for _, info := range live {
 		if same(info) {
 			return &DuplicateLeaseError{Existing: info, For: max(req.Now.Sub(info.Started), 0)}

@@ -2,7 +2,6 @@ package diskspace
 
 import (
 	"context"
-	"errors"
 	"os"
 	"testing"
 	"time"
@@ -108,84 +107,6 @@ func TestAdmitDisk_NeverFittingWaiterDoesNotBlock(t *testing.T) {
 	assert.Contains(t, NeverFits(100*GiB, 10*GiB, 80*GiB), "exceeds the file system")
 	assert.Empty(t, NeverFits(70*GiB, 10*GiB, 80*GiB))
 	assert.Empty(t, NeverFits(100*GiB, 10*GiB, 0), "unknown capacity never refuses")
-}
-
-func identityReq(session, target string, now time.Time) AdmitRequest {
-	req := diskReq(GiB, "cargo", nil, now)
-	req.Free = freeOf(500 * GiB)
-	req.Session, req.Target = session, target
-	return req
-}
-
-// A second request from the same session for the same target is refused
-// while the first runs or waits; a different session or target, a file
-// without the fields, and the override are all allowed.
-func TestAdmit_DuplicateSessionTargetIsRefused(t *testing.T) {
-	t.Parallel()
-	dir := testState(t).Leases()
-	first := admitReq(t, dir, identityReq("sess-a", "/w/target", queueNow))
-	require.True(t, first.Admitted())
-
-	_, err := AdmitIn(context.Background(), dir, identityReq("sess-a", "/w/target", queueNow.Add(90*time.Second)))
-	var dup *DuplicateLeaseError
-	require.True(t, errors.As(err, &dup), "same session and target is refused: %v", err)
-	assert.False(t, dup.Waiting)
-	assert.Equal(t, os.Getpid(), dup.Existing.PID)
-	assert.Contains(t, err.Error(), "running for /w/target")
-	assert.Contains(t, err.Error(), `label "cargo", running 1m30s`)
-
-	for name, req := range map[string]AdmitRequest{
-		"other session": identityReq("sess-b", "/w/target", queueNow),
-		"other target":  identityReq("sess-a", "/w/other", queueNow),
-		"no session":    identityReq("", "/w/target", queueNow),
-	} {
-		a, err := AdmitIn(context.Background(), dir, req)
-		require.NoError(t, err, name)
-		require.True(t, a.Admitted(), name)
-		a.Lease.Release()
-	}
-	override := identityReq("sess-a", "/w/target", queueNow)
-	override.AllowDuplicate = true
-	a := admitReq(t, dir, override)
-	require.True(t, a.Admitted(), "the override skips the check")
-	a.Lease.Release()
-	first.Lease.Release()
-
-	// A file written before the fields existed carries neither: allowed.
-	old, err := createLease(dir, LeaseInfo{PID: os.Getpid(), Label: "old", NeedBytes: GiB, Started: queueNow})
-	require.NoError(t, err)
-	a = admitReq(t, dir, identityReq("sess-a", "/w/target", queueNow))
-	require.True(t, a.Admitted(), "an old lease without session and target never matches")
-	// Positive control in the same dir: the new lease now matches.
-	_, err = AdmitIn(context.Background(), dir, identityReq("sess-a", "/w/target", queueNow))
-	require.True(t, errors.As(err, &dup))
-	a.Lease.Release()
-	old.Release()
-}
-
-// A queued request of the same session and target is a duplicate too.
-func TestAdmit_DuplicateOfAWaiterIsRefused(t *testing.T) {
-	t.Parallel()
-	dir := testState(t).Leases()
-	holder := admitReq(t, dir, diskReq(35*GiB, "holder", nil, queueNow))
-	require.True(t, holder.Admitted())
-	defer holder.Lease.Release()
-	req := identityReq("sess-a", "/w/target", queueNow)
-	req.Free = freeOf(50 * GiB)
-	req.NeedBytes = 10 * GiB
-	waiter := admitReq(t, dir, req)
-	require.NotNil(t, waiter.Ticket)
-
-	req.Now = queueNow.Add(2 * time.Minute)
-	_, err := AdmitIn(context.Background(), dir, req)
-	var dup *DuplicateLeaseError
-	require.True(t, errors.As(err, &dup), "%v", err)
-	assert.True(t, dup.Waiting)
-	assert.Contains(t, err.Error(), "waiting 2m0s")
-	// The waiter itself, retrying with its ticket, is not its own duplicate.
-	req.Ticket = waiter.Ticket
-	_, err = AdmitIn(context.Background(), dir, req)
-	require.NoError(t, err)
 }
 
 // mixedReq asks for 15 GiB (which does not fit next to the 30 GiB holder)
