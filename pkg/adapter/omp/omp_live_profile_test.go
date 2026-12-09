@@ -15,11 +15,14 @@ import (
 const ompLiveProfileSettle = 15 * time.Second
 
 // ompLiveProfileDir is t.TempDir for the profile a live omp run writes into.
-// omp's sandbox broker and released children can still write there for a
-// moment after the RPC session ends, and t.TempDir's single RemoveAll then
-// fails the passing smoke with "directory not empty" (seen on the v0.57.0
-// and v0.58.0 release PRs). The cleanup retries until the directory is gone;
-// a writer that outlives the budget is a leaked process and fails the test.
+// omp starts its daemon broker detached (outside the process group the RPC
+// helpers reap), and it can still write there for a moment after the RPC
+// session ends; t.TempDir's single RemoveAll then fails the passing smoke
+// with "directory not empty" (seen on the v0.57.0 and v0.58.0 release PRs).
+// The cleanup retries for the budget and fails the test only when removal
+// still fails at the deadline. A writer that is quiet at the moment of a
+// successful removal and recreates the directory later goes unnoticed, as it
+// did with t.TempDir.
 func ompLiveProfileDir(t *testing.T) string {
 	t.Helper()
 	dir, err := os.MkdirTemp("", "omp-live-profile-")
@@ -32,8 +35,8 @@ func ompLiveProfileDir(t *testing.T) string {
 	return dir
 }
 
-// removeSettledDir removes dir, retrying while something still writes into
-// it, and returns the last error once budget runs out.
+// removeSettledDir removes dir, retrying while removal fails, and returns
+// the last error once budget runs out. It returns on the first success.
 func removeSettledDir(dir string, budget, step time.Duration) error {
 	// autopus:allow unsafe-write test cleanup of a directory this test created with os.MkdirTemp
 	return retryUntil(func() error { return os.RemoveAll(dir) }, budget, step)
