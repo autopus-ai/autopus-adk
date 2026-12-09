@@ -245,7 +245,7 @@ func (report retiredOrchestraReport) findings() []retiredOrchestraFinding {
 		staleRemedy = openCodeHeldStaleHooksRemedy(report.openCodeHeld)
 	}
 	return []retiredOrchestraFinding{
-		{id: legacyOrchestraConfigCheckID, label: "legacy orchestra keys", pass: "no legacy orchestra keys in autopus.yaml",
+		{id: legacyOrchestraConfigCheckID, label: "retired autopus.yaml keys", pass: "no retired keys in autopus.yaml",
 			remedy: retiredOrchestraRemedy, members: report.legacyKeys},
 		{id: staleCompletionHooksCheckID, label: "stale completion hooks", pass: "no stale completion hooks",
 			remedy: staleRemedy, members: report.staleHooks,

@@ -66,7 +66,7 @@ func pruneConfigKeys(data []byte, extra []string) ([]byte, []string, error) {
 	}
 	if err != nil {
 		// The paths name user keys, and the error reaches the terminal.
-		return nil, nil, fmt.Errorf("remove retired orchestra keys %s: %w", terminalSafe(strings.Join(paths, ", ")), err)
+		return nil, nil, fmt.Errorf("remove retired keys %s: %w", terminalSafe(strings.Join(paths, ", ")), err)
 	}
 	return pruned, paths, nil
 }

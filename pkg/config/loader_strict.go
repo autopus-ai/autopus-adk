@@ -9,14 +9,20 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// retiredOrchestraConfigKeys lists the autopus.yaml keys retired with the
-// orchestra pane backend (SPEC-PANERM-001 group K). A "*" segment matches
-// every key of the mapping at that depth, so the per-provider keys are
-// tolerated under any provider name. Unlike the other removed keys, a load
-// reports the concrete paths it pruned from this set, so the CLI can point the
-// user at "auto update", and doctor and the raw-node writers prune through
-// PruneRetiredKeys from the same list.
+// retiredOrchestraConfigKeys lists the autopus.yaml keys the schema retired
+// that a load tolerates, reports and "auto update" deletes: the keys of the
+// orchestra pane backend (SPEC-PANERM-001 group K) and the top-level blocks
+// dropped earlier. A "*" segment matches every key of the mapping at that
+// depth, so the per-provider keys are tolerated under any provider name.
+// Unlike the other removed keys, a load reports the concrete paths it pruned
+// from this set, so the CLI can point the user at "auto update", and doctor
+// and the raw-node writers prune through PruneRetiredKeys from the same list.
 var retiredOrchestraConfigKeys = []string{
+	// Model tiers, converged on the quality preset (aaeae52d, 2026-08-10). A
+	// file written before that refused to load, which locked "auto update".
+	"router",
+	// Usage telemetry settings, removed with the telemetry block (278ae352).
+	"telemetry",
 	"orchestra.providers.*.pane_args",
 	"orchestra.providers.*.interactive_input",
 	"orchestra.providers.*.working_patterns",

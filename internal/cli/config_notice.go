@@ -13,10 +13,12 @@ import (
 	"golang.org/x/term"
 )
 
-// configNoticeFormat is the config notice of spec.md (SPEC-PANERM-001
-// Compatibility Contract); %s is the pruned concrete paths joined with ", ".
+// configNoticeFormat is the config notice; %s is the pruned concrete paths
+// joined with ", ". It replaces the wording of SPEC-PANERM-001's
+// Compatibility Contract since the retired list also holds the top-level
+// router and telemetry blocks (SPEC-PANERM-001 rev 4).
 const configNoticeFormat = "auto: warning: ignored removed autopus.yaml keys: %s; " +
-	"the orchestra pane backend was retired (SPEC-PANERM-001); run \"auto update\" or delete the keys\n"
+	"this version no longer reads them; run \"auto update\" or delete the keys\n"
 
 // configNotice turns the retired orchestra keys that config loads ignore into
 // at most one stderr line per process (REQ-09). The loader only reports paths;

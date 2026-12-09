@@ -17,7 +17,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const c1RetiredLine = "  - removed retired orchestra keys from autopus.yaml: features.cc21.monitor_pattern_timeout_ms, " +
+const c1RetiredLine = "  - removed retired keys from autopus.yaml: features.cc21.monitor_pattern_timeout_ms, " +
 	"orchestra.providers.claude.pane_args, orchestra.providers.codex.pane_args, " +
 	"orchestra.providers.gemini.interactive_input\n"
 
@@ -87,7 +87,7 @@ func TestUpdate_CutsRetiredKeysOnceWhenNoOtherMigrationHolds(t *testing.T) {
 	second := runRetiredKeyUpdate(t, dir)
 	again, err := os.ReadFile(path)
 	require.NoError(t, err)
-	assert.NotContains(t, second, "removed retired orchestra keys")
+	assert.NotContains(t, second, "removed retired keys")
 	assert.Equal(t, string(written), string(again), "a second update leaves autopus.yaml byte-identical")
 }
 
@@ -104,7 +104,7 @@ func TestUpdate_ReportsRetiredKeysThatAMigrationSaveDrops(t *testing.T) {
 	require.NoError(t, err)
 	requireNoRetiredKeys(t, written)
 	assert.Contains(t, string(written), "providers: [claude, codex, gemini, extra]", "the migration ran")
-	assert.Equal(t, 1, strings.Count(out, "  - removed retired orchestra keys from autopus.yaml: "+
+	assert.Equal(t, 1, strings.Count(out, "  - removed retired keys from autopus.yaml: "+
 		"features.cc21.monitor_pattern_timeout_ms, orchestra.providers.claude.pane_args, "+
 		"orchestra.providers.codex.pane_args, orchestra.providers.extra.pane_args, "+
 		"orchestra.providers.gemini.interactive_input\n"), out)
@@ -116,7 +116,7 @@ func TestUpdatePreview_AnnouncesTheRetiredKeyRemovalWithoutWriting(t *testing.T)
 	dir := legacyPaneDir(t, input)
 
 	out := runRetiredKeyUpdate(t, dir, "--plan")
-	assert.Contains(t, out, "retired orchestra keys would be removed from autopus.yaml: "+
+	assert.Contains(t, out, "retired keys would be removed from autopus.yaml: "+
 		"features.cc21.monitor_pattern_timeout_ms, orchestra.providers.claude.pane_args, "+
 		"orchestra.providers.codex.pane_args, orchestra.providers.gemini.interactive_input")
 	written, err := os.ReadFile(filepath.Join(dir, "autopus.yaml"))
@@ -124,5 +124,5 @@ func TestUpdatePreview_AnnouncesTheRetiredKeyRemovalWithoutWriting(t *testing.T)
 	assert.Equal(t, input, written, "a preview writes nothing")
 
 	clean := legacyPaneDir(t, []byte(withoutRetiredKeyLines(string(input))))
-	assert.NotContains(t, runRetiredKeyUpdate(t, clean, "--plan"), "retired orchestra keys")
+	assert.NotContains(t, runRetiredKeyUpdate(t, clean, "--plan"), "retired keys would be removed")
 }

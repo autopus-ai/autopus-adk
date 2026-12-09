@@ -24,7 +24,7 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-const panermNoticeSuffix = `; the orchestra pane backend was retired (SPEC-PANERM-001); run "auto update" or delete the keys`
+const panermNoticeSuffix = `; this version no longer reads them; run "auto update" or delete the keys`
 
 type panermRun struct {
 	stdout, stderr string
