@@ -82,6 +82,12 @@ func MergeConsensus(responses []ProviderResponse, threshold float64) (string, st
 		}
 	}
 
+	return renderConsensus(agreedLines, disputedLines, agreedCount, len(allNormLines))
+}
+
+// renderConsensus formats agreed and disputed lines under their headings and
+// returns the text with an agreement-rate summary over total claims.
+func renderConsensus(agreedLines, disputedLines []string, agreedCount, total int) (string, string) {
 	var sb strings.Builder
 	if len(agreedLines) > 0 {
 		sb.WriteString("## 합의된 내용\n")
@@ -93,7 +99,7 @@ func MergeConsensus(responses []ProviderResponse, threshold float64) (string, st
 		sb.WriteString(strings.Join(disputedLines, "\n"))
 	}
 
-	summary := fmt.Sprintf("합의율: %d/%d (%.0f%%)", agreedCount, len(allNormLines), float64(agreedCount)/float64(max1(len(allNormLines)))*100)
+	summary := fmt.Sprintf("합의율: %d/%d (%.0f%%)", agreedCount, total, float64(agreedCount)/float64(max1(total))*100)
 	return sb.String(), summary
 }
 

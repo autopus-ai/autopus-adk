@@ -23,17 +23,17 @@
       "kind": "duplicate",
       "key": "duplicate\u000001b7197f366018ee",
       "file": "internal/cli/mem.go",
-      "line": 119,
+      "line": 120,
       "lines": 12,
       "also": [
-        "internal/cli/mem.go:132"
+        "internal/cli/mem.go:133"
       ],
       "wins": [
         "24ef7bb9844e115f"
       ],
       "ends": [
-        124,
-        137
+        125,
+        138
       ]
     },
     {
@@ -86,24 +86,6 @@
       "ends": [
         47,
         37
-      ]
-    },
-    {
-      "kind": "duplicate",
-      "key": "duplicate\u0000069b04aaa2ced61b",
-      "file": "pkg/agentprobe/opencode.go",
-      "line": 132,
-      "lines": 18,
-      "also": [
-        "pkg/agentprobe/opencode.go:160"
-      ],
-      "wins": [
-        "a2f2ac472f989405",
-        "836e6fc58ed7dab"
-      ],
-      "ends": [
-        140,
-        168
       ]
     },
     {
@@ -325,23 +307,6 @@
     },
     {
       "kind": "duplicate",
-      "key": "duplicate\u00001b2323131424d31a",
-      "file": "pkg/adapter/codex/codex_hooks.go",
-      "line": 34,
-      "lines": 12,
-      "also": [
-        "pkg/adapter/codex/codex_hooks.go:56"
-      ],
-      "wins": [
-        "f04d9c10026323fd"
-      ],
-      "ends": [
-        39,
-        61
-      ]
-    },
-    {
-      "kind": "duplicate",
       "key": "duplicate\u00001cf0449cea4248c0",
       "file": "pkg/worker/context_delivery.go",
       "line": 82,
@@ -527,23 +492,6 @@
     },
     {
       "kind": "duplicate",
-      "key": "duplicate\u00003b6c9c4da9bec751",
-      "file": "internal/cli/status_hygiene.go",
-      "line": 103,
-      "lines": 18,
-      "also": [
-        "internal/cli/status_hygiene.go:117"
-      ],
-      "wins": [
-        "c45d6e13b92d97f"
-      ],
-      "ends": [
-        111,
-        125
-      ]
-    },
-    {
-      "kind": "duplicate",
       "key": "duplicate\u00003ea4169cf4cc2284",
       "file": "internal/cli/react_band_localpatch_disk_darwin.go",
       "line": 6,
@@ -658,7 +606,7 @@
       "line": 36,
       "lines": 18,
       "also": [
-        "pkg/adapter/codex/codex_hooks.go:71"
+        "pkg/adapter/codex/codex_hooks.go:59"
       ],
       "wins": [
         "71fc8a138db4dd67",
@@ -666,7 +614,7 @@
       ],
       "ends": [
         44,
-        80
+        68
       ]
     },
     {
@@ -759,6 +707,23 @@
     },
     {
       "kind": "duplicate",
+      "key": "duplicate\u000056ba7dda045812d4",
+      "file": "scripts/companion-release/validate-source.sh",
+      "line": 155,
+      "lines": 12,
+      "also": [
+        "scripts/companion-release/validate-source.sh:241"
+      ],
+      "wins": [
+        "e34fde0791d8af63"
+      ],
+      "ends": [
+        160,
+        246
+      ]
+    },
+    {
+      "kind": "duplicate",
       "key": "duplicate\u000058bda8df07e72c9e",
       "file": "pkg/adapter/codex/codex_config_structural_validate.go",
       "line": 20,
@@ -786,18 +751,18 @@
       "kind": "duplicate",
       "key": "duplicate\u00005b60eeab836288d9",
       "file": "pkg/harnessfb/fs.go",
-      "line": 39,
+      "line": 42,
       "lines": 18,
       "also": [
-        "pkg/harnessfb/fs.go:69"
+        "pkg/harnessfb/fs.go:79"
       ],
       "wins": [
         "d9b210e13785a379",
         "6375e58a43dc35bd"
       ],
       "ends": [
-        47,
-        77
+        50,
+        87
       ]
     },
     {
@@ -1071,7 +1036,7 @@
       "kind": "duplicate",
       "key": "duplicate\u000070d99a73e9d88818",
       "file": "pkg/verifygate/changed.go",
-      "line": 50,
+      "line": 56,
       "lines": 14,
       "also": [
         "pkg/verifygate/treehash.go:38"
@@ -1080,7 +1045,7 @@
         "44f732ed95448feb"
       ],
       "ends": [
-        56,
+        62,
         44
       ]
     },
@@ -1150,25 +1115,6 @@
     },
     {
       "kind": "duplicate",
-      "key": "duplicate\u000074f221791cd252e4",
-      "file": "pkg/orchestra/consensus.go",
-      "line": 119,
-      "lines": 18,
-      "also": [
-        "pkg/orchestra/merger.go:85"
-      ],
-      "wins": [
-        "12c6b35dc7074a53",
-        "6f0f2aab1b269401",
-        "701d45a6ec671ec9"
-      ],
-      "ends": [
-        127,
-        93
-      ]
-    },
-    {
-      "kind": "duplicate",
       "key": "duplicate\u0000773ccc95df278af7",
       "file": "internal/cli/qa_go.go",
       "line": 83,
@@ -1183,23 +1129,6 @@
       "ends": [
         91,
         74
-      ]
-    },
-    {
-      "kind": "duplicate",
-      "key": "duplicate\u00007b03a163591e05a1",
-      "file": "pkg/content/skill_catalog.go",
-      "line": 48,
-      "lines": 16,
-      "also": [
-        "pkg/content/skill_catalog.go:80"
-      ],
-      "wins": [
-        "d77488ff7ffd5115"
-      ],
-      "ends": [
-        55,
-        87
       ]
     },
     {
@@ -1234,24 +1163,6 @@
       "ends": [
         203,
         86
-      ]
-    },
-    {
-      "kind": "duplicate",
-      "key": "duplicate\u000086e82327a160cca7",
-      "file": "pkg/adapter/codex/codex_hooks.go",
-      "line": 19,
-      "lines": 18,
-      "also": [
-        "pkg/adapter/codex/codex_hooks.go:45"
-      ],
-      "wins": [
-        "70d22f4f12635e1d",
-        "4223a3061fffbb23"
-      ],
-      "ends": [
-        27,
-        53
       ]
     },
     {
@@ -1545,17 +1456,17 @@
       "kind": "duplicate",
       "key": "duplicate\u000099b10da75f94f9d6",
       "file": "pkg/content/hooks.go",
-      "line": 88,
+      "line": 89,
       "lines": 12,
       "also": [
-        "pkg/content/hooks.go:98"
+        "pkg/content/hooks.go:99"
       ],
       "wins": [
         "281d5c467e3846e1"
       ],
       "ends": [
-        93,
-        103
+        94,
+        104
       ]
     },
     {
@@ -2044,23 +1955,6 @@
     },
     {
       "kind": "duplicate",
-      "key": "duplicate\u0000ccdbeb1012653a7b",
-      "file": "scripts/companion-release/validate-source.sh",
-      "line": 143,
-      "lines": 12,
-      "also": [
-        "scripts/companion-release/validate-source.sh:223"
-      ],
-      "wins": [
-        "6116cab7682dca5b"
-      ],
-      "ends": [
-        148,
-        228
-      ]
-    },
-    {
-      "kind": "duplicate",
       "key": "duplicate\u0000cd8b1d29d4bd046c",
       "file": "internal/cli/qa_domain_readiness.go",
       "line": 127,
@@ -2382,23 +2276,6 @@
     },
     {
       "kind": "duplicate",
-      "key": "duplicate\u0000ee2509f609a79068",
-      "file": "pkg/content/agents.go",
-      "line": 34,
-      "lines": 16,
-      "also": [
-        "pkg/content/agents.go:146"
-      ],
-      "wins": [
-        "311d57bb215f7809"
-      ],
-      "ends": [
-        41,
-        153
-      ]
-    },
-    {
-      "kind": "duplicate",
       "key": "duplicate\u0000eed42cff305ff26b",
       "file": "pkg/content/profiles.go",
       "line": 16,
@@ -2655,8 +2532,8 @@
       "key": "near-limit\u0000internal/cli/init.go",
       "file": "internal/cli/init.go",
       "line": 1,
-      "lines": 2,
-      "text": "271 of 300 lines"
+      "lines": 5,
+      "text": "274 of 300 lines"
     },
     {
       "kind": "near-limit",
@@ -2759,8 +2636,8 @@
       "key": "near-limit\u0000internal/cli/update.go",
       "file": "internal/cli/update.go",
       "line": 1,
-      "lines": 23,
-      "text": "292 of 300 lines"
+      "lines": 31,
+      "text": "300 of 300 lines"
     },
     {
       "kind": "near-limit",
@@ -2783,8 +2660,8 @@
       "key": "near-limit\u0000internal/cli/verify_stop.go",
       "file": "internal/cli/verify_stop.go",
       "line": 1,
-      "lines": 26,
-      "text": "295 of 300 lines"
+      "lines": 12,
+      "text": "281 of 300 lines"
     },
     {
       "kind": "near-limit",
@@ -2932,6 +2809,14 @@
     },
     {
       "kind": "near-limit",
+      "key": "near-limit\u0000pkg/changemutate/run.go",
+      "file": "pkg/changemutate/run.go",
+      "line": 1,
+      "lines": 17,
+      "text": "286 of 300 lines"
+    },
+    {
+      "kind": "near-limit",
       "key": "near-limit\u0000pkg/companionmanifest/public_key_receipt_bundle_unix.go",
       "file": "pkg/companionmanifest/public_key_receipt_bundle_unix.go",
       "line": 1,
@@ -2951,32 +2836,32 @@
       "key": "near-limit\u0000pkg/config/schema.go",
       "file": "pkg/config/schema.go",
       "line": 1,
-      "lines": 5,
-      "text": "274 of 300 lines"
+      "lines": 14,
+      "text": "283 of 300 lines"
     },
     {
       "kind": "near-limit",
       "key": "near-limit\u0000pkg/connect/oauth_openai.go",
       "file": "pkg/connect/oauth_openai.go",
       "line": 1,
-      "lines": 5,
-      "text": "274 of 300 lines"
+      "lines": 3,
+      "text": "272 of 300 lines"
+    },
+    {
+      "kind": "near-limit",
+      "key": "near-limit\u0000pkg/debt/scan.go",
+      "file": "pkg/debt/scan.go",
+      "line": 1,
+      "lines": 1,
+      "text": "270 of 300 lines"
     },
     {
       "kind": "near-limit",
       "key": "near-limit\u0000pkg/diskspace/worktrees.go",
       "file": "pkg/diskspace/worktrees.go",
       "line": 1,
-      "lines": 5,
-      "text": "274 of 300 lines"
-    },
-    {
-      "kind": "near-limit",
-      "key": "near-limit\u0000pkg/harnessfb/decide.go",
-      "file": "pkg/harnessfb/decide.go",
-      "line": 1,
-      "lines": 4,
-      "text": "273 of 300 lines"
+      "lines": 14,
+      "text": "283 of 300 lines"
     },
     {
       "kind": "near-limit",
@@ -2990,6 +2875,14 @@
       "kind": "near-limit",
       "key": "near-limit\u0000pkg/harnessfb/transcript.go",
       "file": "pkg/harnessfb/transcript.go",
+      "line": 1,
+      "lines": 27,
+      "text": "296 of 300 lines"
+    },
+    {
+      "kind": "near-limit",
+      "key": "near-limit\u0000pkg/hostile/register.go",
+      "file": "pkg/hostile/register.go",
       "line": 1,
       "lines": 20,
       "text": "289 of 300 lines"
@@ -3140,6 +3033,14 @@
     },
     {
       "kind": "near-limit",
+      "key": "near-limit\u0000pkg/sessionlog/parse.go",
+      "file": "pkg/sessionlog/parse.go",
+      "line": 1,
+      "lines": 27,
+      "text": "296 of 300 lines"
+    },
+    {
+      "kind": "near-limit",
       "key": "near-limit\u0000pkg/setup/change_plan.go",
       "file": "pkg/setup/change_plan.go",
       "line": 1,
@@ -3247,8 +3148,16 @@
       "key": "near-limit\u0000scripts/companion-release/validate-source.sh",
       "file": "scripts/companion-release/validate-source.sh",
       "line": 1,
-      "lines": 7,
-      "text": "276 of 300 lines"
+      "lines": 25,
+      "text": "294 of 300 lines"
+    },
+    {
+      "kind": "near-limit",
+      "key": "near-limit\u0000scripts/companion-release/verify-public-key-lineage-coordinates.sh",
+      "file": "scripts/companion-release/verify-public-key-lineage-coordinates.sh",
+      "line": 1,
+      "lines": 2,
+      "text": "271 of 300 lines"
     },
     {
       "kind": "near-limit",
@@ -3342,22 +3251,6 @@
         "rpc.protocol_v2",
         "rpc.state",
         "rpc.subagent_subscription"
-      ]
-    },
-    {
-      "kind": "parallel",
-      "key": "parallel\u0000list\u0000070fa2c087bb0d8d",
-      "file": "pkg/setup/scanner_detect.go",
-      "line": 98,
-      "lines": 8,
-      "text": "a list of the same values (angular, express, nestjs, next)",
-      "members": [
-        "angular",
-        "express",
-        "nestjs",
-        "next",
-        "react",
-        "vue"
       ]
     },
     {
@@ -3675,19 +3568,6 @@
     },
     {
       "kind": "parallel",
-      "key": "parallel\u0000list\u00001af15caf406717ea",
-      "file": "pkg/qa/domainreadiness/starter_project.go",
-      "line": 186,
-      "lines": 1,
-      "text": "a list of the same values (next, react, vite)",
-      "members": [
-        "next",
-        "react",
-        "vite"
-      ]
-    },
-    {
-      "kind": "parallel",
       "key": "parallel\u0000list\u00001b491ed091325cdc",
       "file": "scripts/benchmarks/harness/export.py",
       "line": 47,
@@ -3860,7 +3740,7 @@
       "kind": "parallel",
       "key": "parallel\u0000list\u00002896845a233ac662",
       "file": "pkg/techstack/policy.go",
-      "line": 160,
+      "line": 165,
       "lines": 1,
       "text": "a list of the same values (alpha, beta, canary, next)",
       "members": [
@@ -4314,7 +4194,7 @@
       "kind": "parallel",
       "key": "parallel\u0000list\u00003d6526041e3c20b3",
       "file": "pkg/content/skill_catalog_policy.go",
-      "line": 66,
+      "line": 70,
       "lines": 12,
       "text": "a list of the same values (agentic, development, devops, documentation)",
       "members": [
@@ -4857,7 +4737,7 @@
       "kind": "parallel",
       "key": "parallel\u0000list\u000055b094d67ab64635",
       "file": "pkg/setup/scanner_detect.go",
-      "line": 202,
+      "line": 196,
       "lines": 6,
       "text": "a list of the same values (build, check, clippy, test)",
       "members": [
@@ -4923,23 +4803,6 @@
         "auto-qa",
         "auto-review",
         "auto-sync"
-      ]
-    },
-    {
-      "kind": "parallel",
-      "key": "parallel\u0000list\u000062d17dc8d77e23ae",
-      "file": "pkg/qa/project/signals.go",
-      "line": 65,
-      "lines": 1,
-      "text": "a list of the same values (next, nuxt, playwright, react)",
-      "members": [
-        "next",
-        "nuxt",
-        "playwright",
-        "react",
-        "svelte",
-        "vite",
-        "vue"
       ]
     },
     {
@@ -6031,7 +5894,7 @@
       "kind": "parallel",
       "key": "parallel\u0000list\u00008f78fb44e44c8ee7",
       "file": "pkg/harnessfb/encode_copy.go",
-      "line": 44,
+      "line": 43,
       "lines": 3,
       "text": "a list of the same values (GIT_ALTERNATE_OBJECT_DIRECTORIES, GIT_COMMON_DIR, GIT_CONFIG_COUNT, GIT_CONFIG_PARAMETERS)",
       "members": [
@@ -8306,7 +8169,7 @@
       "kind": "parallel",
       "key": "parallel\u0000name\u000009a9c0fb9d12cd67",
       "file": "pkg/constraint/registry.go",
-      "line": 16,
+      "line": 15,
       "lines": 3,
       "text": "another Registry type",
       "members": [
@@ -9186,19 +9049,6 @@
     },
     {
       "kind": "parallel",
-      "key": "parallel\u0000name\u00006ea19023fec8b768",
-      "file": "pkg/harnessfb/findings.go",
-      "line": 22,
-      "lines": 5,
-      "text": "another Finding type",
-      "members": [
-        "file",
-        "line",
-        "summary"
-      ]
-    },
-    {
-      "kind": "parallel",
       "key": "parallel\u0000name\u00006ef511dad2a7bd15",
       "file": "pkg/spec/gates/types.go",
       "line": 108,
@@ -9224,6 +9074,20 @@
         "id",
         "independent",
         "ownedpaths"
+      ]
+    },
+    {
+      "kind": "parallel",
+      "key": "parallel\u0000name\u000070fa82dcf1b0fc10",
+      "file": "pkg/debt/baseline.go",
+      "line": 21,
+      "lines": 9,
+      "text": "another Baseline type",
+      "members": [
+        "items",
+        "tables",
+        "units",
+        "version"
       ]
     },
     {
@@ -9263,7 +9127,7 @@
       "kind": "parallel",
       "key": "parallel\u0000name\u0000765fd2bf6f786f7f",
       "file": "pkg/verifygate/run.go",
-      "line": 61,
+      "line": 59,
       "lines": 10,
       "text": "another Skip type",
       "members": [
@@ -9568,18 +9432,6 @@
         "severity",
         "skippedreason",
         "status"
-      ]
-    },
-    {
-      "kind": "parallel",
-      "key": "parallel\u0000name\u00008f10afaa54d1ca82",
-      "file": "pkg/debt/baseline.go",
-      "line": 21,
-      "lines": 4,
-      "text": "another Baseline type",
-      "members": [
-        "items",
-        "version"
       ]
     },
     {
@@ -9978,6 +9830,39 @@
         "field",
         "level",
         "message"
+      ]
+    },
+    {
+      "kind": "parallel",
+      "key": "parallel\u0000name\u0000afedba3ba96b1a1e",
+      "file": "pkg/harnessfb/transcript.go",
+      "line": 40,
+      "lines": 43,
+      "text": "another Session type",
+      "members": [
+        "blocked",
+        "commits",
+        "curreviewers",
+        "cwd",
+        "gen",
+        "incidents",
+        "lastedit",
+        "lastreviewend",
+        "lastreviewmodel",
+        "lastts",
+        "lastverdict",
+        "offset",
+        "open",
+        "paths",
+        "pending",
+        "readonlymates",
+        "records",
+        "reviewed",
+        "reviewermodels",
+        "reviewers",
+        "root",
+        "teammates",
+        "turnrevs"
       ]
     },
     {
@@ -10594,7 +10479,7 @@
       "kind": "parallel",
       "key": "parallel\u0000name\u0000de01fd930cf14ed2",
       "file": "pkg/techstack/policy.go",
-      "line": 30,
+      "line": 31,
       "lines": 7,
       "text": "another Candidate type",
       "members": [
@@ -10823,7 +10708,7 @@
       "kind": "parallel",
       "key": "parallel\u0000name\u0000ecfd78d924ca1144",
       "file": "pkg/techstack/policy.go",
-      "line": 22,
+      "line": 23,
       "lines": 6,
       "text": "another SourceRef type",
       "members": [
@@ -10849,35 +10734,6 @@
         "schemaversion",
         "tag",
         "version"
-      ]
-    },
-    {
-      "kind": "parallel",
-      "key": "parallel\u0000name\u0000ee0145c79d2f92af",
-      "file": "pkg/harnessfb/transcript.go",
-      "line": 37,
-      "lines": 33,
-      "text": "another Session type",
-      "members": [
-        "blocked",
-        "commits",
-        "curreviewers",
-        "cwd",
-        "gen",
-        "lastedit",
-        "lastreviewend",
-        "lastts",
-        "lastverdict",
-        "offset",
-        "open",
-        "paths",
-        "pending",
-        "readonlymates",
-        "records",
-        "reviewers",
-        "root",
-        "teammates",
-        "turnrevs"
       ]
     },
     {
@@ -10982,7 +10838,7 @@
       "kind": "parallel",
       "key": "parallel\u0000name\u0000fa983db7714c572f",
       "file": "pkg/techstack/policy.go",
-      "line": 40,
+      "line": 41,
       "lines": 8,
       "text": "another Decision type",
       "members": [
@@ -11003,6 +10859,21 @@
       "text": "another Blocker type",
       "members": [
         "class"
+      ]
+    },
+    {
+      "kind": "parallel",
+      "key": "parallel\u0000name\u0000fc8ecb0a8f01d5a7",
+      "file": "pkg/harnessfb/findings.go",
+      "line": 22,
+      "lines": 9,
+      "text": "another Finding type",
+      "members": [
+        "class",
+        "file",
+        "label",
+        "line",
+        "summary"
       ]
     },
     {
@@ -12980,7 +12851,7 @@
       "file": "internal/cli/agent_run.go",
       "line": 193,
       "lines": 1,
-      "text": "os.WriteFile(filepath.Join(runsDir, \"result.yaml\"), resultDa\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(filepath.Join(runsDir, \"result.yaml\"), resultDa…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -12988,7 +12859,7 @@
       "file": "internal/cli/arch.go",
       "line": 45,
       "lines": 1,
-      "text": "os.WriteFile(\"ARCHITECTURE.md\", []byte(content), 0o644); err\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(\"ARCHITECTURE.md\", []byte(content), 0o644); err…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -12996,7 +12867,7 @@
       "file": "internal/cli/canary_helpers.go",
       "line": 123,
       "lines": 1,
-      "text": "os.WriteFile(filepath.Join(dir, \"latest.json\"), append(data,\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(filepath.Join(dir, \"latest.json\"), append(data,…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13028,7 +12899,7 @@
       "file": "internal/cli/doctor_drift_content.go",
       "line": 272,
       "lines": 1,
-      "text": "os.WriteFile(filepath.Join(ompDir, \"config.yml\"), []byte(\"th\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(filepath.Join(ompDir, \"config.yml\"), []byte(\"th…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13044,7 +12915,7 @@
       "file": "internal/cli/doctor_drift_content.go",
       "line": 259,
       "lines": 1,
-      "text": "os.WriteFile(filepath.Join(claudeDir, \"settings.json\"), []by\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(filepath.Join(claudeDir, \"settings.json\"), []by…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13052,7 +12923,7 @@
       "file": "internal/cli/doctor_drift_content.go",
       "line": 275,
       "lines": 1,
-      "text": "os.WriteFile(filepath.Join(root, \"CLAUDE.md\"), []byte(\"# use\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(filepath.Join(root, \"CLAUDE.md\"), []byte(\"# use…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13060,7 +12931,7 @@
       "file": "internal/cli/doctor_drift_content.go",
       "line": 262,
       "lines": 1,
-      "text": "os.WriteFile(filepath.Join(claudeDir, \"statusline-user-comma\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(filepath.Join(claudeDir, \"statusline-user-comma…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13068,7 +12939,7 @@
       "file": "internal/cli/eval_harness_baseline.go",
       "line": 277,
       "lines": 1,
-      "text": "os.WriteFile(filepath.Join(root, filepath.FromSlash(harneval\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(filepath.Join(root, filepath.FromSlash(harneval…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13100,13 +12971,13 @@
       "file": "internal/cli/eval_harness_run.go",
       "line": 52,
       "lines": 1,
-      "text": "os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
       "key": "unsafe-write\u0000internal/cli/harness_feedback.go\u0000a72e77222154465c",
       "file": "internal/cli/harness_feedback.go",
-      "line": 251,
+      "line": 254,
       "lines": 1,
       "text": "os.RemoveAll(dir) }; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
@@ -13114,7 +12985,7 @@
       "kind": "unsafe-write",
       "key": "unsafe-write\u0000internal/cli/harness_feedback.go\u0000fe812a661381ef0b",
       "file": "internal/cli/harness_feedback.go",
-      "line": 243,
+      "line": 246,
       "lines": 1,
       "text": "os.RemoveAll(filepath.Join(tmp, e.Name())); use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
@@ -13124,7 +12995,7 @@
       "file": "internal/cli/init_helpers.go",
       "line": 209,
       "lines": 1,
-      "text": "os.WriteFile(filepath.Join(dir, \".gitignore\"), []byte(sb.Str\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(filepath.Join(dir, \".gitignore\"), []byte(sb.Str…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13140,7 +13011,7 @@
       "file": "internal/cli/omp_review_backend_process.go",
       "line": 108,
       "lines": 1,
-      "text": "os.WriteFile(overlayPath, []byte(ompReviewHardeningOverlayYA\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(overlayPath, []byte(ompReviewHardeningOverlayYA…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13268,7 +13139,7 @@
       "file": "internal/cli/pipeline_backend_omp_identity.go",
       "line": 92,
       "lines": 1,
-      "text": "os.OpenFile(destination, os.O_CREATE|os.O_EXCL|os.O_WRONLY, \u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.OpenFile(destination, os.O_CREATE|os.O_EXCL|os.O_WRONLY, …; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13316,7 +13187,7 @@
       "file": "internal/cli/pipeline_omp_context_active_process.go",
       "line": 286,
       "lines": 1,
-      "text": "os.WriteFile(path, []byte(body.String()), 0o600); err != nil\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(path, []byte(body.String()), 0o600); err != nil…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13364,7 +13235,7 @@
       "file": "internal/cli/platform_lifecycle.go",
       "line": 176,
       "lines": 1,
-      "text": "os.Remove(path); err != nil && !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.Remove(path); err != nil \u0026\u0026 !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13380,7 +13251,7 @@
       "file": "internal/cli/platform_lifecycle_rollback.go",
       "line": 239,
       "lines": 1,
-      "text": "os.RemoveAll(path); err != nil && !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.RemoveAll(path); err != nil \u0026\u0026 !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13396,7 +13267,7 @@
       "file": "internal/cli/qa_replay.go",
       "line": 260,
       "lines": 1,
-      "text": "os.WriteFile(filepath.Join(dst, filepath.Base(f)), data, 0o6\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(filepath.Join(dst, filepath.Base(f)), data, 0o6…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13428,7 +13299,7 @@
       "file": "internal/cli/rea_target.go",
       "line": 104,
       "lines": 1,
-      "text": "os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExis\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.Remove(path); err != nil \u0026\u0026 !errors.Is(err, fs.ErrNotExis…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13460,7 +13331,7 @@
       "file": "internal/cli/react_band_localpatch_apply.go",
       "line": 206,
       "lines": 1,
-      "text": "os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL|lpNoFoll\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL|lpNoFoll…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13484,7 +13355,7 @@
       "file": "internal/cli/spec_change.go",
       "line": 163,
       "lines": 1,
-      "text": "os.WriteFile(path, []byte(renderChangeContract(contract)), 0\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(path, []byte(renderChangeContract(contract)), 0…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13500,7 +13371,7 @@
       "file": "internal/cli/spec_review_session.go",
       "line": 143,
       "lines": 1,
-      "text": "os.Rename(name, filepath.Join(specDir, specReviewSessionFile\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.Rename(name, filepath.Join(specDir, specReviewSessionFile…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13540,7 +13411,7 @@
       "file": "internal/cli/update_workspace_rollback.go",
       "line": 51,
       "lines": 1,
-      "text": "os.Remove(path); err != nil && !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.Remove(path); err != nil \u0026\u0026 !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13548,7 +13419,7 @@
       "file": "internal/cli/verify_language_note.go",
       "line": 120,
       "lines": 1,
-      "text": "os.OpenFile(filepath.Join(stopStateDir, stopStateName(sessio\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.OpenFile(filepath.Join(stopStateDir, stopStateName(sessio…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13564,13 +13435,13 @@
       "file": "internal/cli/verify_snapshot_reporter.go",
       "line": 19,
       "lines": 1,
-      "text": "os.WriteFile(reporterPath, []byte(snapshotProofReporterSourc\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(reporterPath, []byte(snapshotProofReporterSourc…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
       "key": "unsafe-write\u0000internal/cli/verify_stop.go\u00000b78a98217f8e536",
       "file": "internal/cli/verify_stop.go",
-      "line": 321,
+      "line": 297,
       "lines": 1,
       "text": "os.Remove(stopStateFile(session, \"secrets\")); use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
@@ -13578,7 +13449,7 @@
       "kind": "unsafe-write",
       "key": "unsafe-write\u0000internal/cli/verify_stop.go\u0000182874a003aefcd0",
       "file": "internal/cli/verify_stop.go",
-      "line": 326,
+      "line": 302,
       "lines": 1,
       "text": "os.Remove(stopStateFile(session, \"baseline\")); use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
@@ -13586,7 +13457,7 @@
       "kind": "unsafe-write",
       "key": "unsafe-write\u0000internal/cli/verify_stop.go\u000026a9c410f0bfa607",
       "file": "internal/cli/verify_stop.go",
-      "line": 322,
+      "line": 298,
       "lines": 1,
       "text": "os.Remove(stopStateFile(session, \"versions\")); use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
@@ -13594,7 +13465,7 @@
       "kind": "unsafe-write",
       "key": "unsafe-write\u0000internal/cli/verify_stop.go\u00003f05d7c7a89d480d",
       "file": "internal/cli/verify_stop.go",
-      "line": 323,
+      "line": 299,
       "lines": 1,
       "text": "os.Remove(stopStateFile(session, \"versions-warn\")); use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
@@ -13602,7 +13473,7 @@
       "kind": "unsafe-write",
       "key": "unsafe-write\u0000internal/cli/verify_stop.go\u00005e27dbfb79c04978",
       "file": "internal/cli/verify_stop.go",
-      "line": 325,
+      "line": 301,
       "lines": 1,
       "text": "os.Remove(stopStateFile(session, \"hang\")); use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
@@ -13610,7 +13481,7 @@
       "kind": "unsafe-write",
       "key": "unsafe-write\u0000internal/cli/verify_stop.go\u000065b818919775f23b",
       "file": "internal/cli/verify_stop.go",
-      "line": 320,
+      "line": 296,
       "lines": 1,
       "text": "os.Remove(stopStateFile(session, \"pass\")); use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
@@ -13618,7 +13489,7 @@
       "kind": "unsafe-write",
       "key": "unsafe-write\u0000internal/cli/verify_stop.go\u00009bebdf87ed88aa7b",
       "file": "internal/cli/verify_stop.go",
-      "line": 324,
+      "line": 300,
       "lines": 1,
       "text": "os.Remove(stopStateFile(session, \"budget\")); use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
@@ -13626,7 +13497,7 @@
       "kind": "unsafe-write",
       "key": "unsafe-write\u0000internal/cli/verify_stop.go\u0000afcc95e7218ffe35",
       "file": "internal/cli/verify_stop.go",
-      "line": 316,
+      "line": 292,
       "lines": 1,
       "text": "os.Remove(stopStateFile(session, \"blocks\")) }; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
@@ -13636,7 +13507,7 @@
       "file": "internal/cli/verify_stop_subagent.go",
       "line": 85,
       "lines": 1,
-      "text": "os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExis\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.Remove(path); err != nil \u0026\u0026 !errors.Is(err, os.ErrNotExis…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13652,7 +13523,7 @@
       "file": "internal/cli/verify_stop_subagent.go",
       "line": 45,
       "lines": 1,
-      "text": "os.Remove(stopStateFile(in.SessionID, subagentKind(in.AgentI\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.Remove(stopStateFile(in.SessionID, subagentKind(in.AgentI…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13740,7 +13611,7 @@
       "file": "pkg/adapter/antigravity/antigravity.go",
       "line": 76,
       "lines": 1,
-      "text": "os.WriteFile(geminiMDPath, []byte(geminiMD), 0644); err != n\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(geminiMDPath, []byte(geminiMD), 0644); err != n…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13788,7 +13659,7 @@
       "file": "pkg/adapter/antigravity/antigravity_hooks.go",
       "line": 114,
       "lines": 1,
-      "text": "os.Remove(hooksPath); err != nil && !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.Remove(hooksPath); err != nil \u0026\u0026 !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13804,7 +13675,7 @@
       "file": "pkg/adapter/antigravity/antigravity_lifecycle_clean.go",
       "line": 73,
       "lines": 1,
-      "text": "os.WriteFile(path, []byte(removeMarkerSection(string(raw))),\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(path, []byte(removeMarkerSection(string(raw))),…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13812,7 +13683,7 @@
       "file": "pkg/adapter/antigravity/antigravity_rea_mcp.go",
       "line": 99,
       "lines": 1,
-      "text": "os.Remove(path); err != nil && !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.Remove(path); err != nil \u0026\u0026 !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13836,7 +13707,7 @@
       "file": "pkg/adapter/antigravity/antigravity_team_compat.go",
       "line": 71,
       "lines": 1,
-      "text": "os.WriteFile(path, file.Content, antigravityFileMode(file.Ta\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(path, file.Content, antigravityFileMode(file.Ta…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13882,7 +13753,7 @@
       "kind": "unsafe-write",
       "key": "unsafe-write\u0000pkg/adapter/codex/codex_hooks.go\u0000d7e051e7c0f322ee",
       "file": "pkg/adapter/codex/codex_hooks.go",
-      "line": 158,
+      "line": 146,
       "lines": 1,
       "text": "os.WriteFile(ghPath, file.Content, 0755); err != nil {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
@@ -13892,7 +13763,7 @@
       "file": "pkg/adapter/codex/codex_lifecycle.go",
       "line": 187,
       "lines": 1,
-      "text": "os.WriteFile(agentsPath, []byte(removeMarkerSection(string(d\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(agentsPath, []byte(removeMarkerSection(string(d…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13956,7 +13827,7 @@
       "file": "pkg/adapter/manifest_prune.go",
       "line": 28,
       "lines": 1,
-      "text": "os.Remove(target); err != nil && !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.Remove(target); err != nil \u0026\u0026 !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -13964,7 +13835,7 @@
       "file": "pkg/adapter/manifest_prune.go",
       "line": 165,
       "lines": 1,
-      "text": "os.Remove(dir); err != nil && !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.Remove(dir); err != nil \u0026\u0026 !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -14052,7 +13923,7 @@
       "file": "pkg/adapter/opencode/opencode_lifecycle.go",
       "line": 80,
       "lines": 1,
-      "text": "os.RemoveAll(filepath.Join(a.root, \".opencode\")); err != nil\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.RemoveAll(filepath.Join(a.root, \".opencode\")); err != nil…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -14060,7 +13931,7 @@
       "file": "pkg/adapter/opencode/opencode_lifecycle.go",
       "line": 96,
       "lines": 1,
-      "text": "os.WriteFile(agentsPath, []byte(cleaned), 0644); err != nil \u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(agentsPath, []byte(cleaned), 0644); err != nil …; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -14068,7 +13939,7 @@
       "file": "pkg/adapter/opencode/opencode_lifecycle.go",
       "line": 84,
       "lines": 1,
-      "text": "os.RemoveAll(filepath.Join(a.root, \".agents\", \"skills\", spec\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.RemoveAll(filepath.Join(a.root, \".agents\", \"skills\", spec…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -14076,7 +13947,7 @@
       "file": "pkg/adapter/opencode/opencode_lifecycle.go",
       "line": 73,
       "lines": 1,
-      "text": "os.RemoveAll(filepath.Join(a.root, path)); removeErr != nil \u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.RemoveAll(filepath.Join(a.root, path)); removeErr != nil …; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -14092,7 +13963,7 @@
       "file": "pkg/adapter/opencode/opencode_lifecycle.go",
       "line": 77,
       "lines": 1,
-      "text": "os.Remove(filepath.Join(a.root, \".autopus\", adapterName+\"-ma\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.Remove(filepath.Join(a.root, \".autopus\", adapterName+\"-ma…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -14164,7 +14035,7 @@
       "file": "pkg/adapter/transaction_helpers.go",
       "line": 55,
       "lines": 1,
-      "text": "os.RemoveAll(abs); err != nil && !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.RemoveAll(abs); err != nil \u0026\u0026 !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -14172,7 +14043,7 @@
       "file": "pkg/adapter/transaction_helpers.go",
       "line": 67,
       "lines": 1,
-      "text": "os.RemoveAll(abs); err != nil && !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.RemoveAll(abs); err != nil \u0026\u0026 !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -14228,7 +14099,7 @@
       "file": "pkg/changemutate/run.go",
       "line": 265,
       "lines": 1,
-      "text": "os.WriteFile(mutated, q.m.Apply(src), 0o600) != nil || os.Wr\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(mutated, q.m.Apply(src), 0o600) != nil || os.Wr…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -14244,7 +14115,7 @@
       "file": "pkg/companionmanifest/atomic.go",
       "line": 35,
       "lines": 1,
-      "text": "os.Remove(tempPath); returnErr == nil && removeErr != nil &&\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.Remove(tempPath); returnErr == nil \u0026\u0026 removeErr != nil \u0026\u0026…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -14372,7 +14243,7 @@
       "file": "pkg/design/import.go",
       "line": 60,
       "lines": 1,
-      "text": "os.WriteFile(filepath.Join(artifactDir, \"content.md\"), []byt\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(filepath.Join(artifactDir, \"content.md\"), []byt…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -14380,7 +14251,7 @@
       "file": "pkg/design/import.go",
       "line": 86,
       "lines": 1,
-      "text": "os.WriteFile(filepath.Join(dir, \"metadata.json\"), data, 0o64\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(filepath.Join(dir, \"metadata.json\"), data, 0o64…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -14396,7 +14267,7 @@
       "file": "pkg/diskspace/events.go",
       "line": 83,
       "lines": 1,
-      "text": "os.Rename(state.Join(eventsFile), state.Join(eventsRotated))\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.Rename(state.Join(eventsFile), state.Join(eventsRotated))…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -14412,7 +14283,7 @@
       "file": "pkg/diskspace/lease_dir.go",
       "line": 93,
       "lines": 1,
-      "text": "os.OpenFile(d.lockPath, os.O_RDONLY|os.O_CREATE|leaseNoFollo\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.OpenFile(d.lockPath, os.O_RDONLY|os.O_CREATE|leaseNoFollo…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -14428,7 +14299,7 @@
       "file": "pkg/diskspace/lease_files.go",
       "line": 42,
       "lines": 1,
-      "text": "os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, d.leaseFi\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.OpenFile(path, os.O_RDWR|os.O_CREATE|os.O_EXCL, d.leaseFi…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -14484,7 +14355,7 @@
       "file": "pkg/diskspace/state.go",
       "line": 135,
       "lines": 1,
-      "text": "os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.OpenFile(path, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -14500,7 +14371,7 @@
       "file": "pkg/docs/cache.go",
       "line": 71,
       "lines": 1,
-      "text": "os.Remove(f); err != nil && !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.Remove(f); err != nil \u0026\u0026 !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -14540,7 +14411,7 @@
       "file": "pkg/harnessfb/encode_copy.go",
       "line": 174,
       "lines": 1,
-      "text": "os.WriteFile(filepath.Join(p.dir, \".git\", \"objects\", \"info\",\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(filepath.Join(p.dir, \".git\", \"objects\", \"info\",…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -14644,7 +14515,7 @@
       "file": "pkg/harneval/generate.go",
       "line": 204,
       "lines": 1,
-      "text": "os.WriteFile(filepath.Join(gitDir, \"HEAD\"), []byte(\"ref: ref\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(filepath.Join(gitDir, \"HEAD\"), []byte(\"ref: ref…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -14668,7 +14539,7 @@
       "file": "pkg/harneval/sentinel.go",
       "line": 57,
       "lines": 1,
-      "text": "os.WriteFile(filepath.Join(binDir, name), []byte(script), 0o\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(filepath.Join(binDir, name), []byte(script), 0o…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -14724,7 +14595,7 @@
       "file": "pkg/healthband/wal.go",
       "line": 120,
       "lines": 1,
-      "text": "os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExis\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.Remove(path); err != nil \u0026\u0026 !errors.Is(err, os.ErrNotExis…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -14748,7 +14619,7 @@
       "file": "pkg/hostile/copies.go",
       "line": 109,
       "lines": 1,
-      "text": "os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, info.Mo\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.OpenFile(dst, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, info.Mo…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -14756,7 +14627,7 @@
       "file": "pkg/hostile/copies.go",
       "line": 73,
       "lines": 1,
-      "text": "os.RemoveAll(filepath.Join(dst, filepath.FromSlash(rel))); e\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.RemoveAll(filepath.Join(dst, filepath.FromSlash(rel))); e…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15004,7 +14875,7 @@
       "file": "pkg/qa/discover/run.go",
       "line": 145,
       "lines": 1,
-      "text": "os.WriteFile(script, []byte(CrawlerScript()), 0o600); err !=\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(script, []byte(CrawlerScript()), 0o600); err !=…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15036,7 +14907,7 @@
       "file": "pkg/qa/evidence/desktop_observation.go",
       "line": 155,
       "lines": 1,
-      "text": "os.WriteFile(target, append(artifactBody, '\\n'), 0o644); err\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(target, append(artifactBody, '\\n'), 0o644); err…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15052,7 +14923,7 @@
       "file": "pkg/qa/evidence/feedback.go",
       "line": 80,
       "lines": 1,
-      "text": "os.WriteFile(promptPath, []byte(prompt), 0o644); err != nil \u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(promptPath, []byte(prompt), 0o644); err != nil …; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15084,7 +14955,7 @@
       "file": "pkg/qa/evidence/manifest.go",
       "line": 236,
       "lines": 1,
-      "text": "os.WriteFile(path, append([]byte(text), '\\n'), 0o644); err !\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(path, append([]byte(text), '\\n'), 0o644); err !…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15148,7 +15019,7 @@
       "file": "pkg/qa/hunt/finding.go",
       "line": 123,
       "lines": 1,
-      "text": "os.WriteFile(filepath.Join(FindingDir(root, f.ID), \"finding.\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(filepath.Join(FindingDir(root, f.ID), \"finding.…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15162,9 +15033,9 @@
       "kind": "unsafe-write",
       "key": "unsafe-write\u0000pkg/qa/intent/answers.go\u0000e654428d5c17de25",
       "file": "pkg/qa/intent/answers.go",
-      "line": 129,
+      "line": 133,
       "lines": 1,
-      "text": "os.WriteFile(QuestionsPath(projectDir, id), append(data, '\\n\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(QuestionsPath(projectDir, id), append(data, '\\n…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15172,7 +15043,7 @@
       "file": "pkg/qa/intent/run.go",
       "line": 156,
       "lines": 1,
-      "text": "os.WriteFile(filepath.Join(dir, name), body, 0o644); err != \u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(filepath.Join(dir, name), body, 0o644); err != …; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15188,7 +15059,7 @@
       "file": "pkg/qa/loop/baseline.go",
       "line": 99,
       "lines": 1,
-      "text": "os.Remove(b.excludePath); err != nil && !os.IsNotExist(err) \u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.Remove(b.excludePath); err != nil \u0026\u0026 !os.IsNotExist(err) …; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15212,7 +15083,7 @@
       "file": "pkg/qa/loop/git.go",
       "line": 245,
       "lines": 1,
-      "text": "os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15220,7 +15091,7 @@
       "file": "pkg/qa/loop/git.go",
       "line": 171,
       "lines": 1,
-      "text": "os.Remove(filepath.Join(g.top, filepath.FromSlash(p))); err \u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.Remove(filepath.Join(g.top, filepath.FromSlash(p))); err …; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15236,7 +15107,7 @@
       "file": "pkg/qa/loop/report.go",
       "line": 102,
       "lines": 1,
-      "text": "os.WriteFile(filepath.Join(dir, \"report.json\"), append(body,\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(filepath.Join(dir, \"report.json\"), append(body,…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15244,7 +15115,7 @@
       "file": "pkg/qa/loop/report.go",
       "line": 105,
       "lines": 1,
-      "text": "os.WriteFile(filepath.Join(dir, \"report.md\"), []byte(renderM\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(filepath.Join(dir, \"report.md\"), []byte(renderM…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15284,7 +15155,7 @@
       "file": "pkg/qa/mutate/run.go",
       "line": 141,
       "lines": 1,
-      "text": "os.WriteFile(path, []byte(strings.Join(lines, \"\\n\")), 0o644)\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(path, []byte(strings.Join(lines, \"\\n\")), 0o644)…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15364,7 +15235,7 @@
       "file": "pkg/qa/release/execute.go",
       "line": 102,
       "lines": 1,
-      "text": "os.RemoveAll(filepath.Join(opts.RunOutputRoot, result.RunID,\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.RemoveAll(filepath.Join(opts.RunOutputRoot, result.RunID,…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15484,7 +15355,7 @@
       "file": "pkg/qa/run/gui_capture.go",
       "line": 73,
       "lines": 1,
-      "text": "os.WriteFile(policyPath, append(body, '\\n'), 0o644); err != \u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(policyPath, append(body, '\\n'), 0o644); err != …; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15492,7 +15363,7 @@
       "file": "pkg/qa/run/gui_policy_input.go",
       "line": 67,
       "lines": 1,
-      "text": "os.WriteFile(guardPath, []byte(guiPolicyGuardScript()), 0o64\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(guardPath, []byte(guiPolicyGuardScript()), 0o64…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15548,7 +15419,7 @@
       "file": "pkg/qa/scenario/apply.go",
       "line": 86,
       "lines": 1,
-      "text": "os.WriteFile(StepMapPath(specPath), stepMap, 0o644); err != \u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(StepMapPath(specPath), stepMap, 0o644); err != …; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15564,7 +15435,7 @@
       "file": "pkg/qa/scenario/starter.go",
       "line": 75,
       "lines": 1,
-      "text": "os.WriteFile(target, []byte(StarterBody(journeyID, origin)),\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(target, []byte(StarterBody(journeyID, origin)),…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15668,7 +15539,7 @@
       "file": "pkg/setup/change_apply.go",
       "line": 30,
       "lines": 1,
-      "text": "os.WriteFile(target.absPath, target.content, 0644); err != n\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(target.absPath, target.content, 0644); err != n…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15676,7 +15547,7 @@
       "file": "pkg/setup/meta.go",
       "line": 38,
       "lines": 1,
-      "text": "os.WriteFile(filepath.Join(docsDir, metaFileName), data, 064\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(filepath.Join(docsDir, metaFileName), data, 064…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15692,7 +15563,7 @@
       "file": "pkg/skillevolve/archive.go",
       "line": 58,
       "lines": 1,
-      "text": "os.WriteFile(result.ArchivePath, append(body, '\\n'), 0o644);\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(result.ArchivePath, append(body, '\\n'), 0o644);…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15812,7 +15683,7 @@
       "file": "pkg/telemetry/append.go",
       "line": 36,
       "lines": 1,
-      "text": "os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15820,7 +15691,7 @@
       "file": "pkg/telemetry/recorder.go",
       "line": 61,
       "lines": 1,
-      "text": "os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o644…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15828,7 +15699,7 @@
       "file": "pkg/telemetry/recorder.go",
       "line": 186,
       "lines": 1,
-      "text": "os.Remove(path); err != nil && !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.Remove(path); err != nil \u0026\u0026 !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15900,7 +15771,7 @@
       "file": "pkg/worker/audit/rotation.go",
       "line": 122,
       "lines": 1,
-      "text": "os.Rename(w.path, w.rotatedName(1)); err != nil && !os.IsNot\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.Rename(w.path, w.rotatedName(1)); err != nil \u0026\u0026 !os.IsNot…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15916,7 +15787,7 @@
       "file": "pkg/worker/audit/rotation.go",
       "line": 118,
       "lines": 1,
-      "text": "os.Rename(src, dst); err != nil && !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.Rename(src, dst); err != nil \u0026\u0026 !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15932,7 +15803,7 @@
       "file": "pkg/worker/audit/rotation.go",
       "line": 37,
       "lines": 1,
-      "text": "os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.OpenFile(path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o644…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15940,7 +15811,7 @@
       "file": "pkg/worker/audit/rotation.go",
       "line": 133,
       "lines": 1,
-      "text": "os.OpenFile(w.path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o6\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.OpenFile(w.path, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o6…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15956,7 +15827,7 @@
       "file": "pkg/worker/daemon/launchd.go",
       "line": 156,
       "lines": 1,
-      "text": "os.Remove(path); err != nil && !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.Remove(path); err != nil \u0026\u0026 !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15972,7 +15843,7 @@
       "file": "pkg/worker/daemon/systemd.go",
       "line": 110,
       "lines": 1,
-      "text": "os.Remove(path); err != nil && !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.Remove(path); err != nil \u0026\u0026 !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15980,7 +15851,7 @@
       "file": "pkg/worker/loop_runtime.go",
       "line": 76,
       "lines": 1,
-      "text": "os.Remove(path); err != nil && !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.Remove(path); err != nil \u0026\u0026 !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15988,7 +15859,7 @@
       "file": "pkg/worker/loop_subprocess.go",
       "line": 40,
       "lines": 1,
-      "text": "os.WriteFile(promptPath, []byte(prompt), 0o600); err != nil \u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(promptPath, []byte(prompt), 0o600); err != nil …; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -15996,7 +15867,7 @@
       "file": "pkg/worker/parallel/worktree.go",
       "line": 211,
       "lines": 1,
-      "text": "os.WriteFile(excludePath, []byte(next.String()), 0o644); err\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(excludePath, []byte(next.String()), 0o644); err…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -16004,7 +15875,7 @@
       "file": "pkg/worker/pidlock/pidlock.go",
       "line": 92,
       "lines": 1,
-      "text": "os.Remove(l.path); err != nil && !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.Remove(l.path); err != nil \u0026\u0026 !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -16036,7 +15907,7 @@
       "file": "pkg/worker/pidlock/pidlock.go",
       "line": 61,
       "lines": 1,
-      "text": "os.OpenFile(l.path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o60\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.OpenFile(l.path, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o60…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -16068,7 +15939,7 @@
       "file": "pkg/worker/setup/credentials_override.go",
       "line": 42,
       "lines": 1,
-      "text": "os.Remove(s.path); err != nil && !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.Remove(s.path); err != nil \u0026\u0026 !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -16124,7 +15995,7 @@
       "file": "pkg/worker/setup/credstore_file.go",
       "line": 91,
       "lines": 1,
-      "text": "os.Remove(path); err != nil && !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.Remove(path); err != nil \u0026\u0026 !os.IsNotExist(err) {; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -16132,7 +16003,7 @@
       "file": "pkg/worker/setup/daemon_install.go",
       "line": 179,
       "lines": 1,
-      "text": "os.WriteFile(unitPath, []byte(unitContent), 0644); err != ni\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(unitPath, []byte(unitContent), 0644); err != ni…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -16140,7 +16011,7 @@
       "file": "pkg/worker/setup/daemon_install.go",
       "line": 129,
       "lines": 1,
-      "text": "os.WriteFile(plistPath, []byte(plistContent), 0644); err != \u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(plistPath, []byte(plistContent), 0644); err != …; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -16244,7 +16115,7 @@
       "file": "scripts/benchmarks/harness/export.py",
       "line": 130,
       "lines": 1,
-      "text": ".write_text(json.dumps(evidence, indent=2, allow_nan=False) \u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": ".write_text(json.dumps(evidence, indent=2, allow_nan=False) …; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -16252,7 +16123,7 @@
       "file": "scripts/benchmarks/harness/gate_c.py",
       "line": 122,
       "lines": 1,
-      "text": ".write_text(json.dumps({'passed': ok, 'frozen_hash': frozen_\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": ".write_text(json.dumps({'passed': ok, 'frozen_hash': frozen_…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -16276,7 +16147,7 @@
       "file": "scripts/benchmarks/harness/generate.go",
       "line": 53,
       "lines": 1,
-      "text": "os.WriteFile(filepath.Join(root, \".codex\", \"config.toml\"), [\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(filepath.Join(root, \".codex\", \"config.toml\"), […; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -16316,7 +16187,7 @@
       "file": "scripts/benchmarks/harness/golden_blackbox_trial.py",
       "line": 119,
       "lines": 1,
-      "text": ".write_text(json.dumps(diagnostics, indent=2, sort_keys=True\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": ".write_text(json.dumps(diagnostics, indent=2, sort_keys=True…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -16388,7 +16259,7 @@
       "file": "scripts/benchmarks/harness/golden_trial.py",
       "line": 124,
       "lines": 1,
-      "text": ".write_text(json.dumps(diagnostics, indent=2, sort_keys=True\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": ".write_text(json.dumps(diagnostics, indent=2, sort_keys=True…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -16452,7 +16323,7 @@
       "file": "scripts/benchmarks/harness/permissions.py",
       "line": 59,
       "lines": 1,
-      "text": ".write_text('package preflight\\nimport \"testing\"\\nfunc TestV\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": ".write_text('package preflight\\nimport \"testing\"\\nfunc TestV…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -16460,7 +16331,7 @@
       "file": "scripts/benchmarks/harness/permissions.py",
       "line": 58,
       "lines": 1,
-      "text": ".write_text('package preflight\\nfunc Value() int { return 7 \u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": ".write_text('package preflight\\nfunc Value() int { return 7 …; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -16540,7 +16411,7 @@
       "file": "scripts/benchmarks/harness/regrade_c.py",
       "line": 131,
       "lines": 1,
-      "text": ".write_text(report_c.to_markdown(summary, records, excluded)\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": ".write_text(report_c.to_markdown(summary, records, excluded)…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -16660,7 +16531,7 @@
       "file": "scripts/benchmarks/harness/run.py",
       "line": 116,
       "lines": 1,
-      "text": ".write_text(json.dumps(report,indent=2));(out/'report.md').w\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": ".write_text(json.dumps(report,indent=2));(out/'report.md').w…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -16764,7 +16635,7 @@
       "file": "scripts/benchmarks/harness/surface_driver/main.go",
       "line": 116,
       "lines": 1,
-      "text": "os.WriteFile(filepath.Join(o.output, \".git\", \"HEAD\"), []byte\u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(filepath.Join(o.output, \".git\", \"HEAD\"), []byte…; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -16828,7 +16699,7 @@
       "file": "scripts/ci/testshard/main.go",
       "line": 100,
       "lines": 1,
-      "text": "os.WriteFile(*manifestPath, []byte(m.String()), 0o644); err \u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.WriteFile(*manifestPath, []byte(m.String()), 0o644); err …; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "unsafe-write",
@@ -16892,7 +16763,7 @@
       "file": "scripts/companion-release/execsmoke/artifact_staging.go",
       "line": 92,
       "lines": 1,
-      "text": "os.OpenFile(destination, os.O_WRONLY|os.O_CREATE|os.O_EXCL, \u2026; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
+      "text": "os.OpenFile(destination, os.O_WRONLY|os.O_CREATE|os.O_EXCL, …; use the safe write helper (pkg/checklist/fs.go, pkg/harnessfb/fs.go)"
     },
     {
       "kind": "vacuous-test",
@@ -18108,22 +17979,11 @@
       "kind": "vacuous-test",
       "key": "vacuous-test\u0000pkg/worker/setup/providers_test.go\u0000TestCheckNPM",
       "file": "pkg/worker/setup/providers_test.go",
-      "line": 78,
+      "line": 71,
       "lines": 6,
       "text": "TestCheckNPM: asserts nothing",
       "ends": [
-        83
-      ]
-    },
-    {
-      "kind": "vacuous-test",
-      "key": "vacuous-test\u0000pkg/worker/setup/providers_test.go\u0000TestCheckNodeJS",
-      "file": "pkg/worker/setup/providers_test.go",
-      "line": 63,
-      "lines": 6,
-      "text": "TestCheckNodeJS: asserts nothing",
-      "ends": [
-        68
+        76
       ]
     },
     {

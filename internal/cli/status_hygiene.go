@@ -99,16 +99,7 @@ func unavailableStatusHygiene(diagnostic string) statusHygieneReport {
 
 func generatedWorkingTreeDriftCandidates(paths []string) []string {
 	candidates := workflow.DetectGeneratedDrift(paths, false)
-	for _, rel := range paths {
-		clean := normalizeGitRel(rel)
-		if clean == "" {
-			continue
-		}
-		if isRuntimeUnignoredRisk(clean) {
-			candidates = append(candidates, clean)
-		}
-	}
-	return uniqueSortedGitPaths(candidates)
+	return uniqueSortedGitPaths(append(candidates, runtimeUnignoredCandidates(paths)...))
 }
 
 func runtimeUnignoredCandidates(paths []string) []string {

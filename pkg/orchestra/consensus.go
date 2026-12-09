@@ -116,20 +116,5 @@ func MergeStructuredConsensus(responses []ProviderResponse, threshold float64) (
 		}
 	}
 
-	var sb strings.Builder
-	if len(agreedLines) > 0 {
-		sb.WriteString("## 합의된 내용\n")
-		sb.WriteString(strings.Join(agreedLines, "\n"))
-		sb.WriteString("\n")
-	}
-	if len(disputedLines) > 0 {
-		sb.WriteString("\n## 이견이 있는 내용\n")
-		sb.WriteString(strings.Join(disputedLines, "\n"))
-	}
-
-	totalClaims := len(claimOrder)
-	summary := fmt.Sprintf("합의율: %d/%d (%.0f%%)",
-		agreedCount, totalClaims, float64(agreedCount)/float64(max1(totalClaims))*100)
-
-	return sb.String(), summary
+	return renderConsensus(agreedLines, disputedLines, agreedCount, len(claimOrder))
 }
