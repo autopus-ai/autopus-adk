@@ -51,7 +51,7 @@ func TestOMPAutopusAgentSurfaceLiveSmoke(t *testing.T) {
 	baseline := snapshotOMPNativeTree(t, scratch)
 
 	provider := newOMPAgentSurfaceProvider(t)
-	profile := t.TempDir()
+	profile := ompLiveProfileDir(t)
 	writeOMPLiveModelConfig(t, profile, provider.server.URL)
 	overlay := writeOMPNativeLiveOverlay(t, profile)
 	version := probeOMPLiveVersion(t, executable, profile, overlay)
