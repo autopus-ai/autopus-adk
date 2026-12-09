@@ -5,7 +5,6 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
 )
 
 func TestHumanError_ServerErrors(t *testing.T) {
@@ -73,23 +72,4 @@ func TestHumanError_Fallback(t *testing.T) {
 func TestHumanError_Nil(t *testing.T) {
 	got := HumanError(nil)
 	assert.Equal(t, "", got)
-}
-
-func TestHumanErrorf(t *testing.T) {
-	err := errors.New("HTTP 500 boom")
-	got := HumanErrorf("setup failed: %s", err)
-	require.NotNil(t, got)
-	assert.Equal(t, "setup failed: Autopus 서버에 연결할 수 없습니다. 인터넷 연결을 확인하고 다시 시도해주세요.", got.Error())
-}
-
-func TestHumanErrorf_Nil(t *testing.T) {
-	got := HumanErrorf("should not happen: %s", nil)
-	assert.Nil(t, got)
-}
-
-func TestHumanErrorf_Fallback(t *testing.T) {
-	err := errors.New("weird error")
-	got := HumanErrorf("context: %s", err)
-	require.NotNil(t, got)
-	assert.Equal(t, "context: weird error", got.Error())
 }

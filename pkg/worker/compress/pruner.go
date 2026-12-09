@@ -3,7 +3,6 @@ package compress
 import (
 	"fmt"
 	"regexp"
-	"strings"
 )
 
 // @AX:NOTE: [AUTO] @AX:SPEC: SPEC-CONTEXT-COMPRESS-001: tool block regexes are provider trace wire-format heuristics
@@ -92,23 +91,4 @@ func CountToolBlocks(text string) (results int, calls int) {
 		}
 	}
 	return
-}
-
-// PruneAndReport prunes tool blocks and returns the pruned text plus a report line.
-func PruneAndReport(text string, keepRecent int) (string, string) {
-	details := PruneToolResultsDetailed(text, keepRecent)
-	pruned := details.Text
-	if pruned == text {
-		return text, ""
-	}
-
-	origResults, origCalls := CountToolBlocks(text)
-	newResults, newCalls := CountToolBlocks(pruned)
-
-	report := fmt.Sprintf(
-		"pruned tool blocks: results %d→%d, calls %d→%d | %s",
-		origResults, newResults, origCalls, newCalls,
-		PruneSummary(text, pruned),
-	)
-	return pruned, strings.TrimSpace(report)
 }

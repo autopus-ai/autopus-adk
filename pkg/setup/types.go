@@ -208,12 +208,6 @@ type ValidationWarning struct {
 	Type    string // stale_path, stale_command, line_limit, missing_lang_id
 }
 
-// SetupConfig holds setup-specific configuration from autopus.yaml.
-type SetupConfig struct {
-	AutoGenerate bool   `yaml:"auto_generate"`
-	OutputDir    string `yaml:"output_dir"`
-}
-
 type plannedTarget struct {
 	change  PlannedChange
 	absPath string

@@ -70,22 +70,6 @@ func TestDefaultRules_TelemetryCompareRule(t *testing.T) {
 	assert.True(t, found, "telemetry-compare rule must be present in DefaultRules")
 }
 
-func TestGenerateIntentGateInstruction(t *testing.T) {
-	t.Parallel()
-
-	rules := []content.IntentRule{
-		{Pattern: "plan.*feature", TargetSkill: "planning", Priority: 10},
-		{Pattern: "debug.*error", TargetAgent: "debugger", Priority: 20},
-		{Pattern: "test.*", TargetSkill: "tdd", Priority: 15},
-	}
-
-	result := content.GenerateIntentGateInstruction(rules)
-	assert.NotEmpty(t, result)
-	assert.Contains(t, result, "planning")
-	assert.Contains(t, result, "debugger")
-	assert.Contains(t, result, "tdd")
-}
-
 func TestIntentRule_TargetSkillOrAgent(t *testing.T) {
 	t.Parallel()
 

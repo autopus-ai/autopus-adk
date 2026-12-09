@@ -39,20 +39,6 @@ func FormatCostReport(run telemetry.PipelineRun) string {
 	return sb.String()
 }
 
-// FormatQualityComparison produces a Markdown table comparing ultra vs balanced mode costs.
-// Used by the quality selection UI (R7) before pipeline execution.
-func FormatQualityComparison(totalTokens int) string {
-	est := NewEstimator("ultra")
-	ultraCost, balancedCost := est.EstimateQualityComparison(totalTokens)
-
-	var sb strings.Builder
-	sb.WriteString("| Mode | Estimated Cost |\n")
-	sb.WriteString("|------|---------------|\n")
-	fmt.Fprintf(&sb, "| Ultra | %s |\n", formatUSD(ultraCost))
-	fmt.Fprintf(&sb, "| Balanced | %s |\n", formatUSD(balancedCost))
-	return sb.String()
-}
-
 // FormatCostLine returns a single-line cost summary for inline display.
 // Example: "추정 비용: $0.45 (Balanced)"
 func FormatCostLine(run telemetry.PipelineRun) string {

@@ -1,7 +1,6 @@
 package setup
 
 import (
-	"fmt"
 	"strings"
 )
 
@@ -46,13 +45,4 @@ func HumanError(err error) string {
 		}
 	}
 	return text
-}
-
-// HumanErrorf wraps HumanError into a new error with the friendly message.
-func HumanErrorf(format string, err error) error {
-	if err == nil {
-		return nil
-	}
-	friendly := HumanError(err)
-	return fmt.Errorf(format, friendly)
 }

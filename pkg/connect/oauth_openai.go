@@ -26,9 +26,6 @@ const (
 	openAIPort     = 1455
 )
 
-// DefaultClientID returns the OpenAI PKCE client ID.
-func DefaultClientID() string { return openAIClientID }
-
 // OAuthConfig holds configuration for the OpenAI OAuth flow.
 type OAuthConfig struct {
 	ClientID string

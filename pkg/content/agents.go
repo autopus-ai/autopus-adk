@@ -3,8 +3,6 @@ package content
 import (
 	"fmt"
 	"io/fs"
-	"os"
-	"path/filepath"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -26,30 +24,6 @@ type AgentDefinition struct {
 	Skills []string `yaml:"skills"`
 	// Instructions는 에이전트 역할 지침이다.
 	Instructions string `yaml:"-"`
-}
-
-// LoadAgents는 디렉토리에서 에이전트 정의 파일을 로드한다.
-func LoadAgents(dir string) ([]AgentDefinition, error) {
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return nil, fmt.Errorf("에이전트 디렉토리 읽기 실패 %s: %w", dir, err)
-	}
-
-	var agents []AgentDefinition
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".md") {
-			continue
-		}
-
-		path := filepath.Join(dir, entry.Name())
-		agent, err := parseAgentFile(path)
-		if err != nil {
-			return nil, fmt.Errorf("에이전트 파일 파싱 실패 %s: %w", path, err)
-		}
-		agents = append(agents, agent)
-	}
-
-	return agents, nil
 }
 
 // ConvertAgentToPlatform은 에이전트를 플랫폼 형식으로 변환한다.
@@ -166,15 +140,6 @@ func LoadAgentsFromFS(fsys fs.FS, dir string) ([]AgentDefinition, error) {
 	}
 
 	return agents, nil
-}
-
-// parseAgentFile은 마크다운 에이전트 파일을 파싱한다.
-func parseAgentFile(path string) (AgentDefinition, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return AgentDefinition{}, fmt.Errorf("파일 읽기 실패: %w", err)
-	}
-	return parseAgentData(data, filepath.Base(path))
 }
 
 // parseAgentData parses agent definition from raw bytes.

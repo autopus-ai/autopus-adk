@@ -16,27 +16,15 @@ import (
 // user hooks are preserved during merge. Generated JSON contains only fields
 // from the official Codex hook schema.
 func (a *Adapter) generateHooks(cfg *config.HarnessConfig) ([]adapter.FileMapping, error) {
-	rendered, err := a.renderHooksTemplate(cfg)
+	files, err := a.prepareHooksFile(cfg)
 	if err != nil {
 		return nil, err
 	}
 
-	targetPath := filepath.Join(a.root, ".codex", "hooks.json")
-	merged, err := mergeHooks(targetPath, rendered)
-	if err != nil {
-		return nil, err
-	}
-
-	if err := writeCodexManagedFile(a.root, filepath.Join(".codex", "hooks.json"), merged, 0o644); err != nil {
+	if err := writeCodexManagedFile(a.root, files[0].TargetPath, files[0].Content, 0o644); err != nil {
 		return nil, fmt.Errorf("codex hooks.json 쓰기 실패: %w", err)
 	}
-
-	return []adapter.FileMapping{{
-		TargetPath:      filepath.Join(".codex", "hooks.json"),
-		OverwritePolicy: adapter.OverwriteMerge,
-		Checksum:        checksum(string(merged)),
-		Content:         merged,
-	}}, nil
+	return files, nil
 }
 
 // prepareHooksFile returns hooks.json file mapping without writing to disk.

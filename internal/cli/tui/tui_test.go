@@ -99,18 +99,6 @@ func TestFAIL_WritesLabel(t *testing.T) {
 	assert.Contains(t, buf.String(), "check failed")
 }
 
-func TestBox_ContainsTitleAndContent(t *testing.T) {
-	t.Parallel()
-	var buf bytes.Buffer
-	tui.Box(&buf, "Title", "body text")
-	out := buf.String()
-	assert.Contains(t, out, "Title")
-	assert.Contains(t, out, "body text")
-	// rounded border chars
-	assert.Contains(t, out, "╭")
-	assert.Contains(t, out, "╰")
-}
-
 func TestResultBox_Pass(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
@@ -143,13 +131,6 @@ func TestSectionHeader_WritesTitle(t *testing.T) {
 	assert.Contains(t, buf.String(), "Dependencies")
 }
 
-func TestDivider_WritesLine(t *testing.T) {
-	t.Parallel()
-	var buf bytes.Buffer
-	tui.Divider(&buf)
-	assert.Contains(t, buf.String(), "─")
-}
-
 func TestSKIP_WritesLabel(t *testing.T) {
 	t.Parallel()
 	var buf bytes.Buffer
@@ -178,33 +159,6 @@ func TestWarnf_FormatsMessage(t *testing.T) {
 	var buf bytes.Buffer
 	tui.Warnf(&buf, "retry %d", 2)
 	assert.Contains(t, buf.String(), "retry 2")
-}
-
-func TestInfof_FormatsMessage(t *testing.T) {
-	t.Parallel()
-	var buf bytes.Buffer
-	tui.Infof(&buf, "version %s", "1.2.3")
-	assert.Contains(t, buf.String(), "version 1.2.3")
-}
-
-func TestInfoBox_ContainsTitleAndContent(t *testing.T) {
-	t.Parallel()
-	var buf bytes.Buffer
-	tui.InfoBox(&buf, "Info", "details here")
-	out := buf.String()
-	assert.Contains(t, out, "Info")
-	assert.Contains(t, out, "details here")
-	assert.Contains(t, out, "╭")
-}
-
-func TestErrorBox_ContainsTitleAndContent(t *testing.T) {
-	t.Parallel()
-	var buf bytes.Buffer
-	tui.ErrorBox(&buf, "Error", "something went wrong")
-	out := buf.String()
-	assert.Contains(t, out, "Error")
-	assert.Contains(t, out, "something went wrong")
-	assert.Contains(t, out, "╭")
 }
 
 func TestOctopus_WritesEmoji(t *testing.T) {

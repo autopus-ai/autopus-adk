@@ -56,11 +56,6 @@ func Info(w io.Writer, msg string) {
 	fmt.Fprintf(w, "  %s %s\n", icon, msg)
 }
 
-// Infof prints a formatted blue info message.
-func Infof(w io.Writer, format string, a ...any) {
-	Info(w, fmt.Sprintf(format, a...))
-}
-
 // Step prints a progress step indicator.
 func Step(w io.Writer, current, total int, msg string) {
 	icon := BrandStyle.Render(iconStep)

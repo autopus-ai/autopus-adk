@@ -129,30 +129,8 @@ func shellCommand(command string) (string, []string) {
 	return "sh", []string{"-c", command}
 }
 
-// CheckNodeJS returns true if node is available on PATH.
-func CheckNodeJS() bool {
-	_, err := exec.LookPath("node")
-	return err == nil
-}
-
 // checkNPM returns true if npm is available on PATH.
 func checkNPM() bool {
 	_, err := exec.LookPath("npm")
 	return err == nil
-}
-
-// InstallNodeJS attempts to install Node.js via Homebrew (macOS).
-func InstallNodeJS() error {
-	brewPath, err := exec.LookPath("brew")
-	if err != nil {
-		return fmt.Errorf("brew not found; install Node.js manually from https://nodejs.org")
-	}
-
-	cmd := exec.Command(brewPath, "install", "node")
-	cmd.Stdout = nil
-	cmd.Stderr = nil
-	if err := cmd.Run(); err != nil {
-		return fmt.Errorf("brew install node: %w", err)
-	}
-	return nil
 }

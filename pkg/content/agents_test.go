@@ -2,8 +2,6 @@
 package content_test
 
 import (
-	"os"
-	"path/filepath"
 	"testing"
 	"testing/fstest"
 
@@ -12,47 +10,6 @@ import (
 
 	"github.com/insajin/autopus-adk/pkg/content"
 )
-
-func TestLoadAgents(t *testing.T) {
-	t.Parallel()
-
-	dir := t.TempDir()
-	writeAgentFile(t, dir, "planner.md", `---
-name: planner
-role: 기획 전문 에이전트
-model_tier: opus
-category: planning
-triggers:
-  - "plan"
-  - "기획"
-skills:
-  - planning
-  - brainstorming
----
-
-# Planner Agent
-
-기획을 담당하는 에이전트입니다.
-`)
-
-	agents, err := content.LoadAgents(dir)
-	require.NoError(t, err)
-	require.Len(t, agents, 1)
-	assert.Equal(t, "planner", agents[0].Name)
-	assert.Equal(t, "기획 전문 에이전트", agents[0].Role)
-	assert.Equal(t, "opus", agents[0].ModelTier)
-	assert.Equal(t, "planning", agents[0].Category)
-	assert.Equal(t, []string{"planning", "brainstorming"}, agents[0].Skills)
-}
-
-func TestLoadAgents_EmptyDir(t *testing.T) {
-	t.Parallel()
-
-	dir := t.TempDir()
-	agents, err := content.LoadAgents(dir)
-	require.NoError(t, err)
-	assert.Len(t, agents, 0)
-}
 
 func TestConvertAgentToPlatform_Claude(t *testing.T) {
 	t.Parallel()
@@ -182,11 +139,4 @@ func TestLoadAgentsFromFS_InvalidDir(t *testing.T) {
 	fsys := fstest.MapFS{}
 	_, err := content.LoadAgentsFromFS(fsys, "nonexistent")
 	assert.Error(t, err)
-}
-
-// writeAgentFile은 테스트용 에이전트 파일을 생성한다.
-func writeAgentFile(t *testing.T, dir, name, body string) {
-	t.Helper()
-	err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0644)
-	require.NoError(t, err)
 }

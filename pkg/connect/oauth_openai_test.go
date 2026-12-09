@@ -186,13 +186,3 @@ func TestWaitForCallback_Timeout(t *testing.T) {
 	require.Error(t, err)
 	assert.ErrorIs(t, err, context.DeadlineExceeded)
 }
-
-func TestDefaultClientID(t *testing.T) {
-	t.Parallel()
-
-	// When: getting the default client ID
-	id := connect.DefaultClientID()
-
-	// Then: it should return the expected OpenAI app ID
-	assert.Equal(t, "app_EMoamEEZ73f0CkXaXp7hrann", id)
-}

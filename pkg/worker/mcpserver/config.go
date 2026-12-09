@@ -2,9 +2,7 @@
 package mcpserver
 
 import (
-	"encoding/json"
 	"fmt"
-	"os"
 )
 
 // Config holds the MCP server configuration loaded from worker-mcp.json.
@@ -28,25 +26,6 @@ func DefaultConfig() *Config {
 		SSEHost:        "localhost",
 		MaxConnections: 10,
 	}
-}
-
-// LoadConfig reads a JSON file at path and unmarshals it into a Config.
-// Optional fields are filled with defaults before returning.
-func LoadConfig(path string) (*Config, error) {
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return nil, fmt.Errorf("mcpserver: read config %q: %w", path, err)
-	}
-
-	cfg := DefaultConfig()
-	if err := json.Unmarshal(data, cfg); err != nil {
-		return nil, fmt.Errorf("mcpserver: parse config %q: %w", path, err)
-	}
-
-	if err := ValidateConfig(*cfg); err != nil {
-		return nil, err
-	}
-	return cfg, nil
 }
 
 // ValidateConfig checks that cfg has all required fields and valid values.

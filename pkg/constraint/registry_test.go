@@ -59,24 +59,6 @@ func TestLoad_InvalidYAML(t *testing.T) {
 	assert.Contains(t, err.Error(), "parse constraints YAML")
 }
 
-func TestLoadFromDir(t *testing.T) {
-	// Build the directory tree: <tmp>/.autopus/context/constraints.yaml
-	base := t.TempDir()
-	dir := filepath.Join(base, ".autopus", "context")
-	require.NoError(t, os.MkdirAll(dir, 0o755))
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "constraints.yaml"), []byte(sampleYAML), 0o644))
-
-	reg, err := constraint.LoadFromDir(base)
-	require.NoError(t, err)
-	assert.Len(t, reg.Constraints(), 3)
-}
-
-func TestLoadFromDir_MissingFile(t *testing.T) {
-	reg, err := constraint.LoadFromDir(t.TempDir())
-	require.NoError(t, err)
-	assert.True(t, reg.IsEmpty())
-}
-
 func TestByCategory(t *testing.T) {
 	path := writeTempYAML(t, sampleYAML)
 	reg, err := constraint.Load(path)

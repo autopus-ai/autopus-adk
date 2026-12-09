@@ -128,21 +128,8 @@ func RunOpenCode(ctx context.Context, options OpenCodeOptions) (e Evidence, meta
 	if _, err = client.request(probeCtx, "POST", "/session/"+cancelID+"/prompt_async", client.prompt("Write a long numbered explanation of arithmetic, at least 1000 lines. Do not use any tools."), nil); err != nil {
 		return
 	}
-	if err = client.waitFor(probeCtx, options.PollInterval, func() (bool, error) {
-		state, stateErr := client.status(probeCtx, cancelID)
-		if stateErr != nil {
-			return false, stateErr
-		}
-		messages, messageErr := client.messages(probeCtx, cancelID)
-		if messageErr != nil {
-			return false, messageErr
-		}
-		for _, m := range messages {
-			if m.Info.Role == "assistant" && m.Info.Error == nil && m.Info.Time.Completed == nil {
-				return state == "busy", nil
-			}
-		}
-		return false, nil
+	if err = client.waitForAssistant(probeCtx, options.PollInterval, cancelID, "busy", func(m openCodeMessage) bool {
+		return m.Info.Error == nil && m.Info.Time.Completed == nil
 	}); err != nil {
 		return
 	}
@@ -156,21 +143,8 @@ func RunOpenCode(ctx context.Context, options OpenCodeOptions) (e Evidence, meta
 		return
 	}
 	appendOpenCodeEvent(&e, Event{Kind: "cancel_ack", Case: "cancel", ChildID: cancelID})
-	err = client.waitFor(probeCtx, options.PollInterval, func() (bool, error) {
-		state, stateErr := client.status(probeCtx, cancelID)
-		if stateErr != nil {
-			return false, stateErr
-		}
-		messages, messageErr := client.messages(probeCtx, cancelID)
-		if messageErr != nil {
-			return false, messageErr
-		}
-		for _, m := range messages {
-			if m.Info.Role == "assistant" && m.Info.Time.Completed != nil && m.Info.Error != nil && m.Info.Error.Name == "MessageAbortedError" {
-				return state == "idle", nil
-			}
-		}
-		return false, nil
+	err = client.waitForAssistant(probeCtx, options.PollInterval, cancelID, "idle", func(m openCodeMessage) bool {
+		return m.Info.Time.Completed != nil && m.Info.Error != nil && m.Info.Error.Name == "MessageAbortedError"
 	})
 	if err == nil {
 		appendOpenCodeEvent(&e, Event{Kind: "terminal", Case: "cancel", ChildID: cancelID, Status: "cancelled"})

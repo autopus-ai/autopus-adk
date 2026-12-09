@@ -29,11 +29,6 @@ type WorktreeSchedule struct {
 	Evidence        DegradedEvidence `json:"evidence"`
 }
 
-// ScheduleWorktreeTasks schedules task IDs with the default worktree slot cap.
-func ScheduleWorktreeTasks(taskIDs []string) WorktreeSchedule {
-	return ScheduleWorktreeTasksWithCap(taskIDs, DefaultWorktreeSlotCap)
-}
-
 // ScheduleWorktreeTasksWithCap schedules task IDs into active and queued slots.
 func ScheduleWorktreeTasksWithCap(taskIDs []string, cap int) WorktreeSchedule {
 	if cap <= 0 {

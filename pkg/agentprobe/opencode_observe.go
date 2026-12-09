@@ -93,6 +93,27 @@ func (c *openCodeClient) waitFor(ctx context.Context, interval time.Duration, co
 	}
 }
 
+// waitForAssistant polls session id until an assistant message satisfies
+// match, then reports ready only when the session status equals want.
+func (c *openCodeClient) waitForAssistant(ctx context.Context, interval time.Duration, id, want string, match func(openCodeMessage) bool) error {
+	return c.waitFor(ctx, interval, func() (bool, error) {
+		state, err := c.status(ctx, id)
+		if err != nil {
+			return false, err
+		}
+		messages, err := c.messages(ctx, id)
+		if err != nil {
+			return false, err
+		}
+		for _, m := range messages {
+			if m.Info.Role == "assistant" && match(m) {
+				return state == want, nil
+			}
+		}
+		return false, nil
+	})
+}
+
 // Cleanup uses a caller-independent deadline and only IDs returned for this run.
 func (c *openCodeClient) cleanup(ctx context.Context, e *Evidence, owned []string) error {
 	c.cleanupMode = true
