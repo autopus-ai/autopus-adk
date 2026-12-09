@@ -84,9 +84,7 @@ func TestWaiterGate_BlocksAPromiseNothingKeeps(t *testing.T) {
 }
 
 func TestWaiterGate_PromisePassesWhenSomethingWillWake(t *testing.T) {
-	tasks := []struct {
-		Type string `json:"type"`
-	}{{Type: "subagent"}}
+	tasks := []stopBackgroundTask{{Type: "subagent"}}
 	cases := map[string]stopHookInput{
 		"monitor":         {TranscriptPath: promiseTurn(t, toolCall("Monitor", map[string]any{"command": "until x; do sleep 5; done"}))},
 		"background bash": {TranscriptPath: promiseTurn(t, toolCall("Bash", map[string]any{"command": "sleep 1800", "run_in_background": true}))},

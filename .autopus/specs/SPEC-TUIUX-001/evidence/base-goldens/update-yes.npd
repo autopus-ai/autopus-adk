@@ -9,7 +9,7 @@
 .autopus/backup/<TS>/transaction/
 .autopus/backup/<TS>/transaction/claude-code/
 .autopus/backup/<TS>/transaction/claude-code/.autopus/
-.autopus/backup/<TS>/transaction/claude-code/.autopus/claude-code-manifest.json 3a2f9fa259356ee7a802d8de843a18a4577737d28e1810072064ec591f138742
+.autopus/backup/<TS>/transaction/claude-code/.autopus/claude-code-manifest.json 25520377cc15f60c5941d11ca2d5eb4b72c9a7d35d03320ea9c54ed651f2bbb3
 .autopus/backup/<TS>/transaction/claude-code/.autopus/claude-code-permissions.json 1f67bb93d7f5d12c791be89828931e8f7ef57710c2ead761fe38e38f7361a296
 .autopus/backup/<TS>/transaction/claude-code/.claude/
 .autopus/backup/<TS>/transaction/claude-code/.claude/agents/
@@ -34,7 +34,7 @@
 .autopus/backup/<TS>/transaction/claude-code/.claude/rules/autopus/autonomy.md 8eed61e6d0ae2d69b509df49c5edd6ac87edaeb4ed0374de0ddc38b41e6f9043
 .autopus/backup/<TS>/transaction/claude-code/.claude/rules/autopus/file-size-limit.md c4250d144ef919d17b6edb7ee3f28b9bfa4902bfb5e5fdf0c0e13f0c9a29751c
 .autopus/backup/<TS>/transaction/claude-code/.claude/rules/autopus/language-policy.md 7da1d2d97e862b6250d06bbbdba503cccb2faa38b6fc59585a25ea91c5e593c3
-.autopus/backup/<TS>/transaction/claude-code/.claude/settings.json 32421403cf6c0f9ec6d5c730ab70a5835c00f74b5120b3796b2f1e34259b422b
+.autopus/backup/<TS>/transaction/claude-code/.claude/settings.json 510df9712877bc4c30cfd3fc1f5a8efff74893a0a69f477468dff796860f99df
 .autopus/backup/<TS>/transaction/claude-code/.claude/skills/
 .autopus/backup/<TS>/transaction/claude-code/.claude/skills/auto-doctor/
 .autopus/backup/<TS>/transaction/claude-code/.claude/skills/auto-doctor/SKILL.md 9796d1b85cf212c04b25af789c6b67febd53a933c791b78e22d9b83b713443ee
@@ -80,7 +80,7 @@
 .autopus/backup/<TS>/transaction/claude-code/.claude/skills/verification/SKILL.md 662031bb88f4921bc431393b2e180ddee8c02112861072cdc5757196a871f66d
 .autopus/backup/<TS>/transaction/claude-code/.claude/statusline-combined.sh 62219cb455d52cdc2ebcaeacc6e085da074a2c3409410ce152bba93e0d26f01b
 .autopus/backup/<TS>/transaction/claude-code/.claude/statusline-user-command.txt e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-.autopus/backup/<TS>/transaction/claude-code/.claude/statusline.sh 98814d06f77ac9f7d0edffbd7977ca9fe06617eda0b964e10c7b6306f41bba94
+.autopus/backup/<TS>/transaction/claude-code/.claude/statusline.sh 47464d041c75d828b6f1f1c2992052136370d18dd13f1345fffb6ddfae2f6eb6
 .autopus/backup/<TS>/transaction/claude-code/.mcp.json 1f22bf268cf4a1da19c1f70a80a5e4383569e1ff23a999a6563073ef2d74d7f4
 .autopus/backup/<TS>/transaction/claude-code/CLAUDE.md c545ddc92863f8c297a39249698361a128cb1699921531c583adca7813478dc8
 .autopus/backup/<TS>/transaction/codex/
@@ -148,7 +148,7 @@
 .autopus/backup/<TS>/transaction/codex/.codex/skills/codex-verification/
 .autopus/backup/<TS>/transaction/codex/.codex/skills/codex-verification/SKILL.md 614ae316e10ff0b82447762b61351c29f214bda2bac5beb0b5516030e1307892
 .autopus/backup/<TS>/transaction/codex/AGENTS.md 170df5b8dbb18fd9fc77fe13b184175c195382c49c46c8a6b0bc1589fb0f9e8f
-.autopus/claude-code-manifest.json 3a2f9fa259356ee7a802d8de843a18a4577737d28e1810072064ec591f138742
+.autopus/claude-code-manifest.json 25520377cc15f60c5941d11ca2d5eb4b72c9a7d35d03320ea9c54ed651f2bbb3
 .autopus/claude-code-permissions.json 1f67bb93d7f5d12c791be89828931e8f7ef57710c2ead761fe38e38f7361a296
 .autopus/codex-manifest.json 544f2a071a35bc4717645ae7581cbbe182a1bda995ad6d2e4c2bc98097256dcf
 .autopus/context/
@@ -163,8 +163,8 @@
 .autopus/txns/
 .autopus/txns/<TX>-claude-code/
 .autopus/txns/<TX>-claude-code/
-.autopus/txns/<TX>-claude-code/journal.json 5476e41855d4dcc337c2eb86d3818ed380fdc4110589060e310cb65bb8605fa4
-.autopus/txns/<TX>-claude-code/journal.json d209b3d1f8e4c429c9bdcd9432b03e9441a04cc21394b0fbe95889f079c0126c
+.autopus/txns/<TX>-claude-code/journal.json 265d5d63aa2dc4aebe33140c82c34fe214d90ebf46be5cf3eff0e9157dd23e39
+.autopus/txns/<TX>-claude-code/journal.json 4d8649ebf395ca1d21de16b47b7939eeb9ad7fb58280e9ed3c54dfd0beca40be
 .autopus/txns/<TX>-codex/
 .autopus/txns/<TX>-codex/
 .autopus/txns/<TX>-codex/journal.json 9496b387d64692a019ff6f6027655d16a397600362c30edf61f0c8ce0e7dd43d
@@ -193,7 +193,7 @@
 .claude/rules/autopus/file-size-limit.md c4250d144ef919d17b6edb7ee3f28b9bfa4902bfb5e5fdf0c0e13f0c9a29751c
 .claude/rules/autopus/language-policy.md 7da1d2d97e862b6250d06bbbdba503cccb2faa38b6fc59585a25ea91c5e593c3
 .claude/rules/implementation-checklist.md 6a0b22ab7a042b85cb22494a9a8cbe818eb3bfba60ddbda38a3da3f37624359a
-.claude/settings.json 32421403cf6c0f9ec6d5c730ab70a5835c00f74b5120b3796b2f1e34259b422b
+.claude/settings.json 510df9712877bc4c30cfd3fc1f5a8efff74893a0a69f477468dff796860f99df
 .claude/skills/
 .claude/skills/auto-doctor/
 .claude/skills/auto-doctor/SKILL.md 9796d1b85cf212c04b25af789c6b67febd53a933c791b78e22d9b83b713443ee
@@ -239,7 +239,7 @@
 .claude/skills/verification/SKILL.md 662031bb88f4921bc431393b2e180ddee8c02112861072cdc5757196a871f66d
 .claude/statusline-combined.sh 62219cb455d52cdc2ebcaeacc6e085da074a2c3409410ce152bba93e0d26f01b
 .claude/statusline-user-command.txt e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-.claude/statusline.sh 98814d06f77ac9f7d0edffbd7977ca9fe06617eda0b964e10c7b6306f41bba94
+.claude/statusline.sh 47464d041c75d828b6f1f1c2992052136370d18dd13f1345fffb6ddfae2f6eb6
 .codex/
 .codex/agents/
 .codex/agents/frontend-specialist.toml cc98f072924693a70b9a200e11e63d0dd6f7bebc63f5682a0759c3427fb1afd0

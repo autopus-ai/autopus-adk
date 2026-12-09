@@ -59,6 +59,7 @@ func TestAutoReclaim_RateLimitedPerUserAndOptOut(t *testing.T) {
 // nothing to check.
 func TestVerifyStop_StartsAutoReclaim(t *testing.T) {
 	withTempDiskState(t)
+	useInflightDir(t, t.TempDir())
 	spawned := withAutoSpawn(t)
 	dir := writeDiskProject(t, "")
 	t.Setenv("AUTOPUS_VERIFY_STOP", "off")

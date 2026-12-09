@@ -67,11 +67,9 @@ func runVerifyStopAgy(cmd *cobra.Command, budget time.Duration, followup bool) e
 		if mapped.Cwd == "" && len(in.WorkspacePaths) > 0 {
 			mapped.Cwd = in.WorkspacePaths[0]
 		}
-		data, err := json.Marshal(mapped)
-		if err != nil {
-			return err
-		}
-		if gate := runVerifyStop(cmd, bytes.NewReader(data), budget, followup); gate.Decision == "block" {
+		// The gate alone: agy reports no background work, so there is no
+		// in-flight record or line to keep for it.
+		if gate := verifyStopInput(cmd, mapped, budget, followup); gate.Decision == "block" {
 			out = agyStopOutput{Decision: "continue", Reason: gate.Reason}
 		}
 	}

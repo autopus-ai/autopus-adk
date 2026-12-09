@@ -24,9 +24,7 @@ func TestDebtGateRegression_DebtGateIgnoresBackgroundWriters(t *testing.T) {
 	isolateStop(t)
 	cmd := newVerifyStopCmd()
 	in := stopHookInput{SessionID: session, Cwd: dir}
-	in.BackgroundTasks = append(in.BackgroundTasks, struct {
-		Type string `json:"type"`
-	}{Type: "subagent"})
+	in.BackgroundTasks = append(in.BackgroundTasks, stopBackgroundTask{Type: "subagent"})
 	payload, _ := json.Marshal(in)
 	cmd.SetIn(bytes.NewReader(payload))
 	var out bytes.Buffer

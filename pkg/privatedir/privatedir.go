@@ -114,3 +114,19 @@ func ReadFile(dir, name string) ([]byte, error) {
 	}
 	return io.ReadAll(f)
 }
+
+// Remove deletes dir/name when dir is a verified directory. The removal goes
+// through an os.Root opened on that directory, so the name cannot reach
+// outside it, and a symlink standing at the name is removed itself, never
+// followed.
+func Remove(dir, name string) error {
+	if _, err := verify(dir); err != nil {
+		return err
+	}
+	r, err := os.OpenRoot(dir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = r.Close() }()
+	return r.Remove(name)
+}

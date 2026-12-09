@@ -187,6 +187,9 @@ func defaultClaudeStatusLine() map[string]any {
 		"type":    "command",
 		"command": autopusClaudeStatusLineCommand,
 		"padding": 1,
+		// Re-run between turns so the in-flight segment (auto statusline
+		// inflight) ages while the session waits on background work.
+		"refreshInterval": 30,
 	}
 }
 

@@ -143,6 +143,9 @@ func NewRootCmd() *cobra.Command {
 	root.AddCommand(newProcCmd())
 	// The UX Stop gate points agents at `auto ux` before a new screen is built.
 	root.AddCommand(newUXCmd())
+	// `auto statusline inflight` shows the background work the Stop hook
+	// recorded, so the user does not have to ask whether it still runs.
+	root.AddCommand(newStatuslineCmd())
 	hideLegacyHarnessCommands(root)
 
 	return root
