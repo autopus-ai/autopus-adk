@@ -45,8 +45,15 @@ func priorityRank(name string) int {
 
 // effectiveRank raises a waiter one class per aging interval it has waited
 // since it was queued, up to interactive, so no class can starve another.
-// An interval of 0 turns aging off.
+// An interval of 0 turns aging off. The interval the waiter was queued with
+// wins over the one passed in.
 func effectiveRank(w LeaseInfo, now time.Time, aging time.Duration) int {
+	switch {
+	case w.AgingSec > 0:
+		aging = time.Duration(w.AgingSec) * time.Second
+	case w.AgingSec < 0:
+		aging = 0
+	}
 	rank := priorityRank(w.Priority)
 	if aging > 0 && now.After(w.Started) {
 		rank += int(now.Sub(w.Started) / aging)
@@ -64,11 +71,15 @@ func grantedBefore(a, b LeaseInfo, now time.Time, aging time.Duration) bool {
 	return a.Seq < b.Seq
 }
 
-// RankWaiters returns the waiters in grant order at now, each with its
-// EffectivePriority set.
+// RankWaiters returns the waiters in grant order at now, each CPU waiter
+// with its EffectivePriority set. A disk-only waiter has no class of its own
+// and is ranked as ci.
 func RankWaiters(waiters []LeaseInfo, now time.Time, aging time.Duration) []LeaseInfo {
 	out := append([]LeaseInfo(nil), waiters...)
 	for i := range out {
+		if out[i].CPUs <= 0 {
+			continue
+		}
 		if out[i].Priority == "" {
 			out[i].Priority = PriorityCI
 		}

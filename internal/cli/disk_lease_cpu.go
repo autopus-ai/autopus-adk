@@ -116,15 +116,20 @@ func cpuRefusalLine(cpus, slots int, a diskspace.Admission, waited time.Duration
 		waited.Round(time.Second))
 }
 
-// writeLeaseStatusText prints the live leases and, when any CPU lease or
-// waiter exists, the slot summary and the queue.
+// writeLeaseStatusText prints the live leases, the slot summary when any CPU
+// lease or waiter exists, and the queue of CPU and disk waiters.
 func writeLeaseStatusText(w io.Writer, leases, waiters []diskspace.LeaseInfo, slots int) {
-	reserved := 0
+	reserved, cpuWaiters := 0, 0
 	for _, lease := range leases {
 		reserved += lease.CPUs
 	}
-	if reserved > 0 || len(waiters) > 0 {
-		fmt.Fprintf(w, "cpu slots: %d of %d reserved, %d waiting\n", reserved, slots, len(waiters))
+	for _, waiter := range waiters {
+		if waiter.CPUs > 0 {
+			cpuWaiters++
+		}
+	}
+	if reserved > 0 || cpuWaiters > 0 {
+		fmt.Fprintf(w, "cpu slots: %d of %d reserved, %d waiting\n", reserved, slots, cpuWaiters)
 	}
 	if len(leases) == 0 {
 		fmt.Fprintln(w, "disk leases: none")
@@ -139,14 +144,24 @@ func writeLeaseStatusText(w io.Writer, leases, waiters []diskspace.LeaseInfo, sl
 		}
 		line := fmt.Sprintf("disk lease: %s for %s (pid %d, %s)", amount, lease.Label, lease.PID,
 			diskNow().Sub(lease.Started).Round(time.Second))
+		line += leaseOwnerText(lease)
 		if lease.Orphaned {
 			line += "; orphaned: the wrapper exited and a process it started still holds the lease"
 		}
 		fmt.Fprintln(w, terminalSafe(line))
 	}
-	// waiters arrive in grant order (RankWaiters); each line names its class
-	// and, once aging has lifted it, the class it now competes in.
+	// waiters arrive in grant order (RankWaiters); each CPU line names its
+	// class and, once aging has lifted it, the class it now competes in; a
+	// disk-only line names its place in the disk queue.
+	diskPos := 0
 	for i, waiter := range waiters {
+		if waiter.NeedBytes > 0 {
+			diskPos++
+		}
+		if waiter.CPUs <= 0 {
+			fmt.Fprintln(w, terminalSafe(diskWaiterLine(i+1, waiter, diskPos)))
+			continue
+		}
 		class := ""
 		if waiter.Priority != "" {
 			class = waiter.Priority + ", "
@@ -154,8 +169,14 @@ func writeLeaseStatusText(w io.Writer, leases, waiters []diskspace.LeaseInfo, sl
 				class = waiter.Priority + " aged to " + waiter.EffectivePriority + ", "
 			}
 		}
-		fmt.Fprintln(w, terminalSafe(fmt.Sprintf("lease waiter %d: %d CPUs%s for %s (pid %d, %swaiting %s)%s", i+1,
-			waiter.CPUs, memText(waiter.MemBytes), waiter.Label, waiter.PID, class,
-			diskNow().Sub(waiter.Started).Round(time.Second), machineSuffix(waiter.Blocked))))
+		disk := ""
+		if waiter.NeedBytes > 0 {
+			// A waiter with both needs also stands in the disk queue.
+			disk = fmt.Sprintf(", %s GiB disk", diskspace.GiBString(waiter.NeedBytes))
+			class += fmt.Sprintf("disk queue %d, ", diskPos)
+		}
+		fmt.Fprintln(w, terminalSafe(fmt.Sprintf("lease waiter %d: %d CPUs%s%s for %s (pid %d, %swaiting %s)%s", i+1,
+			waiter.CPUs, memText(waiter.MemBytes), disk, waiter.Label, waiter.PID, class,
+			diskNow().Sub(waiter.Started).Round(time.Second), machineSuffix(waiter.Blocked))+leaseOwnerText(waiter)))
 	}
 }

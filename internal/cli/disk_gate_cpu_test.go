@@ -82,9 +82,18 @@ func TestCPUGate_AllowsWhenNoLeaseOrWaiterIsProtected(t *testing.T) {
 	withMachineLoad(t, 60, 24)
 	assert.Empty(t, runDiskGate(t, gatePayload(t, dir, "Bash", "go test ./...", nil)))
 
-	// A waiter held back by the load is protected.
 	leases, err := openLeaseDir(config.DiskConf{}.Effective().Lease)
 	require.NoError(t, err)
+	// A disk-only waiter queues for space, not CPU: it protects nothing.
+	diskOnly, err := diskspace.AdmitIn(context.Background(), leases, diskspace.AdmitRequest{
+		Free: func() (int64, error) { return gib(5), nil }, FloorBytes: gib(10), NeedBytes: gib(1),
+		PID: os.Getpid(), Now: time.Now()})
+	require.NoError(t, err)
+	require.NotNil(t, diskOnly.Ticket)
+	t.Cleanup(diskOnly.Ticket.Release)
+	assert.Empty(t, runDiskGate(t, gatePayload(t, dir, "Bash", "go test ./...", nil)), "a disk waiter is not a CPU waiter")
+
+	// Positive control: a waiter held back by the load is protected.
 	refused, err := diskspace.AdmitIn(context.Background(), leases, diskspace.AdmitRequest{CPUs: 1, CPUSlots: 24,
 		Load: leaseLoadPolicy(config.DiskConf{}.Effective().Lease), PID: os.Getpid(), Now: time.Now()})
 	require.NoError(t, err)

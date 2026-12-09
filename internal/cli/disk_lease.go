@@ -57,27 +57,13 @@ type leaseRequest struct {
 	load     diskspace.LoadPolicy
 	wait     time.Duration
 	label    string
+	// session and target identify the request for the duplicate rule;
+	// capacity is the file system's size (0 unknown).
+	session        string
+	target         string
+	allowDuplicate bool
+	capacity       int64
 }
-
-const diskLeaseLong = "Runs a heavy command only while free space minus the reservations of other running leases, minus " +
-	"its own need, stays at or above disk.min_free_gb, and while fewer than disk.lease.max_concurrent leases run when " +
-	"that is above 0. Otherwise it reclaims once (disk.lease.reclaim_on_shortage) and waits, polling every 5 seconds, " +
-	"up to --wait (default disk.lease.wait_minutes).\n\n" +
-	"--cpu N also reserves N of the machine's CPU slots (disk.lease.cpu_slots or AUTOPUS_LEASE_CPU_SLOTS, default the " +
-	"logical CPU count; a larger N is clamped to it). CPU waiters are admitted by --priority class (interactive, ci, " +
-	"background; in GitHub Actions the default follows GITHUB_EVENT_NAME), first in, first out within a class, and a " +
-	"waiter rises one class every disk.lease.aging_minutes (default 10) so none starves; running holders are never " +
-	"preempted. The head waiter also waits while the 1-minute load average, counting grants it does not show yet, is " +
-	"above disk.lease.max_load_ratio (default 0.85) × logical CPUs, while available memory minus the --mem " +
-	"reservations of running leases is below --mem plus disk.lease.min_free_mem_gb (default 8, capped at an eighth of total memory when unset), and on macOS while " +
-	"memory pressure is critical; AUTOPUS_LEASE_MAX_LOAD_RATIO and AUTOPUS_LEASE_MIN_FREE_MEM_GB override the keys. " +
-	"When no lease runs and load alone has held the head waiter for disk.lease.max_load_wait_minutes (default 10), " +
-	"it starts anyway, one at a time. The command runs " +
-	"with AUTOPUS_LEASE_CPUS=N and GOMAXPROCS=N unless GOMAXPROCS is already set. --cpu alone needs no --need. " +
-	"Leases live in the current user's state dir, or in the shared dir AUTOPUS_LEASE_DIR or disk.lease.dir names.\n\n" +
-	"The reservation is held for the whole run and released when the command exits, or when this process dies.\n\n" +
-	"Exit status: the command's own status, 128+N when signal N ended it, 3 when the wait ran out, 127 when the " +
-	"command could not start, 1 a usage, configuration, or measurement failure."
 
 func newDiskLeaseCmd() *cobra.Command {
 	var opts diskLeaseOptions
@@ -155,10 +141,21 @@ func runDiskLease(cmd *cobra.Command, opts diskLeaseOptions, args []string) erro
 			return usage(fmt.Sprintf("reserve %q is above %d GiB", opts.reserve, diskspace.MaxLeaseGiB))
 		}
 	}
+	if req.need > 0 {
+		if why := diskspace.NeverFits(req.need, dc.disk.FloorBytes(), dc.space.TotalBytes); why != "" {
+			return usage(why + ", so it could never start")
+		}
+	}
+	req.capacity = dc.space.TotalBytes
+	req.aging = time.Duration(dc.disk.Lease.AgingMinutes) * time.Minute
+	// Slots are known to a disk-only request too, so it can tell a waiter
+	// held by the CPU slots from one that holds the disk queue.
+	req.slots = leaseCPUSlots(dc.disk.Lease)
+	if err := leaseIdentity(os.Getenv, dc.projectDir, &req); err != nil {
+		return diskFail(cmd, false, 1, "", "disk lease: "+err.Error(), nil)
+	}
 	if cpuSet {
-		req.slots = leaseCPUSlots(dc.disk.Lease)
 		req.cpus = min(opts.cpu, req.slots)
-		req.aging = time.Duration(dc.disk.Lease.AgingMinutes) * time.Minute
 		if err := resolveLeaseMachine(cmd, opts, dc, &req); err != nil {
 			return err
 		}
@@ -180,7 +177,7 @@ func runDiskLease(cmd *cobra.Command, opts diskLeaseOptions, args []string) erro
 		return err
 	}
 	defer lease.Release()
-	env := os.Environ()
+	env := append(os.Environ(), envLeaseParentPID+"="+strconv.Itoa(os.Getpid()))
 	if req.cpus > 0 {
 		env = leaseEnv(env, req.cpus)
 	}
@@ -189,19 +186,26 @@ func runDiskLease(cmd *cobra.Command, opts diskLeaseOptions, args []string) erro
 
 // waitForLease admits the request, reclaiming once on the first disk
 // shortage when configured, and polls until the wait ends
-// (REQ-DISK2-LEASE-02). A CPU request keeps its queue ticket across polls.
+// (REQ-DISK2-LEASE-02). A refused request keeps its queue ticket across
+// polls, and a disk waiter is told its place in the disk queue.
 func waitForLease(cmd *cobra.Command, dc diskContext, dir diskspace.LeaseDir, req leaseRequest) (*diskspace.Lease, error) {
 	ctx := cmd.Context()
 	start := diskNow()
 	reclaimed := !dc.disk.Lease.ReclaimOnShortage
 	var ticket *diskspace.Ticket
 	defer func() { ticket.Release() }()
+	lastPos := -1
 	for {
 		admission, err := diskspace.AdmitIn(ctx, dir, diskspace.AdmitRequest{
 			Free:       func() (int64, error) { space, err := diskFree(dc.projectDir); return space.AvailBytes, err },
 			FloorBytes: dc.disk.FloorBytes(), NeedBytes: req.need, MaxConcurrent: dc.disk.Lease.MaxConcurrent,
 			CPUs: req.cpus, CPUSlots: req.slots, Ticket: ticket, Priority: req.priority, AgingInterval: req.aging,
-			MemBytes: req.mem, Load: req.load, Label: req.label, PID: os.Getpid(), Now: diskNow()})
+			MemBytes: req.mem, Load: req.load, Label: req.label, PID: os.Getpid(), Now: diskNow(),
+			Session: req.session, Target: req.target, AllowDuplicate: req.allowDuplicate,
+			CapacityBytes: req.capacity})
+		if dup := leaseDuplicateFailure(cmd, err); dup != nil {
+			return nil, dup
+		}
 		if err != nil {
 			return nil, diskFail(cmd, false, 1, "", "disk lease: "+err.Error(), nil)
 		}
@@ -229,6 +233,7 @@ func waitForLease(cmd *cobra.Command, dc diskContext, dir diskspace.LeaseDir, re
 		if waited >= req.wait {
 			return nil, leaseRefused(cmd, dc, req, admission, waited)
 		}
+		reportDiskQueue(cmd, req, admission, &lastPos)
 		poll := diskLeasePoll
 		if req.cpus > 0 {
 			poll = min(poll, leasePollInterval())
@@ -239,14 +244,14 @@ func waitForLease(cmd *cobra.Command, dc diskContext, dir diskspace.LeaseDir, re
 
 // leaseRefused reports the budget that kept the lease from starting.
 func leaseRefused(cmd *cobra.Command, dc diskContext, req leaseRequest, a diskspace.Admission, waited time.Duration) error {
-	line := fmt.Sprintf("disk lease: %s GiB needed above the floor, %s GiB available after %s GiB reserved by %d leases; waited %s",
+	line := fmt.Sprintf("disk lease: %s GiB needed above the floor, %s GiB available after %s GiB reserved by %d leases%s; waited %s",
 		diskspace.GiBString(req.need), diskspace.GiBString(a.AvailableBytes), diskspace.GiBString(a.ReservedBytes),
-		len(a.Live), waited.Round(time.Second))
+		len(a.Live), diskAheadText(a.DiskWaiting), waited.Round(time.Second))
 	switch {
 	case a.CountLimited:
 		line = fmt.Sprintf("disk lease: %d leases already run (disk.lease.max_concurrent=%d); waited %s",
 			len(a.Live), dc.disk.Lease.MaxConcurrent, waited.Round(time.Second))
-	case !a.DiskShort && req.cpus > 0:
+	case !a.DiskShort && a.DiskWaiting == 0 && req.cpus > 0:
 		line = cpuRefusalLine(req.cpus, req.slots, a, waited)
 	}
 	recordDiskEvent(diskspace.Event{Kind: diskspace.EventLeaseRefused, FreeBytes: a.FreeBytes, Message: req.label})

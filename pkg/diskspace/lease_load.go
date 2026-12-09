@@ -191,21 +191,29 @@ func (p LoadPolicy) NeverFits(memBytes int64) string {
 	return ""
 }
 
-// ExplainHead sets Blocked on the first of the ranked waiters when its
+// ExplainHead sets Blocked on the first ranked CPU waiter when its
 // slots are free and only the machine holds it, for `auto disk status`.
 // The waiters behind it wait for it, so only the head is explained.
 func (p LoadPolicy) ExplainHead(ranked, live []LeaseInfo, slots int, now time.Time) {
-	if len(ranked) == 0 {
+	head := -1
+	for i := range ranked {
+		// Disk-only waiters stand in the disk queue, not the CPU queue.
+		if ranked[i].CPUs > 0 {
+			head = i
+			break
+		}
+	}
+	if head < 0 {
 		return
 	}
 	reserved := 0
 	for _, info := range live {
 		reserved += info.CPUs
 	}
-	if reserved+ranked[0].CPUs > slots {
+	if reserved+ranked[head].CPUs > slots {
 		return
 	}
 	if s, ok := p.sample(); ok {
-		ranked[0].Blocked = p.Gate(s, live, ranked[0].MemBytes, now).Reason()
+		ranked[head].Blocked = p.Gate(s, live, ranked[head].MemBytes, now).Reason()
 	}
 }

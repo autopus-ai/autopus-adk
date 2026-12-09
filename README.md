@@ -896,7 +896,8 @@ without `--cpu`; package installs, `npx playwright install`, and `git worktree a
 here-document body is data, not a command, unless a local shell reads it as its script (`bash <<EOF`,
 `cat <<EOF | sh`). Help flags (`auto qa exec --help`) and lookups (`command -v pytest`, `which tsc`) pass.
 In a subdirectory the gate and `auto disk` read the nearest `autopus.yaml` above it. A leased step can queue past the Bash tool's 2-minute default
-timeout, so run it in the background or with a long timeout; exit 3 means the wait expired.
+timeout, so run it in the background or with a long timeout; exit 3 means the wait expired, and exit 4
+that a duplicate disk lease of the same session and target was refused.
 
 Prefer the environment variable, set where every session inherits it: the config key `hooks.cpu_gate: true`
 works too (the variable wins when set), but an `auto` binary older than the key refuses an `autopus.yaml`
@@ -1067,6 +1068,32 @@ runner accounts share a machine, point them all at one directory with `AUTOPUS_L
 each runner's `.env`) or `disk.lease.dir`. A missing directory is created sticky and world-writable, like
 `/tmp`; an existing one that group or others can write must be sticky (`chmod +t`). Where no lease can be
 held (Windows), `--cpu` alone warns and runs the command with the same environment.
+
+**Disk queue and duplicate leases.** Disk waiters (`--need` or `--for`) queue first in, first out too, so a
+team that serializes heavy builds with `auto disk lease --need 8 --wait 60m -- cargo test …` gets them in
+the order they asked, not in the order their 5-second polls happen to land after space frees. A waiter is
+admitted only when no disk waiter queued before it still waits. A request with `--cpu` as well stands in
+both queues, but only in the one whose resource it is waiting for, so a `--cpu`-only request never waits
+behind a disk block and a disk-only request never waits behind a CPU block. Disk-only tickets use their
+own file suffix, so an older `auto` sharing the lease dir does not count them as CPU waiters. A waiter whose process died
+leaves the queue at once. A `--need` larger than the file system minus `disk.min_free_gb` is refused at once
+(exit 1), and any other head waiter holds the queue for at most its own `--wait`. The waiter prints its
+place in the disk queue when it changes, and `auto disk status` lists disk waiters with their place.
+
+A second disk lease (`--need` or `--for`) from the same agent session for the same build target, while
+the first disk lease still runs or waits, is refused at once with exit 4: the command does not run, and
+the message names the first lease's pid, label, and how long it has run or waited, and says to wait for
+it to finish (or set `AUTOPUS_LEASE_ALLOW_DUPLICATE=1`). CPU-only leases (`--cpu` without `--need`) are
+never checked and never count, so parallel steps such as lint and test can each take a CPU lease. The
+session is `CLAUDE_CODE_SESSION_ID` (set by Claude Code in its Bash tool), else `CODEX_THREAD_ID`; with
+neither there is no check. The target is `CARGO_TARGET_DIR` when set (relative to the working directory, as
+cargo reads it), else the absolute `--dir` or working directory. A lease requested inside a leased command
+is never a duplicate (the outer lease already passed the check), and
+`AUTOPUS_LEASE_ALLOW_DUPLICATE=1` skips the check. Claude Code subagents share their parent's
+`CLAUDE_CODE_SESSION_ID`, so two subagents of one session leasing disk for the same target are duplicates:
+the second waits for the first to finish and retries, or works on its own target. `auto disk status` shows each lease's and waiter's
+session (first 8 characters) and target; leases taken by older `auto` versions carry neither and never
+count as duplicates.
 
 ## Security
 

@@ -14,10 +14,16 @@ import (
 	"github.com/insajin/autopus-adk/pkg/oslock"
 )
 
-// waitSuffix names the queue tickets of CPU waiters.
-const waitSuffix = ".wait"
+// waitSuffix names the queue tickets of CPU waiters, with or without a
+// disk need, and diskWaitSuffix those of disk-only waiters. Versions before
+// the disk queue read every ".wait" file as a CPU waiter, so a disk-only
+// ticket must not use that suffix or it would hold their CPU queue.
+const (
+	waitSuffix     = ".wait"
+	diskWaitSuffix = ".dwait"
+)
 
-// Ticket is a waiter's place in the CPU queue: a flocked file whose lock
+// Ticket is a waiter's place in the queue: a flocked file whose lock
 // ends with its process, so a killed waiter leaves the queue by itself.
 type Ticket struct {
 	file *os.File
@@ -96,7 +102,11 @@ func enqueue(d LeaseDir, info LeaseInfo) (*Ticket, error) {
 	if err != nil {
 		return nil, err
 	}
-	file, path, err := createLocked(d, fmt.Sprintf("%020d-%d-%s%s", info.Seq, info.PID, suffix, waitSuffix), info)
+	ext := waitSuffix
+	if info.CPUs <= 0 {
+		ext = diskWaitSuffix
+	}
+	file, path, err := createLocked(d, fmt.Sprintf("%020d-%d-%s%s", info.Seq, info.PID, suffix, ext), info)
 	if err != nil {
 		return nil, err
 	}
@@ -115,9 +125,24 @@ func LiveLeasesIn(d LeaseDir, discard bool) ([]LeaseInfo, error) {
 	return liveIn(d, leaseSuffix, discard)
 }
 
-// LiveWaiters lists the live CPU waiters in queue order, without
+// LiveWaiters lists the live CPU and disk waiters in queue order, without
 // discarding dead ones.
-func LiveWaiters(d LeaseDir) ([]LeaseInfo, error) { return liveIn(d, waitSuffix, false) }
+func LiveWaiters(d LeaseDir) ([]LeaseInfo, error) { return liveWaitersIn(d, false) }
+
+// liveWaitersIn lists the live CPU and disk-only waiters in Seq order.
+func liveWaitersIn(d LeaseDir, discard bool) ([]LeaseInfo, error) {
+	cpu, err := liveIn(d, waitSuffix, discard)
+	if err != nil {
+		return nil, err
+	}
+	disk, err := liveIn(d, diskWaitSuffix, discard)
+	if err != nil {
+		return nil, err
+	}
+	all := append(cpu, disk...)
+	sort.SliceStable(all, func(i, j int) bool { return all[i].Seq < all[j].Seq })
+	return all, nil
+}
 
 func liveIn(d LeaseDir, suffix string, discard bool) ([]LeaseInfo, error) {
 	entries, err := os.ReadDir(d.Path)

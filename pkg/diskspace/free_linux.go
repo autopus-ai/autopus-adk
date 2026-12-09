@@ -31,5 +31,6 @@ func Free(path string) (Space, error) {
 // statfsSpace converts a linux statfs reading.
 func statfsSpace(st *syscall.Statfs_t, mount string) Space {
 	unit := linuxBlockUnit(int64(st.Frsize), int64(st.Bsize))
-	return Space{AvailBytes: availBytes(st.Bavail, unit), BlockUnit: unit, Mount: mount}
+	return Space{AvailBytes: availBytes(st.Bavail, unit), BlockUnit: unit, Mount: mount,
+		TotalBytes: availBytes(st.Blocks, unit)}
 }

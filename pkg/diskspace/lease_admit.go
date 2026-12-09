@@ -19,9 +19,11 @@ type AdmitRequest struct {
 	NeedBytes     int64
 	MaxConcurrent int
 	// CPUs is how many of CPUSlots the command reserves; 0 asks for none.
+	// CPUSlots is also given to a disk-only request, so it can tell a
+	// waiter that holds the disk queue from one held by the CPU slots.
 	CPUs     int
 	CPUSlots int
-	// Ticket is the caller's place in the CPU queue from an earlier refused
+	// Ticket is the caller's place in the queue from an earlier refused
 	// attempt; nil on the first attempt. An admission consumes it.
 	Ticket *Ticket
 	// Priority is the class of a CPU request (ParsePriority); empty is ci.
@@ -35,6 +37,16 @@ type AdmitRequest struct {
 	Label    string
 	PID      int
 	Now      time.Time
+	// Session and Target identify who asks for which build target; with
+	// both set, a second request while one is live is refused, unless
+	// AllowDuplicate.
+	Session        string
+	Target         string
+	AllowDuplicate bool
+	// CapacityBytes is the size of the file system; a disk waiter whose
+	// need plus the floor exceeds it can never start and holds no one back.
+	// 0 means unknown.
+	CapacityBytes int64
 }
 
 // Admission is the outcome of one attempt. Lease is set only when admitted.
@@ -52,15 +64,17 @@ type Admission struct {
 	// leave too few for the request.
 	ReservedCPUs int
 	CPULimited   bool
-	// Waiting is how many live waiters queued before this request.
+	// Waiting is how many live CPU waiters are granted before this request.
 	Waiting int
+	// DiskWaiting is how many live disk waiters are granted before it.
+	DiskWaiting int
 	// Machine is the machine check of a head waiter whose slots were free;
 	// nil when it was not reached or the policy has no sampler.
 	Machine *MachineGate
 	// Forced means the lease was admitted despite load: no lease ran and
 	// the waiter had waited LoadPolicy.MaxLoadWait.
 	Forced bool
-	// Ticket is set when a refused CPU request without a ticket was queued;
+	// Ticket is set when a refused request without a ticket was queued;
 	// the caller keeps it and passes it to its next attempts.
 	Ticket *Ticket
 }
@@ -75,11 +89,14 @@ func Admit(ctx context.Context, state StateDir, req AdmitRequest) (Admission, er
 
 // AdmitIn discards dead leases and admits the request when both budgets
 // allow it (REQ-DISK2-LEASE-01). Disk: free space minus the live
-// reservations minus the need stays at or above the floor, and the count
-// limit allows one more disk lease. CPU: the live leases leave enough slots
-// and no live waiter queued earlier, so CPU waiters are served first in,
-// first out. The lease file is created and locked before the admission
-// lock is released.
+// reservations minus the need stays at or above the floor, the count limit
+// allows one more disk lease, and no live disk waiter queued earlier. CPU:
+// the live leases leave enough slots and no live CPU waiter queued earlier.
+// So each queue is served first in, first out (by class, then arrival), and
+// a request with both waits in both. A refused request without a ticket is
+// queued; a request from the same session for the same target as a live
+// lease or waiter is refused with a *DuplicateLeaseError. The lease file is
+// created and locked before the admission lock is released.
 func AdmitIn(ctx context.Context, d LeaseDir, req AdmitRequest) (Admission, error) {
 	unlock, err := d.lock(ctx)
 	if err != nil {
@@ -91,6 +108,19 @@ func AdmitIn(ctx context.Context, d LeaseDir, req AdmitRequest) (Admission, erro
 		return Admission{}, err
 	}
 	a := Admission{Live: live}
+	var waiters []LeaseInfo
+	if req.NeedBytes > 0 || req.CPUs > 0 {
+		// Dead tickets are discarded here, so a killed waiter never holds
+		// either queue.
+		if waiters, err = liveWaitersIn(d, true); err != nil {
+			return Admission{}, err
+		}
+	}
+	if req.Ticket == nil {
+		if err := checkDuplicate(req, live, waiters); err != nil {
+			return a, err
+		}
+	}
 	diskLeases := 0
 	for _, info := range live {
 		a.ReservedBytes = satAdd(a.ReservedBytes, info.NeedBytes)
@@ -99,48 +129,36 @@ func AdmitIn(ctx context.Context, d LeaseDir, req AdmitRequest) (Admission, erro
 			diskLeases++
 		}
 	}
+	self := queueSelf(req, waiters)
+	q := queueView{waiters: waiters, req: req, reservedCPUs: a.ReservedCPUs}
 	fits := true
 	if req.NeedBytes > 0 {
 		if fits, err = admitDisk(&a, req, diskLeases); err != nil {
 			return Admission{}, err
 		}
+		a.DiskWaiting = q.countAhead(self, q.inDiskQueue)
+		if a.DiskWaiting > 0 {
+			fits = false
+		}
 	}
 	if req.CPUs > 0 {
-		waiters, err := liveIn(d, waitSuffix, true)
-		if err != nil {
-			return Admission{}, err
-		}
-		var lastSeq int64
-		for _, w := range waiters {
-			lastSeq = max(lastSeq, w.Seq)
-		}
-		// A request without a ticket stands where it would be queued now.
-		self := LeaseInfo{PID: req.PID, Label: req.Label, NeedBytes: max(req.NeedBytes, 0), CPUs: req.CPUs,
-			Seq: lastSeq + 1, Priority: cpuPriority(req), Started: req.Now.UTC(), MemBytes: max(req.MemBytes, 0)}
-		if req.Ticket != nil {
-			self = req.Ticket.info
-		}
-		for _, w := range waiters {
-			if w.Seq != self.Seq && grantedBefore(w, self, req.Now, req.AgingInterval) {
-				a.Waiting++
-			}
-		}
+		a.Waiting = q.countAhead(self, q.inCPUQueue)
 		a.CPULimited = a.ReservedCPUs+req.CPUs > req.CPUSlots
 		if a.CPULimited || a.Waiting > 0 {
 			fits = false
 		} else if fits {
 			fits = admitMachine(&a, req, live, self.Started)
 		}
-		if !fits && req.Ticket == nil {
-			a.Ticket, err = enqueue(d, self)
-			return a, err
-		}
 	}
 	if !fits {
-		return a, nil
+		if req.Ticket == nil && (req.NeedBytes > 0 || req.CPUs > 0) {
+			a.Ticket, err = enqueue(d, self)
+		}
+		return a, err
 	}
 	a.Lease, err = createLease(d, LeaseInfo{PID: req.PID, Label: req.Label, NeedBytes: req.NeedBytes,
-		CPUs: req.CPUs, Priority: cpuPriority(req), Started: req.Now.UTC(), MemBytes: cpuMem(req)})
+		CPUs: req.CPUs, Priority: cpuPriority(req), Started: req.Now.UTC(), MemBytes: cpuMem(req),
+		Session: req.Session, Target: req.Target})
 	if err == nil {
 		req.Ticket.Release()
 	}

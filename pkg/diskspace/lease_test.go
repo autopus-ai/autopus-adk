@@ -21,8 +21,15 @@ func freeOf(bytes int64) func() (int64, error) {
 
 func admit(t *testing.T, state StateDir, free, need int64, maxConcurrent int) Admission {
 	t.Helper()
+	return admitTicket(t, state, free, need, maxConcurrent, nil)
+}
+
+// admitTicket retries a refused request with the ticket it was queued
+// with, as the waiting command does.
+func admitTicket(t *testing.T, state StateDir, free, need int64, maxConcurrent int, ticket *Ticket) Admission {
+	t.Helper()
 	a, err := Admit(context.Background(), state, AdmitRequest{Free: freeOf(free), FloorBytes: 10 * GiB,
-		NeedBytes: need, MaxConcurrent: maxConcurrent, Label: "t", PID: os.Getpid(), Now: time.Now()})
+		NeedBytes: need, MaxConcurrent: maxConcurrent, Label: "t", PID: os.Getpid(), Now: time.Now(), Ticket: ticket})
 	require.NoError(t, err)
 	return a
 }
@@ -41,8 +48,10 @@ func TestAdmit_ReservesAndReleases(t *testing.T) {
 	assert.Equal(t, int64(10*GiB), second.AvailableBytes)
 	assert.Len(t, second.Live, 1)
 
+	require.NotNil(t, second.Ticket, "a refused disk request is queued")
+
 	first.Lease.Release()
-	third := admit(t, state, 50*GiB, 15*GiB, 0)
+	third := admitTicket(t, state, 50*GiB, 15*GiB, 0, second.Ticket)
 	require.True(t, third.Admitted())
 	third.Lease.Release()
 	live, err := LiveLeases(state, false)
@@ -83,7 +92,7 @@ func TestAdmit_DiscardsLeaseOfKilledHolder(t *testing.T) {
 
 	require.NoError(t, cmd.Process.Kill())
 	_ = cmd.Wait()
-	admitted := admit(t, state, 50*GiB, 30*GiB, 0)
+	admitted := admitTicket(t, state, 50*GiB, 30*GiB, 0, refused.Ticket)
 	require.True(t, admitted.Admitted())
 	admitted.Lease.Release()
 	entries, err := os.ReadDir(state.LeasesDir())
@@ -112,12 +121,16 @@ func TestAdmit_ChildKeepsLeaseAfterWrapperDies(t *testing.T) {
 	_ = cmd.Wait()
 	refused := admit(t, state, 50*GiB, 30*GiB, 0)
 	assert.False(t, refused.Admitted(), "the surviving command still holds the reservation")
+	// A refused request is queued; this caller gives up, so later attempts
+	// do not wait behind its ticket.
+	refused.Ticket.Release()
 
 	child, err := os.FindProcess(childPID)
 	require.NoError(t, err)
 	require.NoError(t, child.Kill())
 	require.Eventually(t, func() bool {
 		a := admit(t, state, 50*GiB, 30*GiB, 0)
+		a.Ticket.Release()
 		if a.Admitted() {
 			a.Lease.Release()
 		}
@@ -174,6 +187,7 @@ func TestLease_OrphanGrandchildKeepsReservation(t *testing.T) {
 	require.NoError(t, proc.Kill())
 	require.Eventually(t, func() bool {
 		next := admit(t, state, 50*GiB, 30*GiB, 0)
+		next.Ticket.Release()
 		defer next.Lease.Release()
 		return next.Admitted()
 	}, 5*time.Second, 20*time.Millisecond)

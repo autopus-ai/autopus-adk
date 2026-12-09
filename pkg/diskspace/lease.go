@@ -51,6 +51,18 @@ type LeaseInfo struct {
 	// Blocked is why the head waiter waits on the machine, set by
 	// LoadPolicy.ExplainHead and never stored.
 	Blocked string `json:"blocked,omitempty"`
+	// Session is the agent session that asked (CLAUDE_CODE_SESSION_ID or
+	// CODEX_THREAD_ID) and Target the build target it works on; a file
+	// written before they existed has neither and never counts as a
+	// duplicate.
+	Session string `json:"session,omitempty"`
+	Target  string `json:"target,omitempty"`
+	// AgingSec is the aging interval the waiter was queued with, in
+	// seconds, or -1 when aging was off; 0 on an older ticket, which is
+	// aged by the evaluator's own interval. Every evaluator ages a waiter
+	// alike, so two projects with different intervals cannot each see the
+	// other first.
+	AgingSec int64 `json:"aging_sec,omitempty"`
 }
 
 // Lease is a held lease: its file stays flocked until Release, or until the

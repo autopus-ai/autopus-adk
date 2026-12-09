@@ -19,6 +19,9 @@ type Space struct {
 	BlockUnit int64
 	// Mount is the mount point of the file system.
 	Mount string
+	// TotalBytes is the size of the file system, statfs Blocks times the
+	// same unit; 0 when unknown.
+	TotalBytes int64
 }
 
 // ErrUnsupported marks an operating system without a free-space reading.

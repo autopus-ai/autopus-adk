@@ -54,7 +54,14 @@ func cpuGateReason(command string, hooks config.HooksConf, disk config.DiskEffec
 		return ""
 	}
 	live, _ := diskspace.LiveLeasesIn(dir, false)
-	waiters, _ := diskspace.LiveWaiters(dir)
+	all, _ := diskspace.LiveWaiters(dir)
+	// Disk-only waiters queue for space, not CPU; the gate protects CPU.
+	var waiters []diskspace.LeaseInfo
+	for _, w := range all {
+		if w.CPUs > 0 {
+			waiters = append(waiters, w)
+		}
+	}
 	leases, slots := 0, 0
 	for _, l := range live {
 		if l.CPUs > 0 {
