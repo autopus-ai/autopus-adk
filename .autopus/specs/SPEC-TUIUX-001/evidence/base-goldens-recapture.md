@@ -577,3 +577,12 @@ RC에 TUIUX 밖의 생성 내용 변경이 더 들어오면 golden은 다시 깨
 - 차이: NPD 다섯 개에서 `.claude/statusline.sh`, `.claude/settings.json` checksum과 claude-code manifest, txn journal(update 흐름은 backup 사본까지)만 바뀐다. 더해지거나 사라진 경로는 없고 stdout golden은 그대로다.
 - 검증: `TUIUX`·`TestInitReview` 테스트를 env 없이 돌려 통과했다.
 - 다시 기록(리뷰 반영, 같은 날): 구버전 `auto`가 도움말을 출력하고 0으로 끝나는 경우를 걸러내도록 `statusline.sh`가 출력의 첫 줄이 `⏳ `로 시작할 때만 덧붙이게 바뀌어, 같은 명령으로 다시 기록했다. 차이는 `.claude/statusline.sh`와 manifest·journal checksum이다. stdout golden은 그대로다.
+
+## 2026-12-09: 백그라운드 실행 뒤 깨우기 (feat/teammate-rewake)
+
+- 원인: Claude Code `.claude/settings.json`의 Stop에 `auto verify rewake`(`"asyncRewake": true`, `"timeout": 3600`)
+  handler가, 새 `TeammateIdle` event에 `auto verify teammate-idle` handler가 더해졌다.
+- 기록: `TUIUX_WRITE_GOLDENS=1 go test ./internal/cli -run '^(TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput|TestInitReview_S6ShowsTheSettingsBeforeAnyWrite)$'`.
+- 차이: NPD 다섯 개에서 `.claude/settings.json` checksum과 claude-code manifest, txn journal(update 흐름은 backup 사본까지)만
+  바뀐다. 더해지거나 사라진 경로는 없고 stdout golden은 그대로다.
+- 검증: `TUIUX`·`TestInitReview` 테스트를 env 없이 돌려 통과했다.

@@ -93,6 +93,9 @@ func (a *Adapter) prepareSettingsMapping(hooks []adapter.HookConfig, perms *adap
 		if hook.Timeout > 0 {
 			handler["timeout"] = hook.Timeout
 		}
+		if hook.AsyncRewake {
+			handler["asyncRewake"] = true
+		}
 		entry := claudeHookEntry(handler, hook.Matcher)
 		hooksMap[hook.Event] = appendHookEntry(hooksMap[hook.Event], entry)
 	}

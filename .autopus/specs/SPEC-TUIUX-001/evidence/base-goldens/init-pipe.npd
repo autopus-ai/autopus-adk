@@ -2,7 +2,7 @@
 .agents/plugins/
 .agents/plugins/marketplace.json 7bac9f0f7c15eecf46023308f334e2122d112d03aa7b498f9e01adabd48ac03c
 .autopus/
-.autopus/claude-code-manifest.json 1000c590fa0f79ef6e164f5b3fdcb4e0b67f84827669f24567e5bbbd566d7671
+.autopus/claude-code-manifest.json d0326da7f2afe6e4d0e62109244e627d17b67b811064a382a2c0fd6f125f5de1
 .autopus/claude-code-permissions.json 1f67bb93d7f5d12c791be89828931e8f7ef57710c2ead761fe38e38f7361a296
 .autopus/codex-manifest.json dd643786508b1d3a8f28e741d7e9f144b1580a7c875d8ce0f46141dafdb40fa9
 .autopus/context/
@@ -16,7 +16,7 @@
 .autopus/plugins/auto/skills/auto/SKILL.md 6f29e4b9baa300865f114e0affa5872691e3136d50f9bea40d84c70e40e9d311
 .autopus/txns/
 .autopus/txns/<TX>-claude-code/
-.autopus/txns/<TX>-claude-code/journal.json 8ec3f40958b4b4389b85df085fedc9bb0f355dc7fe77d077e3d151f28e351c57
+.autopus/txns/<TX>-claude-code/journal.json c229bc4a667527bf634e3b616e4853f5869e8d6ff9627273a75c6b67a96c8c37
 .autopus/txns/<TX>-codex/
 .autopus/txns/<TX>-codex/journal.json e3b9a7e3db945d7e12e5dca481105344fb3965f9fbe483fe6c5b49cd25e4d422
 .claude/
@@ -43,7 +43,7 @@
 .claude/rules/autopus/file-size-limit.md c4250d144ef919d17b6edb7ee3f28b9bfa4902bfb5e5fdf0c0e13f0c9a29751c
 .claude/rules/autopus/language-policy.md 7da1d2d97e862b6250d06bbbdba503cccb2faa38b6fc59585a25ea91c5e593c3
 .claude/rules/implementation-checklist.md 6a0b22ab7a042b85cb22494a9a8cbe818eb3bfba60ddbda38a3da3f37624359a
-.claude/settings.json 510df9712877bc4c30cfd3fc1f5a8efff74893a0a69f477468dff796860f99df
+.claude/settings.json 41ac498563729e20c9d14e0b3b091783ead914edffbbfce03875bf80d3d9212c
 .claude/skills/
 .claude/skills/auto-doctor/
 .claude/skills/auto-doctor/SKILL.md 9796d1b85cf212c04b25af789c6b67febd53a933c791b78e22d9b83b713443ee

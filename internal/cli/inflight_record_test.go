@@ -157,3 +157,24 @@ func TestInflightRecord_PrunesWeekOldRecords(t *testing.T) {
 		assert.NoError(t, err, "%s is kept", name)
 	}
 }
+
+func TestInflightRecord_PrunesRewakeAndTeammateState(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "inflight")
+	useInflightDir(t, dir)
+	now := time.Now()
+	require.NotNil(t, recordInflight(inflightInput("s1"), now))
+	old := now.Add(-8 * 24 * time.Hour)
+	stale := []string{"s0.rewake", "s0.rewoke", "s0.0123456789abcdef.teammate"}
+	kept := []string{"s0.notes", "s0.0123.teammate", "s0.rewake.bak"}
+	for _, name := range append(append([]string{}, stale...), kept...) {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o600))
+		require.NoError(t, os.Chtimes(filepath.Join(dir, name), old, old))
+	}
+	require.NotNil(t, recordInflight(inflightInput("s2"), now))
+	for _, name := range stale {
+		assert.NoFileExists(t, filepath.Join(dir, name), "a week-old %s is removed", name)
+	}
+	for _, name := range kept {
+		assert.FileExists(t, filepath.Join(dir, name), "%s is not a state file name", name)
+	}
+}

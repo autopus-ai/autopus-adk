@@ -32,8 +32,9 @@ func TestGenerateProjectHookConfigs_ClaudeTaskCreatedEnabled(t *testing.T) {
 	hooks, gitHooks, err := content.GenerateProjectHookConfigs(cfg, "claude-code", true)
 	require.NoError(t, err)
 	// Expect: TaskCreated hook + SPEC-CONDRULE-001 dispatcher + SPEC-STICKYRULE-001 entry +
-	// SPEC-EDITGUARD-001 guard and disk gate (unset flags enable them) + the verification Stop hook.
-	require.Len(t, hooks, 6)
+	// SPEC-EDITGUARD-001 guard and disk gate (unset flags enable them) + the verification Stop hook +
+	// the asyncRewake Stop hook and the TeammateIdle hook.
+	require.Len(t, hooks, 8)
 	stop := findHook(hooks, "Stop")
 	require.NotNil(t, stop, "expected the verification Stop hook")
 	assert.Equal(t, "auto verify stop", stop.Command)

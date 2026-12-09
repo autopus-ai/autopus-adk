@@ -13,6 +13,8 @@ var managedClaudeHookInvocations = []string{
 	"auto check --hygiene --arch --quiet --staged --warn-only",
 	"auto react check --quiet",
 	"auto verify stop",
+	"auto verify rewake",
+	"auto verify teammate-idle",
 	"auto verify language",
 	"auto rules fire ",
 }
