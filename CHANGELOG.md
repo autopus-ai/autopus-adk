@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **디스크 lease 대기자도 선착순으로 들어가고, 같은 세션의 같은 대상 중복 lease를 거부한다** (2026-12-09): `--need`만 준
+  대기자도 대기표를 받아 먼저 줄 선 디스크 대기자가 남아 있는 동안 들어가지 않는다. 전에는 5초마다 polling하다 공간이
+  빈 뒤 먼저 polling한 쪽이 들어가서, 팀이 정한 순서를 믿을 수 없었다. `--cpu`도 준 요청은 두 줄에 서되 지금 기다리는
+  자원의 줄에서만 앞사람으로 세서, 한 자원의 막힘을 다른 자원만 원하는 요청에 넘기지 않는다. 디스크만 준 대기표는
+  `.dwait` 접미사를 써서 이전 `auto`가 CPU 대기자로 세지 않고, 대기자의 aging 간격을 대기표에 남겨 설정이 다른
+  프로젝트끼리도 순서가 엇갈리지 않는다. 죽은 대기자는 바로 빠지고, 파일 시스템보다 큰 `--need`는 바로
+  exit 1로 거부한다. 같은 세션(`CLAUDE_CODE_SESSION_ID`, 없으면 `CODEX_THREAD_ID`)이 같은 빌드 대상(`CARGO_TARGET_DIR`,
+  없으면 `--dir`이나 작업 디렉터리)에 lease를 하나 더 요청하면 기존 lease의 pid·label·경과 시간을 알리며 exit 1로
+  거부한다. lease로 감싼 명령 안에서 잡는 lease는 예외이고, `AUTOPUS_LEASE_ALLOW_DUPLICATE=1`로 끌 수 있다. 대기자는 디스크
+  줄의 순서를 알리고, `auto disk status`는 lease와 대기자의 세션(앞 8글자)과 대상, 디스크 대기 순서를 보여 준다.
 - **오래된 autopus.yaml이 업데이트를 막지 않는다** (2026-12-09): 2026-08 이전에 만든 `autopus.yaml`의 최상위 `router:`(모델
   티어)와 `telemetry:` 블록을 은퇴한 키로 다룬다. 전에는 엄격한 로더가 `field router not found`로 파일을 거부해 `auto update`
   자체가 돌지 않았다. 이제 로드할 때 무시하고 한 줄로 알리며, `auto update`가 두 블록을 지우고 지운 키를 적는다. 알림 문구는

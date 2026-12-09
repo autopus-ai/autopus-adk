@@ -24,7 +24,8 @@ func Free(path string) (Space, error) {
 // statfsSpace converts a darwin statfs reading.
 func statfsSpace(st *syscall.Statfs_t) Space {
 	unit := int64(st.Bsize)
-	return Space{AvailBytes: availBytes(st.Bavail, unit), BlockUnit: unit, Mount: cString(st.Mntonname[:])}
+	return Space{AvailBytes: availBytes(st.Bavail, unit), BlockUnit: unit, Mount: cString(st.Mntonname[:]),
+		TotalBytes: availBytes(st.Blocks, unit)}
 }
 
 // cString reads a NUL-terminated C char array.

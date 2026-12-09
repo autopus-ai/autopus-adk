@@ -1058,6 +1058,27 @@ each runner's `.env`) or `disk.lease.dir`. A missing directory is created sticky
 `/tmp`; an existing one that group or others can write must be sticky (`chmod +t`). Where no lease can be
 held (Windows), `--cpu` alone warns and runs the command with the same environment.
 
+**Disk queue and duplicate leases.** Disk waiters (`--need` or `--for`) queue first in, first out too, so a
+team that serializes heavy builds with `auto disk lease --need 8 --wait 60m -- cargo test …` gets them in
+the order they asked, not in the order their 5-second polls happen to land after space frees. A waiter is
+admitted only when no disk waiter queued before it still waits. A request with `--cpu` as well stands in
+both queues, but only in the one whose resource it is waiting for, so a `--cpu`-only request never waits
+behind a disk block and a disk-only request never waits behind a CPU block. Disk-only tickets use their
+own file suffix, so an older `auto` sharing the lease dir does not count them as CPU waiters. A waiter whose process died
+leaves the queue at once. A `--need` larger than the file system minus `disk.min_free_gb` is refused at once
+(exit 1), and any other head waiter holds the queue for at most its own `--wait`. The waiter prints its
+place in the disk queue when it changes, and `auto disk status` lists disk waiters with their place.
+
+A second lease from the same agent session for the same build target, while the first still runs or
+waits, is refused at once (exit 1) with the first lease's pid, label, and how long it has run or waited.
+The session is `CLAUDE_CODE_SESSION_ID` (set by Claude Code in its Bash tool), else `CODEX_THREAD_ID`; with
+neither there is no check. The target is `CARGO_TARGET_DIR` when set (relative to the working directory, as
+cargo reads it), else the absolute `--dir` or working directory. A lease requested inside a leased command
+is never a duplicate (the outer lease already passed the check), and
+`AUTOPUS_LEASE_ALLOW_DUPLICATE=1` skips the check. `auto disk status` shows each lease's and waiter's
+session (first 8 characters) and target; leases taken by older `auto` versions carry neither and never
+count as duplicates.
+
 ## Security
 
 - **Signed releases.** Every release since v0.50.73 ships `checksums.txt` and an ECDSA P-256

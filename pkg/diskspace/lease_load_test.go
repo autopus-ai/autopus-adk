@@ -138,6 +138,13 @@ func TestLoadPolicy_ExplainHead(t *testing.T) {
 	assert.Equal(t, "load 30.0 > 20.4", ranked[0].Blocked)
 	assert.Empty(t, ranked[1].Blocked)
 
+	// A disk-only waiter is not in the CPU queue: the first CPU waiter is
+	// the head that gets explained.
+	mixed := []LeaseInfo{{NeedBytes: GiB}, {CPUs: 2}}
+	p.ExplainHead(mixed, nil, 24, now)
+	assert.Empty(t, mixed[0].Blocked)
+	assert.Equal(t, "load 30.0 > 20.4", mixed[1].Blocked)
+
 	full := []LeaseInfo{{CPUs: 4}}
 	p.ExplainHead(full, []LeaseInfo{{CPUs: 22, Started: now.Add(-time.Hour)}}, 24, now)
 	assert.Empty(t, full[0].Blocked, "a waiter short of slots waits for slots, not the machine")

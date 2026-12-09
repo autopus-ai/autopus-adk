@@ -17,6 +17,11 @@ import (
 // free space pinned to 50 GiB, a fresh state dir, and no real sleeping.
 func leaseProject(t *testing.T, body string) string {
 	t.Helper()
+	// The agent session running the tests must not make two test leases
+	// duplicates of each other.
+	for _, key := range append([]string{envCargoTargetDir, envLeaseAllowDuplicate, envLeaseParentPID}, leaseSessionEnvs...) {
+		t.Setenv(key, "")
+	}
 	dir := t.TempDir()
 	if body != "" {
 		body = "disk:\n" + body
