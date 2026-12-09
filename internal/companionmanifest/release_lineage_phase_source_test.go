@@ -145,14 +145,14 @@ func TestReleaseSourceValidator_PhasesPinDirectPredecessorAncestor(t *testing.T)
 	}
 }
 
-func TestReleaseSourceValidator_A58RejectsCrossTagAnnotatedObjectReplay(t *testing.T) {
+func TestReleaseSourceValidator_A59RejectsCrossTagAnnotatedObjectReplay(t *testing.T) {
 	dir := cloneCurrentReleaseRepository(t)
 	sha := strings.TrimSpace(runGit(t, dir, "rev-parse", "HEAD"))
-	runGit(t, dir, "tag", "-am", "A57 replay object", "v0.57.0")
-	tagObject := strings.TrimSpace(runGit(t, dir, "rev-parse", "refs/tags/v0.57.0"))
-	runGit(t, dir, "update-ref", "refs/tags/v0.58.0", tagObject)
-	output, err := runReleaseSourceValidator(t, dir, "v0.58.0", sha)
+	runGit(t, dir, "tag", "-am", "A58 replay object", "v0.58.0")
+	tagObject := strings.TrimSpace(runGit(t, dir, "rev-parse", "refs/tags/v0.58.0"))
+	runGit(t, dir, "update-ref", "refs/tags/v0.59.0", tagObject)
+	output, err := runReleaseSourceValidator(t, dir, "v0.59.0", sha)
 	if err == nil || !strings.Contains(output, "annotated tag object, type, or name headers differ") {
-		t.Fatalf("cross-tag A57 object replay result: %v\n%s", err, output)
+		t.Fatalf("cross-tag A58 object replay result: %v\n%s", err, output)
 	}
 }

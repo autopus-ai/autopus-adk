@@ -63,35 +63,7 @@ readonly A52_REPOSITORY='autopus-ai/autopus-adk' A53_TAG='v0.53.0' A53_VERSION='
 readonly A53_REPOSITORY='autopus-ai/autopus-adk' A54_TAG='v0.54.0' A54_VERSION='0.54.0'
 readonly A54_REPOSITORY='autopus-ai/autopus-adk' A55_TAG='v0.55.0' A55_VERSION='0.55.0'
 readonly A55_REPOSITORY='autopus-ai/autopus-adk' A56_TAG='v0.56.0' A56_VERSION='0.56.0'
-# A55 shipped the same fifteen-asset set as A54 under the same owner, all
-# measured from the immutable release 470932813. The two manifest digests come
-# from inside the darwin archives, where the companion manifest travels.
-readonly A55_RELEASE_ID='470932813'
-readonly A55_COMMIT_SHA='15d27089349d2e2d5b73a3f0b9fd380571396b2f'
-readonly A55_TREE_SHA='d3154b19dc87b2402ab33aaa59ae4bd3b51485eb'
-readonly A55_TAG_OBJECT_SHA='af11e51081c947ba9213ab58be2da4bc8dc531d4'
-readonly A55_CHECKSUMS_SHA256='f5a2d7f81b9c7fceb816a5c0ca9369c6b4df80f0c3e044ec661d8407483aee94'
-readonly A55_AMD64_ARCHIVE_SHA256='660bd611b506dd3b1437fe8ef0dfeabe156e74f324f84c1c15dd633c1cf9b5f9'
-readonly A55_ARM64_ARCHIVE_SHA256='84e4b62693323224c304b3fa0e8862a82375788e8801249085963d3b350889c2'
-readonly A55_LINUX_AMD64_ARCHIVE_SHA256='47eede3749a4088fafb0025e9cb2f1e77273852dc7fce13b57a3a8210834db50'
-readonly A55_LINUX_ARM64_ARCHIVE_SHA256='66018f55918d56f69fb0a62ec5ae623b31e7a46b7aaa1a49841ef04a92a4cc96'
-readonly A55_AMD64_MANIFEST_SHA256='936a7a7d264b3f063bf7b0dadc2a5c2768609619fbfd8a491e41a71cbfc71576'
-readonly A55_ARM64_MANIFEST_SHA256='ddecd038201cf4b0a31ce2eef1ef104099b6f1bf0ce13ec5191a8872c3b1da58'
 readonly A56_REPOSITORY='autopus-ai/autopus-adk' A57_TAG='v0.57.0' A57_VERSION='0.57.0'
-# A56 shipped the same fifteen-asset set as A55 under the same owner, all
-# measured from the immutable release 471846392. The two manifest digests come
-# from inside the darwin archives, where the companion manifest travels.
-readonly A56_RELEASE_ID='471846392'
-readonly A56_COMMIT_SHA='7c671c52835158bebcba40df35df5b4ef69b5e94'
-readonly A56_TREE_SHA='e8269b43aeadaaf17ad15f27c18bfee500ac70df'
-readonly A56_TAG_OBJECT_SHA='15986f76866e22ce9168cb3c06d4ec53b6bc053c'
-readonly A56_CHECKSUMS_SHA256='e7e1b8a94bdb871c623d0dddebdd6379605c13f6557818cb686c32ec9f8f88b7'
-readonly A56_AMD64_ARCHIVE_SHA256='99c7c1ce8be7db31ae4ca3afe18d31b86a3eef1a2b723ab6d0a18592281e4efd'
-readonly A56_ARM64_ARCHIVE_SHA256='075d013f1628fe754f1856f6e2f5fadd0ee596db8cad7d907ac88573ff105914'
-readonly A56_LINUX_AMD64_ARCHIVE_SHA256='d3b21bedc8900b4fed967b905439a57871027f2b14b68e322f2fa63e1db56315'
-readonly A56_LINUX_ARM64_ARCHIVE_SHA256='e01f0c2c59ae0e6326c964de0ccb5aad3835f1f6b8e40be17d4173ed03db4097'
-readonly A56_AMD64_MANIFEST_SHA256='6ad20b7ed23b7b234bf8d8e4ad60aa0526c0ce8ed716589f82166bfac085a2e6'
-readonly A56_ARM64_MANIFEST_SHA256='8589ac3b41c45c1e135f9f33c7b1d686f2aa52301ebc327228f256f5bb76fcfa'
 readonly A57_REPOSITORY='autopus-ai/autopus-adk' A58_TAG='v0.58.0' A58_VERSION='0.58.0'
 # A57 shipped the same fifteen-asset set as A56 under the same owner, all
 # measured from the immutable release 473034595. The two manifest digests come
@@ -107,6 +79,21 @@ readonly A57_LINUX_AMD64_ARCHIVE_SHA256='72d3d1bc2fa36a1fd6661fa66f8ff270d38bd73
 readonly A57_LINUX_ARM64_ARCHIVE_SHA256='508b48c48720d52fd0497f49c21898137f6013585804d58e82c469f6aebf533c'
 readonly A57_AMD64_MANIFEST_SHA256='22b67a00d619a23318fa7de6cde0080eaebdef575d7207446d6838ffe77bcf47'
 readonly A57_ARM64_MANIFEST_SHA256='ad0be1551f9daf7dea10cb57ba9a2203dcab95fcf7832ee813b00abbc8a4586b'
+readonly A58_REPOSITORY='autopus-ai/autopus-adk' A59_TAG='v0.59.0' A59_VERSION='0.59.0'
+# A58 shipped the same fifteen-asset set as A57 under the same owner, all
+# measured from the immutable release 474608716. The two manifest digests come
+# from inside the darwin archives, where the companion manifest travels.
+readonly A58_RELEASE_ID='474608716'
+readonly A58_COMMIT_SHA='069d4de37fc063cdfe05eb78475e44a273c662e3'
+readonly A58_TREE_SHA='c705dfafbbd32ca634e9b140ced7d3d3db6595a9'
+readonly A58_TAG_OBJECT_SHA='7fb7f8111a6af995c73565b3d86ba60978a10e01'
+readonly A58_CHECKSUMS_SHA256='72e8958679ef5c08fc315c8eab24171ce00114ef50a4f14f0532f6f7c21bc397'
+readonly A58_AMD64_ARCHIVE_SHA256='b31770a765205c8c7df5e71c4980d9dcad3ce7e6516b6f18817c1f032ce71533'
+readonly A58_ARM64_ARCHIVE_SHA256='c0696a3969cc422f2536e4a8c1b3844be9e45ad686291c2263e7131b803e81a4'
+readonly A58_LINUX_AMD64_ARCHIVE_SHA256='53f5d9d5fed0494fcca8cae905b23de885f0fde1dfc86f02f39cd1c1572c2f1d'
+readonly A58_LINUX_ARM64_ARCHIVE_SHA256='f404c6211eaf0e54d7b97f7087cb3868fb923888c3c634ac76a6b59f1dace8ff'
+readonly A58_AMD64_MANIFEST_SHA256='8178093bb41557cf146f8ec01b291ac0cd7064bbad989badbe2477c4999b4ca5'
+readonly A58_ARM64_MANIFEST_SHA256='3a922121f9c2bb6f118abc327542c20f24ce39ba034a52d20836765c3d1aa88b'
 readonly A0_EVIDENCE_SOURCE='immutable A0 GitHub release'
 
 require_environment GITHUB_REF_NAME
@@ -366,6 +353,11 @@ elif [[ "$GITHUB_REF_NAME" == "$A58_TAG" && "$COMPANION_VERSION" == "$A58_VERSIO
   # A57 shipped the same shape as A56: four archives, checksums, and the
   # companion manifest inside each darwin bundle.
   prior_tag_object="$A57_TAG_OBJECT_SHA" prior_checksums="$A57_CHECKSUMS_SHA256" prior_amd64_archive="$A57_AMD64_ARCHIVE_SHA256" prior_arm64_archive="$A57_ARM64_ARCHIVE_SHA256" prior_linux_amd64_archive="$A57_LINUX_AMD64_ARCHIVE_SHA256" prior_linux_arm64_archive="$A57_LINUX_ARM64_ARCHIVE_SHA256" prior_amd64_manifest="$A57_AMD64_MANIFEST_SHA256" prior_arm64_manifest="$A57_ARM64_MANIFEST_SHA256"
+elif [[ "$GITHUB_REF_NAME" == "$A59_TAG" && "$COMPANION_VERSION" == "$A59_VERSION" ]]; then
+  release_phase='A59' prior_phase='A58' prior_repository="$A58_REPOSITORY" prior_evidence_source='immutable A58 GitHub release' prior_tag="$A58_TAG" prior_version="$A58_VERSION" prior_commit="$A58_COMMIT_SHA" prior_release_id="$A58_RELEASE_ID" prior_tree="$A58_TREE_SHA"
+  # A58 shipped the same shape as A57: four archives, checksums, and the
+  # companion manifest inside each darwin bundle.
+  prior_tag_object="$A58_TAG_OBJECT_SHA" prior_checksums="$A58_CHECKSUMS_SHA256" prior_amd64_archive="$A58_AMD64_ARCHIVE_SHA256" prior_arm64_archive="$A58_ARM64_ARCHIVE_SHA256" prior_linux_amd64_archive="$A58_LINUX_AMD64_ARCHIVE_SHA256" prior_linux_arm64_archive="$A58_LINUX_ARM64_ARCHIVE_SHA256" prior_amd64_manifest="$A58_AMD64_MANIFEST_SHA256" prior_arm64_manifest="$A58_ARM64_MANIFEST_SHA256"
 else
-  fail prior_release_identity_mismatch 'release is outside the frozen A0/A1/A2/A3/A4/A5/A6/A7/A8/A9/A10/A11/A12/A13/A14/A15/A16/A17/A18/A19/A20/A21/A22/A23/A24/A25/A26/A27/A28/A29/A30/A31/A32/A33/A34/A35/A36/A37/A38/A39/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58 policy'
+  fail prior_release_identity_mismatch 'release is outside the frozen A0/A1/A2/A3/A4/A5/A6/A7/A8/A9/A10/A11/A12/A13/A14/A15/A16/A17/A18/A19/A20/A21/A22/A23/A24/A25/A26/A27/A28/A29/A30/A31/A32/A33/A34/A35/A36/A37/A38/A39/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59 policy'
 fi
