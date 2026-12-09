@@ -13,7 +13,7 @@ func TestWorktreeScheduler_DefaultCapQueuesOverflowByTaskID(t *testing.T) {
 
 	taskIDs := []string{"T7", "T3", "T1", "T6", "T2", "T5", "T4"}
 
-	schedule := pipeline.ScheduleWorktreeTasks(taskIDs)
+	schedule := pipeline.ScheduleWorktreeTasksWithCap(taskIDs, pipeline.DefaultWorktreeSlotCap)
 
 	assert.Equal(t, []string{"T1", "T2", "T3", "T4", "T5"}, schedule.ActiveTaskIDs)
 	assert.Equal(t, []string{"T6", "T7"}, schedule.QueuedTaskIDs)

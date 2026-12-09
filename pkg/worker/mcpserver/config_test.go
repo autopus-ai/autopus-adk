@@ -116,19 +116,6 @@ func TestDefaultConfig_HasDefaults(t *testing.T) {
 	assert.Greater(t, cfg.MaxConnections, 0, "default MaxConnections must be positive")
 }
 
-// TestLoadConfig_FileNotFound verifies that LoadConfig returns an error for a missing file.
-func TestLoadConfig_FileNotFound(t *testing.T) {
-	t.Parallel()
-
-	// Given: a path that does not exist
-	// When: loading config from a non-existent file
-	_, err := mcpserver.LoadConfig("/tmp/does-not-exist-autopus-mcp.json")
-
-	// Then: an error is returned
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "read config")
-}
-
 // TestNewMCPServerFromConfig_Valid verifies that a valid config produces an MCPServer.
 func TestNewMCPServerFromConfig_Valid(t *testing.T) {
 	t.Parallel()

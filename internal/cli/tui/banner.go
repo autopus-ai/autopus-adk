@@ -46,11 +46,6 @@ func SectionHeader(w io.Writer, title string) {
 	_, _ = fmt.Fprintf(w, "\n%s %s\n", styled, line)
 }
 
-// Divider prints a thin muted divider line.
-func Divider(w io.Writer) {
-	_, _ = fmt.Fprintln(w, MutedStyle.Render(strings.Repeat("─", bannerWidth)))
-}
-
 // Octopus prints the brand sign-off emoji.
 func Octopus(w io.Writer) {
 	_, _ = fmt.Fprintln(w, AccentStyle.Render("🐙"))

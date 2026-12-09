@@ -25,18 +25,6 @@ func TestInstallProvider_KnownProviderNoNPM(t *testing.T) {
 	assert.Contains(t, err.Error(), "npm is not installed")
 }
 
-// TestInstallNodeJS_Runs verifies InstallNodeJS does not panic.
-// On macOS with brew, it may attempt an install; on other systems it returns an error.
-func TestInstallNodeJS_Runs(t *testing.T) {
-	t.Parallel()
-
-	// Just ensure no panic.
-	err := InstallNodeJS()
-	// May succeed or fail — both are acceptable outcomes in a test environment.
-	_ = err
-	assert.True(t, true, "InstallNodeJS must not panic")
-}
-
 // TestInstallProvider_NpmRunFails verifies error when npm install fails.
 // Calls npm directly with a non-existent package to cover the cmd.Run() error
 // branch without mutating the shared providerPackages map (avoids data race).

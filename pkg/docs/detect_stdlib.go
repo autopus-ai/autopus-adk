@@ -53,13 +53,3 @@ var pythonStdLib = map[string]bool{
 	"selectors": true, "platform": true, "errno": true, "faulthandler": true,
 	"gc": true, "site": true, "builtins": true,
 }
-
-// goKnownLibs is the set of popular Go third-party library names for text detection.
-var goKnownLibs = map[string]bool{
-	"cobra": true, "viper": true, "gin": true, "fiber": true, "echo": true,
-	"chi": true, "mux": true, "gorm": true, "sqlx": true, "zap": true,
-	"zerolog": true, "logrus": true, "testify": true, "mock": true,
-	"wire": true, "fx": true, "prometheus": true, "grpc": true,
-	"protobuf": true, "uuid": true, "jwt": true, "bcrypt": true,
-	"validator": true, "pflag": true, "afero": true, "cast": true,
-}

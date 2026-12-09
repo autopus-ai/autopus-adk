@@ -3,7 +3,6 @@ package constraint
 import (
 	"fmt"
 	"os"
-	"path/filepath"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -34,11 +33,6 @@ func Load(path string) (*Registry, error) {
 	}
 
 	return &Registry{constraints: cf.Deny}, nil
-}
-
-// LoadFromDir loads constraints from the default path within a project directory.
-func LoadFromDir(projectDir string) (*Registry, error) {
-	return Load(filepath.Join(projectDir, DefaultPath))
 }
 
 // Constraints returns all loaded constraints.

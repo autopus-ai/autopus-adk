@@ -97,24 +97,6 @@ func checkFile(path string, constraints []Constraint) ([]Violation, error) {
 	return violations, scanner.Err()
 }
 
-// FormatViolations produces a human-readable violation report.
-func FormatViolations(violations []Violation) string {
-	if len(violations) == 0 {
-		return "No constraint violations found."
-	}
-
-	var sb strings.Builder
-	fmt.Fprintf(&sb, "Found %d constraint violation(s):\n\n", len(violations))
-	for i, v := range violations {
-		fmt.Fprintf(&sb, "%d. %s:%d\n", i+1, v.File, v.Line)
-		fmt.Fprintf(&sb, "   Pattern: %s\n", v.Constraint.Pattern)
-		fmt.Fprintf(&sb, "   Reason:  %s\n", v.Constraint.Reason)
-		fmt.Fprintf(&sb, "   Suggest: %s\n", v.Constraint.Suggest)
-		fmt.Fprintf(&sb, "   Match:   %s\n", v.Match)
-	}
-	return sb.String()
-}
-
 // filterByCategory returns constraints belonging to one of the given categories.
 // When categories is empty, all constraints are returned unchanged.
 func filterByCategory(constraints []Constraint, categories []Category) []Constraint {

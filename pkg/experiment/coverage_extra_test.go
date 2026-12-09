@@ -171,7 +171,7 @@ func TestCheckScope_NoChanges(t *testing.T) {
 	assert.Empty(t, violations)
 }
 
-// --- metric.go RunMetricWithTimeout / RunMetricMedianWithTimeout coverage ---
+// --- metric.go RunMetricWithTimeout coverage ---
 
 func TestRunMetricWithTimeout_Success(t *testing.T) {
 	t.Parallel()
@@ -204,29 +204,6 @@ func TestRunMetricWithTimeout_Cancelled(t *testing.T) {
 	// sleep 1 should timeout — AllowShellMeta needed for && in test command
 	_, err := RunMetricWithTimeout(cfg, "sleep 1 && echo '{\"metric\": 1.0}'", AllowShellMeta())
 	assert.Error(t, err)
-}
-
-func TestRunMetricMedianWithTimeout_Success(t *testing.T) {
-	t.Parallel()
-
-	cfg := DefaultConfig()
-	cfg.ExperimentTimeout = 10 * time.Second
-	cfg.MetricRuns = 3
-
-	out, err := RunMetricMedianWithTimeout(cfg, `echo '{"metric": 2.0}'`)
-	require.NoError(t, err)
-	assert.Equal(t, 2.0, out.Metric)
-}
-
-func TestRunMetricMedianWithTimeout_ZeroRuns(t *testing.T) {
-	t.Parallel()
-
-	cfg := DefaultConfig()
-	cfg.MetricRuns = 0 // should default to 1
-
-	out, err := RunMetricMedianWithTimeout(cfg, `echo '{"metric": 5.0}'`)
-	require.NoError(t, err)
-	assert.Equal(t, 5.0, out.Metric)
 }
 
 // --- metric.go extractFirstJSON edge cases ---

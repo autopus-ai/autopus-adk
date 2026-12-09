@@ -204,17 +204,6 @@ func TestLoadAgentSourcesFromFS_MultipleFiles(t *testing.T) {
 	assert.Len(t, sources, 2)
 }
 
-func TestNewAgentTransformer(t *testing.T) {
-	t.Parallel()
-
-	sources := []content.AgentSource{
-		{Meta: content.AgentSourceMeta{Name: "a"}, Body: "body a"},
-		{Meta: content.AgentSourceMeta{Name: "b"}, Body: "body b"},
-	}
-	transformer := content.NewAgentTransformer(sources)
-	assert.Len(t, transformer.Sources(), 2)
-}
-
 // makeExecutorSource creates a test AgentSource resembling executor.md.
 func makeExecutorSource() content.AgentSource {
 	return content.AgentSource{

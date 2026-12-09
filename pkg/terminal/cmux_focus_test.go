@@ -8,8 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-var _ PaneFocuser = (*CmuxAdapter)(nil)
-
 func TestCmuxAdapter_FocusPane_WithSurfaceRef_MovesSurfaceWithFocus(t *testing.T) {
 	// Given
 	t.Setenv("CMUX_WORKSPACE_ID", "workspace:1")

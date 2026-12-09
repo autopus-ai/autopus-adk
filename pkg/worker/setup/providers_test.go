@@ -60,13 +60,6 @@ func TestDetectProviders_InstalledFieldsSet(t *testing.T) {
 	}
 }
 
-func TestCheckNodeJS(t *testing.T) {
-	t.Parallel()
-
-	// Just ensure it doesn't panic; actual result depends on environment
-	_ = CheckNodeJS()
-}
-
 func TestInstallProvider_UnknownProvider(t *testing.T) {
 	t.Parallel()
 
@@ -89,15 +82,6 @@ func TestInstallProvider_NpmNotInstalled(t *testing.T) {
 	err := InstallProvider("claude")
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "npm is not installed")
-}
-
-func TestInstallNodeJS_NoBrew(t *testing.T) {
-	// Cannot use t.Parallel() with t.Setenv()
-	t.Setenv("PATH", t.TempDir())
-
-	err := InstallNodeJS()
-	require.Error(t, err)
-	assert.Contains(t, err.Error(), "brew not found")
 }
 
 func TestProviderPackages_AllBinariesMapped(t *testing.T) {

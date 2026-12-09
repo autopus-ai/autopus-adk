@@ -14,9 +14,6 @@ var versionSpecRe = regexp.MustCompile(`[><=~!][^,\]]*`)
 // extrasRe strips extras notation (e.g., [all]) from Python package names.
 var extrasRe = regexp.MustCompile(`\[.*?\]`)
 
-// wordBoundaryRe splits text into tokens by whitespace and common punctuation.
-var wordBoundaryRe = regexp.MustCompile(`[\s,.:;()\[\]{}"']+`)
-
 // DetectFromGoMod parses a go.mod file and returns each direct dependency module path
 // as-is (e.g., "github.com/spf13/cobra").
 // Indirect dependencies (lines with "// indirect") are skipped.
@@ -162,27 +159,4 @@ func FilterStdLib(lang string, libs []string) []string {
 		}
 	}
 	return result
-}
-
-// DetectFromText scans free-form text (e.g., SPEC or plan.md) and returns known
-// library names for the given language, excluding standard library modules.
-func DetectFromText(lang string, text string) []string {
-	var knownLibs map[string]bool
-	if lang == "go" {
-		knownLibs = goKnownLibs
-	} else {
-		return nil
-	}
-
-	tokens := wordBoundaryRe.Split(text, -1)
-	seen := map[string]bool{}
-	var libs []string
-	for _, tok := range tokens {
-		tok = strings.ToLower(strings.TrimSpace(tok))
-		if knownLibs[tok] && !seen[tok] {
-			seen[tok] = true
-			libs = append(libs, tok)
-		}
-	}
-	return FilterStdLib(lang, libs)
 }

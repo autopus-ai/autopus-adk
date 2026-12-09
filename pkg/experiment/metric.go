@@ -23,24 +23,6 @@ func RunMetricWithTimeout(cfg Config, cmd string, opts ...ValidateOption) (Metri
 	return RunMetric(ctx, cmd, opts...)
 }
 
-// RunMetricMedianWithTimeout runs cmd cfg.MetricRuns times with per-run timeout and returns median.
-func RunMetricMedianWithTimeout(cfg Config, cmd string, opts ...ValidateOption) (MetricOutput, error) {
-	ctx := context.Background()
-
-	if cfg.ExperimentTimeout > 0 {
-		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, cfg.ExperimentTimeout)
-		defer cancel()
-	}
-
-	runs := cfg.MetricRuns
-	if runs <= 0 {
-		runs = 1
-	}
-
-	return RunMetricMedian(ctx, cmd, runs, opts...)
-}
-
 // @AX:WARN [AUTO]: cmd is passed to sh -c — mitigated by ValidateCommand but AllowShellMeta bypass can disable protection.
 // @AX:REASON: ValidateCommand (line 49) blocks shell metacharacters by default. However, callers passing
 // AllowShellMeta() skip all validation, so trusted-origin guarantees remain necessary for those paths.

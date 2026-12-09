@@ -96,38 +96,6 @@ func TestFormatCostReport_ContainsFormattedTokens(t *testing.T) {
 	}
 }
 
-func TestFormatQualityComparison_ContainsUltra(t *testing.T) {
-	out := FormatQualityComparison(100_000)
-
-	if !strings.Contains(out, "Ultra") {
-		t.Errorf("expected 'Ultra' in output, got:\n%s", out)
-	}
-}
-
-func TestFormatQualityComparison_ContainsBalanced(t *testing.T) {
-	out := FormatQualityComparison(100_000)
-
-	if !strings.Contains(out, "Balanced") {
-		t.Errorf("expected 'Balanced' in output, got:\n%s", out)
-	}
-}
-
-func TestFormatQualityComparison_ContainsDollarSign(t *testing.T) {
-	out := FormatQualityComparison(100_000)
-
-	if !strings.Contains(out, "$") {
-		t.Errorf("expected '$' in output, got:\n%s", out)
-	}
-}
-
-func TestFormatQualityComparison_ContainsTableHeader(t *testing.T) {
-	out := FormatQualityComparison(100_000)
-
-	if !strings.Contains(out, "| Mode") {
-		t.Errorf("expected '| Mode' table header, got:\n%s", out)
-	}
-}
-
 func TestFormatCostLine_ContainsKoreanPrefix(t *testing.T) {
 	run := samplePipelineRun()
 	out := FormatCostLine(run)

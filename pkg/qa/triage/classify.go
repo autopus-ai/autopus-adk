@@ -109,15 +109,6 @@ func Classify(in Input) Verdict {
 	return v.decided(ClassUnknown, ruleNoMatch, "")
 }
 
-// ClassifyAll classifies each input independently, preserving order.
-func ClassifyAll(inputs []Input) []Verdict {
-	out := make([]Verdict, 0, len(inputs))
-	for _, in := range inputs {
-		out = append(out, Classify(in))
-	}
-	return out
-}
-
 func classifyStep(v Verdict, hit stepHit) Verdict {
 	step := hit.Step
 	v.SpecPath, v.Line, v.Step, v.ScenarioID = hit.SpecPath, hit.Line, &step, hit.ScenarioID

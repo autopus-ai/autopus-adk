@@ -80,11 +80,6 @@ func parseAgentSources(entries []fs.DirEntry, read func(name string) ([]byte, er
 	return sources, nil
 }
 
-// NewAgentTransformer creates a transformer from pre-loaded sources.
-func NewAgentTransformer(sources []AgentSource) *AgentTransformer {
-	return &AgentTransformer{sources: sources}
-}
-
 // Sources returns the loaded agent sources.
 func (t *AgentTransformer) Sources() []AgentSource {
 	return t.sources

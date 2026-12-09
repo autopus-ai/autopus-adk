@@ -230,19 +230,3 @@ func TestClassify_AssignsExactlyOneClassWithItsSignal(t *testing.T) {
 		})
 	}
 }
-
-func TestClassifyAll_ReturnsOneVerdictPerInputInOrder(t *testing.T) {
-	t.Parallel()
-	rerunPassed := true
-
-	got := ClassifyAll([]Input{
-		{JourneyID: "a", Status: "blocked"},
-		{JourneyID: "b", Status: "failed", RerunPassed: &rerunPassed},
-		{JourneyID: "c", Status: "failed"},
-	})
-
-	require.Len(t, got, 3)
-	assert.Equal(t, []string{"a", "b", "c"}, []string{got[0].JourneyID, got[1].JourneyID, got[2].JourneyID})
-	assert.Equal(t, []Class{ClassEnvironment, ClassFlaky, ClassUnknown}, []Class{got[0].Class, got[1].Class, got[2].Class})
-	assert.Empty(t, ClassifyAll(nil))
-}

@@ -104,23 +104,3 @@ func TestDetect_FiltersStdLib(t *testing.T) {
 	assert.NotContains(t, result, "os")
 	assert.NotContains(t, result, "net/http")
 }
-
-// TestDetect_FromSPEC verifies that library names are extracted from SPEC or plan.md text.
-// Given: a text blob referencing library names
-// When: DetectFromText is called
-// Then: recognized library names are extracted
-func TestDetect_FromSPEC(t *testing.T) {
-	t.Parallel()
-
-	specText := `## Requirements
-Use cobra for CLI parsing and viper for configuration.
-The system should also integrate with testify for tests.
-Standard libraries like fmt and os are already available.`
-
-	libs := DetectFromText("go", specText)
-	assert.Contains(t, libs, "cobra")
-	assert.Contains(t, libs, "viper")
-	assert.Contains(t, libs, "testify")
-	assert.NotContains(t, libs, "fmt")
-	assert.NotContains(t, libs, "os")
-}

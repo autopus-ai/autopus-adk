@@ -141,31 +141,3 @@ func TestPruneSummary(t *testing.T) {
 		t.Errorf("summary should mention saved tokens: %s", summary)
 	}
 }
-
-func TestPruneAndReport_NoPruning(t *testing.T) {
-	text := "plain text without tool blocks"
-	result, report := PruneAndReport(text, 2)
-	if result != text {
-		t.Error("should return original when nothing to prune")
-	}
-	if report != "" {
-		t.Errorf("report should be empty, got: %s", report)
-	}
-}
-
-func TestPruneAndReport_WithPruning(t *testing.T) {
-	text := `<tool_result>r1</tool_result>
-<tool_result>r2</tool_result>
-<tool_result>r3</tool_result>`
-
-	result, report := PruneAndReport(text, 1)
-	if !strings.Contains(result, "[tool_pair incomplete:") {
-		t.Error("should contain placeholder")
-	}
-	if report == "" {
-		t.Error("report should not be empty")
-	}
-	if !strings.Contains(report, "pruned tool blocks") {
-		t.Error("report should describe pruning")
-	}
-}

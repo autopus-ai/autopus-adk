@@ -31,8 +31,3 @@ type ResultData struct {
 	APIErrorStatus int     `json:"api_error_status,omitempty"`
 }
 
-// InitData holds data from a "system.init" event.
-type InitData struct {
-	MCPServers []string `json:"mcp_servers,omitempty"`
-	Tools      []string `json:"tools,omitempty"`
-}

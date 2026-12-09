@@ -3,7 +3,6 @@ package content
 import (
 	"fmt"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"regexp"
 	"sort"
@@ -37,11 +36,6 @@ type SkillCatalog struct {
 	skills map[string]CatalogSkill
 }
 
-// LoadSkillCatalog loads canonical skill metadata from a directory on disk.
-func LoadSkillCatalog(dir string) (*SkillCatalog, error) {
-	return loadSkillCatalog(dir, os.ReadDir, os.ReadFile)
-}
-
 // LoadSkillCatalogFromFS loads canonical skill metadata from an embedded filesystem.
 func LoadSkillCatalogFromFS(fsys fs.FS, dir string) (*SkillCatalog, error) {
 	entries, err := fs.ReadDir(fsys, dir)
@@ -62,38 +56,6 @@ func LoadSkillCatalogFromFS(fsys fs.FS, dir string) (*SkillCatalog, error) {
 		}
 
 		skill, err := buildCatalogSkill(path, data)
-		if err != nil {
-			return nil, err
-		}
-		catalog.skills[skill.Name] = skill
-	}
-
-	return catalog, nil
-}
-
-func loadSkillCatalog(
-	dir string,
-	readDir func(string) ([]os.DirEntry, error),
-	readFile func(string) ([]byte, error),
-) (*SkillCatalog, error) {
-	entries, err := readDir(dir)
-	if err != nil {
-		return nil, fmt.Errorf("read skill catalog dir %s: %w", dir, err)
-	}
-
-	catalog := &SkillCatalog{skills: make(map[string]CatalogSkill, len(entries))}
-	for _, entry := range entries {
-		if entry.IsDir() || !strings.HasSuffix(entry.Name(), ".md") {
-			continue
-		}
-
-		path := filepath.Join(dir, entry.Name())
-		data, err := readFile(path)
-		if err != nil {
-			return nil, fmt.Errorf("read skill catalog file %s: %w", path, err)
-		}
-
-		skill, err := buildCatalogSkill(filepath.ToSlash(path), data)
 		if err != nil {
 			return nil, err
 		}
