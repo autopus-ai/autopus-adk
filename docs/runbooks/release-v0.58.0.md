@@ -1,5 +1,20 @@
 # Release v0.58.0 (A58)
 
+**Published 2026-12-09.** Immutable release `474608716` (15 assets, Latest: yes),
+published 2026-12-09T03:08:21Z, tag object
+`7fb7f8111a6af995c73565b3d86ba60978a10e01`, source commit
+`069d4de37fc063cdfe05eb78475e44a273c662e3`, tree
+`c705dfafbbd32ca634e9b140ced7d3d3db6595a9`.
+
+Release run `48215430560` concluded `success`. The Homebrew tap head is
+`3d5c0cd3` ("Publish signed Cask for v0.58.0", parent `a3f30210`), and its Cask
+carries the four `checksums.txt` archive digests. Upgrade Canary
+`48219257931` (0.57.0 -> 0.58.0) concluded `success`. Ruleset
+`29072099` is sealed (no bypass actor), tag policy `70131421`.
+
+The next coordinate is A59 = `v0.59.0`; see
+[release-v0.59.0.md](release-v0.59.0.md).
+
 Status: published 2026-12-09 (release `474608716`, tag object `7fb7f811`, source `069d4de3`; Release run 48215430560 passed on attempt 1, Upgrade Canary 48219257931 passed, tap `3d5c0cd3`; `--apply` exited 75 after the tag push when a GitHub 502 interrupted the post-seal environment read, the ruleset was already sealed, and a retry on the identical source reconciled). A58 is `v0.58.0`. A57 is
 `v0.57.0`, immutable release `473034595`; see
 [release-v0.57.0.md](release-v0.57.0.md).

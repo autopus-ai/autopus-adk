@@ -1,6 +1,6 @@
 package companionmanifest
 
-// publishedReleasePhases holds the A31..A39 rows, moved unchanged out of
+// publishedReleasePhases holds the A31..A45 rows, moved unchanged out of
 // release_lineage_shipped_phases_test.go so that file stays under the 300-line
 // source limit as each coordinate adds a row. These rows are published history:
 // never rewrite one, and append new phases to shippedReleasePhases instead.
@@ -174,6 +174,108 @@ var publishedReleasePhases = []releasePhase{
 		acceptedField: "source-tree",
 		rejects:       "unsignedTag",
 		ancestorSHA:   "b27d93ab0fababe08152ca18807232075a8d1ac6",
+		extraSourceGates: []string{
+			"COMPANION_RELEASE_TAG_SIGNATURE_REQUIRED",
+			"release-tag-signing-2026-q3-r2.pub",
+			"SHA256:7FISPXCi8p7cFEdh4Fcyyp8RPQbXYZwmo3Mxi5+YjrQ",
+			`verify-tag "refs/tags/$GITHUB_REF_NAME"`,
+		},
+		pinsRepository: true, pinsEvidenceSource: true, pinsTagObject: true,
+		pinsReleaseID: true, callerTreeSHA: true, callerReleaseID: true,
+		bridgePredecessor: true,
+	},
+	{
+		// A40 follows A39 under the same autopus-ai owner; the predecessor pins
+		// are measured from immutable release 432079301.
+		phase: "A40", tag: "v0.50.133", version: "0.50.133",
+		acceptedField: "source-tree",
+		rejects:       "unsignedTag",
+		ancestorSHA:   "2b49d429f15be98aecb719e3abefc19a3612a346",
+		extraSourceGates: []string{
+			"COMPANION_RELEASE_TAG_SIGNATURE_REQUIRED",
+			"release-tag-signing-2026-q3-r2.pub",
+			"SHA256:7FISPXCi8p7cFEdh4Fcyyp8RPQbXYZwmo3Mxi5+YjrQ",
+			`verify-tag "refs/tags/$GITHUB_REF_NAME"`,
+		},
+		pinsRepository: true, pinsEvidenceSource: true, pinsTagObject: true,
+		pinsReleaseID: true, callerTreeSHA: true, callerReleaseID: true,
+		bridgePredecessor: true,
+	},
+	{
+		// A41 follows A40 under the same autopus-ai owner; the predecessor pins
+		// are measured from immutable release 432232109.
+		phase: "A41", tag: "v0.51.0", version: "0.51.0",
+		acceptedField: "source-tree",
+		rejects:       "unsignedTag",
+		ancestorSHA:   "f78feef6824a58aa534f355f2b49763b9b256bbc",
+		extraSourceGates: []string{
+			"COMPANION_RELEASE_TAG_SIGNATURE_REQUIRED",
+			"release-tag-signing-2026-q3-r2.pub",
+			"SHA256:7FISPXCi8p7cFEdh4Fcyyp8RPQbXYZwmo3Mxi5+YjrQ",
+			`verify-tag "refs/tags/$GITHUB_REF_NAME"`,
+		},
+		pinsRepository: true, pinsEvidenceSource: true, pinsTagObject: true,
+		pinsReleaseID: true, callerTreeSHA: true, callerReleaseID: true,
+		bridgePredecessor: true,
+	},
+	{
+		// A42 follows A41 under the same autopus-ai owner; the predecessor pins
+		// are measured from immutable release 439021686.
+		phase: "A42", tag: "v0.51.1", version: "0.51.1",
+		acceptedField: "source-tree",
+		rejects:       "unsignedTag",
+		ancestorSHA:   "ce109c5ae958f86b624bc40e91aaf7f6b1bf0f6d",
+		extraSourceGates: []string{
+			"COMPANION_RELEASE_TAG_SIGNATURE_REQUIRED",
+			"release-tag-signing-2026-q3-r2.pub",
+			"SHA256:7FISPXCi8p7cFEdh4Fcyyp8RPQbXYZwmo3Mxi5+YjrQ",
+			`verify-tag "refs/tags/$GITHUB_REF_NAME"`,
+		},
+		pinsRepository: true, pinsEvidenceSource: true, pinsTagObject: true,
+		pinsReleaseID: true, callerTreeSHA: true, callerReleaseID: true,
+		bridgePredecessor: true,
+	},
+	{
+		// A43 follows A42 under the same autopus-ai owner; the predecessor pins
+		// are measured from immutable release 439292420.
+		phase: "A43", tag: "v0.51.2", version: "0.51.2",
+		acceptedField: "source-tree",
+		rejects:       "unsignedTag",
+		ancestorSHA:   "48c4a16538ef4ab829c50b7852f8217477300f53",
+		extraSourceGates: []string{
+			"COMPANION_RELEASE_TAG_SIGNATURE_REQUIRED",
+			"release-tag-signing-2026-q3-r2.pub",
+			"SHA256:7FISPXCi8p7cFEdh4Fcyyp8RPQbXYZwmo3Mxi5+YjrQ",
+			`verify-tag "refs/tags/$GITHUB_REF_NAME"`,
+		},
+		pinsRepository: true, pinsEvidenceSource: true, pinsTagObject: true,
+		pinsReleaseID: true, callerTreeSHA: true, callerReleaseID: true,
+		bridgePredecessor: true,
+	},
+	{
+		// A44 follows A43 under the same autopus-ai owner; the predecessor pins
+		// are measured from immutable release 439814195.
+		phase: "A44", tag: "v0.51.3", version: "0.51.3",
+		acceptedField: "source-tree",
+		rejects:       "unsignedTag",
+		ancestorSHA:   "276d4bd16a9aec143688ab19cfd6affd01f28b00",
+		extraSourceGates: []string{
+			"COMPANION_RELEASE_TAG_SIGNATURE_REQUIRED",
+			"release-tag-signing-2026-q3-r2.pub",
+			"SHA256:7FISPXCi8p7cFEdh4Fcyyp8RPQbXYZwmo3Mxi5+YjrQ",
+			`verify-tag "refs/tags/$GITHUB_REF_NAME"`,
+		},
+		pinsRepository: true, pinsEvidenceSource: true, pinsTagObject: true,
+		pinsReleaseID: true, callerTreeSHA: true, callerReleaseID: true,
+		bridgePredecessor: true,
+	},
+	{
+		// A45 follows A44 under the same autopus-ai owner; the predecessor pins
+		// are measured from immutable release 440878772.
+		phase: "A45", tag: "v0.51.4", version: "0.51.4",
+		acceptedField: "source-tree",
+		rejects:       "unsignedTag",
+		ancestorSHA:   "4a0fb20ca37ea54efe611484d697e1e79ba0b8f1",
 		extraSourceGates: []string{
 			"COMPANION_RELEASE_TAG_SIGNATURE_REQUIRED",
 			"release-tag-signing-2026-q3-r2.pub",
