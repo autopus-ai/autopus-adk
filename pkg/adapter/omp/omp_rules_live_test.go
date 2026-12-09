@@ -66,7 +66,7 @@ func TestOMPRules_LiveSessionReceivesEverySourceRule(t *testing.T) {
 
 	workspace := generateOMPOnly(t)
 	prepareOMPRulesLiveGitignore(t, workspace)
-	profile := t.TempDir()
+	profile := ompLiveProfileDir(t)
 	overlay := filepath.Join(profile, "rules-live-config.yml")
 	require.NoError(t, os.WriteFile(overlay, []byte("skills: {}\n"), 0o600))
 	writeOMPLiveModelConfig(t, profile, ompClosedProxy)

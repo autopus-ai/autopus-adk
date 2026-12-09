@@ -64,7 +64,7 @@ func TestOMPNativeTaskHubLiveSmoke(t *testing.T) {
 	baseline := snapshotOMPNativeTree(t, scratch)
 
 	provider := newOMPNativeProvider(t)
-	profile := t.TempDir()
+	profile := ompLiveProfileDir(t)
 	writeOMPLiveModelConfig(t, profile, provider.server.URL)
 	overlay := writeOMPNativeLiveOverlay(t, profile)
 	version := probeOMPLiveVersion(t, executable, profile, overlay)
