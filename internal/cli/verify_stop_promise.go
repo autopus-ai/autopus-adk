@@ -41,6 +41,13 @@ const clauseEnds = ".?!\n;—"
 // pendingPromise returns the first promise in the message whose clause
 // does not wait on the user, or "".
 func pendingPromise(message string) string {
+	promise, _ := pendingPromiseClause(message)
+	return promise
+}
+
+// pendingPromiseClause is pendingPromise with the clause the promise stands
+// in, which names what it waits on ("Waiting for the Railway deploy").
+func pendingPromiseClause(message string) (promise, clause string) {
 	for _, at := range promisePattern.FindAllStringIndex(message, -1) {
 		start := 0
 		if i := strings.LastIndexAny(message[:at[0]], clauseEnds); i >= 0 {
@@ -53,10 +60,10 @@ func pendingPromise(message string) string {
 		}
 		match := message[at[0]:at[1]]
 		if !userCondition.MatchString(message[start:end]) && !guessEnding.MatchString(match) {
-			return strings.TrimSpace(match)
+			return strings.TrimSpace(match), strings.TrimSpace(message[start:end])
 		}
 	}
-	return ""
+	return "", ""
 }
 
 // readableClaudeTranscript reports whether the stop came with a Claude Code

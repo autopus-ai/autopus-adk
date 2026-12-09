@@ -105,11 +105,16 @@ func turnHasWaiter(uses []turnToolUse) bool {
 // turnToolUses returns the tool calls the main session made in the current
 // turn, oldest first. A missing or unreadable transcript yields nil.
 func turnToolUses(path string) []turnToolUse {
-	lines := transcriptTail(path, turnTranscriptTail)
+	return turnToolUsesIn(transcriptTail(path, turnTranscriptTail), false)
+}
+
+// turnToolUsesIn is turnToolUses over transcript lines. sidechain keeps
+// sidechain entries, which is all an agent's own transcript holds.
+func turnToolUsesIn(lines [][]byte, sidechain bool) []turnToolUse {
 	var uses []turnToolUse
 	for i := len(lines) - 1; i >= 0; i-- {
 		var entry transcriptEntry
-		if json.Unmarshal(lines[i], &entry) != nil || entry.IsSidechain {
+		if json.Unmarshal(lines[i], &entry) != nil || entry.IsSidechain && !sidechain {
 			continue
 		}
 		if _, prompt := entryTexts(entry); prompt {

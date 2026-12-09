@@ -71,6 +71,9 @@ type HookConfig struct {
 	Command string            `json:"command"` // shell command to execute
 	Timeout int               `json:"timeout"` // timeout in seconds
 	Env     map[string]string `json:"env,omitempty"`
+	// AsyncRewake runs a Claude Code command hook in the background and wakes
+	// the session when it exits 2; Timeout then bounds how long it may wait.
+	AsyncRewake bool `json:"asyncRewake,omitempty"`
 }
 
 // PermissionSet는 플랫폼별 권한 설정이다.

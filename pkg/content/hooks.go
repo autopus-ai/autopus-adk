@@ -31,6 +31,7 @@ func GenerateProjectHookConfigs(cfg *config.HarnessConfig, platform string, supp
 		}
 		hooks = append(hooks, generateCC21Hooks(cfg.Features.CC21, platform)...)
 		hooks = append(hooks, generateVerifyStopHook(cfg.Hooks, platform)...)
+		hooks = append(hooks, generateRewakeHooks(cfg.Hooks, platform)...)
 		hooks = append(hooks, generateLanguageStopHook(cfg, platform)...)
 		hooks = append(hooks, generateRuleNoticeHook(platform)...)
 		return hooks, generateGitOnlyHooks(cfg.Hooks), nil
@@ -256,7 +257,8 @@ func sameHookConfig(a, b adapter.HookConfig) bool {
 		a.Matcher != b.Matcher ||
 		a.Type != b.Type ||
 		a.Command != b.Command ||
-		a.Timeout != b.Timeout {
+		a.Timeout != b.Timeout ||
+		a.AsyncRewake != b.AsyncRewake {
 		return false
 	}
 	if len(a.Env) != len(b.Env) {

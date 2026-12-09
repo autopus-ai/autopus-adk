@@ -249,6 +249,8 @@ POST), 같은 목적의 테이블(`notes`와 `team_notes`)입니다. 한 역할�
 
 **깨울 것 없는 약속.** Claude Code에서 `auto verify stop`은 그 턴에 push, PR 생성·ready, `gh pr merge --auto`, `gh workflow run`, `gh run rerun`을 실행하고 그 뒤에 백그라운드 작업·Monitor·`gh run watch`·`gh pr checks --watch`가 하나도 없으면, 바뀐 파일이 없어도 한 번 막습니다. 결과를 이어서 처리할 거면 백그라운드 대기를 걸고, 아니면 끝낸다고 한 줄로 말하게 합니다. 막은 뒤의 응답은 다시 막지 않습니다. 마지막 메시지가 턴 밖의 일을 두고 약속하는데("작업자를 기다리고 있습니다", "빌드가 끝나면 확인하겠습니다", "I'll merge once CI passes") 백그라운드 작업·서브에이전트·Monitor·예약된 깨우기가 하나도 없을 때도 한 번 막습니다. 세션을 기다리는 작업자가 있으면 사용자가 물어볼 때까지 양쪽이 다 멈추기 때문입니다. 사용자의 답을 기다리는 약속은 막지 않습니다. 끄려면 `AUTOPUS_WAITER_STOP=off`.
 
+**백그라운드 실행 뒤 깨우기.** Claude Code Stop hook에 두 번째 handler `auto verify rewake`(`asyncRewake`, timeout 3600초)가 붙습니다. 턴이 백그라운드 작업(팀원 제외)이나 위와 같은 약속을 남기고 예약된 깨우기 없이 끝나면 뒤에서 기다리다가, 20분(`AUTOPUS_REWAKE_MINUTES`, 최대 50)이 지나도록 세션이 다시 멈추지 않았고 세션 기록에 새 프롬프트·작업 알림·응답이 없으며 기록이 2분 넘게 조용하면, 무엇을 기다렸는지 알리며 세션을 깨워 끝났는지 확인하게 합니다. Claude Code가 hook을 앞에서 돌리는 `claude -p`에서는 아무것도 하지 않습니다. 같은 작업 묶음에는 한 번만 깨우고, 나중의 stop이 기다림을 넘겨받습니다. Stop hook이 돌지 않는 에이전트 팀 팀원에는 `TeammateIdle`의 `auto verify teammate-idle`이 같은 약속을 깨울 것 없이 남기고 쉬려는 팀원을 계속 일하게 합니다(같은 메시지에 한 번, 한 시간에 최대 세 번). 끄려면 `AUTOPUS_REWAKE=off`, `AUTOPUS_WAITER_STOP=off`([설계](design/rewake.md)).
+
 **진행 중인 작업.** Claude Code가 멈출 때마다 `auto verify stop`은 세션의 백그라운드 작업과 예약된 깨우기를 기록하고(`<사용자 캐시 디렉터리>/autopus/inflight/`), 막지 않는 stop에는 `⏳ 진행 중 3개: gh pr checks 434 --watch (12분) · reviewer · 예약 깨우기 1개` 같은 한 줄을 `language.ai_responses` 언어로 사용자에게 보여 줍니다. ADK statusline도 `auto statusline inflight`로 같은 내용을 30초마다 새로 보여 줍니다. 모델 호출은 없습니다. 끄려면 `AUTOPUS_INFLIGHT=off`([설계](design/inflight-visibility.md)).
 
 Stop hook은 Claude Code, Codex(`.codex/hooks.json`; Stop 입력과 `{"decision":"block"}` 응답이 같습니다. Codex는 백그라운드

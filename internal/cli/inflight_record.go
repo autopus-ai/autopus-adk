@@ -172,8 +172,13 @@ func recordInflight(in stopHookInput, now time.Time) *inflightRecord {
 	return &rec
 }
 
-// pruneInflight removes records that have not been written for a week. It
-// only touches regular files named like a record.
+// inflightStateName matches the per-session files of the in-flight
+// directory: the record, the rewake marker and wake key (verify_rewake.go)
+// and a teammate's idle loop guard (verify_teammate_idle.go).
+var inflightStateName = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}\.(?:json|rewake|rewoke|[0-9a-f]{16}\.teammate)$`)
+
+// pruneInflight removes per-session files that have not been written for a
+// week. It only touches regular files named like one.
 func pruneInflight(now time.Time) {
 	entries, err := os.ReadDir(inflightDir)
 	if err != nil {
@@ -181,8 +186,7 @@ func pruneInflight(now time.Time) {
 	}
 	for _, e := range entries {
 		name := e.Name()
-		id, ok := strings.CutSuffix(name, ".json")
-		if !ok || !inflightSessionID.MatchString(id) || !e.Type().IsRegular() {
+		if !inflightStateName.MatchString(name) || !e.Type().IsRegular() {
 			continue
 		}
 		if info, err := e.Info(); err == nil && now.Sub(info.ModTime()) > inflightKeepFor {
