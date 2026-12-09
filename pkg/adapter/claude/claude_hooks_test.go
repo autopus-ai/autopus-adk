@@ -37,6 +37,7 @@ func TestClaudeAdapter_InstallHooks_Empty(t *testing.T) {
 	statusLine, ok := settings["statusLine"].(map[string]interface{})
 	require.True(t, ok, "statusLine 필드가 있어야 함")
 	assert.Equal(t, ".claude/statusline.sh", statusLine["command"])
+	assert.EqualValues(t, 30, statusLine["refreshInterval"])
 }
 
 // TestClaudeAdapter_InstallHooks_WithHooks는 훅 설정을 포함한 InstallHooks를 테스트한다.
@@ -180,6 +181,7 @@ func TestClaudeAdapter_InstallHooks_PreservesExistingStatusLine(t *testing.T) {
 	require.True(t, ok, "기존 statusLine이 유지되어야 함")
 	assert.Equal(t, "node ~/.claude/hud/omc-hud.mjs", statusLine["command"])
 	assert.EqualValues(t, 2, statusLine["padding"])
+	assert.NotContains(t, statusLine, "refreshInterval", "a user-owned statusLine is not given a refresh")
 }
 
 // TestClaudeAdapter_InstallHooks_InvalidJSON은 잘못된 JSON settings.json이 있을 때를 테스트한다.

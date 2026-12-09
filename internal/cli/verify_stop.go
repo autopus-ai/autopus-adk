@@ -68,7 +68,9 @@ func newVerifyStopCmd() *cobra.Command {
 			"(AUTOPUS_FOLLOWUP=off turns it off). Tests, comments, docs, configuration and generated files alone get no round. " +
 			"Fewer than 40 changed product code lines get the light round: one foreground reviewer that checks by executing. " +
 			"40 or more lines or a new product file get the full round: the same review, plus auto qa intent, auto qa go --no-loop, " +
-			"auto qa exec --all and the qa-explorer hunt when it has a user-runnable, security or data-loss surface or the user asks.",
+			"auto qa exec --all and the qa-explorer hunt when it has a user-runnable, security or data-loss surface or the user asks. " +
+			"Every Claude Code stop also records the background tasks and scheduled wakeups still in flight (for `auto statusline inflight`) " +
+			"and, unless the stop is blocked, names them in one line of the systemMessage (AUTOPUS_INFLIGHT=off turns both off).",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if last {
@@ -104,6 +106,14 @@ func newVerifyStopCmd() *cobra.Command {
 func runVerifyStop(cmd *cobra.Command, stdin io.Reader, budget time.Duration, followup bool) stopHookOutput {
 	var in stopHookInput
 	_ = json.NewDecoder(stdin).Decode(&in)
+	// The record is written before the gate, which can run for minutes, so
+	// the statusline sees this stop's work while the tests run.
+	rec := recordInflightUnlessOff(in, time.Now())
+	return withInflight(in, rec, verifyStopInput(cmd, in, budget, followup), time.Now())
+}
+
+// verifyStopInput is the gate on a decoded Stop payload.
+func verifyStopInput(cmd *cobra.Command, in stopHookInput, budget time.Duration, followup bool) stopHookOutput {
 	dir := in.Cwd
 	if dir == "" {
 		dir, _ = os.Getwd()

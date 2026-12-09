@@ -20,12 +20,11 @@ type stopHookInput struct {
 	// block in the same turn.
 	StopHookActive bool `json:"stop_hook_active"`
 	// SessionCrons lists jobs that will wake the session later (CronCreate,
-	// ScheduleWakeup, /loop); only whether it is empty is read.
+	// ScheduleWakeup, /loop); the gate reads whether it is empty, the
+	// in-flight record its schedule and prompt.
 	SessionCrons []json.RawMessage `json:"session_crons"`
 	// BackgroundTasks lists tasks still in flight when the session stops.
-	BackgroundTasks []struct {
-		Type string `json:"type"`
-	} `json:"background_tasks"`
+	BackgroundTasks []stopBackgroundTask `json:"background_tasks"`
 }
 
 // treeWriters are the background task types that may still be editing the

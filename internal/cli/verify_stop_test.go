@@ -53,6 +53,7 @@ func isolateStop(t *testing.T) {
 	t.Helper()
 	if _, loaded := isolatedStopTests.LoadOrStore(t.Name(), true); !loaded {
 		useStopStateDir(t, t.TempDir())
+		useInflightDir(t, t.TempDir())
 		t.Cleanup(func() { isolatedStopTests.Delete(t.Name()) })
 	}
 	if _, on := followupOptIns.Load(t.Name()); !on {

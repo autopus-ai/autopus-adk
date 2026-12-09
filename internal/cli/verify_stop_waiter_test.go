@@ -72,9 +72,7 @@ func TestWaiterGate_PassesWhenSomethingWillWakeTheSession(t *testing.T) {
 		"checks --watch":  {TranscriptPath: waiterTurn(t, push, bash("gh pr checks 7 --watch --interval 30"))},
 		"monitor":         {TranscriptPath: waiterTurn(t, push, toolCall("Monitor", map[string]any{"command": "until x; do sleep 5; done"}))},
 		"background bash": {TranscriptPath: waiterTurn(t, push, toolCall("Bash", map[string]any{"command": "sleep 600", "run_in_background": true}))},
-		"task in flight": {TranscriptPath: waiterTurn(t, push), BackgroundTasks: []struct {
-			Type string `json:"type"`
-		}{{Type: "shell"}}},
+		"task in flight":  {TranscriptPath: waiterTurn(t, push), BackgroundTasks: []stopBackgroundTask{{Type: "shell"}}},
 		"answers a block": {TranscriptPath: waiterTurn(t, push), StopHookActive: true},
 		"scheduled wake":  {TranscriptPath: waiterTurn(t, push), SessionCrons: []json.RawMessage{json.RawMessage(`{"id":"c1"}`)}},
 		"no transcript":   {},

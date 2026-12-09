@@ -569,3 +569,11 @@ RC에 TUIUX 밖의 생성 내용 변경이 더 들어오면 golden은 다시 깨
 - 기록: `TUIUX_WRITE_GOLDENS=1 go test ./internal/cli -run 'TUIUX'`.
 - 차이: NPD 다섯 개에서 `.claude/rules/autopus/autonomy.md` checksum과 claude-code manifest, txn journal(update 흐름은 backup 사본까지)만 바뀐다. 더해지거나 사라진 경로는 없고 stdout golden은 그대로다.
 - 검증: 같은 테스트를 env 없이 돌려 통과했다.
+
+## 2026-12-09: 진행 중 작업 표시 (feat/inflight-visibility)
+
+- 원인: `content/statusline.sh`가 `auto statusline inflight` 구간을 덧붙이고, Autopus `.claude/statusline.sh`를 가리키는 settings.json `statusLine`에 `"refreshInterval": 30`이 더해졌다.
+- 기록: `TUIUX_WRITE_GOLDENS=1 go test ./internal/cli -run '^(TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput|TestInitReview_S6ShowsTheSettingsBeforeAnyWrite)$'`.
+- 차이: NPD 다섯 개에서 `.claude/statusline.sh`, `.claude/settings.json` checksum과 claude-code manifest, txn journal(update 흐름은 backup 사본까지)만 바뀐다. 더해지거나 사라진 경로는 없고 stdout golden은 그대로다.
+- 검증: `TUIUX`·`TestInitReview` 테스트를 env 없이 돌려 통과했다.
+- 다시 기록(리뷰 반영, 같은 날): 구버전 `auto`가 도움말을 출력하고 0으로 끝나는 경우를 걸러내도록 `statusline.sh`가 출력의 첫 줄이 `⏳ `로 시작할 때만 덧붙이게 바뀌어, 같은 명령으로 다시 기록했다. 차이는 `.claude/statusline.sh`와 manifest·journal checksum이다. stdout golden은 그대로다.

@@ -118,7 +118,7 @@ func projectClaudeStatusLine(existing any, managed map[string]any) map[string]an
 		}
 	}
 	for key, value := range managed {
-		if key == "padding" {
+		if key == "padding" || key == "refreshInterval" {
 			if _, present := projected[key]; present {
 				continue
 			}

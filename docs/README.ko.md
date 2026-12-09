@@ -249,6 +249,8 @@ POST), 같은 목적의 테이블(`notes`와 `team_notes`)입니다. 한 역할�
 
 **깨울 것 없는 약속.** Claude Code에서 `auto verify stop`은 그 턴에 push, PR 생성·ready, `gh pr merge --auto`, `gh workflow run`, `gh run rerun`을 실행하고 그 뒤에 백그라운드 작업·Monitor·`gh run watch`·`gh pr checks --watch`가 하나도 없으면, 바뀐 파일이 없어도 한 번 막습니다. 결과를 이어서 처리할 거면 백그라운드 대기를 걸고, 아니면 끝낸다고 한 줄로 말하게 합니다. 막은 뒤의 응답은 다시 막지 않습니다. 마지막 메시지가 턴 밖의 일을 두고 약속하는데("작업자를 기다리고 있습니다", "빌드가 끝나면 확인하겠습니다", "I'll merge once CI passes") 백그라운드 작업·서브에이전트·Monitor·예약된 깨우기가 하나도 없을 때도 한 번 막습니다. 세션을 기다리는 작업자가 있으면 사용자가 물어볼 때까지 양쪽이 다 멈추기 때문입니다. 사용자의 답을 기다리는 약속은 막지 않습니다. 끄려면 `AUTOPUS_WAITER_STOP=off`.
 
+**진행 중인 작업.** Claude Code가 멈출 때마다 `auto verify stop`은 세션의 백그라운드 작업과 예약된 깨우기를 기록하고(`<사용자 캐시 디렉터리>/autopus/inflight/`), 막지 않는 stop에는 `⏳ 진행 중 3개: gh pr checks 434 --watch (12분) · reviewer · 예약 깨우기 1개` 같은 한 줄을 `language.ai_responses` 언어로 사용자에게 보여 줍니다. ADK statusline도 `auto statusline inflight`로 같은 내용을 30초마다 새로 보여 줍니다. 모델 호출은 없습니다. 끄려면 `AUTOPUS_INFLIGHT=off`([설계](design/inflight-visibility.md)).
+
 Stop hook은 Claude Code, Codex(`.codex/hooks.json`; Stop 입력과 `{"decision":"block"}` 응답이 같습니다. Codex는 백그라운드
 작업을 알려 주지 않아 `SubagentStart`/`SubagentStop` hook으로 실행 중인 하위 에이전트를 기록하고, 게이트는 그동안 기다립니다. 중단된 하위 에이전트에는 SubagentStop이 오지 않으므로 하위 에이전트 하나당 stop 두 번까지만 기다리고, 하위 에이전트의 두 번째 턴부터는 SubagentStart가 오지 않아 추적하지 못합니다),
 Antigravity CLI(`.agents/hooks.json`; `auto verify stop --dialect agy`가 camelCase 입력을 읽고, `fullyIdle`이 false인 동안 기다리며, 오류·단계 한도·취소로 끝난 실행은 건너뛰고 `{"decision":"continue"}`로 답합니다. `TDD-exempt:`·`version-pin:` 응답 줄은 agy transcript에서 마지막 응답을 읽어 확인하고, 사용자 입력이 없는 하위 에이전트의 Stop은 부모의 Stop에 맡깁니다. agy 응답에는 막지 않는 메모(미검증 등)를 보여 줄 자리가 없고, 언어 검사는 돌지 않습니다), 그리고 확장을 통해 omp에서 돕니다. omp에서 라운드를 끄려면 omp를 시작하는 환경에 `AUTOPUS_FOLLOWUP=off`를 두세요. Codex는 프로젝트

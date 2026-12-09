@@ -147,6 +147,7 @@ func TestHarnessCommands_RefutedStaysOutOfTheQueue(t *testing.T) {
 // answer does not depend on it.
 func TestVerifyStop_StartsHarnessObservation(t *testing.T) {
 	dir := t.TempDir()
+	useInflightDir(t, t.TempDir())
 	var spawned []string
 	old := harnessSpawn
 	harnessSpawn = func(session, transcript, d string) error {

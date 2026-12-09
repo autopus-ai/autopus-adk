@@ -95,3 +95,28 @@ func TestPath_IsPerUser(t *testing.T) {
 	assert.Contains(t, p, "verify-stop")
 	assert.NotEqual(t, filepath.Join(os.TempDir(), "verify-stop"), p)
 }
+
+func TestRemove_StaysInsideTheVerifiedDir(t *testing.T) {
+	t.Parallel()
+	root := t.TempDir()
+	dir := filepath.Join(root, "state")
+	require.NoError(t, WriteFile(dir, "f", []byte("x")))
+	require.NoError(t, Remove(dir, "f"))
+	_, err := os.Lstat(filepath.Join(dir, "f"))
+	assert.True(t, os.IsNotExist(err), "the file is removed")
+
+	victim := filepath.Join(root, "victim")
+	require.NoError(t, os.WriteFile(victim, []byte("keep"), 0o600))
+	require.Error(t, Remove(dir, "../victim"), "a name cannot leave the directory")
+	if err := os.Symlink(victim, filepath.Join(dir, "link")); err != nil {
+		t.Skipf("symlink: %v", err)
+	}
+	require.NoError(t, Remove(dir, "link"))
+	data, err := os.ReadFile(victim)
+	require.NoError(t, err)
+	assert.Equal(t, "keep", string(data), "the link is removed, its target is not")
+
+	link := filepath.Join(root, "linkdir")
+	require.NoError(t, os.Symlink(dir, link))
+	require.ErrorIs(t, Remove(link, "x"), ErrUnsafe)
+}
