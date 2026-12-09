@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The A31 through A54 predecessor pins, moved here unchanged and in source
+# The A31 through A56 predecessor pins, moved here unchanged and in source
 # order from verify-public-key-lineage-coordinates.sh when that file reached
 # the 300-line source limit and verify-public-key-lineage-pins.sh had no room
 # left for another block. The lineage verifier sources this helper after the
@@ -342,3 +342,31 @@ readonly A54_LINUX_AMD64_ARCHIVE_SHA256='3786fe1e758aaa76765f6c7b14adabb6f5e89ad
 readonly A54_LINUX_ARM64_ARCHIVE_SHA256='ff38422d8efcddd54ebbfa573508bff5d3c7dd6f34759db3d123c751d252ddb1'
 readonly A54_AMD64_MANIFEST_SHA256='f8f7a0ed25e49f1dcbc724f4e93cae4a54eeb6214da2804ccfe083ee66d248f7'
 readonly A54_ARM64_MANIFEST_SHA256='9927634e3f2d596dc6521e0bef1bb80d2f4dd6283cfa8b0aef794fe4987fdf3c'
+# A55 shipped the same fifteen-asset set as A54 under the same owner, all
+# measured from the immutable release 470932813. The two manifest digests come
+# from inside the darwin archives, where the companion manifest travels.
+readonly A55_RELEASE_ID='470932813'
+readonly A55_COMMIT_SHA='15d27089349d2e2d5b73a3f0b9fd380571396b2f'
+readonly A55_TREE_SHA='d3154b19dc87b2402ab33aaa59ae4bd3b51485eb'
+readonly A55_TAG_OBJECT_SHA='af11e51081c947ba9213ab58be2da4bc8dc531d4'
+readonly A55_CHECKSUMS_SHA256='f5a2d7f81b9c7fceb816a5c0ca9369c6b4df80f0c3e044ec661d8407483aee94'
+readonly A55_AMD64_ARCHIVE_SHA256='660bd611b506dd3b1437fe8ef0dfeabe156e74f324f84c1c15dd633c1cf9b5f9'
+readonly A55_ARM64_ARCHIVE_SHA256='84e4b62693323224c304b3fa0e8862a82375788e8801249085963d3b350889c2'
+readonly A55_LINUX_AMD64_ARCHIVE_SHA256='47eede3749a4088fafb0025e9cb2f1e77273852dc7fce13b57a3a8210834db50'
+readonly A55_LINUX_ARM64_ARCHIVE_SHA256='66018f55918d56f69fb0a62ec5ae623b31e7a46b7aaa1a49841ef04a92a4cc96'
+readonly A55_AMD64_MANIFEST_SHA256='936a7a7d264b3f063bf7b0dadc2a5c2768609619fbfd8a491e41a71cbfc71576'
+readonly A55_ARM64_MANIFEST_SHA256='ddecd038201cf4b0a31ce2eef1ef104099b6f1bf0ce13ec5191a8872c3b1da58'
+# A56 shipped the same fifteen-asset set as A55 under the same owner, all
+# measured from the immutable release 471846392. The two manifest digests come
+# from inside the darwin archives, where the companion manifest travels.
+readonly A56_RELEASE_ID='471846392'
+readonly A56_COMMIT_SHA='7c671c52835158bebcba40df35df5b4ef69b5e94'
+readonly A56_TREE_SHA='e8269b43aeadaaf17ad15f27c18bfee500ac70df'
+readonly A56_TAG_OBJECT_SHA='15986f76866e22ce9168cb3c06d4ec53b6bc053c'
+readonly A56_CHECKSUMS_SHA256='e7e1b8a94bdb871c623d0dddebdd6379605c13f6557818cb686c32ec9f8f88b7'
+readonly A56_AMD64_ARCHIVE_SHA256='99c7c1ce8be7db31ae4ca3afe18d31b86a3eef1a2b723ab6d0a18592281e4efd'
+readonly A56_ARM64_ARCHIVE_SHA256='075d013f1628fe754f1856f6e2f5fadd0ee596db8cad7d907ac88573ff105914'
+readonly A56_LINUX_AMD64_ARCHIVE_SHA256='d3b21bedc8900b4fed967b905439a57871027f2b14b68e322f2fa63e1db56315'
+readonly A56_LINUX_ARM64_ARCHIVE_SHA256='e01f0c2c59ae0e6326c964de0ccb5aad3835f1f6b8e40be17d4173ed03db4097'
+readonly A56_AMD64_MANIFEST_SHA256='6ad20b7ed23b7b234bf8d8e4ad60aa0526c0ce8ed716589f82166bfac085a2e6'
+readonly A56_ARM64_MANIFEST_SHA256='8589ac3b41c45c1e135f9f33c7b1d686f2aa52301ebc327228f256f5bb76fcfa'
