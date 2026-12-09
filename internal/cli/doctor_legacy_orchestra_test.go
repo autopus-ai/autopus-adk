@@ -182,7 +182,7 @@ func TestRetiredOrchestraChecks_ProjectFindingsWarnWithTheUpdateRemedy(t *testin
 	assert.Equal(t, jsonStatusWarn, report.status)
 	require.Len(t, report.checks, 2, "no user-level check without a user-level finding")
 	assert.Equal(t, jsonCheck{ID: legacyOrchestraConfigCheckID, Severity: "warning", Status: "warn",
-		Detail: "legacy orchestra keys: orchestra.subprocess.enabled",
+		Detail: "retired autopus.yaml keys: orchestra.subprocess.enabled",
 		Fields: map[string]string{"remedy": `run "auto update"`}}, report.checks[0])
 	assert.Equal(t, "stale completion hooks: "+claudeStopScript, report.checks[1].Detail)
 

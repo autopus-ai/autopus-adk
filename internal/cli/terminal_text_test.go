@@ -44,7 +44,7 @@ func TestConfigNotice_EscapesControlRunesInPaths(t *testing.T) {
 	notice.report([]string{"orchestra.providers." + escProvider + ".pane_args"})
 
 	assert.NotContains(t, stderr.String(), "\x1b")
-	assert.Contains(t, stderr.String(), `orchestra.providers.\x1b]0;PWNED\a\x1b[2K.pane_args; the orchestra pane`)
+	assert.Contains(t, stderr.String(), `orchestra.providers.\x1b]0;PWNED\a\x1b[2K.pane_args; this version no longer reads`)
 }
 
 func TestUpdateMigrationsAndDoctor_EscapeControlRunesFromUserFiles(t *testing.T) {
@@ -87,7 +87,7 @@ func TestRetiredOrchestraChecks_JSONEscapesUnprintableRunesFromUserFiles(t *test
 	for _, check := range report.checks {
 		byID[check.ID] = check
 	}
-	assert.Equal(t, `legacy orchestra keys: orchestra.providers.a\u202eb\x7f.pane_args`,
+	assert.Equal(t, `retired autopus.yaml keys: orchestra.providers.a\u202eb\x7f.pane_args`,
 		byID[legacyOrchestraConfigCheckID].Detail)
 	stale := byID[staleCompletionHooksCheckID]
 	assert.Equal(t, `stale completion hooks: .claude/settings.json Stop\u202e `+claudeStopScript, stale.Detail)
@@ -107,6 +107,6 @@ func TestPruneRetiredConfig_RewriteErrorEscapesTheUserPath(t *testing.T) {
 
 	_, _, err := pruneRetiredConfig([]byte(data))
 
-	require.ErrorContains(t, err, `remove retired orchestra keys orchestra.providers.a\u202eb.pane_args`)
+	require.ErrorContains(t, err, `remove retired keys orchestra.providers.a\u202eb.pane_args`)
 	assert.NotContains(t, err.Error(), "\u202e")
 }

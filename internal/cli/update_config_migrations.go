@@ -31,7 +31,7 @@ func persistUpdateConfigMigrations(out io.Writer, dir string, cfg *config.Harnes
 			return fmt.Errorf("마이그레이션 설정 저장 실패: %w", err)
 		}
 	} else if removed, err = pruneConfigFileKeys(dir, stale); err != nil {
-		return fmt.Errorf("retired orchestra key cleanup failed: %w", err)
+		return fmt.Errorf("retired key cleanup failed: %w", err)
 	}
 	writeRemovedConfigKeys(out, removed, stale)
 	return nil
@@ -49,7 +49,7 @@ func writeRemovedConfigKeys(out io.Writer, removed, stale []string) {
 		}
 	}
 	if len(retired) > 0 {
-		fmt.Fprintf(out, "  - removed retired orchestra keys from autopus.yaml: %s\n", terminalSafe(strings.Join(retired, ", ")))
+		fmt.Fprintf(out, "  - removed retired keys from autopus.yaml: %s\n", terminalSafe(strings.Join(retired, ", ")))
 	}
 	if len(commands) > 0 {
 		fmt.Fprintf(out, "  - removed retired orchestra command defaults from autopus.yaml: %s\n", strings.Join(commands, ", "))

@@ -11,7 +11,7 @@ import (
 
 // ErrRetiredKeyAnchor marks a document whose retired orchestra keys a rewrite
 // cannot drop, because a retired entry defines a YAML anchor.
-var ErrRetiredKeyAnchor = errors.New("retired orchestra keys define a YAML anchor")
+var ErrRetiredKeyAnchor = errors.New("retired keys define a YAML anchor")
 
 // PruneRetiredKeysForRewrite is PruneRetiredKeys for a writer that encodes doc
 // again. An alias resolves by name when encoded text is parsed again, so

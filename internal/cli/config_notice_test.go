@@ -30,7 +30,7 @@ const c2NoticeLine = "auto: warning: ignored removed autopus.yaml keys: " +
 	"orchestra.providers.claude.working_patterns, orchestra.providers.codex.interactive_input, " +
 	"orchestra.providers.my-local.interactive_input, orchestra.providers.my-local.pane_args, " +
 	"orchestra.providers.my-local.working_patterns, orchestra.subprocess.enabled" +
-	`; the orchestra pane backend was retired (SPEC-PANERM-001); run "auto update" or delete the keys` + "\n"
+	`; this version no longer reads them; run "auto update" or delete the keys` + "\n"
 
 func readLegacyPane(t *testing.T, name string) []byte {
 	t.Helper()
@@ -97,7 +97,7 @@ func TestConfigNotice_HoldsReportsUntilTheCommandIsKnown(t *testing.T) {
 
 	assert.Equal(t, "auto: warning: ignored removed autopus.yaml keys: features.cc21.monitor_pattern_timeout_ms, "+
 		"orchestra.providers.codex.pane_args, orchestra.subprocess.enabled"+
-		`; the orchestra pane backend was retired (SPEC-PANERM-001); run "auto update" or delete the keys`+"\n",
+		`; this version no longer reads them; run "auto update" or delete the keys`+"\n",
 		stderr.String(), "held paths merge once in byte order; a later load adds no second line")
 }
 

@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **오래된 autopus.yaml이 업데이트를 막지 않는다** (2026-12-09): 2026-08 이전에 만든 `autopus.yaml`의 최상위 `router:`(모델
+  티어)와 `telemetry:` 블록을 은퇴한 키로 다룬다. 전에는 엄격한 로더가 `field router not found`로 파일을 거부해 `auto update`
+  자체가 돌지 않았다. 이제 로드할 때 무시하고 한 줄로 알리며, `auto update`가 두 블록을 지우고 지운 키를 적는다. 알림 문구는
+  "the orchestra pane backend was retired" 대신 "this version no longer reads them"으로, update·doctor 문구는
+  "retired orchestra keys" 대신 "retired keys"로 바뀐다(doctor JSON check ID는 그대로).
 - **새 화면은 승인된 프로토타입부터 만든다** (2026-12-06): `auto ux` 명령군(start, refs, serve, notes, approve, status,
   waive)과 core 스킬 `ux-first`. 새 화면·흐름마다 레퍼런스를 한 번 최대 8개 조사하고(Mobbin MCP가 있으면 그것, 없으면 웹
   검색과 Playwright 스크린샷), 디자인 토큰으로 만든 HTML 프로토타입 하나(변형 최대 2개)를 `auto ux serve`의 127.0.0.1

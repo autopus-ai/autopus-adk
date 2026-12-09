@@ -97,7 +97,7 @@ func TestPanermS13_DoctorReportsWhatUpdateDeletes(t *testing.T) {
 			require.NotNil(t, legacy, "doctor --json must report %s", panermLegacyCheck)
 			if len(wantKeys) > 0 {
 				assert.Equal(t, "warn", legacy.Status)
-				assert.Equal(t, "legacy orchestra keys: "+strings.Join(wantKeys, ", "), legacy.Detail)
+				assert.Equal(t, "retired autopus.yaml keys: "+strings.Join(wantKeys, ", "), legacy.Detail)
 				assert.Contains(t, panermCheckText(legacy), `run \"auto update\"`)
 			}
 			stale := findPanermCheck(before, panermStaleCheck)
@@ -107,7 +107,7 @@ func TestPanermS13_DoctorReportsWhatUpdateDeletes(t *testing.T) {
 				"the scripts doctor reports must equal the S11 deletion set")
 			text, _ := runPanermDoctor(t, root, false)
 			if len(wantKeys) > 0 {
-				assert.Contains(t, text, "legacy orchestra keys: "+strings.Join(wantKeys, ", "))
+				assert.Contains(t, text, "retired autopus.yaml keys: "+strings.Join(wantKeys, ", "))
 			}
 			assert.Contains(t, text, panermRemedy)
 
@@ -130,7 +130,7 @@ func TestPanermS13_DoctorReportsWhatUpdateDeletes(t *testing.T) {
 				}
 			}
 			textAfter, _ := runPanermDoctor(t, root, false)
-			assert.NotContains(t, textAfter, "legacy orchestra keys:")
+			assert.NotContains(t, textAfter, "retired autopus.yaml keys:")
 			assert.NotContains(t, textAfter, "stale completion hooks:")
 		})
 	}

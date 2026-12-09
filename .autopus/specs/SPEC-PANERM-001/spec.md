@@ -2,7 +2,7 @@
 
 **Status**: implemented
 **Created**: 2026-10-06
-**Revised**: 2026-10-06 (rev 3: review rounds 1 and 2; see Review Resolution)
+**Revised**: 2026-12-09 (rev 4: the retired list also holds the top-level `router` and `telemetry` blocks, and the notice no longer names the pane backend; see Review Resolution)
 **Domain**: PANERM
 **Module**: autopus-adk
 **PRD**: `prd.md` (same directory). Where this SPEC and the PRD differ, `research.md` Design Decisions names the reason and this SPEC wins.
@@ -143,6 +143,10 @@ SPEC-ORCH-021 keeps S15, S16, S18, S20; its pane argv oracles S17 and S19 retire
 | F-018 | REQ-17 keeps the read-only projection's rejection for plan and brainstorm; S1 checks it with a supported provider name, since `validateReadOnlyProviderArgs` checks the name first (`orchestra_readonly_policy.go:76-91`) |
 | F-08 (rev 3) | no-change oracles exclude the transaction records listed in the Compatibility Contract |
 | F-019 | fixtures pin the OpenCode major through a fake `opencode --version` per workspace |
+
+### rev 4 (2026-12-09)
+
+The retired-key list that REQ-08 tolerates and REQ-10 prunes also holds the top-level `router` (model tiers, removed in aaeae52d) and `telemetry` (removed in 278ae352) blocks: files written before 2026-08 were refused by the strict loader, which locked `auto update`. The notice text of the Compatibility Contract is now `auto: warning: ignored removed autopus.yaml keys: <paths>; this version no longer reads them; run "auto update" or delete the keys`, and the doctor and update lines say "retired keys" instead of "retired orchestra keys". The doctor JSON check ID is unchanged.
 
 ## Traceability Matrix
 
