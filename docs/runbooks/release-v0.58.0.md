@@ -1,6 +1,6 @@
 # Release v0.58.0 (A58)
 
-Status: prepared 2026-12-09, not published. A58 is `v0.58.0`. A57 is
+Status: published 2026-12-09 (release `474608716`, tag object `7fb7f811`, source `069d4de3`; Release run 48215430560 passed on attempt 1, Upgrade Canary 48219257931 passed, tap `3d5c0cd3`; `--apply` exited 75 after the tag push when a GitHub 502 interrupted the post-seal environment read, the ruleset was already sealed, and a retry on the identical source reconciled). A58 is `v0.58.0`. A57 is
 `v0.57.0`, immutable release `473034595`; see
 [release-v0.57.0.md](release-v0.57.0.md).
 
