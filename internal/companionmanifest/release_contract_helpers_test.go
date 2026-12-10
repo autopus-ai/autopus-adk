@@ -34,6 +34,17 @@ func readReleaseFile(t *testing.T, name string) string {
 	return string(data)
 }
 
+// releaseSourceValidatorPinsScript holds the A2 through A29 ancestry pins
+// validate-source.sh sources, moved out when it reached the line limit.
+const releaseSourceValidatorPinsScript = "scripts/companion-release/validate-source-ancestry-pins.sh"
+
+// readReleaseSourceValidator is validate-source.sh with the ancestry pins it
+// sources, so a declaration check sees every pin wherever it lives.
+func readReleaseSourceValidator(t *testing.T) string {
+	t.Helper()
+	return readReleaseFile(t, releaseSourceValidatorPinsScript) + readReleaseFile(t, releaseSourceValidatorScript)
+}
+
 func repositoryRoot(t *testing.T) string {
 	t.Helper()
 	root, err := filepath.Abs(filepath.Join("..", ".."))
