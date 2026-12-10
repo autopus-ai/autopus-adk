@@ -78,9 +78,30 @@ func buildCatalogSkill(path string, data []byte) (CatalogSkill, error) {
 		SourcePath:     path,
 		Bundles:        coalesceStringSlice(parsed.meta.Bundles, bundlesForSkill(parsed.meta.Name, parsed.meta.Category)),
 		Visibility:     coalesceString(parsed.meta.Visibility, visibilityForSkill(parsed.meta.Name)),
-		CompileTargets: coalesceStringSlice(parsed.meta.Platforms, compileTargetsForSkill(parsed.meta.Name)),
+		CompileTargets: coalesceStringSlice(normalizeCompileTargets(parsed.meta.Platforms), compileTargetsForSkill(parsed.meta.Name)),
 		Dependencies:   dependenciesFromBody(parsed.body),
 	}, nil
+}
+
+// normalizeCompileTargets maps the platform names a skill's `platforms:`
+// frontmatter may use (the CLI names in autopus.yaml, such as claude-code or
+// antigravity-cli) to the catalog's names. Without it such a skill matched no
+// platform and was silently installed nowhere. An unknown name is kept as
+// written, so it still matches nothing rather than widening the list.
+func normalizeCompileTargets(platforms []string) []string {
+	if len(platforms) == 0 {
+		return platforms
+	}
+	out := make([]string, 0, len(platforms))
+	for _, p := range platforms {
+		if n := normalizeCatalogPlatform(strings.TrimSpace(p)); n != "" {
+			p = n
+		}
+		if !containsString(out, p) {
+			out = append(out, p)
+		}
+	}
+	return out
 }
 
 // dependenciesFromBody lists every canonical skill the body links to, sorted so
