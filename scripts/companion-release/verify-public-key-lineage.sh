@@ -15,6 +15,10 @@ shipped_pins_helper="$script_dir/verify-public-key-lineage-shipped-pins.sh"
 [[ -f "$shipped_pins_helper" && ! -L "$shipped_pins_helper" ]] || fail prior_evidence_unverifiable 'lineage shipped pin source is invalid'
 # shellcheck source=verify-public-key-lineage-shipped-pins.sh
 source "$shipped_pins_helper"
+shipped_pins_a57_helper="$script_dir/verify-public-key-lineage-shipped-pins-a57.sh"
+[[ -f "$shipped_pins_a57_helper" && ! -L "$shipped_pins_a57_helper" ]] || fail prior_evidence_unverifiable 'lineage shipped pin source is invalid'
+# shellcheck source=verify-public-key-lineage-shipped-pins-a57.sh
+source "$shipped_pins_a57_helper"
 coordinates_helper="$script_dir/verify-public-key-lineage-coordinates.sh"
 [[ -f "$coordinates_helper" && ! -L "$coordinates_helper" ]] || fail prior_evidence_unverifiable 'lineage coordinate source is invalid'
 # shellcheck source=verify-public-key-lineage-coordinates.sh

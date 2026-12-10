@@ -234,7 +234,7 @@ done
 temp=$(mktemp -d "${TMPDIR:-/tmp}/release-lineage-helper-gate.XXXXXX")
 cleanup() { local status=$?; rm -rf -- "$temp" || status=$?; return "$status"; }
 trap cleanup EXIT
-for helper in pins shipped-pins coordinates archive; do
+for helper in pins shipped-pins shipped-pins-a57 coordinates archive; do
   install -m 0600 "$script_dir/verify-public-key-lineage-${helper}.sh" \
     "$temp/verify-public-key-lineage-${helper}.sh"
 done
