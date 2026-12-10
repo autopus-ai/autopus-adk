@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# The A2 through A29 predecessor ancestry pins, moved here unchanged and in
+# source order from validate-source.sh when that file reached the 300-line
+# source limit (each coordinate move adds three lines to it). validate-source.sh
+# sources this helper before it declares the A30 and later pins, so every phase
+# sees the same variables. Published pins are never rewritten.
+readonly A2_A1_ANCESTOR_SHA='e25e8be02b55b9385f58919c30ad1ccf92179030'
+readonly A2_MAIN_ANCESTOR_SHA='acb735cca0ef120cfed0d01863de09535310b5a3'
+readonly A3_A2_ANCESTOR_SHA='7b5b52822b0cda75bf6c971f5f1c2a713881008c'
+readonly A4_A3_ANCESTOR_SHA='ba5509b692a43dc8a70e0bd6173acb56166ed67f'
+readonly A5_A4_ANCESTOR_SHA='334b297f05942accbecdfa15b54e38e005c82f2d'
+readonly A6_A5_ANCESTOR_SHA='b27252cb1148192a8ae1a95195c50e5f221453a4'
+readonly A7_A6_ANCESTOR_SHA='902f1acfa91f1d0a2ac9471d5cd79117031a2599'
+readonly A8_A7_ANCESTOR_SHA='51de6030a69a8e36fcf7e5790ef157eff6fedf00'
+readonly A9_A8_ANCESTOR_SHA='dd0c2759ed5435d4634011e349caad62ea3df414'
+readonly A10_A9_ANCESTOR_SHA='c9c4f49d48022eb0c8d72ee7b520136a4f21f176'
+readonly A11_A10_ANCESTOR_SHA='54536edc09c37a634532c2c9b51e62869d393db4'
+readonly A12_A11_ANCESTOR_SHA='a8558ccc36e04125de6b8d84c7ffc9e8ddb5a2c9'
+readonly A13_A12_ANCESTOR_SHA='e6367b5375cd4cdf09cb1515877bc57323521364'
+readonly A14_A13_ANCESTOR_SHA='2b7aa046bdb7861113dfa57b30489c11715582e9'
+readonly A15_A14_ANCESTOR_SHA='4b8eb62200d253b46e022670c482e2f716a992a3'
+readonly A16_A15_ANCESTOR_SHA='0fc4f60dac8ff8afe69b680c8bf723bfbced4769'
+readonly A17_A16_ANCESTOR_SHA='3e02c622af97f74873325ec65940c580e23c580a'
+readonly A18_A17_ANCESTOR_SHA='2b062a5e348fbecc414abe9ba5c74c7dc79fe243'
+readonly A19_A18_ANCESTOR_SHA='76f35d990e76511d169e239547d33bfedcea7948'
+readonly A20_A19_ANCESTOR_SHA='5bc41dccc72f8244943fd9e862cba07a36bf09d3'
+readonly A21_A20_ANCESTOR_SHA='7f44e4f143b2348c02553bab2209088c966f81ae'
+readonly A22_A21_ANCESTOR_SHA='b86fab067599f457261287552c5a9dd86460d7f4'
+readonly A23_A22_ANCESTOR_SHA='67f3def5d4a0a11aadd9e103389de6cc1cafc34e'
+readonly A24_A23_ANCESTOR_SHA='954f60a77acb59fd4106537020693fdcadb3d640'
+readonly A25_A24_ANCESTOR_SHA='bc2147a875b49e9fca75db4307455f83512837d6'
+readonly A26_A25_ANCESTOR_SHA='a6d199fb5a7b27721026916fcd75dffb58a4e228'
+readonly A27_A26_ANCESTOR_SHA='77ae668bf7e9eb8d0dae177d1c9b7e41a5d51ef6'
+readonly A28_A27_ANCESTOR_SHA='fbe502c05f84d5eeb81b089b2344c47329ab4543'
+readonly A29_A28_ANCESTOR_SHA='620e29a44d004cb199d5f1c22ae92878f9b6930e'

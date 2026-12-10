@@ -92,6 +92,17 @@ if (cd "$temp/source" && run_source_gate "$commit" "$wrong_tree") >/dev/null 2>&
   fail 'wrong approved source tree passed'
 fi
 (cd "$temp/source" && run_source_gate "$commit" "$tree") >/dev/null
+# The A2-A29 ancestry pins live in a sibling helper; a missing or symlinked
+# helper must stop the gate before any phase check runs.
+for helper_case in missing symlink; do
+  mkdir "$temp/gate-$helper_case"
+  cp "$source_gate" "$temp/gate-$helper_case/validate-source.sh"
+  [[ "$helper_case" == missing ]] || ln -s "$script_dir/validate-source-ancestry-pins.sh" "$temp/gate-$helper_case/validate-source-ancestry-pins.sh"
+  if guard_output=$(cd "$temp/source" && source_gate="$temp/gate-$helper_case/validate-source.sh" run_source_gate "$commit" "$tree" 2>&1); then
+    fail "$helper_case ancestry pin helper passed"
+  fi
+  [[ "$guard_output" == *'ancestry pin source is missing or unsafe'* ]] || fail "$helper_case ancestry pin helper: $guard_output"
+done
 
 # Current-time checks must reject expired production material.
 touch "$temp/key" "$temp/api-key"
