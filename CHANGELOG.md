@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **릴리즈 Go 테스트가 현재 좌표를 한 곳에서 읽는다** (2026-12-10): `internal/companionmanifest`와
+  `pkg/companionmanifest`의 릴리즈 계약 테스트가 현재 tag·version·phase와 직전 릴리즈의 측정 핀을 리터럴로 반복하지
+  않고, append-only 계보 표 `releasePhases`의 마지막 행과 `release_coordinate_current_test.go`의 직전 핀 선언에서 읽는다.
+  workflow·스크립트가 다른 좌표를 말하면 테스트는 전처럼 실패한다. 좌표 이동이 바꾸는 Go 파일은 14개 226줄에서 좌표
+  선언과 계보 이력 4개 38줄로 줄고, 좌표가 들어간 테스트 이름(`ExactA59…` 등)은 `Current`로 바뀐다.
 - **`auto debt`의 오탐을 한 파일에 선언한다** (2026-12-10): `.autopus/debt/false-positives.tsv`의 한 줄(`key<TAB>location<TAB>other_location<TAB>reason`)이
   `duplicate`·`parallel`·`orphan` 항목 하나를 오탐으로 선언한다. key는 항목의 key이고 NUL은 `\u0000`(또는 `\x00`)으로 쓴다.
   duplicate·parallel key에는 경로가 없고 orphan은 파일을 빼고 종류와 이름(함수 이름, route 경로)으로 맞추므로, 줄이나

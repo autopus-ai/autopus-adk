@@ -70,7 +70,7 @@ func recoveryStepIndex(t *testing.T, workflow recoveryWorkflow, name string) int
 	return -1
 }
 
-func TestFormulaRecoveryWorkflow_ManualExactA59LeastPrivilege(t *testing.T) {
+func TestFormulaRecoveryWorkflow_ManualExactCurrentLeastPrivilege(t *testing.T) {
 	raw, workflow := readRecoveryWorkflow(t)
 	dispatch, ok := workflow.On["workflow_dispatch"]
 	if len(workflow.On) != 1 || !ok || len(dispatch.Inputs) != 0 {
@@ -95,13 +95,14 @@ func TestFormulaRecoveryWorkflow_ManualExactA59LeastPrivilege(t *testing.T) {
 			t.Fatalf("recovery workflow contains forbidden authority %q", forbidden)
 		}
 	}
+	c := currentReleaseCoordinate()
 	for _, version := range regexp.MustCompile(`v?[0-9]+\.[0-9]+\.[0-9]+`).FindAllString(raw, -1) {
-		if version != "v0.59.0" && version != "v4.1.2" && version != "v3.1.2" {
-			t.Fatalf("recovery workflow references non-A59 version %q", version)
+		if version != c.tag && version != "v4.1.2" && version != "v3.1.2" {
+			t.Fatalf("recovery workflow references non-%s version %q", c.phase, version)
 		}
 	}
-	if strings.Count(raw, "v0.59.0") != 2 {
-		t.Fatalf("recovery workflow must name v0.59.0 only in invocation guidance and exact job guard")
+	if strings.Count(raw, c.tag) != 2 {
+		t.Fatalf("recovery workflow must name %s only in invocation guidance and exact job guard", c.tag)
 	}
 }
 
@@ -134,7 +135,7 @@ func TestFormulaRecoveryWorkflow_PinsActionsSourceAndR2Tag(t *testing.T) {
 		}
 	}
 	if strings.Contains(raw, "ADK_KEY_ROTATION_VERIFIED") || strings.Contains(raw, "materialize-key-rotation-authority") {
-		t.Fatal("normal A59 recovery retains the A22 bridge rotation gate")
+		t.Fatal("normal recovery retains the A22 bridge rotation gate")
 	}
 }
 
@@ -154,7 +155,7 @@ func TestFormulaRecoveryWorkflow_RequiresExactSealedTagAuthorityBeforeTapToken(t
 	}
 	ruleset := readReleaseFile(t, "scripts/companion-release/verify-release-tag-ruleset.sh")
 	for _, required := range []string{
-		`readonly release_ref='refs/tags/v0.59.0'`, `--sealed-runtime) mode=sealed-runtime`,
+		"readonly release_ref='refs/tags/" + currentReleaseCoordinate().tag + "'", `--sealed-runtime) mode=sealed-runtime`,
 		`elif $mode == "sealed-runtime"`, `(.bypass_actors == [] or .bypass_actors == null)`,
 		`if [[ "$mode" != 'sealed-runtime' ]]`, `["creation","deletion","update"]`,
 	} {
@@ -230,21 +231,21 @@ func TestFormulaRecoveryWorkflow_SharedVerifierOwnsExact15AssetK3Proof(t *testin
 		"omp-context-promotion-report.v1.json", "omp-context-promotion-attestation.v2.json",
 		"release-lineage-v1.json", "release-lineage-v1.sig",
 		"checksums.txt", "checksums.txt.bundle", "checksums.txt.signatures",
-		"exactly fifteen A59 normal release assets",
+		"exactly fifteen " + currentReleaseCoordinate().phase + " normal release assets",
 	} {
 		if !strings.Contains(helper, required) {
-			t.Fatalf("shared A59 release verifier missing %q", required)
+			t.Fatalf("shared current release verifier missing %q", required)
 		}
 	}
 	for _, platform := range []string{"darwin_amd64", "darwin_arm64", "linux_amd64", "linux_arm64"} {
 		if !strings.Contains(helper, "autopus-adk_${RELEASE_VERSION}_"+platform+".tar.gz") {
-			t.Fatalf("shared A59 verifier missing archive %s", platform)
+			t.Fatalf("shared current verifier missing archive %s", platform)
 		}
 	}
 	for _, arch := range []string{"amd64", "arm64"} {
 		for _, extension := range []string{"tar.gz", "zip"} {
 			if !strings.Contains(helper, "autopus-adk_${RELEASE_VERSION}_windows_"+arch+"."+extension) {
-				t.Fatalf("shared A59 verifier missing windows %s.%s", arch, extension)
+				t.Fatalf("shared current verifier missing windows %s.%s", arch, extension)
 			}
 		}
 	}
@@ -253,7 +254,7 @@ func TestFormulaRecoveryWorkflow_SharedVerifierOwnsExact15AssetK3Proof(t *testin
 		"--mode active", "--expected-signing-key-id",
 	} {
 		if strings.Contains(helper, forbidden) {
-			t.Fatalf("shared A59 verifier retains forbidden bridge/external authority %q", forbidden)
+			t.Fatalf("shared current verifier retains forbidden bridge/external authority %q", forbidden)
 		}
 	}
 }
