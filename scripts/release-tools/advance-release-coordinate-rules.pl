@@ -17,21 +17,17 @@
 #
 # This list was derived from the A45 -> A46 move (795a40f9) and proved against
 # it: replaying A45 -> A46 with these rules reproduces that commit's code files.
+#
+# Go release tests name the current coordinate only through
+# internal/companionmanifest/release_coordinate_current_test.go: the phase, tag
+# and version come from the last releasePhases rows (cloned below), and the
+# predecessor pins in that file are shifted here. A Go test that grows its own
+# coordinate literal belongs there, not in this list.
 my @shift_files = qw(
   .github/workflows/homebrew-formula-bridge-recovery.yaml
   .github/workflows/release.yaml
   .github/workflows/upgrade-canary.yaml
-  internal/companionmanifest/release_contract_test.go
-  internal/companionmanifest/release_current_evidence_fixture_test.go
-  internal/companionmanifest/release_current_evidence_test.go
-  internal/companionmanifest/release_current_signature_evidence_test.go
-  internal/companionmanifest/release_homebrew_formula_bridge_cask_test.go
-  internal/companionmanifest/release_homebrew_formula_bridge_test.go
-  internal/companionmanifest/release_homebrew_formula_recovery_test.go
-  internal/companionmanifest/release_lineage_phase_source_test.go
-  internal/companionmanifest/release_omp_context_evidence_test.go
-  internal/companionmanifest/release_upgrade_canary_test.go
-  pkg/companionmanifest/release_signing_wiring_test.go
+  internal/companionmanifest/release_coordinate_current_test.go
   scripts/companion-release/build-omp-context-candidate.sh
   scripts/companion-release/prepare-release.sh
   scripts/companion-release/publish-homebrew-formula-bridge.sh
@@ -92,7 +88,6 @@ my $phase_list_next = q~|| "$release_phase" == '{FROM_PHASE}' || "$release_phase
   { file => 'internal/companionmanifest/release_lineage_shipped_phases_test.go',
     clone => [{ anchor => q~^\t\tphase: "{FROM_PHASE}", tag: "{FROM_TAG}"~, up => q~^\t\{$~, down => q~^\t\},$~ }] },
   { file => 'internal/companionmanifest/release_lineage_phase_matrix_test.go',
-    shift_only => [q~^func TestLineageVerifier_A0Bootstraps~],
     clone => [{ anchor => q~\{name: "{FROM_PHASE}", tag: "{FROM_TAG}", message:~ }] },
   { file => 'internal/companionmanifest/release_lineage_test.go',
     append => [[q~/{FROM_PHASE} policy"~, q~/{FROM_PHASE}/{TO_PHASE} policy"~, 1]] },

@@ -72,7 +72,30 @@ A46까지 이어 바뀌지 않는다. 파일마다 방식이 정해져 있다.
 - `append`: phase 목록과 frozen-policy 문구 끝에 새 phase를 붙인다. 맞은 횟수가 정해진 수와
   다르면 오류다.
 
-새 파일이 현재 좌표를 고정하게 되면 이 목록에 넣는다. 이력 주석을 새로 남기면 그 내용을 `keep`에
+## Go 테스트가 읽는 현재 좌표
+
+Go 릴리즈 테스트는 현재 좌표를 리터럴로 쓰지 않는다. `internal/companionmanifest`의
+`currentReleaseCoordinate()`가 append-only 계보 표 `releasePhases`의 마지막 두 행에서 현재와
+직전의 phase·tag·version을, 마지막 행의 `ancestorSHA`에서 직전 commit을 읽는다. 직전 릴리즈의
+측정 핀(release id, tree, tag object, 아카이브 digest 네 개, tap commit, Cask blob)은
+`release_coordinate_current_test.go`의 `currentPredecessorPins` 한 곳에 있고, 이 파일만 `shift`
+규칙으로 측정값을 받는다. `pkg/companionmanifest`는 패키지가 달라 producer 좌표 표
+(`produce-public-key-receipt.sh`)의 마지막 행을 읽는다. 이 표는 `releasePhases`와
+`TestReleaseCoordinateTable_ProducerRowsMatchDeclaredPhases`로 묶여 있다.
+
+두 원본 모두 테스트가 검사하는 workflow와 스크립트가 아니므로, workflow나 스크립트가 다른
+tag·version·commit을 말하면 테스트는 그대로 실패한다. 그래서 이동할 때 Go 쪽에서 바뀌는 것은
+좌표 선언 한 파일과 계보 이력(shipped phase 행, fail-closed matrix 행, frozen-policy 문구)뿐이다.
+autopilot 테스트가 이를 확인한다. 이동 전에 FROM 좌표나 직전 핀을 말하는 Go 파일이 이 네 파일과
+다르면 실패하고, 이동이 이 네 파일 밖의 Go 파일을 바꿔도 실패한다. 새 Go
+테스트가 현재 좌표를 말해야 하면 리터럴 대신 `currentReleaseCoordinate()`와
+`currentPredecessorPins`를 쓴다. A59 → A60 시험 이동에서 Go 쪽 diff는 4개 파일 38줄이었다
+(A58 → A59 실제 이동은 14개 파일 226줄). 셸 테스트와 mock(11개 파일 약 190줄)은 아직 리터럴을
+`shift`로 민다.
+
+## 규칙 목록 관리
+
+새 셸·workflow 파일이 현재 좌표를 고정하게 되면 이 목록에 넣는다(Go 테스트는 위 선언을 쓴다). 이력 주석을 새로 남기면 그 내용을 `keep`에
 넣는다. `scripts/companion-release/tests/release-coordinate-autopilot-test.sh`가 현재 tree를
 fixture 측정으로 한 좌표 옮겨 보고, 이력 줄이 바이트 그대로인지, 지운 줄마다 좌표 토큰이
 있는지(엉뚱한 줄이 바뀌지 않았는지) 확인한다. Go 테스트

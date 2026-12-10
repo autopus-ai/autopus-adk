@@ -1,6 +1,7 @@
 package companionmanifest
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 	"testing"
@@ -8,26 +9,27 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-func TestReleaseWorkflow_ExactA59ProtectedNormalLane(t *testing.T) {
+func TestReleaseWorkflow_ExactCurrentProtectedNormalLane(t *testing.T) {
 	release := readReleaseFile(t, ".github/workflows/release.yaml")
+	c := currentReleaseCoordinate()
 	for _, required := range []string{
-		"- 'v0.59.0'", "if: github.ref == 'refs/tags/v0.59.0'",
+		"- '" + c.tag + "'", "if: github.ref == 'refs/tags/" + c.tag + "'",
 		"needs: [ci, security, omp-production-evidence]", "adk-companion-release",
-		"Validate exact R2-signed A59 source", "COMPANION_RELEASE_TAG_SIGNATURE_REQUIRED=1",
+		"Validate exact R2-signed " + c.phase + " source", "COMPANION_RELEASE_TAG_SIGNATURE_REQUIRED=1",
 		"Verify exact sealed release-tag authority",
 		"scripts/companion-release/verify-release-tag-ruleset.sh --sealed-runtime",
 		"Build canonical policy-bearing production candidate", "OMP_CONTEXT_STATIC_POLICY_B64",
 		"Verify fresh K3-signed production evidence",
 		"Reverify active K3 production evidence inside protected environment",
-		"name: omp-context-evidence-v0.59.0", "--mode active",
-		"autopus.adk_release_reservation.v1", "release_tag:\"v0.59.0\"",
+		"name: omp-context-evidence-" + c.tag, "--mode active",
+		"autopus.adk_release_reservation.v1", fmt.Sprintf("release_tag:%q", c.tag),
 		`(.assets | type == "array" and length == 0)`, ".author.id == 204883817",
 		"Verify reserved release was published", ".immutable == true",
 		"COMPANION_RELEASE_ID: ${{ steps.release-reservation.outputs.release-id }}",
 		"OMP_CONTEXT_LINEAGE_VERIFIER=\"$OMP_CONTEXT_LINEAGE_VERIFIER\"",
 	} {
 		if !strings.Contains(release, required) {
-			t.Fatalf("A59 release workflow missing %q", required)
+			t.Fatalf("%s release workflow missing %q", c.phase, required)
 		}
 	}
 	protectedSource := strings.Index(release, "name: Validate exact protected release source")
@@ -44,37 +46,29 @@ func TestReleaseWorkflow_ExactA59ProtectedNormalLane(t *testing.T) {
 		t.Fatalf("active evidence gate count = %d, want pre-protected and protected gates",
 			strings.Count(release, "--mode active"))
 	}
-	// v0.58.0 is the A58 predecessor, v0.50.124 is the burned A35 attempt,
-	// v0.50.126 is the burned A36 attempt, and v0.50.129 and v0.50.130 are the
-	// burned A38 attempts; none may survive in the workflow that ships A59.
+	// The predecessor tag, v0.50.124 (the burned A35 attempt), v0.50.126 (the
+	// burned A36 attempt), and v0.50.129 and v0.50.130 (the burned A38
+	// attempts) must not survive in the workflow that ships the current phase.
 	for _, forbidden := range []string{
-		"v0.58.0", "v0.50.124", "v0.50.126", "v0.50.129", "v0.50.130",
+		c.priorTag, "v0.50.124", "v0.50.126", "v0.50.129", "v0.50.130",
 		"omp-canonical-bridge-candidate", "omp-context-bridge-release.v1.json",
 		"adk-key-rotation-v1.json", "adk-key-rotation-v1.sig", "--expected-signing-key-id",
 		"releases/assets/${asset_id}", "--armed", "- 'v*'", "- v*",
 	} {
 		if strings.Contains(release, forbidden) {
-			t.Fatalf("A59 normal release workflow retains forbidden contract %q", forbidden)
+			t.Fatalf("%s normal release workflow retains forbidden contract %q", c.phase, forbidden)
 		}
 	}
 }
 
 func TestReleaseWorkflow_ExactFifteenAssetSet(t *testing.T) {
 	release := readReleaseFile(t, ".github/workflows/release.yaml")
-	assets := []string{
-		"autopus-adk_0.59.0_darwin_amd64.tar.gz",
-		"autopus-adk_0.59.0_darwin_arm64.tar.gz",
-		"autopus-adk_0.59.0_linux_amd64.tar.gz",
-		"autopus-adk_0.59.0_linux_arm64.tar.gz",
-		"autopus-adk_0.59.0_windows_amd64.tar.gz",
-		"autopus-adk_0.59.0_windows_amd64.zip",
-		"autopus-adk_0.59.0_windows_arm64.tar.gz",
-		"autopus-adk_0.59.0_windows_arm64.zip",
+	assets := append(currentReleaseCoordinate().archives(),
 		"checksums.txt", "checksums.txt.bundle", "checksums.txt.signatures",
 		"omp-context-promotion-report.v1.json",
 		"omp-context-promotion-attestation.v2.json",
 		"release-lineage-v1.json", "release-lineage-v1.sig",
-	}
+	)
 	publishedIndex := strings.Index(release, "name: Verify reserved release was published")
 	if publishedIndex < 0 {
 		t.Fatal("immutable release verification gate is missing")

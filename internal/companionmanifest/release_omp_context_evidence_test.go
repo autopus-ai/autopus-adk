@@ -10,16 +10,17 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-func TestReleaseWorkflow_A59PublishesFreshPolicyOwnedK3Evidence(t *testing.T) {
+func TestReleaseWorkflow_CurrentPublishesFreshPolicyOwnedK3Evidence(t *testing.T) {
+	c := currentReleaseCoordinate()
 	release := readReleaseFile(t, ".github/workflows/release.yaml")
 	config := readReleaseFile(t, ".goreleaser.yaml")
 	current := readReleaseFile(t, "scripts/companion-release/verify-current-release.sh")
 	combined := release + "\n" + config + "\n" + current
 	for _, required := range []string{
-		"refs/tags/v0.59.0",
-		"RELEASE_VERSION='0.59.0'",
+		"refs/tags/" + c.tag,
+		"RELEASE_VERSION='" + c.version + "'",
 		"omp-production-evidence",
-		"omp-context-evidence-v0.59.0",
+		"omp-context-evidence-" + c.tag,
 		"OMP_CONTEXT_STATIC_POLICY_B64",
 		"omp-context-promotion-report.v1.json",
 		"omp-context-promotion-attestation.v2.json",
@@ -29,7 +30,7 @@ func TestReleaseWorkflow_A59PublishesFreshPolicyOwnedK3Evidence(t *testing.T) {
 		"release-lineage-v1.sig",
 	} {
 		if !strings.Contains(combined, required) {
-			t.Fatalf("A59 normal evidence contract missing %q", required)
+			t.Fatalf("current normal evidence contract missing %q", required)
 		}
 	}
 	for _, forbidden := range []string{
@@ -39,7 +40,7 @@ func TestReleaseWorkflow_A59PublishesFreshPolicyOwnedK3Evidence(t *testing.T) {
 		"--expected-signing-key-id",
 	} {
 		if strings.Contains(combined, forbidden) {
-			t.Fatalf("A59 normal evidence contract contains bridge authority %q", forbidden)
+			t.Fatalf("current normal evidence contract contains bridge authority %q", forbidden)
 		}
 	}
 	for _, required := range []string{
@@ -51,7 +52,7 @@ func TestReleaseWorkflow_A59PublishesFreshPolicyOwnedK3Evidence(t *testing.T) {
 		"dst: release-lineage-v1.sig",
 	} {
 		if !strings.Contains(config, required) {
-			t.Fatalf("GoReleaser A59 evidence asset missing %q", required)
+			t.Fatalf("GoReleaser current evidence asset missing %q", required)
 		}
 	}
 	for _, asset := range []string{
@@ -72,7 +73,7 @@ func TestReleaseWorkflow_A59PublishesFreshPolicyOwnedK3Evidence(t *testing.T) {
 		"checksums.txt.signatures",
 	} {
 		if !strings.Contains(current, asset) {
-			t.Fatalf("current A59 verifier missing exact asset %q", asset)
+			t.Fatalf("current verifier missing exact asset %q", asset)
 		}
 	}
 }
@@ -96,7 +97,7 @@ func TestReleaseSourceValidator_A22RotationSidecarRemainsHistoricalOnly(t *testi
 		"canonical-full-bridge",
 	} {
 		if strings.Contains(release, forbidden) {
-			t.Fatalf("A22 bridge authority escaped into active A59 workflow: %q", forbidden)
+			t.Fatalf("A22 bridge authority escaped into the active workflow: %q", forbidden)
 		}
 	}
 }
