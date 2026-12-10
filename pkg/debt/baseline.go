@@ -111,7 +111,7 @@ func Unknown(items []Item, base Baseline, inChange InChange) []Item {
 			dups = append(dups, it)
 		case KindParallel:
 			pars = append(pars, it)
-		case KindMirror, KindRoleUnit, KindChurnedPin: // never new: a hint, a record, a history report
+		case KindMirror, KindRoleUnit, KindOrphan, KindChurnedPin: // never new: a hint, a record, a report
 		default:
 			if !knownUnit(it, known) && (base.measures(it.Kind) || inChange != nil && inChange(it)) {
 				out = append(out, it)

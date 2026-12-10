@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **`auto debt` 보고가 orphan을 baseline 대비 새 항목으로 세지 않는다** (2026-12-10): orphan 측정을 켠 `auto debt`가
+  uncalled-code를 모두 `new:`로 나열했다(ADK에서 `new since it: 271` 중 269개). orphan은 보고 전용이라 baseline에 기록되지
+  않으므로 비교에서 새 항목이 아니다. `auto debt check`와 Stop hook은 orphan을 측정하지 않으므로 바뀌지 않는다.
 - **`auto debt`가 리터럴만 거듭 고친 테스트 줄(`churned-pin`)을 보고한다** (2026-12-10): 최근 90일의 git 기록에서
   문자열·숫자 리터럴만 바뀐 편집이 3번 이상인 테스트 줄(릴리스 버전, "agent 17개" 같은 개수, UI 문구를 손으로 고정한 줄)을
   지금 줄 번호와 함께, 가장 많이 고친 줄부터 보여 준다. 줄은 줄 번호가 아니라 텍스트로 따라가므로 브랜치가 섞여도 맞고, 모양이
