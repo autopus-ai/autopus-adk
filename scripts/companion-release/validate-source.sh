@@ -61,6 +61,7 @@ readonly A57_A56_ANCESTOR_SHA='7c671c52835158bebcba40df35df5b4ef69b5e94'
 readonly A58_A57_ANCESTOR_SHA='b14de2a283d806df6acc4889c10d2b948cf39e74'
 readonly A59_A58_ANCESTOR_SHA='069d4de37fc063cdfe05eb78475e44a273c662e3'
 readonly A60_A59_ANCESTOR_SHA='35c21b0210798931ebbbae8b950594d9906f9c97'
+readonly A61_A60_ANCESTOR_SHA='dd0e88f4038027259e7dbf5c68061876203929eb'
 
 fail() {
   printf 'companion release source: %s\n' "$1" >&2
@@ -133,7 +134,8 @@ case "$GITHUB_REF_NAME" in
   v0.58.0) release_phase='A58' ;;
   v0.59.0) release_phase='A59' ;;
   v0.60.0) release_phase='A60' ;;
-  *) fail 'release tag is outside the frozen A0/A1/A2/A3/A4/A5/A6/A7/A8/A9/A10/A11/A12/A13/A14/A15/A16/A17/A18/A19/A20/A21/A22/A23/A24/A25/A26/A27/A28/A29/A30/A31/A32/A33/A34/A35/A36/A37/A38/A39/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60 policy' ;;
+  v0.60.1) release_phase='A61' ;;
+  *) fail 'release tag is outside the frozen A0/A1/A2/A3/A4/A5/A6/A7/A8/A9/A10/A11/A12/A13/A14/A15/A16/A17/A18/A19/A20/A21/A22/A23/A24/A25/A26/A27/A28/A29/A30/A31/A32/A33/A34/A35/A36/A37/A38/A39/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61 policy' ;;
 esac
 [[ "$GITHUB_REF_TYPE" == 'tag' ]] || fail 'release ref is not a tag'
 [[ "$GITHUB_SHA" =~ ^[0-9a-f]{40}$ ]] || fail 'source commit is not exact 40-hex'
@@ -147,7 +149,7 @@ tag_commit=$(git rev-parse --verify "${GITHUB_REF_NAME}^{commit}") \
 source_tree=$(git rev-parse --verify 'HEAD^{tree}') \
   || fail 'cannot resolve checked-out source tree'
 
-if [[ "$release_phase" == 'A2' || "$release_phase" == 'A3' || "$release_phase" == 'A4' || "$release_phase" == 'A5' || "$release_phase" == 'A6' || "$release_phase" == 'A7' || "$release_phase" == 'A8' || "$release_phase" == 'A9' || "$release_phase" == 'A10' || "$release_phase" == 'A11' || "$release_phase" == 'A12' || "$release_phase" == 'A13' || "$release_phase" == 'A14' || "$release_phase" == 'A15' || "$release_phase" == 'A16' || "$release_phase" == 'A17' || "$release_phase" == 'A18' || "$release_phase" == 'A19' || "$release_phase" == 'A20' || "$release_phase" == 'A21' || "$release_phase" == 'A22' || "$release_phase" == 'A23' || "$release_phase" == 'A24' || "$release_phase" == 'A25' || "$release_phase" == 'A26' || "$release_phase" == 'A27' || "$release_phase" == 'A28' || "$release_phase" == 'A29' || "$release_phase" == 'A30' || "$release_phase" == 'A31' || "$release_phase" == 'A32' || "$release_phase" == 'A33' || "$release_phase" == 'A34' || "$release_phase" == 'A35' || "$release_phase" == 'A36' || "$release_phase" == 'A37' || "$release_phase" == 'A38' || "$release_phase" == 'A39' || "$release_phase" == 'A40' || "$release_phase" == 'A41' || "$release_phase" == 'A42' || "$release_phase" == 'A43' || "$release_phase" == 'A44' || "$release_phase" == 'A45' || "$release_phase" == 'A46' || "$release_phase" == 'A47' || "$release_phase" == 'A48' || "$release_phase" == 'A49' || "$release_phase" == 'A50' || "$release_phase" == 'A51' || "$release_phase" == 'A52' || "$release_phase" == 'A53' || "$release_phase" == 'A54' || "$release_phase" == 'A55' || "$release_phase" == 'A56' || "$release_phase" == 'A57' || "$release_phase" == 'A58' || "$release_phase" == 'A59' || "$release_phase" == 'A60' ]]; then
+if [[ "$release_phase" == 'A2' || "$release_phase" == 'A3' || "$release_phase" == 'A4' || "$release_phase" == 'A5' || "$release_phase" == 'A6' || "$release_phase" == 'A7' || "$release_phase" == 'A8' || "$release_phase" == 'A9' || "$release_phase" == 'A10' || "$release_phase" == 'A11' || "$release_phase" == 'A12' || "$release_phase" == 'A13' || "$release_phase" == 'A14' || "$release_phase" == 'A15' || "$release_phase" == 'A16' || "$release_phase" == 'A17' || "$release_phase" == 'A18' || "$release_phase" == 'A19' || "$release_phase" == 'A20' || "$release_phase" == 'A21' || "$release_phase" == 'A22' || "$release_phase" == 'A23' || "$release_phase" == 'A24' || "$release_phase" == 'A25' || "$release_phase" == 'A26' || "$release_phase" == 'A27' || "$release_phase" == 'A28' || "$release_phase" == 'A29' || "$release_phase" == 'A30' || "$release_phase" == 'A31' || "$release_phase" == 'A32' || "$release_phase" == 'A33' || "$release_phase" == 'A34' || "$release_phase" == 'A35' || "$release_phase" == 'A36' || "$release_phase" == 'A37' || "$release_phase" == 'A38' || "$release_phase" == 'A39' || "$release_phase" == 'A40' || "$release_phase" == 'A41' || "$release_phase" == 'A42' || "$release_phase" == 'A43' || "$release_phase" == 'A44' || "$release_phase" == 'A45' || "$release_phase" == 'A46' || "$release_phase" == 'A47' || "$release_phase" == 'A48' || "$release_phase" == 'A49' || "$release_phase" == 'A50' || "$release_phase" == 'A51' || "$release_phase" == 'A52' || "$release_phase" == 'A53' || "$release_phase" == 'A54' || "$release_phase" == 'A55' || "$release_phase" == 'A56' || "$release_phase" == 'A57' || "$release_phase" == 'A58' || "$release_phase" == 'A59' || "$release_phase" == 'A60' || "$release_phase" == 'A61' ]]; then
   tag_object_type=$(git cat-file -t "refs/tags/$GITHUB_REF_NAME" 2>/dev/null) \
     || fail "cannot resolve exact ${release_phase} tag object"
   [[ "$tag_object_type" == 'tag' ]] \
@@ -225,6 +227,7 @@ if [[ "$release_phase" == 'A2' || "$release_phase" == 'A3' || "$release_phase" =
     A58) git merge-base --is-ancestor "$A58_A57_ANCESTOR_SHA" "$GITHUB_SHA" >/dev/null 2>&1 || fail 'A58 source does not contain the immutable A57 release' ;;
     A59) git merge-base --is-ancestor "$A59_A58_ANCESTOR_SHA" "$GITHUB_SHA" >/dev/null 2>&1 || fail 'A59 source does not contain the immutable A58 release' ;;
     A60) git merge-base --is-ancestor "$A60_A59_ANCESTOR_SHA" "$GITHUB_SHA" >/dev/null 2>&1 || fail 'A60 source does not contain the immutable A59 release' ;;
+    A61) git merge-base --is-ancestor "$A61_A60_ANCESTOR_SHA" "$GITHUB_SHA" >/dev/null 2>&1 || fail 'A61 source does not contain the immutable A60 release' ;;
     *) fail "${release_phase} predecessor ancestry pin is not provisioned" ;;
   esac
   # A24 signs with R2 like its predecessors. An earlier commit removed it from
@@ -236,7 +239,7 @@ if [[ "$release_phase" == 'A2' || "$release_phase" == 'A3' || "$release_phase" =
         "$release_phase" == 'A28' || "$release_phase" == 'A29' ||
         "$release_phase" == 'A30' || "$release_phase" == 'A31' ||
         "$release_phase" == 'A32' || "$release_phase" == 'A33' ||
-        "$release_phase" == 'A34' || "$release_phase" == 'A35' || "$release_phase" == 'A36' || "$release_phase" == 'A37' || "$release_phase" == 'A38' || "$release_phase" == 'A39' || "$release_phase" == 'A40' || "$release_phase" == 'A41' || "$release_phase" == 'A42' || "$release_phase" == 'A43' || "$release_phase" == 'A44' || "$release_phase" == 'A45' || "$release_phase" == 'A46' || "$release_phase" == 'A47' || "$release_phase" == 'A48' || "$release_phase" == 'A49' || "$release_phase" == 'A50' || "$release_phase" == 'A51' || "$release_phase" == 'A52' || "$release_phase" == 'A53' || "$release_phase" == 'A54' || "$release_phase" == 'A55' || "$release_phase" == 'A56' || "$release_phase" == 'A57' || "$release_phase" == 'A58' || "$release_phase" == 'A59' || "$release_phase" == 'A60' ]]; then
+        "$release_phase" == 'A34' || "$release_phase" == 'A35' || "$release_phase" == 'A36' || "$release_phase" == 'A37' || "$release_phase" == 'A38' || "$release_phase" == 'A39' || "$release_phase" == 'A40' || "$release_phase" == 'A41' || "$release_phase" == 'A42' || "$release_phase" == 'A43' || "$release_phase" == 'A44' || "$release_phase" == 'A45' || "$release_phase" == 'A46' || "$release_phase" == 'A47' || "$release_phase" == 'A48' || "$release_phase" == 'A49' || "$release_phase" == 'A50' || "$release_phase" == 'A51' || "$release_phase" == 'A52' || "$release_phase" == 'A53' || "$release_phase" == 'A54' || "$release_phase" == 'A55' || "$release_phase" == 'A56' || "$release_phase" == 'A57' || "$release_phase" == 'A58' || "$release_phase" == 'A59' || "$release_phase" == 'A60' || "$release_phase" == 'A61' ]]; then
     if [[ "$release_phase" == 'A22' &&
           "${COMPANION_RELEASE_TAG_SIGNATURE_REQUIRED-0}" == '1' ]]; then
       [[ "${ADK_KEY_ROTATION_VERIFIED-}" == '1' ]] ||

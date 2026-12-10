@@ -121,7 +121,8 @@ fi
 # 3. Shape checks on what moved: every shell file parses, Go stays gofmt-clean,
 # and no source file passes the 300 counted-line limit. The coordinates file
 # grows by one declaration per move; when it would pass 300, older pin blocks
-# have to be carried to verify-public-key-lineage-shipped-pins.sh first.
+# have to be carried to the newest shipped-pins helper
+# (verify-public-key-lineage-shipped-pins-a57.sh) first.
 changed=()
 while IFS= read -r path; do changed+=("$path"); done < <(git diff --name-only)
 for path in ${changed[@]+"${changed[@]}"}; do
@@ -136,7 +137,7 @@ if [[ "$line_check" -eq 1 ]]; then
     case "$path" in *.sh|*.go) sources+=("$path") ;; esac
   done
   go run ./cmd/source-lines --max 300 "${sources[@]}" ||
-    fail 'a moved file passed 300 counted lines; carry older lineage pin blocks to the shipped-pins helper first'
+    fail 'a moved file passed 300 counted lines; carry older lineage pin blocks to verify-public-key-lineage-shipped-pins-a57.sh first'
 fi
 
 printf '\n%s\n' "moved ${from_phase}=${from_tag} -> ${to_phase}=${to_tag} from ${measurements}"
