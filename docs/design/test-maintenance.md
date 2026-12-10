@@ -35,7 +35,8 @@ kept doing the second.
 | Old switches stay as deprecated aliases | Recapture notes and people's shell history use them; removing them breaks nothing that matters only later. |
 | Record only files whose bytes changed | The diff to review is exactly what moved; an unchanged golden keeps its mode and timestamp. |
 | CI never records: `CI` set (not `false`/`0`) plus a record request fails the test | A recording in CI would turn every golden into "passes". |
-| `make golden` runs only the golden tests (`GOLDEN_RUN`) of packages whose tests import `internal/goldenfile` | `UPDATE_GOLDEN=1 go test ./...` works, but `internal/cli` alone takes about 30 minutes; the golden tests take seconds. |
+| `make golden` runs only the golden tests (`GOLDEN_RUN`) of packages whose tests import `internal/goldenfile` | `UPDATE_GOLDEN=1 go test -tags e2e ./...` works, but `internal/cli` alone takes about 30 minutes; the golden tests take seconds. |
+| `GOLDEN_RUN` (default `Golden\|ComposeLineInput`) selects tests by name | A new golden test whose name has neither word is not run by `make golden` (it still records under `UPDATE_GOLDEN=1 go test`); name golden tests `...Golden...`. Known limit, not checked. |
 | `pkg/qa/scenario/testdata/golden/v1` stays outside the mechanism | Those goldens were written by the pre-v2 compiler and are never regenerated: they prove v2 did not move a byte of v1 output. |
 
 ## Golden inventory

@@ -94,14 +94,14 @@ test-all:
 	go test -race -count=1 -timeout=$(ISOLATED_TIMEOUT) -tags 'integration e2e' -p 1 -run '$(PROCESS_HEAVY_TESTS)' ./...
 
 # One switch records every golden file in the repository: UPDATE_GOLDEN=1
-# (internal/goldenfile). `UPDATE_GOLDEN=1 go test ./...` records them all;
+# (internal/goldenfile). `UPDATE_GOLDEN=1 go test -tags e2e ./...` records them all;
 # this target runs only the packages whose tests use internal/goldenfile, and
 # only their golden tests (GOLDEN_RUN), so it does not wait on whole suites.
 # CI never records: under CI=true the recorder fails the test. Review the diff
 # before committing it. update-golden is the old name of this target.
 GOLDEN_RUN ?= Golden|ComposeLineInput
 golden:
-	@pkgs="$$(go list -tags e2e -test -f '{{.ForTest}} {{join .Imports " "}}' ./... | awk '$$1 != "" && / github.com\/insajin\/autopus-adk\/internal\/goldenfile( |$$)/ {print $$1}' | sort -u)"; \
+	@pkgs="$$(go list -tags e2e -test -f '{{if .ForTest}}{{.ForTest}} {{join .Imports " "}}{{end}}' ./... | awk '/ github.com\/insajin\/autopus-adk\/internal\/goldenfile( |$$)/ {print $$1}' | sort -u)"; \
 	[ -n "$$pkgs" ] || { echo "make golden: no package uses internal/goldenfile"; exit 1; }; \
 	echo "recording goldens in:" $$pkgs; \
 	UPDATE_GOLDEN=1 go test -count=1 -tags e2e -run '$(GOLDEN_RUN)' $$pkgs

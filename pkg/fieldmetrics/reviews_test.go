@@ -58,7 +58,7 @@ func TestSummarizeReviews_PerClassAndCandidates(t *testing.T) {
 		total += c.Findings
 	}
 	assert.Equal(t, s.Findings, total, "the classes add up to the findings")
-	assert.Len(t, s.Classes, 6)
+	assert.Len(t, s.Classes, len(harnessfb.ClassIDs()), "one row per class")
 	ext := classOf(s, "external-format")
 	assert.Equal(t, ClassCount{Class: "external-format", Name: "Misreading external formats", Findings: 3, Reviews: 2, Candidate: true}, ext)
 	assert.False(t, classOf(s, "symlink-write").Candidate, "one review is not a repeat")

@@ -23,6 +23,13 @@ func (r *recorder) Errorf(format string, args ...any) {
 }
 func (r *recorder) Fatalf(format string, args ...any) { r.Errorf(format, args...) }
 
+// setCI sets CI as the test binary would have seen it at start.
+func setCI(t *testing.T, v string) {
+	old := ciAtStart
+	ciAtStart = v
+	t.Cleanup(func() { ciAtStart = old })
+}
+
 func golden(t *testing.T, content string) string {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "out.golden")
@@ -34,7 +41,7 @@ func golden(t *testing.T, content string) string {
 // the same output passes.
 func TestAssert_ComparesWithoutTheSwitch(t *testing.T) {
 	t.Setenv(Env, "")
-	t.Setenv("CI", "")
+	setCI(t, "")
 	path := golden(t, "old\n")
 
 	r := &recorder{TB: t}
@@ -52,7 +59,7 @@ func TestAssert_ComparesWithoutTheSwitch(t *testing.T) {
 // UPDATE_GOLDEN=1 or a deprecated alias records a changed output and then
 // passes; an unchanged file is not rewritten.
 func TestAssert_RecordsOnlyChangedFiles(t *testing.T) {
-	t.Setenv("CI", "")
+	setCI(t, "")
 	for name, setup := range map[string]func(t *testing.T) []bool{
 		"env":   func(t *testing.T) []bool { t.Setenv(Env, "1"); return nil },
 		"alias": func(t *testing.T) []bool { t.Setenv(Env, ""); return []bool{true} },
@@ -88,7 +95,7 @@ func TestWrite_CreatesTheDirectory(t *testing.T) {
 // explicit CI=false is a local run.
 func TestUpdating_RefusesUnderCI(t *testing.T) {
 	t.Setenv(Env, "1")
-	t.Setenv("CI", "true")
+	setCI(t, "true")
 	path := golden(t, "old\n")
 	r := &recorder{TB: t}
 	Assert(r, path, []byte("new\n"))
@@ -97,8 +104,20 @@ func TestUpdating_RefusesUnderCI(t *testing.T) {
 	data, _ := os.ReadFile(path)
 	assert.Equal(t, "old\n", string(data))
 
-	t.Setenv("CI", "false")
+	setCI(t, "false")
 	r = &recorder{TB: t}
 	assert.True(t, Updating(r))
 	assert.Empty(t, r.failures)
+}
+
+// A test that clears CI for the code under test (as the S16 parity tests
+// do) still cannot record in a CI run.
+func TestUpdating_CIClearedByATestStillRefuses(t *testing.T) {
+	t.Setenv(Env, "1")
+	setCI(t, "true")
+	t.Setenv("CI", "")
+	r := &recorder{TB: t}
+	assert.False(t, Updating(r))
+	require.NotEmpty(t, r.failures)
+	assert.Contains(t, r.failures[0], "refusing to record")
 }

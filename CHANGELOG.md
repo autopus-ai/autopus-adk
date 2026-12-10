@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 - **golden 파일을 스위치 하나로 다시 기록한다** (2026-12-10): 새 `internal/goldenfile`이 저장소의 golden 테스트
-  (quality_compose 표, TUIUX base golden, PANERM S16 parity, e2e version 출력)를 맡는다. `UPDATE_GOLDEN=1 go test ./...`나
+  (quality_compose 표, TUIUX base golden, PANERM S16 parity, e2e version 출력)를 맡는다. `UPDATE_GOLDEN=1 go test -tags e2e ./...`나
   `make golden`(이를 쓰는 패키지의 golden 테스트만)이 모두 다시 기록하고, 바이트가 바뀐 파일만 쓴다. `CI`가 설정된 실행에서
   기록을 요청하면 테스트가 실패한다. 예전 스위치 `-update`, `-update-compose-table`, `TUIUX_WRITE_GOLDENS=1`,
   `AUTOPUS_PANERM_S16_CAPTURE=1`은 폐기 예정 별칭으로 계속 동작하고, `make update-golden`은 `make golden`을 부른다.

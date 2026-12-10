@@ -2,7 +2,7 @@
 // output with a recorded file and record it again.
 //
 // Every golden test re-records with the same switch, so one command updates
-// them all: `UPDATE_GOLDEN=1 go test ./...` (or `make golden`). A per-package
+// them all: `UPDATE_GOLDEN=1 go test -tags e2e ./...` (or `make golden`). A per-package
 // `-update` flag cannot do that, because `go test ./... -update` fails in
 // every package that does not define the flag. CI only compares: a run with
 // CI set refuses to record and fails the test instead. A recording writes a
@@ -23,6 +23,11 @@ import (
 // Env is the environment variable that makes golden tests record.
 const Env = "UPDATE_GOLDEN"
 
+// ciAtStart is CI as the test binary started. A test that clears CI for the
+// code under test (t.Setenv("CI", "")) must not turn a CI run into one that
+// records, so the refusal never reads CI later.
+var ciAtStart = os.Getenv("CI")
+
 // Updating reports whether this run records goldens instead of comparing:
 // UPDATE_GOLDEN=1, or a deprecated per-test switch passed in aliases (kept so
 // existing commands still work). A run under CI that asks to record fails
@@ -35,7 +40,7 @@ func Updating(t testing.TB, aliases ...bool) bool {
 	}
 	if on && inCI() {
 		t.Fatalf("goldenfile: refusing to record golden files under CI (CI=%q); record locally with %s=1 and commit the diff",
-			os.Getenv("CI"), Env)
+			ciAtStart, Env)
 		return false
 	}
 	return on
@@ -86,8 +91,9 @@ func truthy(v string) bool {
 }
 
 // inCI follows the CI variable that GitHub Actions, GitLab and most other
-// services set; an explicit false or 0 does not count.
+// services set, as the test binary started; an explicit false or 0 does not
+// count.
 func inCI() bool {
-	v := strings.ToLower(strings.TrimSpace(os.Getenv("CI")))
+	v := strings.ToLower(strings.TrimSpace(ciAtStart))
 	return v != "" && v != "false" && v != "0"
 }
