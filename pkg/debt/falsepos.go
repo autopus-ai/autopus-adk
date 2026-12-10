@@ -1,0 +1,192 @@
+package debt
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+)
+
+// FalsePositivesPath is the project's declarations of debt items that are
+// not debt: one tab-separated row per item, with the reason a person gave.
+const FalsePositivesPath = ".autopus/debt/false-positives.tsv"
+
+// FalsePositivesHeader is the file's optional first row.
+const FalsePositivesHeader = "key\tlocation\tother_location\treason"
+
+// falsePositive is one row of FalsePositivesPath.
+type falsePositive struct {
+	key    string // the declaration key (see DeclKey)
+	file   string // the location column's file: which item of a shared key
+	line   int
+	reason string
+	orphan bool // judged where orphans are measured, never by Scan
+}
+
+// falsePositives are the rows of FalsePositivesPath, and an item for each
+// row that cannot be used (it declares nothing): an orphan row's apart, as
+// orphans are reported where they are measured and never block.
+type falsePositives struct {
+	rows      []falsePositive
+	bad       []Item
+	badOrphan []Item
+}
+
+// declarable kinds can be declared false positives.
+func declarable(k Kind) bool { return k == KindDuplicate || k == KindParallel || k == KindOrphan }
+
+// DeclKey is the key a row of FalsePositivesPath names an item by, or ""
+// for a kind that cannot be declared. Duplicate and parallel keys hold no
+// path already; an orphan's drops its file, so a moved function or route
+// keeps its declaration.
+func DeclKey(it Item) string {
+	if !declarable(it.Kind) {
+		return ""
+	}
+	if it.Kind == KindOrphan {
+		return orphanDeclKey(it.Key)
+	}
+	return it.Key
+}
+
+// orphanDeclKey turns `orphan\x00<sort>\x00<file>\x00<name>` into
+// `orphan\x00<sort>\x00<name>`; a key without the file is kept.
+func orphanDeclKey(key string) string {
+	p := strings.Split(key, "\x00")
+	if len(p) == 4 {
+		return strings.Join([]string{p[0], p[1], p[3]}, "\x00")
+	}
+	return key
+}
+
+// EscapeKey writes a key the way FalsePositivesPath holds it (NUL as the
+// six characters \u0000, as JSON prints it).
+func EscapeKey(key string) string { return strings.ReplaceAll(key, "\x00", `\u0000`) }
+
+func unescapeKey(s string) string {
+	return strings.NewReplacer(`\u0000`, "\x00", `\x00`, "\x00").Replace(s)
+}
+
+// loadFalsePositives reads root's declarations. A missing file declares
+// nothing; an unreadable one is one bad-declaration item.
+func loadFalsePositives(root string) falsePositives {
+	var fp falsePositives
+	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(FalsePositivesPath)))
+	if errors.Is(err, os.ErrNotExist) {
+		return fp
+	}
+	if err != nil {
+		fp.bad = append(fp.bad, badRow(1, err.Error()))
+		return fp
+	}
+	for i, line := range strings.Split(strings.TrimPrefix(string(data), "\uFEFF"), "\n") {
+		n := i + 1
+		line = strings.TrimSuffix(line, "\r")
+		first, _, _ := strings.Cut(line, "\t")
+		if strings.TrimSpace(line) == "" || strings.HasPrefix(line, "#") || strings.TrimSpace(first) == "key" {
+			continue // blank, a comment, or the header (wherever it was pasted)
+		}
+		row, msg := parseRow(line, n)
+		switch {
+		case msg != "" && row.orphan:
+			fp.badOrphan = append(fp.badOrphan, badRow(n, msg))
+		case msg != "":
+			fp.bad = append(fp.bad, badRow(n, msg))
+		default:
+			fp.rows = append(fp.rows, row)
+		}
+	}
+	return fp
+}
+
+// parseRow reads `key<TAB>location<TAB>other_location<TAB>reason`. The
+// location only picks which item a row stands for when several share its
+// key; it never has to match.
+func parseRow(line string, n int) (falsePositive, string) {
+	cols := strings.SplitN(line, "\t", 4)
+	key := unescapeKey(strings.TrimSpace(cols[0]))
+	kind, _, _ := strings.Cut(key, "\x00")
+	row := falsePositive{key: key, line: n, orphan: Kind(kind) == KindOrphan}
+	if len(cols) < 4 {
+		return row, fmt.Sprintf("needs 4 tab-separated columns (%s), has %d", strings.ReplaceAll(FalsePositivesHeader, "\t", ", "), len(cols))
+	}
+	if !declarable(Kind(kind)) || !strings.Contains(key, "\x00") {
+		return row, fmt.Sprintf("key %q is not a duplicate, parallel or orphan item key (copy it from `auto debt check --keys`)", cols[0])
+	}
+	if row.orphan {
+		row.key = orphanDeclKey(key)
+	}
+	row.reason = strings.TrimSpace(cols[3])
+	if row.reason == "" {
+		return row, fmt.Sprintf("%s needs a reason: say in the last column why it is not debt", EscapeKey(row.key))
+	}
+	row.file = strings.TrimSpace(cols[1])
+	if i := strings.LastIndex(row.file, ":"); i > 0 {
+		row.file = row.file[:i]
+	}
+	return row, ""
+}
+
+func badRow(line int, msg string) Item {
+	return Item{Kind: KindDeclaration, Key: string(KindDeclaration) + "\x00" + FalsePositivesPath + "\x00" + digest(fmt.Sprint(line), msg),
+		File: FalsePositivesPath, Line: line, Lines: 1, Text: msg}
+}
+
+// declared are the keys valid rows declare: baseline items of these keys
+// are left out of a comparison, so a declared item's old place cannot
+// excuse a new copy.
+func (fp falsePositives) declared() map[string]bool {
+	out := map[string]bool{}
+	for _, r := range fp.rows {
+		out[r.key] = true
+	}
+	return out
+}
+
+// apply drops the items the rows declare, one item per row: several items
+// of one key (both sides of a pair of the same shape) need a row each, so a
+// declaration never excuses a later copy. A row takes the item in its
+// location's file first, then any left. Each row of the kinds measured here
+// (orphans or not) that took no item is a bad-declaration item: a row that
+// outlived its item would hide the next one silently.
+func (fp falsePositives) apply(items []Item, orphans bool) []Item {
+	var rows []falsePositive
+	for _, r := range fp.rows {
+		if r.orphan == orphans {
+			rows = append(rows, r)
+		}
+	}
+	taken := make([]bool, len(items))
+	used := make([]bool, len(rows))
+	pass := func(sameFile bool) {
+		for j, r := range rows {
+			if used[j] {
+				continue
+			}
+			for i, it := range items {
+				if !taken[i] && DeclKey(it) == r.key && (!sameFile || it.File == r.file) {
+					taken[i], used[j] = true, true
+					break
+				}
+			}
+		}
+	}
+	pass(true)
+	pass(false)
+	kept := items[:0:0]
+	for i, it := range items {
+		if !taken[i] {
+			kept = append(kept, it)
+		}
+	}
+	for j, r := range rows {
+		if used[j] {
+			continue
+		}
+		kept = append(kept, Item{Kind: KindDeclaration, Key: string(KindDeclaration) + "\x00" + FalsePositivesPath + "\x00" + digest(fmt.Sprint(r.line), r.key),
+			File: FalsePositivesPath, Line: r.line, Lines: 1,
+			Text: fmt.Sprintf("false positive %s matches no item; remove the row", EscapeKey(r.key))})
+	}
+	return kept
+}

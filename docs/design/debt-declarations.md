@@ -1,0 +1,56 @@
+# Declaring debt false positives
+
+`auto debt` finds repeated blocks (`duplicate`), parallel implementations (`parallel`) and half-wired code (`orphan`) by
+heuristics. Some of what it finds is not debt: the same words in unrelated enums, a wire type beside a domain type, a
+public SDK that may not import `internal/`. Before this, the only place for such an item was `baseline.json`, where it
+stayed forever and a renamed key needed `--force`, which also hid real new debt.
+
+## Decided
+
+- **One file, `.autopus/debt/false-positives.tsv`.** One row per item, four tab-separated columns:
+  `key<TAB>location<TAB>other_location<TAB>reason`. An optional first row is the header
+  `key	location	other_location	reason`; blank rows and rows starting with `#` are skipped.
+- **The key is the item's key, NUL written as `\u0000`** (as `auto debt --json` prints it; `\x00` is accepted too).
+  Duplicate and parallel keys already hold no path (content and member or name digests), so a row survives a line
+  move and a file move. An orphan's key holds its file, so an orphan row matches on sort and name only
+  (`orphan\u0000uncalled-code\u0000<symbol>`, `orphan\u0000uncalled-route\u0000<path>`); a full orphan key copied from
+  `--json` is accepted and its file part dropped. Two uncalled routes of one path (or functions of one name) need a
+  row each, and the location column picks which row goes with which.
+- **One row stands for one item.** Both sides of a pair of the same shape share a key, so each needs its row, and a
+  later third copy is new debt, not covered by the rows (the baseline keeps the same rule for parallel items). A row
+  takes the item in its location column's file first, else any item of its key left; the location never has to match,
+  so a moved item keeps its row. A second row for an item that has one is stale.
+- **The reason is required.** A row without one, with fewer than four columns or with a key of another kind is a
+  `bad-declaration` item and declares nothing. A byte-order mark is ignored, and a header row may appear anywhere.
+- **Declared items leave the baseline as read.** A baseline still holding a declared key (right after moving items
+  from `baseline.json` into rows) is compared without it, so the old place cannot excuse a new edited copy;
+  `auto debt baseline` then counts those items as removed.
+- **A declared item leaves the report and the baseline.** `auto debt`, `auto debt check` and `auto debt orphans` do not
+  show it; `auto debt baseline` drops it as a removed item, so no `--force` is needed.
+- **A row that matches nothing is a `bad-declaration` item** at its line ("matches no item; remove the row"), like a
+  stale `not:` entry in `concepts.yaml`. Duplicate and parallel rows are judged by the scan, so a stale one blocks
+  `auto debt check`, `auto debt baseline` and the Stop hook (which blocks it as the change's own, since the change that
+  deleted the code made the row stale). Orphan rows are judged where orphans are measured (`auto debt`,
+  `auto debt orphans`) and, like orphans, never block; a malformed orphan row is reported there too.
+- **Getting the key:** `auto debt check --keys` prints each new declarable item as a row with an empty reason;
+  `auto debt --keys` and `auto debt orphans --keys` print every declarable item. Copy the row and fill in the reason.
+
+## Why
+
+- The backend already keeps its false positives in this exact file and these columns; reading it as is means no
+  conversion and a diff that reviews row by row.
+- Keying on the item key, not file:line, is what makes a moved or renamed file keep its declaration; the detectors
+  already built those keys to survive moves.
+- Blocking on a stale or reason-less row keeps the file honest: a row that outlived its item would silently hide the
+  next one with the same key.
+
+## Rejected
+
+- **YAML (`false-positives.yaml`).** More structure than four fields need, and the backend would have to convert its
+  file. A TSV row is also what `--keys` can print for copying.
+- **Matching by both locations.** Breaks on every move, which is the case the request names.
+- **One row per key, covering every item of it.** Simpler to write, but a row then excuses every later copy of the same
+  shape, which reopens the hole the parallel ratchet closed ("one known list cannot excuse its own copy").
+- **Orphan rows by full key.** The key contains the file, so a moved function would lose its row.
+- **Judging orphan rows in `auto debt check`.** The check (and the Stop hook) do not measure orphans, which read every
+  code file; judging the rows there would report every orphan row as stale.
