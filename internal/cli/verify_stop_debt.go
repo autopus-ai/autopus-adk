@@ -111,8 +111,8 @@ func debtGate(ctx context.Context, in stopHookInput, root string, changed []stri
 	for _, it := range blocking {
 		at, ok := inChange(it, added)
 		switch {
-		case it.Kind == debt.KindDeclaration && it.File == debt.ConceptsPath:
-			mine = append(mine, it) // a broken registry switches no check off
+		case it.Kind == debt.KindDeclaration && (it.File == debt.ConceptsPath || it.File == debt.FalsePositivesPath):
+			mine = append(mine, it) // a broken registry or declaration switches no check off
 		case ok && it.Kind == debt.KindParallel && existedAtHEAD(ctx, root, it):
 			grown = append(grown, it) // an existing list or type that now overlaps: warn
 		case ok:

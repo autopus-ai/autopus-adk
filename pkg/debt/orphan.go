@@ -100,6 +100,8 @@ func Orphans(ctx context.Context, root string, extraCallers []string) (items []I
 	items = append(items, uncalledCode(files)...)
 	items = append(items, uncalledRoutes(files, callers)...)
 	items = append(items, unusedTables(files)...)
+	fp := loadFalsePositives(root)
+	items = append(fp.apply(items, true), fp.badOrphan...)
 	sort.SliceStable(items, func(a, b int) bool {
 		if items[a].File != items[b].File {
 			return items[a].File < items[b].File

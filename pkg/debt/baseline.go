@@ -28,8 +28,26 @@ type Baseline struct {
 	Units []string `json:"units,omitempty"`
 }
 
-// LoadBaseline reads root's baseline.
+// LoadBaseline reads root's baseline, less the items a row of
+// FalsePositivesPath declares: the old place of a declared item must not
+// excuse a new copy of it.
 func LoadBaseline(root string) (Baseline, error) {
+	b, err := readBaseline(root)
+	if err != nil {
+		return b, err
+	}
+	declared := loadFalsePositives(root).declared()
+	kept := b.Items[:0:0]
+	for _, it := range b.Items {
+		if k := DeclKey(it); k == "" || !declared[k] {
+			kept = append(kept, it)
+		}
+	}
+	b.Items = kept
+	return b, nil
+}
+
+func readBaseline(root string) (Baseline, error) {
 	var b Baseline
 	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(BaselinePath)))
 	if errors.Is(err, os.ErrNotExist) {
@@ -211,6 +229,9 @@ func WriteBaselineIn(root string, items []Item, force bool, inChange InChange) (
 			return len(blockNew), 0, ErrNewDebt
 		}
 		added = len(New(items, old))
+		if raw, err := readBaseline(root); err == nil {
+			old = raw // declared items leave the file: count them as removed
+		}
 		removed = len(New(old.Items, Baseline{Version: baselineVersion, Items: items}))
 	}
 	sorted, tables, units := recorded(items)

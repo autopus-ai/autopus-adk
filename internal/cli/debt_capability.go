@@ -117,7 +117,7 @@ func printRoles(w io.Writer, reports []debt.RoleReport) {
 // newDebtOrphansCmd lists the half-wired implementations; it never fails
 // on them.
 func newDebtOrphansCmd() *cobra.Command {
-	var asJSON bool
+	var asJSON, keys bool
 	var callers []string
 	cmd := &cobra.Command{
 		Use:   "orphans",
@@ -136,13 +136,28 @@ func newDebtOrphansCmd() *cobra.Command {
 			if asJSON {
 				return printJSON(cmd.OutOrStdout(), items)
 			}
+			if keys {
+				printDeclRows(cmd.OutOrStdout(), items)
+				return nil
+			}
+			printDeclarations(cmd.OutOrStdout(), items)
 			printOrphans(cmd.OutOrStdout(), items, 0)
 			return nil
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Print JSON")
+	cmd.Flags().BoolVar(&keys, "keys", false, "Print each item as a row of "+debt.FalsePositivesPath+" to declare a false positive")
 	cmd.Flags().StringSliceVar(&callers, "callers", nil, "More directories whose code calls this project's routes (another repository)")
 	return cmd
+}
+
+// printDeclarations prints the declarations that do not hold.
+func printDeclarations(w io.Writer, items []debt.Item) {
+	for _, it := range items {
+		if it.Kind == debt.KindDeclaration {
+			fmt.Fprintln(w, "- "+it.String())
+		}
+	}
 }
 
 // printCapabilities groups the capability items by role: each role once,
@@ -203,6 +218,12 @@ func declareHint(items []debt.Item) string {
 	seen := map[string]bool{}
 	for _, it := range items {
 		h := kindHint(it.Kind)
+		switch {
+		case it.Kind == debt.KindDeclaration && it.File == debt.FalsePositivesPath:
+			h = falsePositiveRowHint
+		case it.Kind == debt.KindDuplicate || it.Kind == debt.KindParallel:
+			h = falsePositiveHint
+		}
 		if h != "" && !seen[h] {
 			seen[h] = true
 			hints = append(hints, h)
