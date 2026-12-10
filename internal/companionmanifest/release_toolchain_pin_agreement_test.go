@@ -5,11 +5,12 @@ import (
 	"testing"
 )
 
-// The release Go toolchain is pinned in six places that cannot be derived from
+// The release Go toolchain is pinned in seven places that cannot be derived from
 // one another at build time: go.mod (which every setup-go step reads through
 // go-version-file), the GoReleaser build env, the two release scripts' shell
-// literals (run under `env -i` with GOENV=off), and the two tests that arm the
-// GoReleaser and release-prep literals.
+// literals (run under `env -i` with GOENV=off), the canary helper installer
+// (whose build prepare-release.sh rebuilds and compares by digest), and the two
+// tests that arm the GoReleaser and release-prep literals.
 //
 // The GoReleaser post-hook requires the release binary to share a digest with
 // the candidate build, so every site has to name the same toolchain. Of the
@@ -50,6 +51,11 @@ func goToolchainPinSites() []goToolchainPinSite {
 			pattern: `(?m)^readonly expected_go_toolchain='(go[0-9]+\.[0-9]+\.[0-9]+)'$`,
 		},
 		{
+			name:    "canary helper installer build",
+			file:    "scripts/release-tools/install-canary-helper.sh",
+			pattern: `GOTOOLCHAIN=(go[0-9]+\.[0-9]+\.[0-9]+) `,
+		},
+		{
 			name:    "GoReleaser oracle pin",
 			file:    "internal/companionmanifest/release_goreleaser_config_oracle_test.go",
 			pattern: `"GOTOOLCHAIN=(go[0-9]+\.[0-9]+\.[0-9]+)"`,
@@ -80,7 +86,7 @@ func TestGoToolchainPinAgreesEverywhere(t *testing.T) {
 		if matches[0][1] != declared {
 			t.Fatalf("%s pins %s while go.mod pins %s — every Go toolchain pin must move "+
 				"together: go.mod, .goreleaser.yaml, prepare-release.sh, "+
-				"build-omp-context-candidate.sh and the two tests that arm them",
+				"build-omp-context-candidate.sh, install-canary-helper.sh and the two tests that arm them",
 				site.name, matches[0][1], declared)
 		}
 	}
