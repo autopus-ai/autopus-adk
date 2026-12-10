@@ -18,7 +18,8 @@ import (
 // newDebtCmd measures technical debt as items code can count and keeps a
 // committed baseline the Stop hook ratchets against.
 func newDebtCmd() *cobra.Command {
-	var asJSON, noOrphans, keys bool
+	var asJSON, noOrphans, noChurn, keys bool
+	var churnDays, churnMin int
 	var callers []string
 	cmd := &cobra.Command{
 		Use:   "debt",
@@ -31,15 +32,23 @@ func newDebtCmd() *cobra.Command {
 			"hooks.debt_stop: false turns that off). `cleanup` prints the largest items to clean first. Capability items are " +
 			"one role (scheduler, approval queue, notification path, tables of one purpose, roles in " + debt.ConceptsPath +
 			") built more than once; `concepts` lists the roles and their owners. Half-wired code (uncalled functions, " +
-			"routes no client requests, unused tables) is reported here and by `orphans`, and never blocks. A repeated " +
-			"block, parallel implementation or half-wired item that is not debt is declared in " + debt.FalsePositivesPath +
+			"routes no client requests, unused tables) is reported here and by `orphans`, and never blocks. Churned pins are " +
+			"test lines git history shows edited again and again in a literal only (a version, a count, a wording pinned " +
+			"by hand); they are reported here and never block. A repeated " +
+			"block, parallel implementation, half-wired item or churned pin that is not debt is declared in " + debt.FalsePositivesPath +
 			": one row per item, `key<TAB>location<TAB>other_location<TAB>reason`, with NUL in the key written as \\u0000 " +
 			"and the reason required; a row stands for one item (the one in its location's file first, else any of its key), " +
 			"and the key holds no file, so a moved item keeps its row. " +
 			"`--keys` (here, on `check` and on `orphans`) prints the rows to copy. A declared item leaves the report and the " +
-			"baseline; a row without a reason, or one that matches nothing any more, is reported and blocks like new debt.",
+			"baseline; a row without a reason, or one that matches nothing any more, is reported and blocks like new debt. " +
+			"Orphan and churned-pin rows are judged where those are measured and never block. A churned-pin key is the " +
+			"line's shape; the location binds the row to its file and line (a renamed file's row follows the line), and " +
+			"the row is stale once no line of that shape is left in the file.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if churnDays < 1 || churnMin < 1 {
+				return fmt.Errorf("--churn-days and --churn-min must be at least 1 (got %d and %d)", churnDays, churnMin)
+			}
 			root, items, err := debtScan(cmd)
 			if err != nil {
 				return err
@@ -51,6 +60,15 @@ func newDebtCmd() *cobra.Command {
 				}
 				printDebtWarnings(cmd.ErrOrStderr(), warnings)
 				items = append(items, orphans...)
+			}
+			if !noChurn {
+				// History is a report's extra: a repository without commits
+				// (or git) still gets the rest of the report.
+				pins, err := debt.ChurnedPins(cmd.Context(), root, churnDays, churnMin)
+				if err != nil {
+					printDebtWarnings(cmd.ErrOrStderr(), []string{"churned pins not measured: " + err.Error()})
+				}
+				items = append(items, pins...)
 			}
 			if asJSON {
 				return printJSON(cmd.OutOrStdout(), shownItems(root, items))
@@ -66,6 +84,9 @@ func newDebtCmd() *cobra.Command {
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Print JSON")
 	cmd.Flags().BoolVar(&keys, "keys", false, "Print each item that can be declared a false positive as a row of "+debt.FalsePositivesPath)
 	cmd.Flags().BoolVar(&noOrphans, "no-orphans", false, "Skip the half-wired measure (it reads every code file)")
+	cmd.Flags().BoolVar(&noChurn, "no-churn", false, "Skip the churned-pin measure (it reads the git history of test files)")
+	cmd.Flags().IntVar(&churnDays, "churn-days", debt.ChurnDays, "Days of git history the churned-pin measure reads")
+	cmd.Flags().IntVar(&churnMin, "churn-min", debt.ChurnMinEdits, "Literal-only edits that make a test line a churned pin")
 	cmd.Flags().StringSliceVar(&callers, "callers", nil, "More directories whose code calls this project's routes (another repository)")
 	cmd.AddCommand(newDebtBaselineCmd(), newDebtCheckCmd(), newDebtCleanupCmd(), newDebtConceptsCmd(), newDebtOrphansCmd())
 	return cmd
@@ -90,13 +111,13 @@ func printDebt(w io.Writer, root string, items []debt.Item) {
 	var shown []debt.Item
 	for _, it := range items {
 		n[it.Kind]++
-		if !recordOnly(it) && it.Kind != debt.KindCapability && it.Kind != debt.KindOrphan {
+		if !recordOnly(it) && it.Kind != debt.KindCapability && it.Kind != debt.KindOrphan && it.Kind != debt.KindChurnedPin {
 			shown = append(shown, it)
 		}
 	}
 	fmt.Fprintf(w, "technical-debt items: %d (repeated blocks %d, parallel implementations %d, same role built again %d, markers %d, "+
 		"near the size limit %d; mirrored in another language %d, not blocking; tables known %d)\n",
-		len(items)-n[debt.KindTable]-n[debt.KindRoleUnit]-n[debt.KindOrphan], n[debt.KindDuplicate], n[debt.KindParallel], n[debt.KindCapability],
+		len(items)-n[debt.KindTable]-n[debt.KindRoleUnit]-n[debt.KindOrphan]-n[debt.KindChurnedPin], n[debt.KindDuplicate], n[debt.KindParallel], n[debt.KindCapability],
 		n[debt.KindMarker], n[debt.KindNearLimit], n[debt.KindMirror], n[debt.KindTable])
 	base, err := debt.LoadBaseline(root)
 	switch {
@@ -121,6 +142,7 @@ func printDebt(w io.Writer, root string, items []debt.Item) {
 	printHelpers(w, items)
 	printCapabilities(w, items)
 	printOrphans(w, items, 20)
+	printChurnedPins(w, items, 20)
 }
 
 func newDebtCleanupCmd() *cobra.Command {

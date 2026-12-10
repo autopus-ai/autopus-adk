@@ -126,7 +126,7 @@ func TestFalsePositives_BadRowsAreRejected(t *testing.T) {
 	require.Len(t, bad, 3)
 	assert.Contains(t, bad[0].Text, "needs a reason")
 	assert.Contains(t, bad[1].Text, "needs 4 tab-separated columns")
-	assert.Contains(t, bad[2].Text, "is not a duplicate, parallel or orphan item key")
+	assert.Contains(t, bad[2].Text, "is not a duplicate, parallel, orphan or churned-pin item key")
 	_, _, err = WriteBaseline(root, got, false)
 	assert.ErrorIs(t, err, ErrNewDebt, "a baseline is not written over a rejected row")
 

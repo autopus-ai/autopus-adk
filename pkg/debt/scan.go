@@ -84,7 +84,7 @@ func (i Item) String() string {
 		s += fmt.Sprintf(": %s, also at %s", i.Text, strings.Join(also, ", "))
 	case KindCapability:
 		s += fmt.Sprintf(" %s; %d other implementation(s)", i.Text, len(i.Also))
-	case KindTable, KindOrphan, KindDeclaration, KindUnsafeWrite, KindVacuous, KindSafeHelper:
+	case KindTable, KindOrphan, KindChurnedPin, KindDeclaration, KindUnsafeWrite, KindVacuous, KindSafeHelper:
 		s += " " + i.Text
 	}
 	return s
