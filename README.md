@@ -179,9 +179,10 @@ own roles with `match:` patterns. Functions nothing calls, routes no client requ
 counts as a caller through `callers:` in the registry or `--callers`) and tables nothing reads or writes are
 reported by `auto debt`, `auto debt orphans` and `auto debt cleanup`, and never block.
 
-**Review lessons and lint.** Every session reads an implementation checklist before it writes code: the four
+**Review lessons and lint.** Every session reads an implementation checklist before it writes code: the five
 defect classes reviews keep finding after tests pass (writes that follow symbolic links, overwriting tracked or
-human-written files, misreading another program's format, vacuous checks) and the review areas this project's
+human-written files, misreading another program's format, vacuous checks, tests that pin what is free to change such
+as a registry's count or a message's wording) and the review areas this project's
 sessions repeated. Claude Code reads `.claude/rules/implementation-checklist.md`, omp an `alwaysApply` rule in
 `.omp/rules/`, and Codex, OpenCode and Antigravity a marked block in the adapter-managed `AGENTS.md` and `GEMINI.md`.
 `auto init` and `auto update` keep it current and record the first debt baseline when a project has none, so the
@@ -1130,6 +1131,12 @@ make coverage   # coverage report
 
 CI splits the `internal/cli` tests into name-hash shards. A failing job named like
 `test-cli (3/5)` can be re-run locally with `make test-cli-shard SHARD=3/5`.
+
+Golden tests compare output with recorded files through `internal/goldenfile`, and one switch records them all:
+`UPDATE_GOLDEN=1 go test -tags e2e ./...`, or `make golden` for only the golden tests of the packages that use it. Only files
+whose bytes changed are written, so review the diff before committing it. CI compares only: a recording run with
+`CI` set fails. The older per-test switches (`-update`, `-update-compose-table`, `TUIUX_WRITE_GOLDENS=1`,
+`AUTOPUS_PANERM_S16_CAPTURE=1`) still work as deprecated aliases. Why: [docs/design/test-maintenance.md](docs/design/test-maintenance.md).
 
 Commits use the Lore format described above. See [CHANGELOG.md](CHANGELOG.md) for release notes.
 

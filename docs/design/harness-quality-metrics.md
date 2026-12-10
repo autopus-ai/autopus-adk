@@ -16,7 +16,7 @@ Acceptance criteria: `.autopus/specs/INTENT-harness-quality-metrics/acceptance.m
   `seconds`, `source`); old lines still parse. An event with a key is counted once (the last one),
   so a transcript read twice does not double a review.
 - **Class comes only from the reviewer's tag.** The Stop hook's review instruction asks for
-  `class: symlink-write | tracked-overwrite | external-format | vacuous-check | other(<short label>)`
+  `class: symlink-write | tracked-overwrite | external-format | vacuous-check | change-detector-test | other(<short label>)`
   on each finding's line. The IDs live on `harnessfb.DefectClasses` next to the checklist text. A
   finding without a tag, or with an unknown one, is `unclassified`.
 - **Report: `auto harness metrics`** shows reviews, findings, findings per review, one line per

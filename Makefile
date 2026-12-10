@@ -9,7 +9,7 @@ LDFLAGS := -ldflags "-s -w -X github.com/insajin/autopus-adk/pkg/version.version
 GOPATH      ?= $(shell go env GOPATH)
 INSTALL_DIR ?= $(GOPATH)/bin
 
-.PHONY: build test test-unit test-integration test-e2e test-all test-cli-shard update-golden lint clean install generate-templates
+.PHONY: build test test-unit test-integration test-e2e test-all test-cli-shard golden update-golden lint clean install generate-templates
 
 build:
 	go build $(LDFLAGS) -o bin/$(BINARY) ./cmd/auto
@@ -93,8 +93,20 @@ test-all:
 	go test -race -count=1 -timeout=$(INTEGRATION_TIMEOUT) -tags 'integration e2e' -skip '$(PROCESS_HEAVY_TESTS)' ./...
 	go test -race -count=1 -timeout=$(ISOLATED_TIMEOUT) -tags 'integration e2e' -p 1 -run '$(PROCESS_HEAVY_TESTS)' ./...
 
-update-golden:
-	go test -race -count=1 -tags e2e ./e2e/... -update
+# One switch records every golden file in the repository: UPDATE_GOLDEN=1
+# (internal/goldenfile). `UPDATE_GOLDEN=1 go test -tags e2e ./...` records them all;
+# this target runs only the packages whose tests use internal/goldenfile, and
+# only their golden tests (GOLDEN_RUN), so it does not wait on whole suites.
+# CI never records: under CI=true the recorder fails the test. Review the diff
+# before committing it. update-golden is the old name of this target.
+GOLDEN_RUN ?= Golden|ComposeLineInput
+golden:
+	@pkgs="$$(go list -tags e2e -test -f '{{if .ForTest}}{{.ForTest}} {{join .Imports " "}}{{end}}' ./... | awk '/ github.com\/insajin\/autopus-adk\/internal\/goldenfile( |$$)/ {print $$1}' | sort -u)"; \
+	[ -n "$$pkgs" ] || { echo "make golden: no package uses internal/goldenfile"; exit 1; }; \
+	echo "recording goldens in:" $$pkgs; \
+	UPDATE_GOLDEN=1 go test -count=1 -tags e2e -run '$(GOLDEN_RUN)' $$pkgs
+
+update-golden: golden
 
 lint:
 	go vet ./...

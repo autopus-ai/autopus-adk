@@ -1,6 +1,7 @@
 package harnessfb
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -19,13 +20,12 @@ func gitTree(t *testing.T) string {
 	return dir
 }
 
-// AC-1, AC-9: with no lessons the checklist names the four built-in defect
+// AC-1, AC-9: with no lessons the checklist names every built-in defect
 // classes; a project's repeated review area is added with its lesson.
 func TestChecklistText_BuiltinsAndProjectLessons(t *testing.T) {
 	text := ChecklistText(nil)
-	for _, name := range []string{"Writes that follow symbolic links", "Overwriting tracked or human-written files",
-		"Misreading external formats", "Vacuous checks"} {
-		assert.Contains(t, text, name)
+	for i, c := range DefectClasses {
+		assert.Contains(t, text, fmt.Sprintf("%d. **%s.** ", i+1, c.Name))
 	}
 	assert.NotContains(t, text, "Reviews of this project")
 	// Item 4 points one-off "nothing found" shell checks at the command

@@ -46,6 +46,12 @@ var DefectClasses = []DefectClass{
 		"it runs the detector on the control first and exits 3 when the control is missed, 0 only for a proven absence.",
 		"`auto debt check` and the Stop hook block a new Go or TypeScript test that asserts nothing, or only that a function " +
 			"returns nothing while no test shows it returning something; a deliberate one says why: `autopus:allow vacuous-test <reason>`."},
+	{"change-detector-test", "Tests that pin what is free to change", "Add tests only for the behavior this change makes, and one " +
+		"regression test per confirmed bug a user can hit. A test fails only when behavior a user relies on changes: do not pin " +
+		"the count of a registry, the exact wording of a message, a version or release coordinate, or a whole generated surface. " +
+		"Derive the expected value from its source of truth (the registry, the constant), compare an error's kind, code or one " +
+		"key phrase, keep whole-output comparisons in golden files re-recorded by the project's one update command, and never " +
+		"mock what you can run.", ""},
 }
 
 // ChecklistText is the implementation checklist: the built-in classes, then
