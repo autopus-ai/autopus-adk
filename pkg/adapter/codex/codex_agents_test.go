@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/insajin/autopus-adk/pkg/adapter"
 	"github.com/insajin/autopus-adk/pkg/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -18,7 +19,7 @@ func TestGenerateAgents(t *testing.T) {
 
 	files, err := a.generateAgents(cfg)
 	require.NoError(t, err)
-	assert.Len(t, files, 4, "should generate 4 TOML agent files")
+	assertOneTOMLPerCanonicalAgent(t, files)
 
 	for _, f := range files {
 		fullPath := filepath.Join(dir, f.TargetPath)
@@ -118,9 +119,24 @@ func TestPrepareAgentFiles_NoDiskWrite(t *testing.T) {
 
 	files, err := a.prepareAgentFiles(cfg)
 	require.NoError(t, err)
-	assert.Len(t, files, 4)
+	assertOneTOMLPerCanonicalAgent(t, files)
 
 	agentsDir := filepath.Join(dir, ".codex", "agents")
 	_, err = os.Stat(agentsDir)
 	assert.True(t, os.IsNotExist(err), "prepareAgentFiles should not create files on disk")
+}
+
+// assertOneTOMLPerCanonicalAgent checks the managed agent set against the
+// canonical agent registry by name, not by today's count.
+func assertOneTOMLPerCanonicalAgent(t *testing.T, files []adapter.FileMapping) {
+	t.Helper()
+	var want, got []string
+	for _, name := range config.CanonicalAgentNames() {
+		want = append(want, name+".toml")
+	}
+	for _, f := range files {
+		got = append(got, filepath.Base(f.TargetPath))
+	}
+	require.NotEmpty(t, want)
+	assert.ElementsMatch(t, want, got)
 }

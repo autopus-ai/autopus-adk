@@ -30,9 +30,8 @@ func assertClaudeLatestCLIContract(t *testing.T, fixture latestCLIFixture) {
 		assert.Equal(t, "SKILL.md", parts[3], path)
 		assert.NotEqual(t, "autopus", parts[2], path)
 	}
-	// The verification harness installs the router, eight routes, and fourteen
-	// reusable skills.
-	assert.Equal(t, 23, skillCount)
+	// The router, its routes, and every reusable content skill installed here.
+	assert.Equal(t, installedSkillSurface(t, "claude-code"), skillCount)
 	assert.True(t, manifestHas(manifest, ".claude/skills/auto-review/SKILL.md"))
 	assert.False(t, manifestHas(manifest, ".claude/skills/auto-go/SKILL.md"))
 	assert.NoDirExists(t, filepath.Join(fixture.root, ".claude", "skills", "autopus"))
@@ -69,7 +68,7 @@ func assertCodexLatestCLIContract(t *testing.T, fixture latestCLIFixture) {
 		assert.True(t, strings.HasPrefix(parts[2], "codex-"), path)
 		assert.Equal(t, "SKILL.md", parts[3], path)
 	}
-	assert.Equal(t, 23, skillCount)
+	assert.Equal(t, installedSkillSurface(t, "codex"), skillCount)
 	assert.NoDirExists(t, filepath.Join(fixture.root, ".codex", "prompts"))
 	assert.NoFileExists(t, filepath.Join(fixture.root, ".codex", "skills", "auto.md"))
 

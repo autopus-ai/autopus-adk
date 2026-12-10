@@ -2,6 +2,7 @@ package omp
 
 import (
 	"context"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,6 +11,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	contentfs "github.com/insajin/autopus-adk/content"
 	"github.com/insajin/autopus-adk/pkg/adapter"
 	"github.com/insajin/autopus-adk/pkg/config"
 )
@@ -36,6 +38,33 @@ func countPathsWithPrefix(paths []string, prefix string) int {
 	return n
 }
 
+// contentRuleCount is how many content/rules sources there are: every one is
+// generated as an omp rule.
+func contentRuleCount(t *testing.T) int {
+	t.Helper()
+	matches, err := fs.Glob(contentfs.FS, "rules/*.md")
+	require.NoError(t, err)
+	require.NotEmpty(t, matches)
+	return len(matches)
+}
+
+// assertOneOMPAgentPerCanonicalAgent checks the manifest's .omp/agents/
+// entries against the canonical agent registry by name.
+func assertOneOMPAgentPerCanonicalAgent(t *testing.T, paths []string) {
+	t.Helper()
+	var want, got []string
+	for _, name := range config.CanonicalAgentNames() {
+		want = append(want, ".omp/agents/"+name+".md")
+	}
+	for _, p := range paths {
+		if strings.HasPrefix(p, ".omp/agents/") {
+			got = append(got, p)
+		}
+	}
+	require.NotEmpty(t, want)
+	assert.ElementsMatch(t, want, got, "the default source records one generated definition per canonical agent")
+}
+
 func TestOMPAcceptance_PlainInstallOmitsBaseConfig(t *testing.T) {
 	dir := generateOMPOnly(t)
 	assert.FileExists(t, filepath.Join(dir, configFile), "the default source claims task.disabledAgents")
@@ -47,10 +76,9 @@ func TestOMPAcceptance_S6_RuleAndAgentCounts(t *testing.T) {
 	dir := generateOMPOnly(t)
 	paths := manifestPaths(t, dir)
 
-	assert.Equal(t, 4, countPathsWithPrefix(paths, ompRuleDir+"/"+ompRuleFilePrefix),
-		"manifest must record 4 rules as .omp/rules/autopus-*.md")
-	assert.Equal(t, 4, countPathsWithPrefix(paths, ".omp/agents/"),
-		"the default source records one generated definition per canonical agent")
+	assert.Equal(t, contentRuleCount(t), countPathsWithPrefix(paths, ompRuleDir+"/"+ompRuleFilePrefix),
+		"manifest must record every content rule as .omp/rules/autopus-*.md")
+	assertOneOMPAgentPerCanonicalAgent(t, paths)
 	assert.Equal(t, len(workflowSpecs), countPathsWithPrefix(paths, ".omp/commands/"))
 	assert.Greater(t, countPathsWithPrefix(paths, ".omp/skills/"), len(workflowSpecs))
 	assert.Contains(t, paths, configFile)
@@ -147,8 +175,8 @@ func TestOMPAcceptance_S4_OwnershipBoundaryAndManifestScope(t *testing.T) {
 	require.NoError(t, err)
 
 	paths := manifestPaths(t, dir)
-	assert.Equal(t, 4, countPathsWithPrefix(paths, ompRuleDir+"/"+ompRuleFilePrefix))
-	assert.Equal(t, 4, countPathsWithPrefix(paths, ".omp/agents/"))
+	assert.Equal(t, contentRuleCount(t), countPathsWithPrefix(paths, ompRuleDir+"/"+ompRuleFilePrefix))
+	assertOneOMPAgentPerCanonicalAgent(t, paths)
 	assert.Equal(t, len(workflowSpecs), countPathsWithPrefix(paths, ".omp/commands/"))
 	assert.Greater(t, countPathsWithPrefix(paths, ".omp/skills/"), len(workflowSpecs))
 	assert.Contains(t, paths, configFile)
