@@ -2,6 +2,7 @@ package cli
 
 import (
 	"context"
+	"io/fs"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -9,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	contentfs "github.com/insajin/autopus-adk/content"
 	"github.com/insajin/autopus-adk/pkg/adapter"
 	"github.com/insajin/autopus-adk/pkg/adapter/omp"
 	"github.com/insajin/autopus-adk/pkg/config"
@@ -43,9 +45,13 @@ func TestGeneratePreviewMappings_OMPResolvesToAdapter(t *testing.T) {
 			surfaces["commands"]++
 		}
 	}
-	assert.Equal(t, 4, surfaces["rules"], "omp preview must plan the 4 shipped rules")
+	rules, globErr := fs.Glob(contentfs.FS, "rules/*.md")
+	require.NoError(t, globErr)
+	require.NotEmpty(t, rules)
+	assert.Equal(t, len(rules), surfaces["rules"], "omp preview must plan every shipped rule")
 	assert.Equal(t, len(config.CanonicalAgentNames()), surfaces["agents"], "the default source plans one definition per canonical agent")
-	assert.Equal(t, 9, surfaces["commands"], "omp preview must plan the 9 verification harness routes")
+	assert.Equal(t, len(adapter.WorkflowSpecs(adapter.HelperRouterWorkflowSpec)), surfaces["commands"],
+		"omp preview must plan every verification harness route")
 
 	_, unknownErr := generatePreviewMappings(context.Background(), t.TempDir(), ompDispatchConfig("omp"), "not-a-platform")
 	require.Error(t, unknownErr, "the unknown-platform branch must still reject a bogus identifier")

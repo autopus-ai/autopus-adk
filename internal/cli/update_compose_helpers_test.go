@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -252,4 +253,28 @@ func rewriteComposeLine(t *testing.T, path, prefix, replacement string) {
 
 func composeGeneratedPath(dir string, parts ...string) string {
 	return filepath.Join(append([]string{dir}, parts...)...)
+}
+
+// composeMarkedAgents lists, in canonical order, the agents whose column cell
+// the preview table marks as changing.
+func composeMarkedAgents(table map[string]map[string]string, column string) []string {
+	var marked []string
+	for _, agent := range config.CanonicalAgentNames() {
+		if strings.HasSuffix(table[agent][column], "*") {
+			marked = append(marked, agent)
+		}
+	}
+	return marked
+}
+
+// canonicalAgentsExcept is the canonical agents in order without the named
+// ones: the expected marks when every cell but theirs moves.
+func canonicalAgentsExcept(kept ...string) []string {
+	var out []string
+	for _, agent := range config.CanonicalAgentNames() {
+		if !slices.Contains(kept, agent) {
+			out = append(out, agent)
+		}
+	}
+	return out
 }

@@ -107,8 +107,8 @@ func TestInitCompose_RoleGroupsConfirmSavesCustomAndGeneratesThePreview(t *testi
 	// leaves its exact model ID; only reviewer and qa-explorer change their
 	// Codex rung.
 	preview := composeRenderedTable(t, out, "미리보기 (아직 바뀌지 않음)")
-	claudeMarks, codexMarks := assertGeneratedEqualsTable(t, dir, preview)
-	assert.Equal(t, 4, claudeMarks)
+	_, codexMarks := assertGeneratedEqualsTable(t, dir, preview)
+	assert.Equal(t, config.CanonicalAgentNames(), composeMarkedAgents(preview, "Claude Code"))
 	assert.Equal(t, 2, codexMarks)
 	assert.Equal(t, composeTableClaudeCell{model: "sonnet", effort: "medium"}, readComposeTableClaudeProfile(t, dir, "reviewer"))
 	assert.Equal(t, config.CodexProfile{Model: "gpt-6-luna", Effort: "max"}, readComposeCodexProfile(t, dir, "reviewer"))

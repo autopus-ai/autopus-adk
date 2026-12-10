@@ -99,8 +99,12 @@ func TestOMPModelDoctor_S7_EmitsOneRoleCheckPerAgent(t *testing.T) {
 	}
 	assert.Len(t, details, len(config.OMPAutopusAgentNames()))
 	joined := strings.Join(details, "\n")
-	assert.Contains(t, joined, "agent=task role=autopus_planner capability=deep_reasoning status=supported")
-	assert.Contains(t, joined, "agent=ux-validator role=autopus_ux_validator capability=vision_design status=supported")
+	// Each served agent's row names the role and capability its policy gives it.
+	for _, agent := range config.OMPAutopusAgentNames() {
+		policy, resolveErr := config.ResolveOMPPolicyAgent(agent)
+		require.NoError(t, resolveErr, agent)
+		assert.Contains(t, joined, "agent="+agent+" role="+policy.Role+" capability="+policy.Capability+" status=supported")
+	}
 	assert.Contains(t, joined, "agent=reviewer role=autopus_reviewer capability=independent_dissent status=supported reason=selected family_diversity=satisfied")
 	// No row may name a bundled agent autopus mode disables.
 	for _, retired := range []string{"agent=scout ", "agent=security-reviewer ", "agent=sonic "} {

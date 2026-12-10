@@ -4,6 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **값이 바뀔 때마다 고쳐 쓰던 테스트 줄을 원천에서 읽게 한다** (2026-12-10): churned-pin이 찾은 비릴리스 Go 테스트의
+  고정값(에이전트·규칙·skill·workflow 개수, 모델 이름, 프리셋 차이 수, 훅 개수, 표의 변경 표시 수, OMP 순서)을 정규
+  에이전트 레지스트리, content 소스, `WorkflowSpecs`, 모델 상수에서 계산하거나 이름 집합으로 비교하고, effort 선택지
+  전체는 golden 파일(`UPDATE_GOLDEN=1`)로 옮겼다. 고친 테스트마다 제품 변조로 원래 테스트가 잡던 것을 여전히 잡는지,
+  정당한 변경(에이전트·규칙 추가, 모델 이동)에서는 통과하는지 확인했다. `validate-source.sh`의 A2~A29 ancestry pin은
+  다음 좌표 이동이 300줄 한도에 걸리지 않도록 `validate-source-ancestry-pins.sh`로 그대로 옮겼다. `auto` 문맥 사실의
+  golden 탐지는 공유 golden 도우미(`internal/goldenfile`처럼 기록 스위치를 상수로 읽는 패키지)를 들여오는 테스트에
+  그 스위치(`UPDATE_GOLDEN=1`)를 안내한다.
+
 - **golden 파일을 스위치 하나로 다시 기록한다** (2026-12-10): 새 `internal/goldenfile`이 저장소의 golden 테스트
   (quality_compose 표, TUIUX base golden, PANERM S16 parity, e2e version 출력)를 맡는다. `UPDATE_GOLDEN=1 go test -tags e2e ./...`나
   `make golden`(이를 쓰는 패키지의 golden 테스트만)이 모두 다시 기록하고, 바이트가 바뀐 파일만 쓴다. `CI`가 설정된 실행에서
