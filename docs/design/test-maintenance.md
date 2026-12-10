@@ -22,7 +22,7 @@ kept doing the second.
 | 2 | Release-coordinate tests read the coordinate from one place instead of each pinning the literal | Separate change |
 | 3 | One golden update mechanism: `UPDATE_GOLDEN=1`, `internal/goldenfile`, `make golden` | Done (this change) |
 | 4 | `auto debt` detector driven by history: test lines whose literals keep changing in commits that change only tests | Later |
-| 5 | Remove or rewrite the remaining count and wording pins, each with mutation evidence (`auto verify mutate`) that the rewritten test still kills what the old one killed, before anything is deleted | Non-release Go pins done (2026-12-10); release shell tests still read literal coordinates |
+| 5 | Remove or rewrite the remaining count and wording pins, each with mutation evidence (`auto verify mutate`) that the rewritten test still kills what the old one killed, before anything is deleted | Non-release Go lines `churned-pin` found: done (2026-12-10); release shell tests still carry literal coordinates |
 
 ## Decided
 

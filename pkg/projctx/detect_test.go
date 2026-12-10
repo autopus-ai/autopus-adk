@@ -71,6 +71,7 @@ func TestDetectors(t *testing.T) {
 			"render/render_test.go": "package render\nimport (\n\t\"os\"\n\t\"example.com/m/golden\"\n)\nvar legacy = os.Getenv(\"WRITE_GOLDENS\") != \"\"\nvar g = \"testdata/out.golden\"\n"},
 			[]string{"golden-render"}, []string{"render/render_test.go:6"}, "WRITE_GOLDENS=1 go test ./render"},
 		{"a helper in a nested module", detectGoldens, map[string]string{
+			"go.mod":                     goMod,
 			"svc/go.mod":                 "module example.com/svc\n\ngo 1.22\n",
 			"svc/internal/gf/gf.go":      "package gf\nimport \"os\"\nconst Env = \"REGEN_GOLDEN\"\nfunc On() bool { return os.Getenv(Env) == \"1\" }\n",
 			"svc/api/api_test.go":        "package api\nimport \"example.com/svc/internal/gf\"\nvar g = \"testdata/a.golden\"\nvar _ = gf.On\n",
