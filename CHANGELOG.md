@@ -4,6 +4,20 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **`auto debt`의 오탐을 한 파일에 선언한다** (2026-12-10): `.autopus/debt/false-positives.tsv`의 한 줄(`key<TAB>location<TAB>other_location<TAB>reason`)이
+  `duplicate`·`parallel`·`orphan` 항목 하나를 오탐으로 선언한다. key는 항목의 key이고 NUL은 `\u0000`(또는 `\x00`)으로 쓴다.
+  duplicate·parallel key에는 경로가 없고 orphan은 파일을 빼고 종류와 이름(함수 이름, route 경로)으로 맞추므로, 줄이나
+  파일을 옮겨도 선언이 유지된다. 한 줄은 항목 하나만 선언한다(위치 열의 파일에 있는 항목을 먼저 고른다). 그래서 같은 모양
+  쌍의 양쪽은 줄이 하나씩 필요하고, 나중에 생긴 세 번째 복사본은 새 부채로 잡힌다. 선언된 항목은 `auto debt`,
+  `auto debt check`, `auto debt orphans` 출력에서 빠지고 `auto debt baseline`이 `--force` 없이 baseline에서 지운다.
+  baseline에 아직 남은 선언 항목은 비교에서 빼서, 그 옛 자리가 새 복사본을 면제하지 못한다. 이유가 빈 줄, 열이 모자란 줄,
+  선언할 수 없는 종류의 key는 `bad-declaration`으로 거부되어 아무것도 선언하지 않는다. 더 이상 아무것도 맞추지 않는 줄도
+  `bad-declaration`("matches no item; remove the row")으로 알리며, duplicate·parallel 줄은 `auto debt check`·
+  `auto debt baseline`·Stop hook을 막고, orphan 줄(잘못된 줄 포함)은 orphan처럼 `auto debt`·`auto debt orphans`에서 보고만 한다.
+  BOM은 무시하고 header 줄은 어디에 있어도 건너뛴다. 등록된 경로로 쓴 route 줄(`/:id/incidents`)은 orphan이 마운트된
+  전체 경로(`/api/v1/x/:id/incidents`)를 보고해도 계속 맞는다.
+  `auto debt check --keys`는 새 항목을, `auto debt --keys`와 `auto debt orphans --keys`는 모든 선언 가능한 항목을 이유 칸이
+  빈 줄로 출력해 복사할 수 있게 한다. 형식과 이유는 `docs/design/debt-declarations.md`에 있다.
 - **백그라운드 실행이 끝난 뒤 잠든 세션을 깨운다** (2026-12-09): Claude Code Stop hook에 `auto verify rewake`를
   `asyncRewake`(timeout 3600초)로 더한다. 턴이 백그라운드 작업(팀원 제외)이나 외부 일을 두고 한 약속을 남기고 예약된
   깨우기 없이 끝나면 뒤에서 기다리다가, 20분(`AUTOPUS_REWAKE_MINUTES`, 최대 50) 안에 세션이 다시 멈추지 않고 세션

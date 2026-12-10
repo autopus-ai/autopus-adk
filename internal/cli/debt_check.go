@@ -54,6 +54,7 @@ func changeJudge(ctx context.Context, root, ref string, base debt.Baseline) (deb
 
 func newDebtCheckCmd() *cobra.Command {
 	var baseRef string
+	var keys bool
 	cmd := &cobra.Command{
 		Use:   "check",
 		Short: "Exit 1 when the work tree has debt items the baseline lacks (for CI)",
@@ -87,6 +88,9 @@ func newDebtCheckCmd() *cobra.Command {
 				for _, it := range blocking {
 					fmt.Fprintln(out, "new: "+it.String())
 				}
+				if keys {
+					printDeclRows(out, blocking)
+				}
 				if hint := declareHint(blocking); hint != "" {
 					fmt.Fprintln(out, hint)
 				}
@@ -97,6 +101,7 @@ func newDebtCheckCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&baseRef, "base", "", "The branch or commit the change started from (default: merge base with origin/HEAD)")
+	cmd.Flags().BoolVar(&keys, "keys", false, "Also print each new item that can be declared a false positive as a row of "+debt.FalsePositivesPath)
 	return cmd
 }
 
