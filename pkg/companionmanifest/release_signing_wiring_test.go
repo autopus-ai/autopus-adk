@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/pem"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -89,8 +90,9 @@ func TestReleaseSigning_ProducerAndPreflightAreFailClosed(t *testing.T) {
 func TestReleaseSigning_WorkflowMaterializesAndPreflightsKeyBeforeGoReleaser(t *testing.T) {
 	workflow := releaseWorkflowContract(t)
 	workflowSource := string(readRepositoryFile(t, ".github/workflows/release.yaml"))
+	trigger := "- '" + declaredCurrentReleaseTag(t) + "'"
 	for _, required := range []string{
-		"- 'v0.59.0'", `autopus-$GITHUB_REF_NAME-checksums.txt`,
+		trigger, `autopus-$GITHUB_REF_NAME-checksums.txt`,
 		`GITHUB_REF_NAME="$GITHUB_REF_NAME"`, `COMPANION_VERSION="${GITHUB_REF_NAME#v}"`,
 	} {
 		if !strings.Contains(workflowSource, required) {
@@ -98,7 +100,7 @@ func TestReleaseSigning_WorkflowMaterializesAndPreflightsKeyBeforeGoReleaser(t *
 		}
 	}
 	// The release workflow trigger owns exactly one A23 tag coordinate.
-	if got := strings.Count(workflowSource, "- 'v0.59.0'"); got != 1 {
+	if got := strings.Count(workflowSource, trigger); got != 1 {
 		t.Fatalf("signing workflow release trigger is not exact: count=%d", got)
 	}
 	prepareIndex, _ := releaseWorkflowStepContaining(t, workflow, "Prepare release credentials")
@@ -147,4 +149,23 @@ func TestReleaseSigning_WorkflowMaterializesAndPreflightsKeyBeforeGoReleaser(t *
 	if strings.Contains(workflowSource, "release-k2") {
 		t.Fatal("v0.50.109 workflow must keep K2 offline and sign with K1 only")
 	}
+}
+
+// declaredCurrentReleaseTag returns the last row of the producer's append-only
+// release coordinate table, the declaration the coordinate move appends to.
+// internal/companionmanifest binds that table to its lineage phases, so the
+// workflow trigger is compared against a declaration, not against itself.
+func declaredCurrentReleaseTag(t *testing.T) string {
+	t.Helper()
+	producer := string(readRepositoryFile(t, "scripts/companion-release/produce-public-key-receipt.sh"))
+	table := regexp.MustCompile(`(?s)readonly PUBLIC_KEY_RECEIPT_RELEASE_COORDINATES='\n(.*?)\n'`).FindStringSubmatch(producer)
+	if table == nil {
+		t.Fatal("producer receipt helper no longer declares one coordinate table")
+	}
+	rows := strings.Split(strings.TrimSpace(table[1]), "\n")
+	fields := strings.Fields(rows[len(rows)-1])
+	if len(fields) != 3 || !regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+$`).MatchString(fields[0]) {
+		t.Fatalf("producer coordinate table ends in a malformed row %q", rows[len(rows)-1])
+	}
+	return fields[0]
 }

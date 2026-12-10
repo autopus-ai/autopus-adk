@@ -14,16 +14,7 @@ import (
 	"testing"
 )
 
-var currentReleaseArchives = []string{
-	"autopus-adk_0.59.0_darwin_amd64.tar.gz",
-	"autopus-adk_0.59.0_darwin_arm64.tar.gz",
-	"autopus-adk_0.59.0_linux_amd64.tar.gz",
-	"autopus-adk_0.59.0_linux_arm64.tar.gz",
-	"autopus-adk_0.59.0_windows_amd64.tar.gz",
-	"autopus-adk_0.59.0_windows_amd64.zip",
-	"autopus-adk_0.59.0_windows_arm64.tar.gz",
-	"autopus-adk_0.59.0_windows_arm64.zip",
-}
+var currentReleaseArchives = currentReleaseCoordinate().archives()
 
 type currentReleaseAsset struct {
 	ID     int    `json:"id"`
@@ -120,7 +111,7 @@ func newCurrentReleaseFixture(t *testing.T) *currentReleaseFixture {
 		signatureLog: filepath.Join(state, "signature.log"),
 		verifierLog:  filepath.Join(state, "verifier.log"), checksums: assetBodies["checksums.txt"],
 		reportSHA256: fmt.Sprintf("%x", reportDigest), attestationSHA256: fmt.Sprintf("%x", attestationDigest),
-		release: currentReleaseDocument{ID: 410118, TagName: "v0.59.0",
+		release: currentReleaseDocument{ID: 410118, TagName: currentReleaseCoordinate().tag,
 			TargetCommitish: strings.Repeat("c", 40), Immutable: true, Assets: assets},
 	}
 	fixture.release.Author.ID = 204883817
@@ -222,7 +213,7 @@ set -euo pipefail
 endpoint=''
 while (($#)); do case "$1" in -H) shift 2 ;; *) endpoint=$1; shift ;; esac; done
 case "$endpoint" in
-  repos/autopus-ai/autopus-adk/releases/tags/v0.59.0) exec cat "$MOCK_CURRENT_RELEASE_STATE/release.json" ;;
+  repos/autopus-ai/autopus-adk/releases/tags/` + currentReleaseCoordinate().tag + `) exec cat "$MOCK_CURRENT_RELEASE_STATE/release.json" ;;
   repos/autopus-ai/autopus-adk/releases/assets/*) exec cat "$MOCK_CURRENT_RELEASE_STATE/assets/${endpoint##*/}" ;;
   *) exit 64 ;;
 esac

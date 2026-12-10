@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **릴리즈 Go 테스트가 현재 좌표를 한 곳에서 읽는다** (2026-12-10): `internal/companionmanifest`와
+  `pkg/companionmanifest`의 릴리즈 계약 테스트가 현재 tag·version·phase와 직전 릴리즈의 측정 핀을 리터럴로 반복하지
+  않고, append-only 계보 표 `releasePhases`의 마지막 행과 `release_coordinate_current_test.go`의 직전 핀 선언에서 읽는다.
+  workflow·스크립트가 다른 좌표를 말하면 테스트는 전처럼 실패한다. 좌표 이동이 바꾸는 Go 파일은 14개 226줄에서 좌표
+  선언과 계보 이력 4개 38줄로 줄고, 좌표가 들어간 테스트 이름(`ExactA59…` 등)은 `Current`로 바뀐다.
 - **백그라운드 실행이 끝난 뒤 잠든 세션을 깨운다** (2026-12-09): Claude Code Stop hook에 `auto verify rewake`를
   `asyncRewake`(timeout 3600초)로 더한다. 턴이 백그라운드 작업(팀원 제외)이나 외부 일을 두고 한 약속을 남기고 예약된
   깨우기 없이 끝나면 뒤에서 기다리다가, 20분(`AUTOPUS_REWAKE_MINUTES`, 최대 50) 안에 세션이 다시 멈추지 않고 세션
