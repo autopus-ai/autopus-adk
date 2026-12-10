@@ -1,5 +1,20 @@
 # Release v0.60.1 (A61)
 
+**Published 2026-12-10.** Immutable release `476913061` (15 assets, Latest: yes),
+published 2026-12-10T16:11:05Z, tag object
+`0a33f0bcdcc5fa01b8f4de29ae5d1847471a8094`, source commit
+`8b7cfc7e0d38a152ddbaf7ecb3840bf0b16a8ba8`, tree
+`33792fa57aeec6959e7039212c803543dcbaf864`.
+
+Release run `48584175697` concluded `success`. The Homebrew tap head is
+`bb34320e` ("Publish signed Cask for v0.60.1", parent `a18330d0`), and its Cask
+carries the four `checksums.txt` archive digests. Upgrade Canary
+`48589767672` (0.60.0 -> 0.60.1) concluded `success`. Ruleset
+`29205738` is sealed (no bypass actor), tag policy `70376678`.
+
+The next coordinate is A62 = `v0.60.2`; see
+[release-v0.60.2.md](release-v0.60.2.md).
+
 Status: published 2026-12-10 (release `476913061`, tag object `0a33f0bc`, source `8b7cfc7e`; Release run 48584175697 passed on attempt 1, Upgrade Canary 48589767672 passed, tap `bb34320e`; `--apply` committed on the first attempt). A61 is `v0.60.1`. A60 is
 `v0.60.0`, immutable release `476512693`; see
 [release-v0.60.0.md](release-v0.60.0.md).
