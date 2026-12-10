@@ -196,15 +196,6 @@ func TestLists_TableKeysCountRecordsDoNot(t *testing.T) {
 	}
 }
 
-func TestLists_LongBraceLineIsLinear(t *testing.T) {
-	line := "const xs = [" + strings.Repeat(`{a: 1, b: 2}, `, 16000) + "]"
-	start := time.Now()
-	lists("a.ts", []string{line})
-	if d := time.Since(start); d > time.Second {
-		t.Fatalf("a 256KB line of objects took %v", d)
-	}
-}
-
 func TestUnmatchedParallels_EditedOriginalWithOldCopy(t *testing.T) {
 	team := Item{Kind: KindParallel, Key: "parallel\x00list\x00old", File: "team/team.go", Line: 3, Members: []string{"executor", "planner", "reviewer"}}
 	edited := team

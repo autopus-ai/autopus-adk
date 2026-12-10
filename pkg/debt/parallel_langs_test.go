@@ -96,11 +96,11 @@ func TestLangEnums_SwiftOnlyCaseLines(t *testing.T) {
 func TestLangEnums_LongOneLineBlockIsLinear(t *testing.T) {
 	// Linear means four times the line takes about four times as long,
 	// whatever the machine (CI runs with -race and coverage).
+	// The fastest of three runs drops a run the shared runner preempted.
 	took := func(n int) time.Duration {
-		line := "enum Role { A, B, C }" + strings.Repeat(" {x}", n)
-		start := time.Now()
-		lists("r.kt", []string{line})
-		return time.Since(start)
+		return fastestOfThree(func() {
+			lists("r.kt", []string{"enum Role { A, B, C }" + strings.Repeat(" {x}", n)})
+		})
 	}
 	took(1000) // warm up
 	small, large := took(12500), took(50000)
