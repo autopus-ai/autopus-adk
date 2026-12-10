@@ -14,7 +14,7 @@ var (
 	jsRoute   = regexp.MustCompile(`(?:^|[^\w.])(\w+)\.(?:get|post|put|patch|delete|all|head|options)\(\s*['"\x60](/[^'"\x60]*)['"\x60]\s*,`)
 	jsServers = []string{"express", "fastify", "koa-router", "@koa/router", "hono"}
 	literalRe = regexp.MustCompile("\"([^\"\\\\]*(?:\\\\.[^\"\\\\]*)*)\"|'([^'\\\\]*(?:\\\\.[^'\\\\]*)*)'|`([^`]*)`")
-	interpRe  = regexp.MustCompile(`\$\{[^}]*\}|\{[^}/]*\}|%[sdvq]|:\w+|\[[^\]/]*\]`)
+	interpRe  = regexp.MustCompile(`\$\{[^}]*\}|\{[^}/]*\}|%[sdvq]|:\w+(?:<[^>/]*>)?\??|\[[^\]/]*\]`)
 	hostRe    = regexp.MustCompile(`^[a-z]+://[^/]*`)
 	// baseFirst is a path after a formatted base URL: "{}/api", "%s/api".
 	baseFirst  = regexp.MustCompile(`^(?:\{\w*\}|%s)/`)

@@ -124,10 +124,13 @@ func OrphanSort(it Item) string {
 // block comment, or a backtick string (a Go raw string or a JavaScript
 // template literal) that spans lines.
 type scanState struct {
-	block  bool
-	raw    bool // inside a backtick string
-	tmpl   bool // backtick strings interpolate ${...} (JavaScript)
-	interp int  // brace depth inside a template's ${...}, which is code
+	block bool
+	raw   bool // inside a backtick string's text
+	tmpl  bool // backtick strings interpolate ${...} (JavaScript)
+	// interp holds the brace depth of each open ${...}, outermost first:
+	// its code may open a nested template, whose text ends at its own
+	// backtick and returns to the interpolation around it.
+	interp []int
 }
 
 // identifiers calls f with each identifier of a code line outside its
@@ -144,7 +147,7 @@ func identifiers(line string, st *scanState, f func(string)) {
 				continue
 			}
 			return
-		case st.raw && st.interp == 0:
+		case st.raw:
 			j := i
 			for j < len(line) && line[j] != '`' && !(st.tmpl && line[j] == '$' && j+1 < len(line) && line[j+1] == '{') {
 				if st.tmpl && line[j] == '\\' { // a Go raw string has no escapes
@@ -158,21 +161,25 @@ func identifiers(line string, st *scanState, f func(string)) {
 			case line[j] == '`':
 				st.raw, i = false, j+1
 			default:
-				st.interp, i = 1, j+2
+				st.raw, st.interp, i = false, append(st.interp, 1), j+2
 			}
-		case st.interp > 0 && c == '{':
-			st.interp, i = st.interp+1, i+1
-		case st.interp > 0 && c == '}':
-			st.interp, i = st.interp-1, i+1
+		case len(st.interp) > 0 && (c == '{' || c == '}'):
+			top := len(st.interp) - 1
+			if c == '{' {
+				st.interp[top]++
+			} else if st.interp[top]--; st.interp[top] == 0 {
+				st.raw, st.interp = true, st.interp[:top] // back in the template's text
+			}
+			i++
 		case c == '/' && i+1 < len(line) && line[i+1] == '/':
 			return
 		case c == '/' && i+1 < len(line) && line[i+1] == '*':
 			st.block, i = true, i+2
 		case st.tmpl && c == '/' && regexStart(line[:i]):
 			i = regexEnd(line, i)
-		case c == '`' && st.interp == 0:
+		case c == '`':
 			st.raw, i = true, i+1
-		case c == '"' || c == '\'' || c == '`':
+		case c == '"' || c == '\'':
 			j := i + 1
 			for j < len(line) && line[j] != c {
 				if line[j] == '\\' {
@@ -201,7 +208,7 @@ func regexStart(before string) bool {
 	if b == "" || strings.HasSuffix(b, "return") {
 		return true
 	}
-	return strings.ContainsRune("(,=:[!&|?{};+-*%<>~^", rune(b[len(b)-1]))
+	return strings.ContainsRune("(,=:[!&|?{};+-*%>~^", rune(b[len(b)-1])) // not "<": a JSX closing tag
 }
 
 // regexEnd is the index after the regex literal that opens at line[i],

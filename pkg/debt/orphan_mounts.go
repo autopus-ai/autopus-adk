@@ -35,6 +35,7 @@ type goSig struct {
 	recvVar string
 	params  []string
 	router  map[string]bool
+	types   map[string][2]string // parameter -> {package, type}
 }
 
 // groupRef is where a router variable's path starts: at the router root
@@ -53,6 +54,7 @@ type mountSite struct {
 	dir, chain string
 	name       string
 	arg        int
+	local      [2]string // the type of a single-name receiver made in the caller
 }
 
 type mountIndex struct {
@@ -67,7 +69,7 @@ func parseSig(dir, pkg, line string) *goSig {
 	if m == nil {
 		return nil
 	}
-	s := &goSig{key: mountKey{dir, m[2], m[3]}, pkg: pkg, recvVar: m[1], router: map[string]bool{}}
+	s := &goSig{key: mountKey{dir, m[2], m[3]}, pkg: pkg, recvVar: m[1], router: map[string]bool{}, types: map[string][2]string{}}
 	var pending []string
 	for _, part := range strings.Split(m[4], ",") {
 		fs := strings.Fields(part)
@@ -77,9 +79,14 @@ func parseSig(dir, pkg, line string) *goSig {
 		case len(fs) >= 2:
 			pending = append(pending, fs[0])
 			typ := strings.TrimLeft(fs[len(fs)-1], "*")
+			q, t, ok := strings.Cut(typ, ".")
+			if !ok {
+				q, t = "", typ
+			}
 			for _, n := range pending {
 				s.params = append(s.params, n)
 				s.router[n] = routerType.MatchString(typ)
+				s.types[n] = [2]string{q, t}
 			}
 			pending = nil
 		}
@@ -113,35 +120,48 @@ func buildMounts(files []srcFile) *mountIndex {
 				ix.sigs[s.key] = s
 			} else if m := goField.FindStringSubmatch(l); m != nil {
 				note(m[1], m[2], m[3])
-			} else if m := goCtorVar.FindStringSubmatch(l); m != nil {
-				note(m[1], m[2], m[3])
 			}
 		}
-		scanGoRoutes(f, nil, func(cur *goSig, call, name string, arg int, from groupRef) {
-			ix.mounts = append(ix.mounts, mountSite{caller: cur.key, from: from, dir: dir, chain: call, name: name, arg: arg})
+		scanGoRoutes(f, nil, func(cur *goSig, call, name string, arg int, from groupRef, local [2]string) {
+			ix.mounts = append(ix.mounts, mountSite{caller: cur.key, from: from, dir: dir, chain: call, name: name, arg: arg, local: local})
 		})
 	}
 	ix.resolve()
 	return ix
 }
 
-// callee is the function a mount site calls, when exactly one fits.
+// callee is the function a mount site calls, when exactly one fits. The
+// receiver is the caller's own (m.method), a parameter or a variable the
+// caller made (h.RegisterRoutes), a field of the caller's receiver
+// (m.field.RegisterRoutes), or a package (pkg.Register); anything longer
+// is left unresolved rather than guessed.
 func (ix *mountIndex) callee(ms mountSite, caller *goSig) *goSig {
 	parts := strings.Split(strings.TrimSuffix(ms.chain, "."), ".")
-	switch {
-	case ms.chain == "":
+	if ms.chain == "" {
 		return ix.sigs[mountKey{ms.dir, "", ms.name}]
-	case len(parts) == 1 && caller != nil && parts[0] == caller.recvVar:
-		return ix.sigs[mountKey{ms.dir, caller.key.recv, ms.name}]
 	}
-	recv, qual := "", ""
-	if t, ok := ix.types[ms.dir][parts[len(parts)-1]]; ok && t[1] != "" {
-		qual, recv = t[0], t[1]
-	} else if len(parts) == 1 {
-		qual = parts[0] // a package function: pkg.RegisterRoutes(g)
-	} else {
+	if caller == nil {
 		return nil
 	}
+	var t [2]string
+	pt, isParam := caller.types[parts[0]]
+	switch {
+	case len(parts) == 1 && parts[0] == caller.recvVar:
+		return ix.sigs[mountKey{ms.dir, caller.key.recv, ms.name}]
+	case len(parts) == 1 && isParam:
+		t = pt
+	case len(parts) == 1 && ms.local[1] != "":
+		t = ms.local
+	case len(parts) == 1:
+		t = [2]string{parts[0], ""} // a package function: pkg.RegisterRoutes(g)
+	case len(parts) == 2 && parts[0] == caller.recvVar:
+		if t = ix.types[ms.dir][parts[1]]; t[1] == "" {
+			return nil // unknown or ambiguous field
+		}
+	default:
+		return nil
+	}
+	qual, recv := t[0], t[1]
 	var found *goSig
 	for k, s := range ix.sigs {
 		if k.recv != recv || k.name != ms.name || qual != "" && s.pkg != qual || qual == "" && k.dir != ms.dir {
@@ -235,10 +255,11 @@ func callArgs(line string, open int) []string {
 // scanGoRoutes walks a Go file's functions, tracking where each router
 // variable's path starts, and reports each route registration and each
 // call that passes a router variable or an inline group as an argument.
-func scanGoRoutes(f srcFile, onRoute func(line int, cur *goSig, ref groupRef, p string), onMount func(cur *goSig, chain, name string, arg int, from groupRef)) {
+func scanGoRoutes(f srcFile, onRoute func(line int, cur *goSig, ref groupRef, p string), onMount func(cur *goSig, chain, name string, arg int, from groupRef, local [2]string)) {
 	dir, pkg := path.Dir(f.path), ""
 	var cur *goSig
 	prefix, known, base := map[string]string{}, map[string]bool{}, map[string]string{}
+	locals := map[string][2]string{} // variables the current function made: h := pkg.NewT()
 	ref := func(v string) groupRef {
 		if cur != nil && cur.router[v] {
 			return groupRef{param: v}
@@ -253,8 +274,11 @@ func scanGoRoutes(f srcFile, onRoute func(line int, cur *goSig, ref groupRef, p 
 			pkg = m[1]
 		}
 		if strings.HasPrefix(l, "func ") {
-			cur, base = parseSig(dir, pkg, l), map[string]string{}
+			cur, base, locals = parseSig(dir, pkg, l), map[string]string{}, map[string][2]string{}
 			continue
+		}
+		if m := goCtorVar.FindStringSubmatch(l); m != nil {
+			locals[m[1]] = [2]string{m[2], m[3]}
 		}
 		if m := goGroup.FindStringSubmatch(l); m != nil {
 			r := ref(m[2])
@@ -288,7 +312,7 @@ func scanGoRoutes(f srcFile, onRoute func(line int, cur *goSig, ref groupRef, p 
 					r = ref(a)
 				}
 				if r.abs || r.param != "" {
-					onMount(cur, chain, name, k, r)
+					onMount(cur, chain, name, k, r, locals[strings.TrimSuffix(chain, ".")])
 				}
 			}
 		}
