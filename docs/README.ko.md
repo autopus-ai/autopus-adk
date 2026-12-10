@@ -185,8 +185,9 @@ POST), 같은 목적의 테이블(`notes`와 `team_notes`)입니다. 한 역할�
 `callers:`나 `--callers`로 호출자에 넣습니다), 아무도 읽거나 쓰지 않는 테이블은 `auto debt`, `auto debt orphans`, `auto debt cleanup`이
 보고만 하고 막지 않습니다.
 
-**리뷰 교훈과 lint.** 모든 세션은 코드를 쓰기 전에 구현 체크리스트를 읽습니다. 테스트가 통과한 뒤에도 리뷰가 거듭 찾는 네 가지
-결함(심볼릭 링크를 따라가는 쓰기, git이 추적하거나 사람이 쓴 파일 덮어쓰기, 다른 프로그램의 형식 오해, 공허한 검사)과 이 프로젝트의
+**리뷰 교훈과 lint.** 모든 세션은 코드를 쓰기 전에 구현 체크리스트를 읽습니다. 테스트가 통과한 뒤에도 리뷰가 거듭 찾는 다섯 가지
+결함(심볼릭 링크를 따라가는 쓰기, git이 추적하거나 사람이 쓴 파일 덮어쓰기, 다른 프로그램의 형식 오해, 공허한 검사, 레지스트리
+개수나 메시지 문구처럼 바뀌어도 되는 것을 고정하는 테스트)과 이 프로젝트의
 세션에서 리뷰 지적이 반복된 영역이 들어 있습니다. Claude Code는 `.claude/rules/implementation-checklist.md`, omp는 `.omp/rules/`의
 `alwaysApply` 규칙, Codex·OpenCode·Antigravity는 adapter가 관리하는 `AGENTS.md`·`GEMINI.md`의 표식 블록으로 읽습니다. `auto init`과
 `auto update`가 이를 최신으로 유지하고, 기준선이 없는 프로젝트에는 첫 부채 기준선을 기록해서 아래 검사가 첫 세션부터 동작합니다.
@@ -1074,6 +1075,12 @@ make coverage   # 커버리지 리포트
 
 CI는 `internal/cli` 테스트를 이름 해시 shard로 나눕니다. `test-cli (3/5)` 같은 이름의 job이 실패하면 로컬에서
 `make test-cli-shard SHARD=3/5`로 그 shard만 다시 돌릴 수 있습니다.
+
+golden 테스트는 `internal/goldenfile`로 출력과 기록된 파일을 비교하고, 스위치 하나로 모두 다시 기록합니다:
+`UPDATE_GOLDEN=1 go test -tags e2e ./...`, 또는 이를 쓰는 패키지의 golden 테스트만 도는 `make golden`. 바이트가 바뀐 파일만 쓰므로
+커밋 전에 diff를 검토합니다. CI는 비교만 합니다. `CI`가 설정된 실행에서 기록을 요청하면 테스트가 실패합니다. 예전 개별
+스위치(`-update`, `-update-compose-table`, `TUIUX_WRITE_GOLDENS=1`, `AUTOPUS_PANERM_S16_CAPTURE=1`)는 폐기 예정 별칭으로
+계속 동작합니다. 이유: [design/test-maintenance.md](design/test-maintenance.md).
 
 커밋은 위에서 설명한 Lore 형식을 따릅니다. 릴리스 노트는 [CHANGELOG.md](../CHANGELOG.md)에 있습니다.
 

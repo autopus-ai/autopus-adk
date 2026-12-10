@@ -95,7 +95,7 @@ func TestDebtCheck_ExternalFormatsAreLessonOnly(t *testing.T) {
 }
 
 // AC-1, AC-8, AC-9: init and update put the checklist in a project with no
-// lessons, naming the four defect classes.
+// lessons, naming the built-in defect classes.
 func TestSyncChecklist_FreshProject(t *testing.T) {
 	dir := newStopRepo(t, "")
 	syncChecklist(context.Background(), dir)

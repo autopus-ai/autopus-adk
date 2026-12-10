@@ -6,7 +6,10 @@ package cli_test
 // all against fake providers. testdata/panerm_s16 holds those outputs after
 // normalizing only the volatile fields named by s16VolatileFields. The same
 // invocations must reproduce them byte for byte after the pane backend is
-// deleted. AUTOPUS_PANERM_S16_CAPTURE=1 rewrites the goldens; run it only at B.
+// deleted. UPDATE_GOLDEN=1 (goldenfile.Env; the older
+// AUTOPUS_PANERM_S16_CAPTURE=1 is a deprecated alias) records the goldens
+// again; a change to them is a change of the output this test proved equal
+// to B, so review the diff as such.
 
 import (
 	"bytes"
@@ -22,6 +25,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/insajin/autopus-adk/internal/goldenfile"
 	"github.com/insajin/autopus-adk/pkg/config"
 	"github.com/insajin/autopus-adk/pkg/spec"
 )
@@ -192,15 +196,7 @@ func s16PathForms(path string) []string {
 // capture mode.
 func assertS16Golden(t *testing.T, name, got string) {
 	t.Helper()
-	path := filepath.Join(s16GoldenDir, name)
-	if os.Getenv("AUTOPUS_PANERM_S16_CAPTURE") == "1" {
-		require.NoError(t, os.MkdirAll(s16GoldenDir, 0o755))
-		require.NoError(t, os.WriteFile(path, []byte(got), 0o644))
-		return
-	}
-	want, err := os.ReadFile(path)
-	require.NoError(t, err, "golden %s is captured at B", name)
-	assert.Equal(t, string(want), got, "S16 %s differs from the B golden after normalization", name)
+	goldenfile.Assert(t, filepath.Join(s16GoldenDir, name), []byte(got), os.Getenv("AUTOPUS_PANERM_S16_CAPTURE") == "1")
 }
 
 func TestPanermS16_OrchestraJSONStdoutMatchesBGolden(t *testing.T) {

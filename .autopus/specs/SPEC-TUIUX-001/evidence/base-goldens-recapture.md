@@ -586,3 +586,15 @@ RC에 TUIUX 밖의 생성 내용 변경이 더 들어오면 golden은 다시 깨
 - 차이: NPD 다섯 개에서 `.claude/settings.json` checksum과 claude-code manifest, txn journal(update 흐름은 backup 사본까지)만
   바뀐다. 더해지거나 사라진 경로는 없고 stdout golden은 그대로다.
 - 검증: `TUIUX`·`TestInitReview` 테스트를 env 없이 돌려 통과했다.
+
+## 2026-12-10: 바뀌어도 되는 것을 고정하는 테스트 분류 (feat/test-maintenance-rule)
+
+- 원인: 구현 체크리스트에 다섯째 분류 `change-detector-test`가 더해져 `.claude/rules/implementation-checklist.md`와
+  `AGENTS.md` 체크리스트 블록이 바뀌었다. reviewer agent의 Tested 기준과 class 태그 목록, verification 스킬의 회귀 확인,
+  testing-strategy 스킬의 체크리스트에 테스트 범위 제한 문장이 더해졌다.
+- 기록: `TUIUX_WRITE_GOLDENS=1 go test ./internal/cli -run '^TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput$'`.
+- 차이: NPD 다섯 개에서 `.claude/agents/autopus/reviewer.md`, `.claude/rules/implementation-checklist.md`,
+  `.claude/skills/testing-strategy`·`verification`, `.codex/agents/reviewer.toml`, `.codex/skills/codex-testing-strategy`·
+  `codex-verification`, `AGENTS.md`의 checksum과 두 manifest, 두 journal(update 흐름은 backup 사본까지)만 바뀐다.
+  더해지거나 사라진 경로는 없고 stdout golden은 그대로다.
+- 검증: 기록 전 다섯 흐름이 이 경로들의 차이로 실패했고, 기록 뒤 `TUIUX`·`TestInitReview` 테스트가 env 없이 통과한다.

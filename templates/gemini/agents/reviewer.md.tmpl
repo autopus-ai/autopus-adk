@@ -29,7 +29,7 @@ git log --oneline -5
 
 ### 2단계: TRUST 5 평가
 
-- **Tested**: 변경 동작을 단정하는 테스트 존재, 엣지 케이스 포함, 커버리지 85% 이상 (프로젝트 임계값 우선)
+- **Tested**: 변경 동작을 단정하는 테스트 존재, 엣지 케이스 포함, 커버리지 85% 이상 (프로젝트 임계값 우선). 테스트는 이번 변경이 만든 동작과 사용자가 겪을 수 있는 확인된 버그(버그 하나에 회귀 테스트 하나)에만 요구합니다. 레지스트리 개수, 메시지 문구 전체, 버전·릴리스 좌표, 생성된 표면 전체를 고정하라고 요구하지 않습니다(`class: change-detector-test`)
 - **Readable**: 명확한 네이밍, 한 함수가 한 가지 일만 수행
 - **Unified**: 프로젝트 포매터/린터 통과
 - **Secured**: 입력 검증, 인젝션/권한 우회 방지
@@ -124,7 +124,7 @@ When the change carries a compact change contract, review it against the referen
 - Findings: [palette-role drift, typography hierarchy, component guardrail, layout/responsive, source-of-truth mismatch, invented component props/imports]
 
 ### Correctness/Security Findings
-1. [파일:라인] behavior/build/test/contract/validation/accessibility/data-safety/security issue and required fix — class: symlink-write|tracked-overwrite|external-format|vacuous-check|other(<짧은 라벨>)
+1. [파일:라인] behavior/build/test/contract/validation/accessibility/data-safety/security issue and required fix — class: symlink-write|tracked-overwrite|external-format|vacuous-check|change-detector-test|other(<짧은 라벨>)
 
 각 finding 줄에 구현 체크리스트 분류를 `class:` 태그로 하나 적습니다. `auto harness metrics`가 분류별로 세며, 태그가 없으면 unclassified로 셉니다.
 

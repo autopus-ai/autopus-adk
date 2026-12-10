@@ -3,29 +3,25 @@ package cli
 import (
 	"bytes"
 	"flag"
-	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/insajin/autopus-adk/internal/goldenfile"
 )
 
-// updateComposeTableGolden rewrites the table golden files. Inspect the diff
-// against the SPEC cell values before committing a rewrite.
+// updateComposeTableGolden rewrites the table golden files. Deprecated: use
+// UPDATE_GOLDEN=1 (goldenfile.Env), which records every golden in the
+// repository; this flag is kept as an alias. Inspect the diff against the
+// SPEC cell values before committing a rewrite.
 var updateComposeTableGolden = flag.Bool("update-compose-table", false,
-	"rewrite testdata/quality_compose golden files")
+	"deprecated alias of UPDATE_GOLDEN=1: rewrite testdata/quality_compose golden files")
 
 // assertComposeTableGolden compares rendered bytes with one golden file.
 func assertComposeTableGolden(t *testing.T, name string, got []byte) {
 	t.Helper()
-	path := filepath.Join(composeTableTestdata, name)
-	if *updateComposeTableGolden {
-		require.NoError(t, os.WriteFile(path, got, 0o644))
-	}
-	want, err := os.ReadFile(path)
-	require.NoError(t, err, "missing golden %s; run with -update-compose-table", path)
-	assert.Equal(t, string(want), string(got), path)
+	goldenfile.Assert(t, filepath.Join(composeTableTestdata, name), got, *updateComposeTableGolden)
 }
 
 // Golden tables (REQ-MUX-05, REQ-MUX-18, REQ-MUX-19): every catalog fixture

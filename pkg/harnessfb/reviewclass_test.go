@@ -24,6 +24,7 @@ func TestFindingClass_OnlyTheTagDecides(t *testing.T) {
 		{"6. pkg/a.go:9 x **Class:** vacuous-check", "vacuous-check", ""},
 		{"7. pkg/a.go:10 x class: `external-format`", "external-format", ""},
 		// An earlier "class:" that names no class does not hide the tag.
+		{"9. pkg/a_test.go:4 pins the skill count - class: change-detector-test", "change-detector-test", ""},
 		{"8. pkg/a.svelte:3 drops the `class:active` directive - class: external-format", "external-format", ""},
 	}
 	for _, c := range cases {
@@ -31,7 +32,7 @@ func TestFindingClass_OnlyTheTagDecides(t *testing.T) {
 		assert.Equal(t, c.class, class, c.line)
 		assert.Equal(t, c.label, label, c.line)
 	}
-	assert.Equal(t, []string{"symlink-write", "tracked-overwrite", "external-format", "vacuous-check", "other", "unclassified"}, ClassIDs())
+	assert.Equal(t, []string{"symlink-write", "tracked-overwrite", "external-format", "vacuous-check", "change-detector-test", "other", "unclassified"}, ClassIDs())
 	assert.Equal(t, "Vacuous checks", ClassName("vacuous-check"))
 }
 
@@ -81,4 +82,16 @@ func TestTranscript_KeepsFinishedReviewTallies(t *testing.T) {
 	assert.Equal(t, VerdictApprove, second.Verdict)
 	assert.Equal(t, 0, second.Findings)
 	assert.NotEqual(t, first.Key, second.Key)
+}
+
+// The reviewer prompts list the class tags by hand; every checklist class
+// must be offered there, or reviewers can never tag a finding with it.
+func TestReviewerPrompts_OfferEveryClass(t *testing.T) {
+	for _, p := range []string{"content/agents/reviewer.md", "templates/gemini/agents/reviewer.md.tmpl", "templates/codex/agents/reviewer.toml.tmpl"} {
+		data, err := os.ReadFile(filepath.Join("..", "..", p))
+		require.NoError(t, err)
+		for _, id := range ClassIDs()[:len(DefectClasses)] {
+			assert.Contains(t, string(data), id+"|", "%s does not offer class %s", p, id)
+		}
+	}
 }
