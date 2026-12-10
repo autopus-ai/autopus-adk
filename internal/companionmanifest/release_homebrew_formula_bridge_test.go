@@ -191,6 +191,7 @@ func (fixture homebrewBridgeFixture) run(overrides map[string]string) ([]byte, e
 		"GITHUB_REF_NAME": currentReleaseCoordinate().tag, "COMPANION_VERSION": currentReleaseCoordinate().version,
 		"COMPANION_HOMEBREW_POLICY": "cask-only",
 		"MOCK_TAP_PRIOR_COMMIT":     fixture.priorCommit,
+		"MOCK_TAP_RELEASE_TAG":      currentReleaseCoordinate().tag,
 		"COMPANION_CHECKSUMS_PATH":  fixture.checksums,
 		"HOMEBREW_TAP_TOKEN":        "fixture-tap-token", "GH_TOKEN": "",
 	}

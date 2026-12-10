@@ -6,6 +6,7 @@ set -euo pipefail
 # --apply stopped with exit 75. Every reader must see past the first page.
 tests_dir=$(cd "$(dirname "$0")" && pwd)
 script_dir=$(cd "$tests_dir/.." && pwd)
+source "$tests_dir/testdata/release-coordinate.sh"
 mock_gh="$tests_dir/testdata/mock-release-prep-gh.sh"
 fail() { printf 'deployment policy pagination test: %s\n' "$1" >&2; exit 1; }
 temp=$(mktemp -d)

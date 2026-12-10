@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # Test-only GitHub Git Data/Contents API state machine.
 set -euo pipefail
+# The release tag under test is injected like the other inputs, never
+# restated: tests pass the tag of tests/testdata/release-coordinate.sh.
+readonly release_tag="${MOCK_TAP_RELEASE_TAG:?mock tap gh: MOCK_TAP_RELEASE_TAG is required}"
 
 # Injected, never duplicated: the publisher owns the tap coordinates and a
 # release bumps them. This fixture is installed outside the repo, so the
@@ -166,13 +169,13 @@ case "$endpoint" in
   *git/commits*)
     [[ "$method" == 'POST' && -f "$input" ]] || exit 64
     jq -e --arg tree "$target_tree" --arg parent "$prior_commit" '
-      .message == "Publish signed Cask for v0.60.0" and .tree == $tree and
+      .message == "Publish signed Cask for '"${release_tag}"'" and .tree == $tree and
       .parents == [$parent]
     ' "$input" >/dev/null || exit 65
     increment commit-create
     jq -n --arg sha "$target_commit" --arg tree "$target_tree" \
       --arg parent "$prior_commit" \
-      '{sha:$sha,message:"Publish signed Cask for v0.60.0",tree:{sha:$tree},
+      '{sha:$sha,message:"Publish signed Cask for '"${release_tag}"'",tree:{sha:$tree},
         parents:[{sha:$parent}],url:"https://example.invalid/target-commit"}'
     ;;
   *) exit 64 ;;

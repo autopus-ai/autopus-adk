@@ -4,6 +4,7 @@ umask 077
 
 tests_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 script_dir=$(cd -- "$tests_dir/.." && pwd)
+source "$tests_dir/testdata/release-coordinate.sh"
 runtime_lib="$script_dir/prepare-release-runtime-lib.sh"
 prep="$script_dir/prepare-release.sh"
 candidate_builder="$script_dir/build-omp-context-candidate.sh"
@@ -31,9 +32,9 @@ if env -i PATH="$PATH" HOME="${HOME-}" TMPDIR="${TMPDIR:-/tmp}" \
   /bin/bash "$candidate_builder" "$temp_dir/builder-output" >/dev/null 2>"$builder_error"; then
   fail 'candidate builder accepted the reserved GitHub tag variable'
 fi
-grep -Fq 'release tag is not exact A60' "$builder_error" || fail 'candidate builder still reads the reserved GitHub tag variable'
+grep -Fq 'release tag is not exact '"${coord_phase}" "$builder_error" || fail 'candidate builder still reads the reserved GitHub tag variable'
 if env -i PATH="$PATH" HOME="${HOME-}" TMPDIR="${TMPDIR:-/tmp}" \
-  COMPANION_RELEASE_TAG=v0.60.0 GITHUB_SHA=bad COMPANION_SOURCE_TREE=bad OMP_CONTEXT_STATIC_POLICY_B64=eA \
+  COMPANION_RELEASE_TAG=${coord_tag} GITHUB_SHA=bad COMPANION_SOURCE_TREE=bad OMP_CONTEXT_STATIC_POLICY_B64=eA \
   /bin/bash "$candidate_builder" "$temp_dir/builder-output" >/dev/null 2>"$builder_error"; then
   fail 'candidate builder accepted a malformed source commit'
 fi
