@@ -41,8 +41,11 @@ prior_pin() {
     "$script_dir/verify-public-key-lineage-coordinates.sh" | grep -Ex '[0-9a-f]{64}' ||
     fail "no ${coord_prior_phase} $1 archive pin in the lineage coordinates"
 }
+# Assign first: a failing $(prior_pin) inside an argument only ends the subshell.
+prior_amd64=$(prior_pin AMD64); prior_arm64=$(prior_pin ARM64)
+prior_linux_amd64=$(prior_pin LINUX_AMD64); prior_linux_arm64=$(prior_pin LINUX_ARM64)
 render_homebrew_cask "$temp/prior-cask.rb" "${coord_prior_version}" \
-  "$(prior_pin AMD64)" "$(prior_pin ARM64)" "$(prior_pin LINUX_AMD64)" "$(prior_pin LINUX_ARM64)"
+  "$prior_amd64" "$prior_arm64" "$prior_linux_amd64" "$prior_linux_arm64"
 [[ "$(git -C "$temp" hash-object "$temp/prior-cask.rb")" == \
    "$prior_cask_blob" ]] \
   || fail 'rendered '"${coord_prior_phase}"' Cask bytes differ from the pinned predecessor blob'
