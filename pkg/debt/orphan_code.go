@@ -79,9 +79,9 @@ func uncalledCode(files []srcFile) []Item {
 		if f.test {
 			continue
 		}
-		in := false
+		st := scanState{tmpl: js}
 		for _, l := range f.lines {
-			identifiers(l, &in, func(id string) { count[id]++ })
+			identifiers(l, &st, func(id string) { count[id]++ })
 		}
 	}
 	declared := map[string]int{}
