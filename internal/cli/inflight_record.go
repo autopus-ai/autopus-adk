@@ -68,7 +68,10 @@ func (t stopBackgroundTask) label() string {
 	var parts []string
 	switch t.Type {
 	case "shell", "monitor":
-		parts = []string{firstNonEmpty(t.Command, t.Description)}
+		// Claude Code sends the Bash or Monitor description with every task;
+		// the command often starts with a long `cd <path> &&` that the label
+		// cuts before anything a reader recognises.
+		parts = []string{firstNonEmpty(t.Description, t.Command)}
 	case "subagent":
 		parts = []string{t.AgentType, t.Description}
 	case "workflow":
