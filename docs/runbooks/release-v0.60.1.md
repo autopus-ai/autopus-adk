@@ -1,6 +1,6 @@
 # Release v0.60.1 (A61)
 
-Status: prepared 2026-12-10, not published. A61 is `v0.60.1`. A60 is
+Status: published 2026-12-10 (release `476913061`, tag object `0a33f0bc`, source `8b7cfc7e`; Release run 48584175697 passed on attempt 1, Upgrade Canary 48589767672 passed, tap `bb34320e`; `--apply` committed on the first attempt). A61 is `v0.60.1`. A60 is
 `v0.60.0`, immutable release `476512693`; see
 [release-v0.60.0.md](release-v0.60.0.md).
 
@@ -142,4 +142,6 @@ After v0.60.1 is published, the next move is
 `advance-release-coordinate.sh v0.60.1 A61 v0.60.2 A62 --measurements …`. The script
 refuses the move if a source file would pass 300 counted lines; the
 coordinates file then needs older pin blocks carried to
-`verify-public-key-lineage-shipped-pins.sh` first.
+`verify-public-key-lineage-shipped-pins-a57.sh` first. The A62 move needs
+this: it leaves the coordinates file at 302 counted lines until the A59 block
+is appended there (never the A60 block, which the move still reads).
