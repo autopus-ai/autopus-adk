@@ -178,3 +178,14 @@ func TestInflightRecord_PrunesRewakeAndTeammateState(t *testing.T) {
 		assert.FileExists(t, filepath.Join(dir, name), "%s is not a state file name", name)
 	}
 }
+
+// Claude Code sends a description with every shell task; a command that
+// opens with `cd <long path> &&` must not hide it (seen in a real wake on
+// 2026-12-10, which named only the cd prefix three times).
+func TestInflightLabel_ShellPrefersDescription(t *testing.T) {
+	cmd := "cd /Users/someone/work/project/.claude/worktrees/agent-1 && cargo test --workspace"
+	assert.Equal(t, "Run the workspace tests", stopBackgroundTask{Type: "shell", Command: cmd, Description: "Run the workspace tests"}.label())
+	// A Monitor tool watch arrives as a shell task with its until loop.
+	assert.Equal(t, "Wait for CI", stopBackgroundTask{Type: "shell", Command: "until gh run view 7; do sleep 30; done", Description: "Wait for CI"}.label())
+	assert.Contains(t, stopBackgroundTask{Type: "shell", Command: cmd}.label(), "cd /Users/someone")
+}

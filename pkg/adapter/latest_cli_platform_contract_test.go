@@ -12,7 +12,7 @@ import (
 func assertClaudeLatestCLIContract(t *testing.T, fixture latestCLIFixture) {
 	t.Helper()
 	manifest := fixture.manifests["claude-code"]
-	skillCount := 0
+	var skills []string
 	for _, path := range manifestPaths(manifest) {
 		if !strings.HasPrefix(path, ".claude/skills/") {
 			continue
@@ -25,13 +25,13 @@ func assertClaudeLatestCLIContract(t *testing.T, fixture latestCLIFixture) {
 			require.True(t, manifestHas(manifest, strings.Join(parts[:3], "/")+"/SKILL.md"), path)
 			continue
 		}
-		skillCount++
 		require.Len(t, parts, 4, path)
+		skills = append(skills, parts[2])
 		assert.Equal(t, "SKILL.md", parts[3], path)
 		assert.NotEqual(t, "autopus", parts[2], path)
 	}
 	// The router, its routes, and every reusable content skill installed here.
-	assert.Equal(t, installedSkillSurface(t, "claude-code"), skillCount)
+	assertInstalledSkillSurface(t, "claude-code", skills)
 	assert.True(t, manifestHas(manifest, ".claude/skills/auto-review/SKILL.md"))
 	assert.False(t, manifestHas(manifest, ".claude/skills/auto-go/SKILL.md"))
 	assert.NoDirExists(t, filepath.Join(fixture.root, ".claude", "skills", "autopus"))
@@ -47,7 +47,7 @@ func assertClaudeLatestCLIContract(t *testing.T, fixture latestCLIFixture) {
 func assertCodexLatestCLIContract(t *testing.T, fixture latestCLIFixture) {
 	t.Helper()
 	manifest := fixture.manifests["codex"]
-	skillCount := 0
+	var skills []string
 	for _, path := range manifestPaths(manifest) {
 		assert.False(t, strings.HasPrefix(path, ".codex/prompts/"), path)
 		assert.False(t, strings.HasPrefix(path, ".agents/skills/"), path)
@@ -63,12 +63,12 @@ func assertCodexLatestCLIContract(t *testing.T, fixture latestCLIFixture) {
 			require.True(t, manifestHas(manifest, strings.Join(parts[:3], "/")+"/SKILL.md"), path)
 			continue
 		}
-		skillCount++
 		require.Len(t, parts, 4, path)
 		assert.True(t, strings.HasPrefix(parts[2], "codex-"), path)
+		skills = append(skills, strings.TrimPrefix(parts[2], "codex-"))
 		assert.Equal(t, "SKILL.md", parts[3], path)
 	}
-	assert.Equal(t, installedSkillSurface(t, "codex"), skillCount)
+	assertInstalledSkillSurface(t, "codex", skills)
 	assert.NoDirExists(t, filepath.Join(fixture.root, ".codex", "prompts"))
 	assert.NoFileExists(t, filepath.Join(fixture.root, ".codex", "skills", "auto.md"))
 
