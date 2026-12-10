@@ -22,7 +22,7 @@ kept doing the second.
 | 2 | Release-coordinate tests read the coordinate from one place instead of each pinning the literal | Separate change |
 | 3 | One golden update mechanism: `UPDATE_GOLDEN=1`, `internal/goldenfile`, `make golden` | Done (this change) |
 | 4 | `auto debt` detector driven by history: test lines whose literals keep changing in commits that change only tests | Later |
-| 5 | Remove or rewrite the remaining count and wording pins, each with mutation evidence (`auto verify mutate`) that the rewritten test still kills what the old one killed, before anything is deleted | Later |
+| 5 | Remove or rewrite the remaining count and wording pins, each with mutation evidence (`auto verify mutate`) that the rewritten test still kills what the old one killed, before anything is deleted | Done (2026-12-10): Go lines `churned-pin` found are converted or declared with a reason in `.autopus/debt/false-positives.tsv`; release shell tests read `tests/testdata/release-coordinate.sh` |
 
 ## Decided
 
@@ -43,7 +43,7 @@ kept doing the second.
 
 | Goldens | Test | Switch |
 | --- | --- | --- |
-| `internal/cli/testdata/quality_compose/*.golden` (22) | `TestComposeTable_Golden*`, `TestComposeLineInput_*` and the session tests that read them | `UPDATE_GOLDEN=1` (alias `-update-compose-table`) |
+| `internal/cli/testdata/quality_compose/*.golden` (23) | `TestComposeTable_Golden*`, `TestComposeLineInput_*`, `TestComposeEffortOptions_Golden*` and the session tests that read them | `UPDATE_GOLDEN=1` (alias `-update-compose-table`) |
 | `.autopus/specs/SPEC-TUIUX-001/evidence/base-goldens/*` | `TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput` | `UPDATE_GOLDEN=1` (alias `TUIUX_WRITE_GOLDENS=1`) |
 | `internal/cli/testdata/panerm_s16/*` | `TestPanermS16_*` | `UPDATE_GOLDEN=1` (alias `AUTOPUS_PANERM_S16_CAPTURE=1`) |
 | `e2e/testdata/version_output.golden` | `TestGolden` (`-tags e2e`) | `UPDATE_GOLDEN=1` (alias `-update`) |

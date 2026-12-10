@@ -27,8 +27,8 @@ func TestOMPGenerate_UsesOnlyNativeSkillsAndCommandsWithoutBaseConfig(t *testing
 	paths := manifestPaths(t, root)
 	assert.Greater(t, countPathsWithPrefix(paths, ".omp/skills/"), len(workflowSpecs))
 	assert.Equal(t, len(workflowSpecs), countPathsWithPrefix(paths, ".omp/commands/"))
-	assert.Equal(t, 4, countPathsWithPrefix(paths, ".omp/agents/"))
-	assert.Equal(t, 4, countPathsWithPrefix(paths, ompRuleDir+"/"+ompRuleFilePrefix))
+	assertOneOMPAgentPerCanonicalAgent(t, paths)
+	assert.Equal(t, contentRuleCount(t), countPathsWithPrefix(paths, ompRuleDir+"/"+ompRuleFilePrefix))
 	assert.Contains(t, paths, configFile)
 	assert.FileExists(t, filepath.Join(root, configFile))
 	for _, path := range paths {

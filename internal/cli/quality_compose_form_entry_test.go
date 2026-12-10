@@ -82,9 +82,10 @@ func TestQualityComposeForms_ClaudeAgentApplyGeneratesThePreview(t *testing.T) {
 	out, err := runQualityForms(t, dir, nil, formInput("2\n", "2\n", "2\n", "2\n", "3\n", "\n", "\n", "2\n", "\n"), "--apply")
 
 	require.NoError(t, err, out)
-	claudeMarks, codexMarks := assertGeneratedEqualsTable(t, dir, plainComposeHeaders(composeRenderedTable(t, out, composeFormPreviewMarker)))
+	preview := plainComposeHeaders(composeRenderedTable(t, out, composeFormPreviewMarker))
+	_, codexMarks := assertGeneratedEqualsTable(t, dir, preview)
 	// The top-rung reviewer keeps the top-rung cell under claude-custom.
-	assert.Equal(t, 3, claudeMarks)
+	assert.Equal(t, canonicalAgentsExcept("reviewer"), composeMarkedAgents(preview, "Claude Code"))
 	assert.Zero(t, codexMarks)
 	assert.Equal(t, composeTableClaudeCell{model: "opus", effort: "high"}, readComposeTableClaudeProfile(t, dir, "frontend-specialist"))
 	assert.Equal(t, composeTableClaudeCell{model: "sonnet", effort: "medium"}, readComposeTableClaudeProfile(t, dir, "ux-validator"))

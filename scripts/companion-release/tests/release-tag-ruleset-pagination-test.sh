@@ -7,6 +7,7 @@ set -euo pipefail
 # right after it was created. Every ruleset reader must see past a page.
 tests_dir=$(cd "$(dirname "$0")" && pwd)
 script_dir=$(cd "$tests_dir/.." && pwd)
+source "$tests_dir/testdata/release-coordinate.sh"
 mock_gh="$tests_dir/testdata/mock-release-prep-gh.sh"
 fail() { printf 'release tag ruleset pagination test: %s\n' "$1" >&2; exit 1; }
 temp=$(mktemp -d)
@@ -17,12 +18,12 @@ state="$temp/state"
 export MOCK_RELEASE_PREP_STATE="$state" PATH="$temp/bin:$PATH"
 printf '0\n' >"$state/write-count"; : >"$state/calls.log"
 printf 'armed\n' >"$state/ruleset-state"
-jq -n '[{id: 596, type: "tag", name: "v0.60.0"}]' >"$state/deployment-policies.json"
+jq -n '[{id: 596, type: "tag", name: "'"${coord_tag}"'"}]' >"$state/deployment-policies.json"
 
 # 150 tag rulesets; the release ruleset is the last one, past both the
 # default page of 30 and a page of 100.
 jq -n '[range(0; 149) | {id: (2000 + .), name: "older-\(.)", target: "tag"}] +
-  [{id: 777, name: "autopus-v0.60.0-release-authority", target: "tag"}]' \
+  [{id: 777, name: "autopus-'"${coord_tag}"'-release-authority", target: "tag"}]' \
   >"$state/rulesets.json"
 endpoint='repos/autopus-ai/autopus-adk/rulesets?includes_parents=true&targets=tag'
 

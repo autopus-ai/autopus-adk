@@ -48,8 +48,8 @@ func TestInitComposeForms_CodexTabEditIsSavedAndGenerated(t *testing.T) {
 	assert.Equal(t, "codex-custom", saved.Providers["codex"])
 	assert.Equal(t, "sonnet", saved.Presets["codex-custom"].Agents["reviewer"])
 	// reviewer moves to Luna on Codex and keeps the top rung on Claude Code.
-	assert.Equal(t, config.CodexProfile{Model: "gpt-6-luna", Effort: "max"}, readComposeCodexProfile(t, dir, "reviewer"))
-	assert.Equal(t, composeTableClaudeCell{model: "claude-opus-5-5", effort: "max"}, readComposeTableClaudeProfile(t, dir, "reviewer"))
+	assert.Equal(t, config.CodexProfile{Model: config.CodexLunaModel, Effort: "max"}, readComposeCodexProfile(t, dir, "reviewer"))
+	assert.Equal(t, composeTableClaudeCell{model: config.ClaudeOpusModel, effort: "max"}, readComposeTableClaudeProfile(t, dir, "reviewer"))
 	assert.Len(t, *run.probes, 1)
 	assert.False(t, run.adapterProbed(t))
 }

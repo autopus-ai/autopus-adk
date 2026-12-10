@@ -4,6 +4,7 @@ umask 077
 
 tests_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 script_dir=$(cd -- "$tests_dir/.." && pwd)
+source "$tests_dir/testdata/release-coordinate.sh"
 fail() { printf 'release homebrew hardening test: %s\n' "$1" >&2; exit 1; }
 
 # The mock tap head must equal the pin the publisher enforces, or every case
@@ -23,25 +24,31 @@ mkdir -m 0700 "$state" "$temp/bin"
 install -m 0700 "$tests_dir/testdata/mock-tap-gh.sh" "$temp/bin/gh"
 checksums="$temp/checksums.txt"
 {
-  printf '%064d  autopus-adk_0.60.0_darwin_amd64.tar.gz\n' 1
-  printf '%064d  autopus-adk_0.60.0_darwin_arm64.tar.gz\n' 2
-  printf '%064d  autopus-adk_0.60.0_linux_amd64.tar.gz\n' 3
-  printf '%064d  autopus-adk_0.60.0_linux_arm64.tar.gz\n' 4
+  printf '%064d  autopus-adk_'"${coord_version}"'_darwin_amd64.tar.gz\n' 1
+  printf '%064d  autopus-adk_'"${coord_version}"'_darwin_arm64.tar.gz\n' 2
+  printf '%064d  autopus-adk_'"${coord_version}"'_linux_amd64.tar.gz\n' 3
+  printf '%064d  autopus-adk_'"${coord_version}"'_linux_arm64.tar.gz\n' 4
 } >"$checksums"
 
-# A60 updates only the Cask from the exact A59 tap head and keeps Formula frozen.
-# The digests are A59's published archive digests, so rendering them has to
+# The current release updates only the Cask from its predecessor's exact tap head
+# and keeps Formula frozen. The digests are the predecessor's published archive
+# digests, read from the lineage pins the move records, so rendering them has to
 # reproduce the live tap blob byte for byte. That equality is what proves the
 # PRIOR_* pins name the tap this release actually builds on.
 source "$script_dir/publish-homebrew-formula-bridge-render.sh"
-render_homebrew_cask "$temp/prior-cask.rb" 0.59.0 \
-  'cde2cb6e95f05a5e2b0d7e7cadabc75871b7201c07e51a71da6287c46140d0a1' \
-  '7f59994fc7e652022a38d3ebb2d29a89a40440fccc5d1197862a504c6df44050' \
-  '218523f5b3aad74b57bb852d46b604452ab5e17a51244e373bf9596b36d651b4' \
-  '34f0f21bf84db68b18ac0ce8ba34c9ddd1c025cc6f9afe753237cf987f4503ed'
+prior_pin() {
+  sed -n "s/^readonly ${coord_prior_phase}_$1_ARCHIVE_SHA256='\([0-9a-f]\{64\}\)'\$/\1/p" \
+    "$script_dir/verify-public-key-lineage-coordinates.sh" | grep -Ex '[0-9a-f]{64}' ||
+    fail "no ${coord_prior_phase} $1 archive pin in the lineage coordinates"
+}
+# Assign first: a failing $(prior_pin) inside an argument only ends the subshell.
+prior_amd64=$(prior_pin AMD64); prior_arm64=$(prior_pin ARM64)
+prior_linux_amd64=$(prior_pin LINUX_AMD64); prior_linux_arm64=$(prior_pin LINUX_ARM64)
+render_homebrew_cask "$temp/prior-cask.rb" "${coord_prior_version}" \
+  "$prior_amd64" "$prior_arm64" "$prior_linux_amd64" "$prior_linux_arm64"
 [[ "$(git -C "$temp" hash-object "$temp/prior-cask.rb")" == \
    "$prior_cask_blob" ]] \
-  || fail 'rendered A59 Cask bytes differ from the pinned predecessor blob'
+  || fail 'rendered '"${coord_prior_phase}"' Cask bytes differ from the pinned predecessor blob'
 render_homebrew_formula_bridge "$temp/frozen-formula.rb" v0.50.71 0.50.71 \
   "$(printf '%064d' 1)" "$(printf '%064d' 2)" \
   "$(printf '%064d' 3)" "$(printf '%064d' 4)"
@@ -52,9 +59,9 @@ jq -n --arg content "$(base64 <"$temp/frozen-formula.rb" | tr -d '\r\n')" \
 jq -n --arg sha "$prior_tap_commit" '{ref:"refs/heads/main",object:{type:"commit",sha:$sha,url:"https://example.invalid/prior-commit"}}' \
   >"$state/branch.json"
 cp "$state/formula.json" "$temp/formula-before.json"
-bridge_env=(PATH="$temp/bin:$PATH" MOCK_TAP_STATE="$state" GITHUB_REF_NAME=v0.60.0
+bridge_env=(PATH="$temp/bin:$PATH" MOCK_TAP_STATE="$state" GITHUB_REF_NAME=${coord_tag}
   MOCK_TAP_PRIOR_COMMIT="$prior_tap_commit"
-  COMPANION_VERSION=0.60.0 COMPANION_HOMEBREW_POLICY=cask-only
+  COMPANION_VERSION=${coord_version} COMPANION_HOMEBREW_POLICY=cask-only
   COMPANION_CHECKSUMS_PATH="$checksums" HOMEBREW_TAP_TOKEN=fixture)
 env "${bridge_env[@]}" bash "$script_dir/publish-homebrew-formula-bridge.sh"
 [[ "$(<"$state/ref-update.calls")" == 1 &&
@@ -62,7 +69,7 @@ env "${bridge_env[@]}" bash "$script_dir/publish-homebrew-formula-bridge.sh"
    "$(<"$state/tree-create.calls")" == 1 &&
    "$(<"$state/commit-create.calls")" == 1 &&
    "$(<"$state/formula-get.calls")" == 1 ]] \
-  || fail 'A60 did not update only the Cask'
+  || fail "${coord_phase}"' did not update only the Cask'
 cmp -s "$temp/formula-before.json" "$state/formula.json" \
   || fail 'frozen v0.50.71 Formula blob or bytes changed'
 env "${bridge_env[@]}" bash "$script_dir/publish-homebrew-formula-bridge.sh"
@@ -71,13 +78,13 @@ env "${bridge_env[@]}" bash "$script_dir/publish-homebrew-formula-bridge.sh"
    "$(<"$state/tree-create.calls")" == 1 &&
    "$(<"$state/commit-create.calls")" == 1 &&
    "$(<"$state/formula-get.calls")" == 2 ]] \
-  || fail 'A60 Cask-only reconciler is not idempotent'
+  || fail "${coord_phase}"' Cask-only reconciler is not idempotent'
 
 # An already-current Cask must bind to one stable head with the frozen Formula.
 touch "$state/idempotent-formula-race"
 if env "${bridge_env[@]}" bash "$script_dir/publish-homebrew-formula-bridge.sh" \
   >/dev/null 2>&1; then
-  fail 'A60 accepted idempotent Cask bytes across concurrent Formula drift'
+  fail "${coord_phase}"' accepted idempotent Cask bytes across concurrent Formula drift'
 fi
 rm -f -- "$state/idempotent-formula-race"
 [[ "$(<"$state/ref-update.calls")" == 1 &&
@@ -85,7 +92,7 @@ rm -f -- "$state/idempotent-formula-race"
      '8888888888888888888888888888888888888888' &&
    "$(jq -er '.sha' "$state/formula.json")" == \
      '6666666666666666666666666666666666666666' ]] \
-  || fail 'A60 mutated tap state after idempotent Formula drift'
+  || fail "${coord_phase}"' mutated tap state after idempotent Formula drift'
 jq -n '{ref:"refs/heads/main",object:{type:"commit",sha:"3333333333333333333333333333333333333333",url:"https://example.invalid/target-commit"}}' \
   >"$state/branch.json"
 jq -n --arg content "$(base64 <"$temp/frozen-formula.rb" | tr -d '\r\n')" \
@@ -94,13 +101,13 @@ rm -f -- "$state/branch-get.calls"
 touch "$state/idempotent-ref-race"
 if env "${bridge_env[@]}" bash "$script_dir/publish-homebrew-formula-bridge.sh" \
   >/dev/null 2>&1; then
-  fail 'A60 accepted a branch move after idempotent tree verification'
+  fail "${coord_phase}"' accepted a branch move after idempotent tree verification'
 fi
 rm -f -- "$state/idempotent-ref-race"
 [[ "$(<"$state/ref-update.calls")" == 1 &&
    "$(jq -er '.object.sha' "$state/branch.json")" == \
      '4444444444444444444444444444444444444444' ]] \
-  || fail 'A60 updated Cask during idempotent head verification'
+  || fail "${coord_phase}"' updated Cask during idempotent head verification'
 
 # An update-needed retry must reject pre-existing tap-head or Formula drift.
 jq -n --arg content "$(base64 <"$temp/prior-cask.rb" | tr -d '\r\n')" \
@@ -109,20 +116,20 @@ jq -n '{ref:"refs/heads/main",object:{type:"commit",sha:"44444444444444444444444
   >"$state/branch.json"
 if env "${bridge_env[@]}" bash "$script_dir/publish-homebrew-formula-bridge.sh" \
   >/dev/null 2>&1; then
-  fail 'A60 accepted a drifted Homebrew tap predecessor commit'
+  fail "${coord_phase}"' accepted a drifted Homebrew tap predecessor commit'
 fi
 [[ "$(<"$state/ref-update.calls")" == 1 ]] \
-  || fail 'A60 updated Cask after predecessor commit drift'
+  || fail "${coord_phase}"' updated Cask after predecessor commit drift'
 jq -n --arg sha "$prior_tap_commit" '{ref:"refs/heads/main",object:{type:"commit",sha:$sha,url:"https://example.invalid/prior-commit"}}' \
   >"$state/branch.json"
 jq -n --arg content "$(base64 <"$temp/frozen-formula.rb" | tr -d '\r\n')" \
   '{sha:"5555555555555555555555555555555555555555",content:$content}' >"$state/formula.json"
 if env "${bridge_env[@]}" bash "$script_dir/publish-homebrew-formula-bridge.sh" \
   >/dev/null 2>&1; then
-  fail 'A60 accepted frozen Formula blob drift'
+  fail "${coord_phase}"' accepted frozen Formula blob drift'
 fi
 [[ "$(<"$state/ref-update.calls")" == 1 ]] \
-  || fail 'A60 mutated tap state after frozen Formula drift'
+  || fail "${coord_phase}"' mutated tap state after frozen Formula drift'
 
 # A branch move after the head check must make the non-force ref CAS fail.
 jq -n --arg content "$(base64 <"$temp/frozen-formula.rb" | tr -d '\r\n')" \
@@ -132,15 +139,15 @@ jq -n --arg sha "$prior_tap_commit" '{ref:"refs/heads/main",object:{type:"commit
 touch "$state/race-before-ref"
 if env "${bridge_env[@]}" bash "$script_dir/publish-homebrew-formula-bridge.sh" \
   >/dev/null 2>&1; then
-  fail 'A60 accepted a concurrent Homebrew branch move'
+  fail "${coord_phase}"' accepted a concurrent Homebrew branch move'
 fi
 rm -f -- "$state/race-before-ref"
 [[ "$(<"$state/ref-update.calls")" == 1 &&
    "$(jq -er '.object.sha' "$state/branch.json")" == \
      '4444444444444444444444444444444444444444' ]] \
-  || fail 'A60 overwrote a concurrent Homebrew branch move'
+  || fail "${coord_phase}"' overwrote a concurrent Homebrew branch move'
 
-# A concurrent Formula-changing commit must also win the race and reject A60.
+# A concurrent Formula-changing commit must also win the race and reject the release.
 jq -n --arg content "$(base64 <"$temp/frozen-formula.rb" | tr -d '\r\n')" \
   '{sha:"4ebc6c38925002dec00759823d4dd847a499818a",content:$content}' >"$state/formula.json"
 jq -n --arg sha "$prior_tap_commit" '{ref:"refs/heads/main",object:{type:"commit",sha:$sha,url:"https://example.invalid/prior-commit"}}' \
@@ -148,13 +155,13 @@ jq -n --arg sha "$prior_tap_commit" '{ref:"refs/heads/main",object:{type:"commit
 touch "$state/formula-race-before-ref"
 if env "${bridge_env[@]}" bash "$script_dir/publish-homebrew-formula-bridge.sh" \
   >/dev/null 2>&1; then
-  fail 'A60 accepted a concurrent Formula drift commit'
+  fail "${coord_phase}"' accepted a concurrent Formula drift commit'
 fi
 rm -f -- "$state/formula-race-before-ref"
 [[ "$(<"$state/ref-update.calls")" == 1 &&
    "$(jq -er '.sha' "$state/formula.json")" == \
      '6666666666666666666666666666666666666666' ]] \
-  || fail 'A60 overwrote a concurrent Formula drift commit'
+  || fail "${coord_phase}"' overwrote a concurrent Formula drift commit'
 
 # The ref read right after the PATCH can lag and still name the predecessor
 # (v0.51.4: the Cask was published at 08:13:08 and this read failed the same
@@ -171,17 +178,17 @@ reset_update_needed() {
 reset_update_needed
 touch "$state/stale-final-ref"
 env "${bridge_env[@]}" bash "$script_dir/publish-homebrew-formula-bridge.sh" >/dev/null 2>&1 \
-  || fail 'A60 failed a publication whose final ref read lagged'
+  || fail "${coord_phase}"' failed a publication whose final ref read lagged'
 rm -f -- "$state/stale-final-ref" "$state/stale-reads"
 [[ "$(<"$state/ref-update.calls")" == 2 &&
    "$(jq -er '.object.sha' "$state/branch.json")" == \
      '3333333333333333333333333333333333333333' ]] \
-  || fail 'A60 did not publish once across a lagging ref read'
+  || fail "${coord_phase}"' did not publish once across a lagging ref read'
 reset_update_needed
 touch "$state/moved-after-ref"
 if env "${bridge_env[@]}" bash "$script_dir/publish-homebrew-formula-bridge.sh" \
   >/dev/null 2>&1; then
-  fail 'A60 accepted a third commit on the tap head after publication'
+  fail "${coord_phase}"' accepted a third commit on the tap head after publication'
 fi
 rm -f -- "$state/moved-after-ref"
 

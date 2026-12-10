@@ -174,9 +174,10 @@ func TestUpdateCompose_GroupEditGeneratesTheApprovedTable(t *testing.T) {
 	assert.Equal(t, "custom", written.Default)
 	assert.Equal(t, composeTableK, written.Presets["custom"].Agents)
 
-	claudeMarks, codexMarks := assertGeneratedEqualsTable(t, dir, composeRenderedTable(t, out, "미리보기 (아직 바뀌지 않음)"))
+	preview := composeRenderedTable(t, out, "미리보기 (아직 바뀌지 않음)")
+	_, codexMarks := assertGeneratedEqualsTable(t, dir, preview)
 	// The kept top-rung reviewer keeps its Claude Code cell.
-	assert.Equal(t, 3, claudeMarks)
+	assert.Equal(t, canonicalAgentsExcept("reviewer"), composeMarkedAgents(preview, "Claude Code"))
 	assert.Equal(t, 1, codexMarks)
 	assert.Equal(t, composeTableClaudeCell{model: "haiku"}, readComposeTableClaudeProfile(t, dir, "frontend-specialist"))
 	assert.Equal(t, config.CodexProfile{Model: "gpt-6-luna", Effort: "medium"}, readComposeCodexProfile(t, dir, "frontend-specialist"))

@@ -194,9 +194,10 @@ func TestQualityCompose_ApplyGeneratesTheApprovedPreviewWithTheRunSnapshot(t *te
 		claude := readComposeTableClaudeProfile(t, dir, "frontend-specialist")
 		assert.Equal(t, "haiku", claude.model)
 		assert.Empty(t, claude.effort, "a haiku agent carries no effort line")
-		claudeMarks, codexMarks := assertGeneratedEqualsTable(t, dir, composeRenderedTable(t, out, "미리보기 (아직 바뀌지 않음)"))
+		preview := composeRenderedTable(t, out, "미리보기 (아직 바뀌지 않음)")
+		_, codexMarks := assertGeneratedEqualsTable(t, dir, preview)
 		// The kept top-rung reviewer keeps its Claude Code cell.
-		assert.Equal(t, 3, claudeMarks)
+		assert.Equal(t, canonicalAgentsExcept("reviewer"), composeMarkedAgents(preview, "Claude Code"))
 		assert.Equal(t, 1, codexMarks)
 	})
 }

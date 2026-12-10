@@ -45,7 +45,8 @@ func TestComposeForms_AllToolsGroupEditBindsCustom(t *testing.T) {
 		"3. opus — Claude Code: opus-5-5 · high | Codex: 6.1-sol · xhigh\n"+
 		"4. sonnet — Claude Code: sonnet-5-5 · max | Codex: 6-luna · max\n"+
 		"5. haiku — Claude Code: haiku-5-5 · - | Codex: 6-luna · medium\n")
-	assert.Equal(t, 3, composeFormMarks(t, out, "Claude Code"))
+	assert.Equal(t, canonicalAgentsExcept("reviewer"),
+		composeMarkedAgents(composeRenderedTable(t, out, composeFormPreviewMarker), "Claude Code"))
 	assert.Equal(t, 1, composeFormMarks(t, out, "Codex"))
 	assert.Contains(t, out, "바뀌는 설정:\n"+
 		"  quality.presets.custom 새로 씀 (4개 에이전트)\n"+

@@ -71,8 +71,12 @@ func TestPrepareAgentFiles_NativeBalancedCatalogUnknownKeepsExactProfile(t *test
 	assert.Contains(t, report, config.CodexAstraModel+"/"+config.CodexEffortMax)
 	assert.Contains(t, report, config.CodexLunaModel+"/"+config.CodexEffortMax)
 	assert.Contains(t, report, config.CodexSolModel+"/"+config.CodexEffortXHigh)
-	// Three distinct profiles across the four agents, each reported once.
-	assert.Equal(t, 3, strings.Count(report, "\n"))
+	// Each distinct profile across the agents is reported once.
+	distinct := map[config.CodexProfile]bool{}
+	for _, profile := range nativeBalancedCodexTOML {
+		distinct[profile] = true
+	}
+	assert.Equal(t, len(distinct), strings.Count(report, "\n"))
 }
 
 func TestPrepareAgentFiles_NativeBalancedRefusesCatalogSubstitution(t *testing.T) {

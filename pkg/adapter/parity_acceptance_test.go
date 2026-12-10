@@ -59,13 +59,13 @@ func TestAcceptance_S2_GeminiRuleSetMatchesSource(t *testing.T) {
 	for name := range rules {
 		got = append(got, name)
 	}
-	want := []string{"autonomy.md", "file-size-limit.md", "language-policy.md", "lore-commit.md"}
+	sources := contentSourceNames(t, "rules")
+	want := append([]string(nil), sources...)
 	for name := range platformRuleAdditions["gemini"] {
 		want = append(want, name)
 	}
-	// @AX:NOTE: [AUTO] magic constant — 4 equals the total canonical rule count in content/rules/; update this oracle when source rules are added or removed
-	assert.ElementsMatch(t, want, got, "Gemini rule basenames must equal the 4 content/rules sources plus the documented Antigravity additions")
-	assert.Len(t, got, 4+len(platformRuleAdditions["gemini"]))
+	assert.ElementsMatch(t, want, got, "Gemini rule basenames must equal the content/rules sources plus the documented Antigravity additions")
+	assert.Len(t, got, len(sources)+len(platformRuleAdditions["gemini"]))
 	// Gemini rule exclusion set must be empty.
 	assert.Empty(t, platformRuleExclusions["gemini"])
 }
@@ -124,14 +124,18 @@ func TestAcceptance_S9_ParityGateCoversOMP(t *testing.T) {
 	assert.Empty(t, platformRuleExclusions["omp"], "omp rule exclusion set must be empty")
 	assert.Empty(t, platformSkillExclusions["omp"], "omp skill exclusion set must be empty")
 
-	// omp covers the full 4-rule source set, and the four incumbents keep the
-	// counts they reported before omp joined the gate, so the addition is
-	// provably non-regressive.
+	// omp covers the full content/rules source set, and the incumbents keep
+	// generating every source rule plus their documented additions, so the
+	// addition is provably non-regressive.
+	sources := contentSourceNames(t, "rules")
 	ompRules := generatePlatformRules(t, "omp")
-	assert.Len(t, ompRules, 4, "omp generates exactly 4 rules")
+	assert.Len(t, ompRules, len(sources), "omp generates exactly the source rules")
+	for _, name := range sources {
+		assert.Contains(t, ompRules, name, "omp rule %s", name)
+	}
 	for _, platform := range []string{"claude", "gemini", "opencode"} {
-		assert.Len(t, generatePlatformRules(t, platform), 4+len(platformRuleAdditions[platform]),
-			"%s still generates exactly the 4 source rules (plus its documented additions) after omp joins the gate", platform)
+		assert.Len(t, generatePlatformRules(t, platform), len(sources)+len(platformRuleAdditions[platform]),
+			"%s still generates exactly the source rules (plus its documented additions) after omp joins the gate", platform)
 	}
 	assert.Empty(t, generatePlatformRules(t, "codex"),
 		"Codex 0.149.1 carries policy through native skills and AGENTS.md")

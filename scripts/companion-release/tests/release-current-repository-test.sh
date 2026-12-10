@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 set -euo pipefail
 repo=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/../../.." && pwd)
-python3 - "$repo" <<'PY'
+source "$repo/scripts/companion-release/tests/testdata/release-coordinate.sh"
+python3 - "$repo" "$coord_tag" <<'PY'
 from pathlib import Path
 import sys
 root = Path(sys.argv[1])
+tag = sys.argv[2]
 workflow = (root / '.github/workflows/release.yaml').read_text()
 assert workflow.count("--candidate-repository 'autopus-ai/autopus-adk'") == 2
 assert "--candidate-repository 'Insajin/autopus-adk'" not in workflow
@@ -16,7 +18,7 @@ lineage = (root / 'scripts/companion-release/produce-omp-context-lineage.sh').re
 assert "--source-repository 'autopus-ai/autopus-adk'" in lineage
 assert "--source-repository 'Insajin/autopus-adk'" not in lineage
 signature = (root / 'scripts/companion-release/verify-current-release-signatures.sh').read_text()
-assert "readonly COSIGN_IDENTITY='https://github.com/autopus-ai/autopus-adk/.github/workflows/release.yaml@refs/tags/v0.60.0'" in signature
+assert f"readonly COSIGN_IDENTITY='https://github.com/autopus-ai/autopus-adk/.github/workflows/release.yaml@refs/tags/{tag}'" in signature
 preflight = (root / 'scripts/release-tools/preflight-release.sh').read_text()
 assert "readonly repository='autopus-ai/autopus-adk'" in preflight
 assert 'identity="https://github.com/autopus-ai/autopus-adk/.github/workflows/release.yaml@refs/tags/${predecessor_tag}"' in preflight

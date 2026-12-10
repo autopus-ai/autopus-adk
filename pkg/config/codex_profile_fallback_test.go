@@ -16,7 +16,7 @@ func TestResolveCodexProfile_AstraFallbackChain(t *testing.T) {
 	}{
 		{
 			name:    "Sol",
-			catalog: `{"models":[{"slug":"gpt-6.1-sol","supported_reasoning_levels":[{"effort":"max"}]},{"slug":"gpt-5.6-sol","supported_reasoning_levels":[{"effort":"max"}]}]}`,
+			catalog: `{"models":[{"slug":"` + CodexSolModel + `","supported_reasoning_levels":[{"effort":"max"}]},{"slug":"gpt-5.6-sol","supported_reasoning_levels":[{"effort":"max"}]}]}`,
 			want:    CodexProfile{Model: CodexSolModel, Effort: CodexEffortMax},
 		},
 		{

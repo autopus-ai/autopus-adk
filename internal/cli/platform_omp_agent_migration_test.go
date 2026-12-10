@@ -8,6 +8,7 @@ package cli
 import (
 	"crypto/sha256"
 	"encoding/json"
+	"fmt"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -135,11 +136,11 @@ func TestOMPAgentSurfaceLines(t *testing.T) {
 	owned := autopus
 	owned.UserAgentFiles, owned.DisabledAgentsUserOwned = []string{"reviewer"}, true
 	lines := ompAgentSurfaceLines(owned, cfg, true, ko)
-	assert.Len(t, lines, 6, "three added agents, the user file, the user-owned claim, and the migration")
+	assert.Len(t, lines, len(config.CanonicalAgentNames())-1+3, "the added agents, the user file, the user-owned claim, and the migration")
 	assert.Contains(t, lines, ".omp/agents/reviewer.md는 사용자 파일이라 그대로 둡니다")
 	assert.NotContains(t, lines, "+ .omp/agents/reviewer.md")
 	assert.Contains(t, lines, ko.userOwned)
-	assert.NotContains(t, lines, "task.disabledAgents: scout, security-reviewer, sonic, designer, librarian, seance")
+	assert.NotContains(t, lines, "task.disabledAgents: "+strings.Join(config.OMPAutopusDisabledAgents(), ", "))
 
 	migrated := autopus
 	migrated.RecordedAgents, migrated.DisabledAgentsClaimed = recorded, true
@@ -152,19 +153,22 @@ func TestOMPAgentSurfaceLines(t *testing.T) {
 	lines = ompAgentSurfaceLines(unclaimable, cfg, true, ko)
 	assert.Contains(t, lines, ko.unclaimable)
 	assert.NotContains(t, lines, ko.userOwned)
-	assert.NotContains(t, lines, "task.disabledAgents: scout, security-reviewer, sonic, designer, librarian, seance")
-	assert.Equal(t, "task.disabledAgents was not written: .omp/config.yml cannot be read safely "+
-		"(a symlink, invalid YAML, several documents, an alias, a flow-style mapping, "+
-		"or a lone CR, NEL, LS, or PS line break); scout, security-reviewer, sonic, designer, librarian, and seance stay enabled", en.unclaimable)
+	assert.NotContains(t, lines, "task.disabledAgents: "+strings.Join(config.OMPAutopusDisabledAgents(), ", "))
+	assert.True(t, strings.HasPrefix(en.unclaimable, "task.disabledAgents was not written: .omp/config.yml cannot be read safely"), en.unclaimable)
+	_, named, found := strings.Cut(strings.TrimSuffix(en.unclaimable, " stay enabled"), "); ")
+	require.True(t, found, en.unclaimable)
+	assert.Equal(t, config.OMPAutopusDisabledAgents(), strings.Split(strings.Replace(named, ", and ", ", ", 1), ", "),
+		"the warning names exactly the agents that stay enabled")
 	frozen := unclaimable
 	frozen.RecordedAgents, frozen.DisabledAgentsClaimed = recorded, true
 	assert.Equal(t, []string{ko.kept}, ompAgentSurfaceLines(frozen, cfg, true, ko), "a recorded claim stays as it is")
 
 	migrating := autopus
 	lines = ompAgentSurfaceLines(migrating, cfg, true, en)
-	assert.Contains(t, lines, "task.disabledAgents: scout, security-reviewer, sonic, designer, librarian, seance")
-	assert.Equal(t, "OMP now uses the 4 Autopus agents.", lines[len(lines)-1], "the migration names no way back")
-	assert.Equal(t, "OMP는 이제 Autopus 에이전트 4개를 씁니다.", ko.migrationLine())
+	assert.Contains(t, lines, "task.disabledAgents: "+strings.Join(config.OMPAutopusDisabledAgents(), ", "))
+	agents := len(config.CanonicalAgentNames())
+	assert.Equal(t, fmt.Sprintf("OMP now uses the %d Autopus agents.", agents), lines[len(lines)-1], "the migration names no way back")
+	assert.Equal(t, fmt.Sprintf("OMP는 이제 Autopus 에이전트 %d개를 씁니다.", agents), ko.migrationLine())
 	assert.NotContains(t, ompAgentSurfaceLines(migrating, cfg, false, en), en.migrationLine(), "init is no migration")
 	assert.Equal(t, en, ompAgentSurfaceTextFor("en"))
 	assert.Equal(t, ko, ompAgentSurfaceTextFor("ko"))
@@ -188,7 +192,7 @@ func TestOMPAgentMigration_S8_UserOwnedDisabledAgentsLine(t *testing.T) {
 	second := ompMigrationUpdate(t, dir)
 
 	assert.Contains(t, first, line)
-	assert.NotContains(t, first, "task.disabledAgents: scout, security-reviewer, sonic, designer, librarian, seance")
+	assert.NotContains(t, first, "task.disabledAgents: "+strings.Join(config.OMPAutopusDisabledAgents(), ", "))
 	assert.Contains(t, second, line)
 	body, err := os.ReadFile(filepath.Join(dir, ".omp", "config.yml"))
 	require.NoError(t, err)
@@ -208,6 +212,6 @@ func TestOMPAgentMigration_PlanPreviewShowsTheMigration(t *testing.T) {
 
 	require.NoError(t, err, out)
 	assert.Contains(t, out, "    + .omp/agents/reviewer.md\n")
-	assert.Contains(t, out, "    OMP는 이제 Autopus 에이전트 4개를 씁니다.")
+	assert.Contains(t, out, fmt.Sprintf("    OMP는 이제 Autopus 에이전트 %d개를 씁니다.", len(config.CanonicalAgentNames())))
 	assert.Empty(t, ompMigrationFileSums(t, dir))
 }

@@ -6,6 +6,7 @@ package cli
 
 import (
 	"maps"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -41,20 +42,18 @@ func runComposeEffortSession(t *testing.T, dir, catalog string, lines ...string)
 
 // The Claude effort select covers a haiku member too, since Haiku 5.5 takes
 // low through max: 검증·리뷰 with ux-validator on haiku offers each level for
-// all three, and qa-explorer's automatic high stores nothing.
-func TestComposeEffortOptions_ClaudeIncludesHaiku(t *testing.T) {
+// all three, and qa-explorer's automatic high stores nothing. The whole
+// select is a golden file (UPDATE_GOLDEN=1 re-records it): its rows follow the
+// group's members and their models.
+func TestComposeEffortOptions_GoldenClaudeIncludesHaiku(t *testing.T) {
 	dir := writeComposeToolPresetFixture(t, "claude", map[string]string{"ux-validator": "haiku"})
 
 	out := runComposeEffortSession(t, dir, "CAT-A",
 		"2\n", "2\n", "\n", "\n", "\n", "\n", "4\n", "2\n", "\n")
 
-	assert.Contains(t, out, "검증·리뷰 effort \n"+
-		"1. 그대로 — opus-5-5 · max / opus-5-5 · high / haiku-5-5 · -\n"+
-		"2. opus-5-5 · low / haiku-5-5 · low\n"+
-		"3. opus-5-5 · medium / haiku-5-5 · medium\n"+
-		"4. opus-5-5 · high / haiku-5-5 · high\n"+
-		"5. opus-5-5 · xhigh / haiku-5-5 · xhigh\n"+
-		"6. opus-5-5 · max / haiku-5-5 · max\n")
+	menu := composeSelectBlock(t, out, "검증·리뷰 effort ")
+	assert.Contains(t, menu, "haiku-5-5 · max\n", "the haiku member is offered every level")
+	assertComposeTableGolden(t, "effort-claude-haiku.golden", []byte(menu))
 	assert.Equal(t, map[string]string{"reviewer": "high", "ux-validator": "high"}, composeBindLoad(t, dir).Quality.Presets["claude-custom"].Efforts)
 }
 
@@ -138,4 +137,21 @@ func TestComposeEffortOptions_AllToolsTabAsksNoEffort(t *testing.T) {
 
 	assert.NotContains(t, out, " effort \n")
 	assert.Contains(t, out, "적용할까요? \n")
+}
+
+// composeSelectBlock is one select of out: its header line and the numbered
+// options right after it.
+func composeSelectBlock(t *testing.T, out, header string) string {
+	t.Helper()
+	start := strings.Index(out, header+"\n")
+	require.GreaterOrEqual(t, start, 0, "select %q not shown:\n%s", header, out)
+	lines := strings.SplitAfter(out[start:], "\n")
+	block := lines[0]
+	for _, line := range lines[1:] {
+		if line == "" || line[0] < '1' || line[0] > '9' {
+			break
+		}
+		block += line
+	}
+	return block
 }

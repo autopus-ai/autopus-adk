@@ -91,6 +91,11 @@ func TestClassifyBuiltinQualityPreset_ExactMatchIgnoringDescription(t *testing.T
 		delete(agents, agent)
 		return agents
 	}
+	ultraWith := func(agent, tier string) map[string]string {
+		agents := maps.Clone(shippedUltraHU1)
+		agents[agent] = tier
+		return agents
+	}
 	currentWith := func(name, agent, tier string) map[string]string {
 		agents := maps.Clone(DefaultFullConfig("custom").Quality.Presets[name].Agents)
 		if tier == "" {
@@ -113,12 +118,13 @@ func TestClassifyBuiltinQualityPreset_ExactMatchIgnoringDescription(t *testing.T
 	}{
 		{name: "description-only edit of HB2", preset: "balanced",
 			value:     QualityPreset{Description: "my words", Agents: maps.Clone(shippedBalancedHB2)},
-			wantClass: BuiltinQualityPresetHistorical, wantRow: "HB2", wantStd: true, wantDiffers: 4},
+			wantClass: BuiltinQualityPresetHistorical, wantRow: "HB2", wantStd: true,
+			wantDiffers: canonicalDiffs("balanced", shippedBalancedHB2)},
 		{name: "HU1 without devops", preset: "ultra", value: QualityPreset{Agents: ultraWithout("devops")},
-			wantClass: BuiltinQualityPresetCustomized, wantDiffers: 4},
+			wantClass: BuiltinQualityPresetCustomized, wantDiffers: canonicalDiffs("ultra", ultraWithout("devops"))},
 		{name: "HU1 with an invalid tester tier", preset: "ultra",
-			value:     QualityPreset{Agents: func() map[string]string { a := maps.Clone(shippedUltraHU1); a["tester"] = "gpt"; return a }()},
-			wantClass: BuiltinQualityPresetCustomized, wantDiffers: 4},
+			value:     QualityPreset{Agents: ultraWith("tester", "gpt")},
+			wantClass: BuiltinQualityPresetCustomized, wantDiffers: canonicalDiffs("ultra", ultraWith("tester", "gpt"))},
 		{name: "current balanced missing one agent", preset: "balanced",
 			value:     QualityPreset{Agents: currentWith("balanced", "ux-validator", "")},
 			wantClass: BuiltinQualityPresetCustomized, wantDiffers: 1},
@@ -133,14 +139,14 @@ func TestClassifyBuiltinQualityPreset_ExactMatchIgnoringDescription(t *testing.T
 			wantClass: BuiltinQualityPresetCustomized, wantDiffers: 0},
 		{name: "balanced written with an ultra row", preset: "balanced",
 			value:     QualityPreset{Agents: maps.Clone(shippedUltraHU2)},
-			wantClass: BuiltinQualityPresetCustomized, wantDiffers: 3},
+			wantClass: BuiltinQualityPresetCustomized, wantDiffers: canonicalDiffs("balanced", shippedUltraHU2)},
 		{name: "ultra written with a balanced row", preset: "ultra",
 			value:     QualityPreset{Agents: maps.Clone(shippedBalancedHB4)},
-			wantClass: BuiltinQualityPresetCustomized, wantDiffers: 4},
+			wantClass: BuiltinQualityPresetCustomized, wantDiffers: canonicalDiffs("ultra", shippedBalancedHB4)},
 		{name: "unshipped executor promotion", preset: "balanced", value: QualityPreset{Agents: executorPromotion},
-			wantClass: BuiltinQualityPresetCustomized, wantDiffers: 4},
+			wantClass: BuiltinQualityPresetCustomized, wantDiffers: canonicalDiffs("balanced", executorPromotion)},
 		{name: "preset without agents", preset: "balanced", value: QualityPreset{Description: "empty"},
-			wantClass: BuiltinQualityPresetCustomized, wantDiffers: 4},
+			wantClass: BuiltinQualityPresetCustomized, wantDiffers: len(CanonicalAgentNames())},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -220,9 +226,29 @@ presets:
 		got[name] = status
 	}
 	assert.Equal(t, BuiltinQualityPresetStatus{
-		Class: BuiltinQualityPresetHistorical, Row: "HB2", RuntimeStandard: true, Differs: 4,
+		Class: BuiltinQualityPresetHistorical, Row: "HB2", RuntimeStandard: true,
+		Differs: canonicalDiffs("balanced", shippedBalancedHB2),
 	}, got["balanced"])
 	assert.Equal(t, BuiltinQualityPresetStatus{
-		Class: BuiltinQualityPresetHistorical, Row: "HU1", Differs: 4,
+		Class: BuiltinQualityPresetHistorical, Row: "HU1", Differs: canonicalDiffs("ultra", shippedUltraHU1),
 	}, got["ultra"])
+}
+
+// canonicalDiffs is Differs by its documented definition: the canonical
+// agents whose tier in written, absence included, is not the current
+// default's. The relative cases above (one missing, one moved, one extra)
+// pin that definition with literals; this keeps the cases that compare a
+// whole historical row with today's defaults true when an agent joins or a
+// default moves.
+func canonicalDiffs(preset string, written map[string]string) int {
+	current := DefaultFullConfig("oracle").Quality.Presets[preset].Agents
+	n := 0
+	for _, agent := range CanonicalAgentNames() {
+		w, inWritten := written[agent]
+		c, inCurrent := current[agent]
+		if inWritten != inCurrent || w != c {
+			n++
+		}
+	}
+	return n
 }

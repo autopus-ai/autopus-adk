@@ -111,6 +111,13 @@ naming_go=$(cd "$copy" && grep -lE -- "${from_version//./\\.}|${from_phase}([^0-
   internal/companionmanifest/*.go pkg/companionmanifest/*.go | paste -sd ' ' -)
 [[ "$naming_go" == "$expected_go" ]] ||
   fail "Go files naming the ${from_phase} coordinate are not just its declaration and lineage history: ${naming_go}"
+# Shell tests and their mocks read the coordinate from one declaration; only it
+# and the two history files may name the FROM coordinate before the move.
+expected_sh='scripts/companion-release/tests/release-hardening-test.sh scripts/companion-release/tests/release-lineage-pins-hardening-test.sh scripts/companion-release/tests/testdata/release-coordinate.sh'
+naming_sh=$(cd "$copy" && grep -lE -- "${from_version//./\\.}|${from_phase}([^0-9]|\$)" \
+  scripts/companion-release/tests/*.sh scripts/companion-release/tests/testdata/*.sh | paste -sd ' ' -)
+[[ "$naming_sh" == "$expected_sh" ]] ||
+  fail "release shell tests naming the ${from_phase} coordinate are not just its declaration and history: ${naming_sh}"
 history_lines >"$temp/history-before"
 grep -E "^readonly ${prev_phase}_" "$coordinates" >"$temp/prev-declaration-before"
 run_move "$temp/measurement.json" >"$temp/move.log" 2>&1 || { cat "$temp/move.log" >&2; fail 'the fixture move failed'; }

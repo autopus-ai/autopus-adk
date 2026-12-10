@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
+# The release tag under test is injected like the other inputs, never
+# restated: tests pass the tag of tests/testdata/release-coordinate.sh.
+readonly release_tag="${MOCK_RELEASE_PREP_TAG:?mock release prep gh: MOCK_RELEASE_PREP_TAG is required}"
 
 state=${MOCK_RELEASE_PREP_STATE:?}
 log="$state/calls.log"
@@ -90,7 +93,7 @@ case "$command" in
         per_page=30
         [[ "$endpoint" == *'&per_page=100' ]] && per_page=100
         if [[ -f "$state/rulesets.json" ]]; then rulesets=$(<"$state/rulesets.json")
-        else rulesets='[{"id":777,"name":"autopus-v0.60.0-release-authority","target":"tag"}]'; fi
+        else rulesets='[{"id":777,"name":"autopus-'"${release_tag}"'-release-authority","target":"tag"}]'; fi
         pages=$(jq -c --argjson size "$per_page" '
           . as $all | (length) as $total |
           [range(0; ([$total, 1] | max); $size) | $all[.:(. + $size)]]
@@ -111,12 +114,12 @@ case "$command" in
           *) exit 65 ;;
         esac
         jq -cn --argjson bypass "$bypass" --argjson rules "$rules" \
-          '{id:777,name:"autopus-v0.60.0-release-authority",target:"tag",enforcement:"active",
-            bypass_actors:$bypass,conditions:{ref_name:{include:["refs/tags/v0.60.0"],exclude:[]}},rules:$rules}'
+          '{id:777,name:"autopus-'"${release_tag}"'-release-authority",target:"tag",enforcement:"active",
+            bypass_actors:$bypass,conditions:{ref_name:{include:["refs/tags/'"${release_tag}"'"],exclude:[]}},rules:$rules}'
         ;;
       PUT:repos/autopus-ai/autopus-adk/rulesets/777)
         [[ -f "$input" ]] || exit 65
-        jq -e '.name == "autopus-v0.60.0-release-authority" and .target == "tag" and
+        jq -e '.name == "autopus-'"${release_tag}"'-release-authority" and .target == "tag" and
           .enforcement == "active" and .bypass_actors == [] and
           ([.rules[].type] | sort) == ["creation","deletion","update"]' "$input" >/dev/null || exit 65
         write_count
@@ -141,12 +144,12 @@ case "$command" in
         fi
         jq -c '[.]' "$state/releases.json"
         ;;
-      GET:repos/autopus-ai/autopus-adk/releases/tags/v0.60.0)
-        jq -ce '.[] | select(.tag_name == "v0.60.0")' "$state/releases.json"
+      GET:repos/autopus-ai/autopus-adk/releases/tags/${release_tag})
+        jq -ce '.[] | select(.tag_name == "'"${release_tag}"'")' "$state/releases.json"
         ;;
       POST:repos/autopus-ai/autopus-adk/releases)
-        [[ "$field_tag" == 'v0.60.0' && "$field_target" =~ ^[0-9a-f]{40}$ &&
-           "$field_release_name" == 'v0.60.0' &&
+        [[ "$field_tag" == "${release_tag}" && "$field_target" =~ ^[0-9a-f]{40}$ &&
+           "$field_release_name" == "${release_tag}" &&
            "$field_draft" == 'true' && "$field_prerelease" == 'false' ]] || exit 65
         jq -e --arg tag "$field_tag" 'all(.[]; .tag_name != $tag)' \
           "$state/releases.json" >/dev/null || exit 65
@@ -191,16 +194,16 @@ case "$command" in
         else jq -c '.[]' <<<"$pages"; fi
         ;;
       POST:repos/autopus-ai/autopus-adk/environments/adk-companion-release/deployment-branch-policies)
-        [[ "$field_name" == 'v0.60.0' && "$field_type" == 'tag' ]] || exit 65
+        [[ "$field_name" == "${release_tag}" && "$field_type" == 'tag' ]] || exit 65
         write_count
-        jq '[.[] | select(.name != "v0.60.0")] + [{id:596,type:"tag",name:"v0.60.0"}]' \
+        jq '[.[] | select(.name != "'"${release_tag}"'")] + [{id:596,type:"tag",name:"'"${release_tag}"'"}]' \
           "$state/deployment-policies.json" >"$state/deployment-policies.json.next"
         mv "$state/deployment-policies.json.next" "$state/deployment-policies.json"
         printf '%s\n' 'policy-create' >>"$log"
         if [[ "${MOCK_RELEASE_PREP_POLICY_RESPONSE_LOST:-0}" -eq 1 ]]; then
           exit 75
         fi
-        printf '%s\n' '{"id":596,"type":"tag","name":"v0.60.0"}'
+        printf '%s\n' '{"id":596,"type":"tag","name":"'"${release_tag}"'"}'
         ;;
       DELETE:repos/autopus-ai/autopus-adk/environments/adk-companion-release/deployment-branch-policies/596)
         write_count

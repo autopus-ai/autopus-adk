@@ -61,8 +61,8 @@ readonly -a replace_targets=(
   'scripts/companion-release/verify-omp-context-evidence-tag.sh'
   'scripts/companion-release/verify-release-prep-lock.sh'
   'scripts/companion-release/build-omp-context-candidate.sh'
-  'scripts/companion-release/tests/testdata/mock-release-prep-gh.sh'
-  'scripts/companion-release/tests/testdata/mock-tap-gh.sh'
+  # The release shell tests and gh mocks read the tag from this one file.
+  'scripts/companion-release/tests/testdata/release-coordinate.sh'
   # These carry the coordinate as data rather than as a trigger, and both were
   # missed on the v0.50.112 -> v0.50.113 move: the phase case arm in
   # validate-source.sh and the cosign identity. A missed file here is silent
@@ -105,6 +105,7 @@ readonly -a phase_list_files=(
 # an earlier run rewrote `'v0.50.111 0.50.111 A23'` into the A24 row and
 # silently removed the guard that the older row survived.
 readonly -a review_targets=(
+  'scripts/companion-release/tests/testdata/release-coordinate.sh'
   'scripts/companion-release/tests/release-prep-hardening-test.sh'
   'scripts/companion-release/tests/release-homebrew-hardening-test.sh'
   'scripts/companion-release/tests/release-hardening-test.sh'

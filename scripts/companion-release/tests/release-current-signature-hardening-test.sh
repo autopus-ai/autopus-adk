@@ -4,6 +4,7 @@ umask 077
 
 tests_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 script_dir=$(cd -- "$tests_dir/.." && pwd)
+source "$tests_dir/testdata/release-coordinate.sh"
 helper="$script_dir/verify-current-release-signatures.sh"
 
 readonly EXPECTED_K1_FINGERPRINT='e1fdfe066484c7eae8ff16fa4b1ee6237b8d06299c2b66ced485f029af77837f'
@@ -36,7 +37,7 @@ contains "$helper" 'verify_release_checksums_v1'
 contains "$helper" 'cosign verify-blob'
 contains "$helper" '--certificate-identity "$COSIGN_IDENTITY"'
 contains "$helper" '--certificate-oidc-issuer "$COSIGN_ISSUER"'
-contains "$helper" 'https://github.com/autopus-ai/autopus-adk/.github/workflows/release.yaml@refs/tags/v0.60.0'
+contains "$helper" 'https://github.com/autopus-ai/autopus-adk/.github/workflows/release.yaml@refs/tags/'"${coord_tag}"
 contains "$helper" 'https://token.actions.githubusercontent.com'
 not_contains "$helper" "$OFFLINE_K2_FINGERPRINT"
 not_contains "$helper" '--offline'
@@ -68,7 +69,7 @@ invocation_log="$temp_dir/invocations.log"
 valid_checksums="$temp_dir/checksums.txt"
 valid_bundle="$temp_dir/checksums.txt.bundle"
 valid_envelope="$temp_dir/checksums.txt.signatures"
-printf '%064d  autopus-adk_0.60.0_darwin_arm64.tar.gz\n' 1 >"$valid_checksums"
+printf '%064d  autopus-adk_'"${coord_version}"'_darwin_arm64.tar.gz\n' 1 >"$valid_checksums"
 printf '%s\n' 'SECRET_BUNDLE_SENTINEL' >"$valid_bundle"
 printf 'AUTOPUS-RELEASE-SIGNATURE-V1\n%s\tAA==\n' \
   "$EXPECTED_K1_FINGERPRINT" >"$valid_envelope"

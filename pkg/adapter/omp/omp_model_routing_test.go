@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+
+	"github.com/insajin/autopus-adk/pkg/config"
 )
 
 func routingCatalogC1(t *testing.T) OMPModelCatalog {
@@ -243,6 +245,14 @@ func TestCompileOMPModelRouting_WithMapInsertionVariance_ReturnsStableOrderAndDi
 		"task":         {Agent: "task", Role: "autopus_planner", Capability: "deep_reasoning", Required: true, Candidates: []OMPRoutingCandidate{{Selector: "openai/beta-coder", Thinking: "high"}}},
 		"ux-validator": {Agent: "ux-validator", Role: "autopus_ux_validator", Capability: "vision_design", Required: true, Candidates: []OMPRoutingCandidate{{Selector: "google/gamma-vision", Thinking: "high"}}},
 	}
+	// Served agent order is the Autopus agent order, whatever it is today.
+	var wantOrder []string
+	for _, agent := range config.OMPAutopusAgentNames() {
+		if _, ok := base[agent]; ok {
+			wantOrder = append(wantOrder, agent)
+		}
+	}
+	require.Len(t, wantOrder, len(base), "every fixture route names a served agent")
 	var wantDigest string
 	for iteration := 0; iteration < 100; iteration++ {
 		keys := []string{"reviewer", "task", "ux-validator"}
@@ -254,10 +264,14 @@ func TestCompileOMPModelRouting_WithMapInsertionVariance_ReturnsStableOrderAndDi
 		got := CompileOMPModelRouting(OMPModelRoutingInput{Catalog: catalog, CatalogReason: "catalog_ready", Routes: routes})
 		// Served agent order, independent of which ADK role supplied the
 		// candidates and independent of map insertion order.
-		require.Equal(t, []string{"reviewer", "ux-validator", "task"}, []string{
-			got.Resolutions[0].RouteID, got.Resolutions[1].RouteID, got.Resolutions[2].RouteID,
-		})
-		require.Equal(t, "anthropic", got.Resolutions[0].FamilyDiversity.Reviewer)
+		gotOrder := make([]string, 0, len(got.Resolutions))
+		for _, resolution := range got.Resolutions {
+			gotOrder = append(gotOrder, resolution.RouteID)
+			if resolution.RouteID == "reviewer" {
+				require.Equal(t, "anthropic", resolution.FamilyDiversity.Reviewer)
+			}
+		}
+		require.Equal(t, wantOrder, gotOrder)
 		if iteration == 0 {
 			wantDigest = got.ResolutionDigest
 		}

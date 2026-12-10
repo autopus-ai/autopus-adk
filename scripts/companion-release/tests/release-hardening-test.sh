@@ -4,6 +4,7 @@ umask 077
 
 tests_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
 script_dir=$(cd -- "$tests_dir/.." && pwd)
+source "$tests_dir/testdata/release-coordinate.sh"
 repo=$(cd -- "$script_dir/../.." && pwd)
 fail() { printf 'release hardening test: %s\n' "$1" >&2; exit 1; }
 contains() { grep -Fq -- "$2" "$1" || fail "$1 missing $2"; }
@@ -59,8 +60,8 @@ contains "$publisher" '  if scripts/companion-release/verify-release-tag-ruleset
 # Only the probe is muted: the post-seal check must stay loud.
 [[ $(grep -c -- '--sealed 2>/dev/null' "$publisher") == 1 ]] ||
   fail 'publisher mutes a sealed check other than the pre-seal probe'
-contains "$tag_ruleset_gate" "ruleset_name='autopus-v0.60.0-release-authority'"
-contains "$tag_ruleset_gate" "release_ref='refs/tags/v0.60.0'"
+contains "$tag_ruleset_gate" "ruleset_name='autopus-${coord_tag}-release-authority'"
+contains "$tag_ruleset_gate" "release_ref='refs/tags/${coord_tag}'"
 contains "$tag_ruleset_gate" 'usage: verify-release-tag-ruleset.sh --armed|--sealed|--sealed-runtime'
 contains "$tag_ruleset_gate" 'actor_type:"User"'
 contains "$tag_ruleset_gate" 'else .bypass_actors == [] end'
@@ -99,9 +100,9 @@ for workflow in "$release" "$recovery"; do
   contains "$workflow" 'COMPANION_SOURCE_PIN_REQUIRED=1'
   contains "$workflow" 'verify-release-tag-ruleset.sh --sealed-runtime'
 done
-contains "$release" "- 'v0.60.0'"
-contains "$release" "if: github.ref == 'refs/tags/v0.60.0'"
-contains "$recovery" "if: github.ref == 'refs/tags/v0.60.0'"
+contains "$release" "- '${coord_tag}'"
+contains "$release" "if: github.ref == 'refs/tags/${coord_tag}'"
+contains "$recovery" "if: github.ref == 'refs/tags/${coord_tag}'"
 not_contains "$release" 'canonical-full-bridge'
 not_contains "$recovery" 'canonical-full bridge'
 not_contains "$release" 'omp-context-bridge-release.v1.json'
@@ -111,8 +112,8 @@ for workflow in "$release" "$recovery"; do
   contains "$workflow" 'GITHUB_REF_NAME="$GITHUB_REF_NAME"'
   contains "$workflow" 'COMPANION_VERSION="${GITHUB_REF_NAME#v}"'
 done
-contains "$release" "'autopus-adk_0.60.0_darwin_amd64.tar.gz'"
-contains "$release" "'autopus-adk_0.60.0_darwin_arm64.tar.gz'"
+contains "$release" "'autopus-adk_${coord_version}_darwin_amd64.tar.gz'"
+contains "$release" "'autopus-adk_${coord_version}_darwin_arm64.tar.gz'"
 contains "$producer_receipt" 'v0.50.109 0.50.109 A22'
 contains "$producer_receipt" 'v0.50.111 0.50.111 A23'
 contains "$producer_receipt" 'v0.50.113 0.50.113 A24'
@@ -161,8 +162,8 @@ contains "$producer_receipt" 'v0.58.0 0.58.0 A58'
 contains "$producer_receipt" 'v0.59.0 0.59.0 A59'
 contains "$producer_receipt" 'v0.60.0 0.60.0 A60'
 contains "$producer_receipt" "fail 'public_key_receipt_release_identity_mismatch'"
-contains "$homebrew_bridge" "readonly RELEASE_TAG='v0.60.0'"
-contains "$homebrew_bridge" "readonly RELEASE_VERSION='0.60.0'"
+contains "$homebrew_bridge" "readonly RELEASE_TAG='${coord_tag}'"
+contains "$homebrew_bridge" "readonly RELEASE_VERSION='${coord_version}'"
 contains "$release" 'timeout-minutes: 60'
 contains "$recovery" 'timeout-minutes: 20'
 
@@ -173,8 +174,8 @@ for workflow in "$release" "$recovery"; do
   workflow_token_index=$(grep -n 'name: Create Homebrew tap token' "$workflow" | cut -d: -f1)
   (( workflow_evidence_index < workflow_token_index )) || fail 'tap token precedes release evidence'
 done
-contains "$current_release_gate" "readonly RELEASE_TAG='v0.60.0'"
-contains "$current_release_gate" "readonly RELEASE_VERSION='0.60.0'"
+contains "$current_release_gate" "readonly RELEASE_TAG='${coord_tag}'"
+contains "$current_release_gate" "readonly RELEASE_VERSION='${coord_version}'"
 contains "$current_release_gate" '.target_commitish == $commit'
 contains "$current_release_gate" '.immutable == true'
 contains "$current_release_gate" '(.assets | length) == ($expected | length)'
@@ -191,7 +192,7 @@ contains "$current_signature_gate" 'verify_release_checksums_v1'
 contains "$current_signature_gate" 'cosign verify-blob'
 contains "$current_signature_gate" 'unset GITHUB_TOKEN GH_TOKEN'
 not_contains "$current_release_gate" 'omp-context-bridge-release.v1.json'
-contains "$current_release_gate" 'exactly fifteen A60 normal release assets verified'
+contains "$current_release_gate" 'exactly fifteen '"${coord_phase}"' normal release assets verified'
 for workflow in "$release" "$recovery"; do
   contains "$workflow" 'OMP_CONTEXT_STATIC_POLICY_B64'
   contains "$workflow" 'OMP_CONTEXT_EVIDENCE_REPORT_SHA256'

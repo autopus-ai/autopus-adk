@@ -18,6 +18,10 @@
 # This list was derived from the A45 -> A46 move (795a40f9) and proved against
 # it: replaying A45 -> A46 with these rules reproduces that commit's code files.
 #
+# Release shell tests and their gh mocks name the current coordinate only
+# through scripts/companion-release/tests/testdata/release-coordinate.sh; a
+# shell test that grows its own coordinate literal belongs there, not here.
+#
 # Go release tests name the current coordinate only through
 # internal/companionmanifest/release_coordinate_current_test.go: the phase, tag
 # and version come from the last releasePhases rows (cloned below), and the
@@ -32,14 +36,8 @@ my @shift_files = qw(
   scripts/companion-release/prepare-release.sh
   scripts/companion-release/publish-homebrew-formula-bridge.sh
   scripts/companion-release/publish-release-coordinates.sh
-  scripts/companion-release/tests/release-current-repository-test.sh
-  scripts/companion-release/tests/release-current-signature-hardening-test.sh
   scripts/companion-release/tests/release-lineage-pins-hardening-test.sh
-  scripts/companion-release/tests/release-omp-context-evidence-hardening-test.sh
-  scripts/companion-release/tests/release-prep-environment-inheritance-test.sh
-  scripts/companion-release/tests/release-prep-hardening-test.sh
-  scripts/companion-release/tests/testdata/mock-release-prep-gh.sh
-  scripts/companion-release/tests/testdata/mock-tap-gh.sh
+  scripts/companion-release/tests/testdata/release-coordinate.sh
   scripts/companion-release/verify-current-release-signatures.sh
   scripts/companion-release/verify-current-release.sh
   scripts/companion-release/verify-omp-context-evidence-tag.sh
@@ -55,14 +53,10 @@ my $phase_list_next = q~|| "$release_phase" == '{FROM_PHASE}' || "$release_phase
   # The v0.51.4 ruleset was the 34th and the readers saw only 30 (#319).
   { file => 'scripts/companion-release/verify-release-tag-ruleset.sh', shift => 1,
     keep => ['ruleset was the 34th'] },
-  { file => 'scripts/companion-release/tests/release-tag-ruleset-pagination-test.sh', shift => 1,
-    keep => ['release ruleset was the 34th'] },
-  # The v0.51.4 final tap ref read lagged the PATCH (#320).
-  { file => 'scripts/companion-release/tests/release-homebrew-hardening-test.sh', shift => 1,
-    keep => ['the Cask was published at 08:13:08'] },
-  # Every shipped receipt triple stays; the TO row follows the FROM row.
-  { file => 'scripts/companion-release/tests/release-hardening-test.sh', shift => 1,
-    keep => [q~^contains "\$producer_receipt" 'v~],
+  # Every shipped receipt triple stays; the TO row follows the FROM row. The
+  # rest of the release shell tests read the coordinate from
+  # tests/testdata/release-coordinate.sh, shifted above.
+  { file => 'scripts/companion-release/tests/release-hardening-test.sh',
     clone => [{ anchor => q~^contains "\$producer_receipt" '{FROM_TAG} {FROM_VERSION} {FROM_PHASE}'$~ }] },
   { file => 'scripts/companion-release/produce-public-key-receipt.sh',
     clone => [{ anchor => q~^{FROM_TAG} {FROM_VERSION} {FROM_PHASE}$~ }] },
