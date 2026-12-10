@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **구현 체크리스트에 "바뀌어도 되는 것을 고정하는 테스트" 분류를 더한다** (2026-12-10): 다섯째 분류
+  `change-detector-test`는 테스트를 이번 변경이 만든 동작과 사용자가 겪을 수 있는 확인된 버그(버그 하나에 회귀 테스트
+  하나)로 제한하고, 레지스트리 개수·메시지 문구 전체·버전이나 릴리스 좌표·생성된 표면 전체를 고정하지 말고 기대값을
+  원천(레지스트리, 상수)에서 읽거나 오류의 종류·코드·핵심 구절 하나로 비교하며, 출력 전체 비교는 golden 파일과 단일 갱신
+  명령에 두라고 적는다. reviewer는 이 분류를 `class: change-detector-test`로 태그하고 `auto harness metrics`가 센다.
+  reviewer agent의 Tested 기준, verification 스킬의 회귀 확인, testing-strategy 체크리스트도 같은 범위 제한으로 고쳤다.
+  `auto update` 뒤 새 세션부터 적용된다.
+
 - **백그라운드 실행이 끝난 뒤 잠든 세션을 깨운다** (2026-12-09): Claude Code Stop hook에 `auto verify rewake`를
   `asyncRewake`(timeout 3600초)로 더한다. 턴이 백그라운드 작업(팀원 제외)이나 외부 일을 두고 한 약속을 남기고 예약된
   깨우기 없이 끝나면 뒤에서 기다리다가, 20분(`AUTOPUS_REWAKE_MINUTES`, 최대 50) 안에 세션이 다시 멈추지 않고 세션
