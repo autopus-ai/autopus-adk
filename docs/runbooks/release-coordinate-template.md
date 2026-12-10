@@ -124,4 +124,4 @@ After {{TO_TAG}} is published, the next move is
 `advance-release-coordinate.sh {{TO_TAG}} {{TO_PHASE}} {{NEXT_TAG}} {{NEXT_PHASE}} --measurements …`. The script
 refuses the move if a source file would pass 300 counted lines; the
 coordinates file then needs older pin blocks carried to
-`verify-public-key-lineage-shipped-pins.sh` first.
+`verify-public-key-lineage-shipped-pins-a57.sh` first.
