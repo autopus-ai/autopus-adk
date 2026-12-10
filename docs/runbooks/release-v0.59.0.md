@@ -1,5 +1,20 @@
 # Release v0.59.0 (A59)
 
+**Published 2026-12-09.** Immutable release `475597271` (15 assets, Latest: yes),
+published 2026-12-09T18:18:45Z, tag object
+`e55ba8d0f538f2fdda6305b80862c95173fcb244`, source commit
+`35c21b0210798931ebbbae8b950594d9906f9c97`, tree
+`a98040b44efbab0f4a9b85814712a36621a65cf9`.
+
+Release run `48367039287` concluded `success`. The Homebrew tap head is
+`621fa871` ("Publish signed Cask for v0.59.0", parent `3d5c0cd3`), and its Cask
+carries the four `checksums.txt` archive digests. Upgrade Canary
+`48372463494` (0.58.0 -> 0.59.0) concluded `success`. Ruleset
+`29124205` is sealed (no bypass actor), tag policy `70234699`.
+
+The next coordinate is A60 = `v0.60.0`; see
+[release-v0.60.0.md](release-v0.60.0.md).
+
 Status: published 2026-12-09 (release `475597271`, tag object `e55ba8d0`, source `35c21b02`; Release run 48367039287 passed on attempt 1, Upgrade Canary 48372463494 passed, tap `621fa871`; `--apply` committed on the first attempt). A59 is `v0.59.0`. A58 is
 `v0.58.0`, immutable release `474608716`; see
 [release-v0.58.0.md](release-v0.58.0.md).
