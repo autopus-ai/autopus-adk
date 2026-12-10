@@ -145,23 +145,7 @@ tag_commit=$(git rev-parse --verify "${GITHUB_REF_NAME}^{commit}") \
 source_tree=$(git rev-parse --verify 'HEAD^{tree}') \
   || fail 'cannot resolve checked-out source tree'
 
-if [[ "$release_phase" == 'A2' || "$release_phase" == 'A3' ||
-      "$release_phase" == 'A4' || "$release_phase" == 'A5' ||
-      "$release_phase" == 'A6' || "$release_phase" == 'A7' ||
-      "$release_phase" == 'A8' || "$release_phase" == 'A9' ||
-      "$release_phase" == 'A10' || "$release_phase" == 'A11' ||
-      "$release_phase" == 'A12' || "$release_phase" == 'A13' ||
-      "$release_phase" == 'A14' || "$release_phase" == 'A15' ||
-      "$release_phase" == 'A16' || "$release_phase" == 'A17' ||
-      "$release_phase" == 'A18' || "$release_phase" == 'A19' ||
-      "$release_phase" == 'A20' || "$release_phase" == 'A21' ||
-      "$release_phase" == 'A22' || "$release_phase" == 'A23' ||
-      "$release_phase" == 'A24' || "$release_phase" == 'A25' ||
-      "$release_phase" == 'A26' || "$release_phase" == 'A27' ||
-      "$release_phase" == 'A28' || "$release_phase" == 'A29' ||
-      "$release_phase" == 'A30' || "$release_phase" == 'A31' ||
-      "$release_phase" == 'A32' || "$release_phase" == 'A33' ||
-      "$release_phase" == 'A34' || "$release_phase" == 'A35' || "$release_phase" == 'A36' || "$release_phase" == 'A37' || "$release_phase" == 'A38' || "$release_phase" == 'A39' || "$release_phase" == 'A40' || "$release_phase" == 'A41' || "$release_phase" == 'A42' || "$release_phase" == 'A43' || "$release_phase" == 'A44' || "$release_phase" == 'A45' || "$release_phase" == 'A46' || "$release_phase" == 'A47' || "$release_phase" == 'A48' || "$release_phase" == 'A49' || "$release_phase" == 'A50' || "$release_phase" == 'A51' || "$release_phase" == 'A52' || "$release_phase" == 'A53' || "$release_phase" == 'A54' || "$release_phase" == 'A55' || "$release_phase" == 'A56' || "$release_phase" == 'A57' || "$release_phase" == 'A58' || "$release_phase" == 'A59' ]]; then
+if [[ "$release_phase" == 'A2' || "$release_phase" == 'A3' || "$release_phase" == 'A4' || "$release_phase" == 'A5' || "$release_phase" == 'A6' || "$release_phase" == 'A7' || "$release_phase" == 'A8' || "$release_phase" == 'A9' || "$release_phase" == 'A10' || "$release_phase" == 'A11' || "$release_phase" == 'A12' || "$release_phase" == 'A13' || "$release_phase" == 'A14' || "$release_phase" == 'A15' || "$release_phase" == 'A16' || "$release_phase" == 'A17' || "$release_phase" == 'A18' || "$release_phase" == 'A19' || "$release_phase" == 'A20' || "$release_phase" == 'A21' || "$release_phase" == 'A22' || "$release_phase" == 'A23' || "$release_phase" == 'A24' || "$release_phase" == 'A25' || "$release_phase" == 'A26' || "$release_phase" == 'A27' || "$release_phase" == 'A28' || "$release_phase" == 'A29' || "$release_phase" == 'A30' || "$release_phase" == 'A31' || "$release_phase" == 'A32' || "$release_phase" == 'A33' || "$release_phase" == 'A34' || "$release_phase" == 'A35' || "$release_phase" == 'A36' || "$release_phase" == 'A37' || "$release_phase" == 'A38' || "$release_phase" == 'A39' || "$release_phase" == 'A40' || "$release_phase" == 'A41' || "$release_phase" == 'A42' || "$release_phase" == 'A43' || "$release_phase" == 'A44' || "$release_phase" == 'A45' || "$release_phase" == 'A46' || "$release_phase" == 'A47' || "$release_phase" == 'A48' || "$release_phase" == 'A49' || "$release_phase" == 'A50' || "$release_phase" == 'A51' || "$release_phase" == 'A52' || "$release_phase" == 'A53' || "$release_phase" == 'A54' || "$release_phase" == 'A55' || "$release_phase" == 'A56' || "$release_phase" == 'A57' || "$release_phase" == 'A58' || "$release_phase" == 'A59' ]]; then
   tag_object_type=$(git cat-file -t "refs/tags/$GITHUB_REF_NAME" 2>/dev/null) \
     || fail "cannot resolve exact ${release_phase} tag object"
   [[ "$tag_object_type" == 'tag' ]] \
