@@ -70,6 +70,7 @@ v0.56.0 0.56.0 A56
 v0.57.0 0.57.0 A57
 v0.58.0 0.58.0 A58
 v0.59.0 0.59.0 A59
+v0.60.0 0.60.0 A60
 '
 
 resolve_public_key_receipt_release_phase() {

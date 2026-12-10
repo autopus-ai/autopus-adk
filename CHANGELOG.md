@@ -8,11 +8,23 @@ All notable changes to this project will be documented in this file.
   고정값(에이전트·규칙·skill·workflow 개수, 모델 이름, 프리셋 차이 수, 훅 개수, 표의 변경 표시 수, OMP 순서)을 정규
   에이전트 레지스트리, content 소스, `WorkflowSpecs`, 모델 상수에서 계산하거나 이름 집합으로 비교하고, effort 선택지
   전체는 golden 파일(`UPDATE_GOLDEN=1`)로 옮겼다. 영역마다 제품 변조로 원래 테스트가 잡던 것을 여전히 잡는지,
-  정당한 변경(에이전트·규칙 추가, 모델 이동)에서는 통과하는지 확인했다. `validate-source.sh`의 A2~A29 ancestry pin은
-  다음 좌표 이동이 300줄 한도에 걸리지 않도록 `validate-source-ancestry-pins.sh`로 그대로 옮겼다. `auto` 문맥 사실의
-  golden 탐지는 공유 golden 도우미(`internal/goldenfile`처럼 기록 스위치를 상수로 읽는 패키지)를 들여오는 테스트에
+  정당한 변경(에이전트·규칙 추가, 모델 이동)에서는 통과하는지 확인했다. `auto` 문맥 사실의 golden 탐지는 공유 golden 도우미(`internal/goldenfile`처럼 기록 스위치를 상수로 읽는 패키지)를 들여오는 테스트에
   그 스위치(`UPDATE_GOLDEN=1`)를 안내한다.
 
+- **`auto debt` 보고가 orphan을 baseline 대비 새 항목으로 세지 않는다** (2026-12-10): orphan 측정을 켠 `auto debt`가
+  uncalled-code를 모두 `new:`로 나열했다(ADK에서 `new since it: 271` 중 269개). orphan은 보고 전용이라 baseline에 기록되지
+  않으므로 비교에서 새 항목이 아니다. `auto debt check`와 Stop hook은 orphan을 측정하지 않으므로 바뀌지 않는다.
+- **`auto debt`가 리터럴만 거듭 고친 테스트 줄(`churned-pin`)을 보고한다** (2026-12-10): 최근 90일의 git 기록에서
+  문자열·숫자 리터럴만 바뀐 편집이 3번 이상인 테스트 줄(릴리스 버전, "agent 17개" 같은 개수, UI 문구를 손으로 고정한 줄)을
+  지금 줄 번호와 함께, 가장 많이 고친 줄부터 보여 준다. 줄은 줄 번호가 아니라 텍스트로 따라가므로 브랜치가 섞여도 맞고, 모양이
+  바뀌면 횟수가 다시 시작하며, 이름이 바뀐 파일도 따라간다. golden·`testdata` 파일과 주석 줄은 세지 않는다. 고칠 방법(진실의
+  원천에서 기대값 얻기, 문구 대신 오류 종류 비교, 출력 전체를 한 명령으로 갱신하는 golden으로 옮기기)을 함께 알린다. 보고 전용이라
+  `auto debt check`·baseline·Stop hook은 세지 않는다. `--no-churn`으로 끄고 `--churn-days`·`--churn-min`으로 기준을 바꾸며,
+  남겨야 하는 고정값은 `.autopus/debt/false-positives.tsv`에 key(줄의 모양, 파일·줄 번호 없음)와 이유로 선언한다. 위치
+  열이 그 파일·줄에 묶고, 파일 이름이 바뀌면 따라간다. 같은 텍스트의 줄 여러 개는 따로 세고, 지운 줄·모양이 바뀐 줄·지운 파일은
+  기록이 끝나며, TS 템플릿·Python f-string의 식, 줄 끝 주석은 리터럴로 보지 않는다. 사용자의 git 설정(접두어, 문맥 줄,
+  `GIT_DIFF_OPTS`)과 공백 있는 경로, 하위 폴더의 pytest 파일도 다루고 snapshot은 제외한다. ADK에서는 43개 파일 154줄,
+  약 2초가 걸렸다.
 - **golden 파일을 스위치 하나로 다시 기록한다** (2026-12-10): 새 `internal/goldenfile`이 저장소의 golden 테스트
   (quality_compose 표, TUIUX base golden, PANERM S16 parity, e2e version 출력)를 맡는다. `UPDATE_GOLDEN=1 go test -tags e2e ./...`나
   `make golden`(이를 쓰는 패키지의 golden 테스트만)이 모두 다시 기록하고, 바이트가 바뀐 파일만 쓴다. `CI`가 설정된 실행에서

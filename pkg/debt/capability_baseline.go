@@ -53,7 +53,7 @@ func (b Baseline) withTables() Baseline {
 func recorded(items []Item) (kept []Item, tables, units []string) {
 	for _, it := range items {
 		switch it.Kind {
-		case KindMirror, KindOrphan, KindDeclaration:
+		case KindMirror, KindOrphan, KindChurnedPin, KindDeclaration:
 		case KindTable:
 			tables = append(tables, strings.TrimPrefix(it.Key, string(KindTable)+"\x00"))
 		case KindRoleUnit:

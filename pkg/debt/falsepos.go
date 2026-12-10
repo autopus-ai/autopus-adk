@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -19,22 +20,28 @@ const FalsePositivesHeader = "key\tlocation\tother_location\treason"
 type falsePositive struct {
 	key    string // the declaration key (see DeclKey)
 	file   string // the location column's file: which item of a shared key
+	at     int    // the location column's line, 0 when it names none
 	line   int
 	reason string
 	orphan bool // judged where orphans are measured, never by Scan
+	churn  bool // judged where churned pins are measured, never by Scan
 }
 
 // falsePositives are the rows of FalsePositivesPath, and an item for each
-// row that cannot be used (it declares nothing): an orphan row's apart, as
-// orphans are reported where they are measured and never block.
+// row that cannot be used (it declares nothing): an orphan or churned-pin
+// row's apart, as those are reported where they are measured and never
+// block.
 type falsePositives struct {
 	rows      []falsePositive
 	bad       []Item
 	badOrphan []Item
+	badChurn  []Item
 }
 
 // declarable kinds can be declared false positives.
-func declarable(k Kind) bool { return k == KindDuplicate || k == KindParallel || k == KindOrphan }
+func declarable(k Kind) bool {
+	return k == KindDuplicate || k == KindParallel || k == KindOrphan || k == KindChurnedPin
+}
 
 // DeclKey is the key a row of FalsePositivesPath names an item by, or ""
 // for a kind that cannot be declared. Duplicate and parallel keys hold no
@@ -44,10 +51,23 @@ func DeclKey(it Item) string {
 	if !declarable(it.Kind) {
 		return ""
 	}
-	if it.Kind == KindOrphan {
-		return orphanDeclKey(it.Key)
+	if it.Kind == KindOrphan || it.Kind == KindChurnedPin {
+		return dropFileKey(it.Key)
 	}
 	return it.Key
+}
+
+// dropFileKey drops the file part of an orphan or churned-pin key, so a
+// declaration follows a moved function or a renamed test file.
+func dropFileKey(key string) string {
+	if strings.HasPrefix(key, string(KindChurnedPin)+"\x00") {
+		p := strings.Split(key, "\x00")
+		if len(p) == 3 {
+			return p[0] + "\x00" + p[2]
+		}
+		return key
+	}
+	return orphanDeclKey(key)
 }
 
 // orphanDeclKey turns `orphan\x00<sort>\x00<file>\x00<name>` into
@@ -89,6 +109,8 @@ func loadFalsePositives(root string) falsePositives {
 		}
 		row, msg := parseRow(line, n)
 		switch {
+		case msg != "" && row.churn:
+			fp.badChurn = append(fp.badChurn, badRow(n, msg))
 		case msg != "" && row.orphan:
 			fp.badOrphan = append(fp.badOrphan, badRow(n, msg))
 		case msg != "":
@@ -107,15 +129,15 @@ func parseRow(line string, n int) (falsePositive, string) {
 	cols := strings.SplitN(line, "\t", 4)
 	key := unescapeKey(strings.TrimSpace(cols[0]))
 	kind, _, _ := strings.Cut(key, "\x00")
-	row := falsePositive{key: key, line: n, orphan: Kind(kind) == KindOrphan}
+	row := falsePositive{key: key, line: n, orphan: Kind(kind) == KindOrphan, churn: Kind(kind) == KindChurnedPin}
 	if len(cols) < 4 {
 		return row, fmt.Sprintf("needs 4 tab-separated columns (%s), has %d", strings.ReplaceAll(FalsePositivesHeader, "\t", ", "), len(cols))
 	}
 	if !declarable(Kind(kind)) || !strings.Contains(key, "\x00") {
-		return row, fmt.Sprintf("key %q is not a duplicate, parallel or orphan item key (copy it from `auto debt check --keys`)", cols[0])
+		return row, fmt.Sprintf("key %q is not a duplicate, parallel, orphan or churned-pin item key (copy it from `auto debt check --keys`)", cols[0])
 	}
-	if row.orphan {
-		row.key = orphanDeclKey(key)
+	if row.orphan || row.churn {
+		row.key = dropFileKey(key)
 	}
 	row.reason = strings.TrimSpace(cols[3])
 	if row.reason == "" {
@@ -123,6 +145,7 @@ func parseRow(line string, n int) (falsePositive, string) {
 	}
 	row.file = strings.TrimSpace(cols[1])
 	if i := strings.LastIndex(row.file, ":"); i > 0 {
+		row.at, _ = strconv.Atoi(row.file[i+1:])
 		row.file = row.file[:i]
 	}
 	return row, ""
@@ -153,10 +176,14 @@ func (fp falsePositives) declared() map[string]bool {
 func (fp falsePositives) apply(items []Item, orphans bool) []Item {
 	var rows []falsePositive
 	for _, r := range fp.rows {
-		if r.orphan == orphans {
+		if r.orphan == orphans && !r.churn {
 			rows = append(rows, r)
 		}
 	}
+	return applyRows(items, rows)
+}
+
+func applyRows(items []Item, rows []falsePositive) []Item {
 	taken := make([]bool, len(items))
 	used := make([]bool, len(rows))
 	pass := func(sameFile bool, match func(item, row string) bool) {
