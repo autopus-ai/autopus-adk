@@ -14,7 +14,8 @@ All notable changes to this project will be documented in this file.
   선언할 수 없는 종류의 key는 `bad-declaration`으로 거부되어 아무것도 선언하지 않는다. 더 이상 아무것도 맞추지 않는 줄도
   `bad-declaration`("matches no item; remove the row")으로 알리며, duplicate·parallel 줄은 `auto debt check`·
   `auto debt baseline`·Stop hook을 막고, orphan 줄(잘못된 줄 포함)은 orphan처럼 `auto debt`·`auto debt orphans`에서 보고만 한다.
-  BOM은 무시하고 header 줄은 어디에 있어도 건너뛴다.
+  BOM은 무시하고 header 줄은 어디에 있어도 건너뛴다. 등록된 경로로 쓴 route 줄(`/:id/incidents`)은 orphan이 마운트된
+  전체 경로(`/api/v1/x/:id/incidents`)를 보고해도 계속 맞는다.
   `auto debt check --keys`는 새 항목을, `auto debt --keys`와 `auto debt orphans --keys`는 모든 선언 가능한 항목을 이유 칸이
   빈 줄로 출력해 복사할 수 있게 한다. 형식과 이유는 `docs/design/debt-declarations.md`에 있다.
 - **백그라운드 실행이 끝난 뒤 잠든 세션을 깨운다** (2026-12-09): Claude Code Stop hook에 `auto verify rewake`를

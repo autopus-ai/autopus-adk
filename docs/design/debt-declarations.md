@@ -16,6 +16,9 @@ stayed forever and a renamed key needed `--force`, which also hid real new debt.
   (`orphan\u0000uncalled-code\u0000<symbol>`, `orphan\u0000uncalled-route\u0000<path>`); a full orphan key copied from
   `--json` is accepted and its file part dropped. Two uncalled routes of one path (or functions of one name) need a
   row each, and the location column picks which row goes with which.
+  A route row written with the registered path (`/:id/incidents`) also matches the item once it reports the path
+  its group is mounted under (`/api/v1/x/:id/incidents`), after every exact match, so resolving mounts does not make
+  today's rows stale.
 - **One row stands for one item.** Both sides of a pair of the same shape share a key, so each needs its row, and a
   later third copy is new debt, not covered by the rows (the baseline keeps the same rule for parallel items). A row
   takes the item in its location column's file first, else any item of its key left; the location never has to match,

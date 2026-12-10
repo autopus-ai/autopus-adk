@@ -98,3 +98,20 @@ func TestFalsePositives_BOMHeaderAndOrphanRowErrors(t *testing.T) {
 	require.NoError(t, err)
 	assert.Empty(t, declItems(scanned), "the scan does not report orphan rows")
 }
+
+// A route row written with the registered path still matches once the item
+// reports the mounted path; a row that only shares a tail inside a segment
+// does not.
+func TestFalsePositives_RouteRowMatchesMountedPath(t *testing.T) {
+	row := routeDeclPrefix + "/:workspaceId/security/incidents"
+	assert.True(t, mountedRoute(routeDeclPrefix+"/api/v1/workspaces/:workspaceId/security/incidents", row))
+	assert.False(t, mountedRoute(routeDeclPrefix+"/api/xsecurity/incidents", routeDeclPrefix+"/security/incidents"),
+		"a tail inside a segment is another route")
+	assert.False(t, mountedRoute(routeDeclPrefix+"/api/health", routeDeclPrefix+"/"), "a bare / row matches nothing by suffix")
+	fp := falsePositives{rows: []falsePositive{{key: row, orphan: true, line: 1}}}
+	mounted := Item{Kind: KindOrphan, Key: "orphan\x00uncalled-route\x00api/ws.go\x00/api/v1/workspaces/:workspaceId/security/incidents", File: "api/ws.go"}
+	other := Item{Kind: KindOrphan, Key: "orphan\x00uncalled-route\x00api/ws.go\x00/api/v1/other", File: "api/ws.go"}
+	kept := fp.apply([]Item{mounted, other}, true)
+	require.Len(t, kept, 1)
+	assert.Equal(t, other.Key, kept[0].Key)
+}

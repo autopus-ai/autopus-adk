@@ -159,21 +159,24 @@ func (fp falsePositives) apply(items []Item, orphans bool) []Item {
 	}
 	taken := make([]bool, len(items))
 	used := make([]bool, len(rows))
-	pass := func(sameFile bool) {
+	pass := func(sameFile bool, match func(item, row string) bool) {
 		for j, r := range rows {
 			if used[j] {
 				continue
 			}
 			for i, it := range items {
-				if !taken[i] && DeclKey(it) == r.key && (!sameFile || it.File == r.file) {
+				if !taken[i] && match(DeclKey(it), r.key) && (!sameFile || it.File == r.file) {
 					taken[i], used[j] = true, true
 					break
 				}
 			}
 		}
 	}
-	pass(true)
-	pass(false)
+	exact := func(item, row string) bool { return item == row }
+	pass(true, exact)
+	pass(false, exact)
+	pass(true, mountedRoute)
+	pass(false, mountedRoute)
 	kept := items[:0:0]
 	for i, it := range items {
 		if !taken[i] {
@@ -189,4 +192,21 @@ func (fp falsePositives) apply(items []Item, orphans bool) []Item {
 			Text: fmt.Sprintf("false positive %s matches no item; remove the row", EscapeKey(r.key))})
 	}
 	return kept
+}
+
+// routeDeclPrefix starts the declaration key of an uncalled route.
+const routeDeclPrefix = string(KindOrphan) + "\x00" + OrphanRoute + "\x00"
+
+// mountedRoute reports a route row written with the path as registered
+// (`/:id/incidents`) for an item that now reports the path its group is
+// mounted under (`/api/v1/x/:id/incidents`): the same route, read more
+// fully, keeps its row. The row's path must end the item's path at a
+// segment boundary.
+func mountedRoute(item, row string) bool {
+	ip, ok1 := strings.CutPrefix(item, routeDeclPrefix)
+	rp, ok2 := strings.CutPrefix(row, routeDeclPrefix)
+	if !ok1 || !ok2 || !strings.HasPrefix(rp, "/") || len(strings.Trim(rp, "/")) == 0 {
+		return false
+	}
+	return strings.HasSuffix(ip, rp) && len(ip) > len(rp)
 }
