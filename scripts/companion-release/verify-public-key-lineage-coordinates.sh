@@ -28,9 +28,10 @@ readonly A22_REPOSITORY='Insajin/autopus-adk' A23_TAG='v0.50.111' A23_VERSION='0
 readonly A23_REPOSITORY='Insajin/autopus-adk' A24_TAG='v0.50.113' A24_VERSION='0.50.113'
 # The A23 through A30 predecessor pins follow A22's in
 # verify-public-key-lineage-pins.sh, which the lineage verifier sources first,
-# and the A31 through A54 pins are in verify-public-key-lineage-shipped-pins.sh,
-# which it sources next. They moved there unchanged, block by block, as this
-# file reached the 300-line source limit. Pins from A55 on are declared below.
+# the A31 through A56 pins are in verify-public-key-lineage-shipped-pins.sh and
+# those from A57 on in verify-public-key-lineage-shipped-pins-a57.sh, which it
+# sources next. They moved there unchanged, block by block, as this file
+# reached the 300-line source limit. Pins not carried yet are declared below.
 readonly A24_REPOSITORY='Insajin/autopus-adk' A25_TAG='v0.50.114' A25_VERSION='0.50.114'
 readonly A25_REPOSITORY='Insajin/autopus-adk' A26_TAG='v0.50.115' A26_VERSION='0.50.115'
 readonly A26_REPOSITORY='Insajin/autopus-adk' A27_TAG='v0.50.116' A27_VERSION='0.50.116'
@@ -65,35 +66,7 @@ readonly A54_REPOSITORY='autopus-ai/autopus-adk' A55_TAG='v0.55.0' A55_VERSION='
 readonly A55_REPOSITORY='autopus-ai/autopus-adk' A56_TAG='v0.56.0' A56_VERSION='0.56.0'
 readonly A56_REPOSITORY='autopus-ai/autopus-adk' A57_TAG='v0.57.0' A57_VERSION='0.57.0'
 readonly A57_REPOSITORY='autopus-ai/autopus-adk' A58_TAG='v0.58.0' A58_VERSION='0.58.0'
-# A57 shipped the same fifteen-asset set as A56 under the same owner, all
-# measured from the immutable release 473034595. The two manifest digests come
-# from inside the darwin archives, where the companion manifest travels.
-readonly A57_RELEASE_ID='473034595'
-readonly A57_COMMIT_SHA='b14de2a283d806df6acc4889c10d2b948cf39e74'
-readonly A57_TREE_SHA='7ded944dfe7f65ffe7ac885fdf5e643f7758d1d2'
-readonly A57_TAG_OBJECT_SHA='0ded1326347d606a204df3ab24a84deb3a58fa32'
-readonly A57_CHECKSUMS_SHA256='c1f8086dd7e00d6a7d64a9356f75f3ebc3167a157a7721c366a9de556f389160'
-readonly A57_AMD64_ARCHIVE_SHA256='556a10d906966ff9b1b0047bf959fda60ac921a5dc85c546661a09b8946df859'
-readonly A57_ARM64_ARCHIVE_SHA256='37397913c297fca0715bf4f89ddb51a9166ece610426d968dea9279cb1174cd7'
-readonly A57_LINUX_AMD64_ARCHIVE_SHA256='72d3d1bc2fa36a1fd6661fa66f8ff270d38bd737179a8bffe45cb24f2fb7fbbd'
-readonly A57_LINUX_ARM64_ARCHIVE_SHA256='508b48c48720d52fd0497f49c21898137f6013585804d58e82c469f6aebf533c'
-readonly A57_AMD64_MANIFEST_SHA256='22b67a00d619a23318fa7de6cde0080eaebdef575d7207446d6838ffe77bcf47'
-readonly A57_ARM64_MANIFEST_SHA256='ad0be1551f9daf7dea10cb57ba9a2203dcab95fcf7832ee813b00abbc8a4586b'
 readonly A58_REPOSITORY='autopus-ai/autopus-adk' A59_TAG='v0.59.0' A59_VERSION='0.59.0'
-# A58 shipped the same fifteen-asset set as A57 under the same owner, all
-# measured from the immutable release 474608716. The two manifest digests come
-# from inside the darwin archives, where the companion manifest travels.
-readonly A58_RELEASE_ID='474608716'
-readonly A58_COMMIT_SHA='069d4de37fc063cdfe05eb78475e44a273c662e3'
-readonly A58_TREE_SHA='c705dfafbbd32ca634e9b140ced7d3d3db6595a9'
-readonly A58_TAG_OBJECT_SHA='7fb7f8111a6af995c73565b3d86ba60978a10e01'
-readonly A58_CHECKSUMS_SHA256='72e8958679ef5c08fc315c8eab24171ce00114ef50a4f14f0532f6f7c21bc397'
-readonly A58_AMD64_ARCHIVE_SHA256='b31770a765205c8c7df5e71c4980d9dcad3ce7e6516b6f18817c1f032ce71533'
-readonly A58_ARM64_ARCHIVE_SHA256='c0696a3969cc422f2536e4a8c1b3844be9e45ad686291c2263e7131b803e81a4'
-readonly A58_LINUX_AMD64_ARCHIVE_SHA256='53f5d9d5fed0494fcca8cae905b23de885f0fde1dfc86f02f39cd1c1572c2f1d'
-readonly A58_LINUX_ARM64_ARCHIVE_SHA256='f404c6211eaf0e54d7b97f7087cb3868fb923888c3c634ac76a6b59f1dace8ff'
-readonly A58_AMD64_MANIFEST_SHA256='8178093bb41557cf146f8ec01b291ac0cd7064bbad989badbe2477c4999b4ca5'
-readonly A58_ARM64_MANIFEST_SHA256='3a922121f9c2bb6f118abc327542c20f24ce39ba034a52d20836765c3d1aa88b'
 readonly A59_REPOSITORY='autopus-ai/autopus-adk' A60_TAG='v0.60.0' A60_VERSION='0.60.0'
 # A59 shipped the same fifteen-asset set as A58 under the same owner, all
 # measured from the immutable release 475597271. The two manifest digests come
@@ -109,6 +82,21 @@ readonly A59_LINUX_AMD64_ARCHIVE_SHA256='218523f5b3aad74b57bb852d46b604452ab5e17
 readonly A59_LINUX_ARM64_ARCHIVE_SHA256='34f0f21bf84db68b18ac0ce8ba34c9ddd1c025cc6f9afe753237cf987f4503ed'
 readonly A59_AMD64_MANIFEST_SHA256='698415cdbfde0d9894ff9b132cd08984255f68f86b28a60ca398365ee3ee0308'
 readonly A59_ARM64_MANIFEST_SHA256='0b8ef3f158a75e28083e274b791bd56eff5080ca6992b3d260bf371110e45095'
+readonly A60_REPOSITORY='autopus-ai/autopus-adk' A61_TAG='v0.60.1' A61_VERSION='0.60.1'
+# A60 shipped the same fifteen-asset set as A59 under the same owner, all
+# measured from the immutable release 476512693. The two manifest digests come
+# from inside the darwin archives, where the companion manifest travels.
+readonly A60_RELEASE_ID='476512693'
+readonly A60_COMMIT_SHA='dd0e88f4038027259e7dbf5c68061876203929eb'
+readonly A60_TREE_SHA='661a474229701ca5862b3b4b7d1f9a72441484a7'
+readonly A60_TAG_OBJECT_SHA='bd66aa7ff329ca41a308a50cb7a68df9e10f03d0'
+readonly A60_CHECKSUMS_SHA256='4f3c08128435e4fd6a323837f8a8481fb7c94a96d122201e0c040e33b62a404a'
+readonly A60_AMD64_ARCHIVE_SHA256='331e27992b0751a6dc53d2c2db1ced9a1a1956e534a073df2253b86237fd869c'
+readonly A60_ARM64_ARCHIVE_SHA256='1b40ff1b10024c94b905d8d6ac6e36d97cd392860357901ebc7fa3bf520ff92f'
+readonly A60_LINUX_AMD64_ARCHIVE_SHA256='89180a13c66ebc027566c827bf9975d7b1d441e53e62cafdd7804336d1d2c3ee'
+readonly A60_LINUX_ARM64_ARCHIVE_SHA256='18c99c5fc3b3c361edcdd1f584b643a69d53808501950e5e7f30d9d286930275'
+readonly A60_AMD64_MANIFEST_SHA256='7aa07d5ea5f64a004833caf481c25982fc50297cd2233c54cc5b075f58f7a166'
+readonly A60_ARM64_MANIFEST_SHA256='bab125251b03de7d553d76721252fd648161258df647e5a6a5f329c3a2d9062c'
 readonly A0_EVIDENCE_SOURCE='immutable A0 GitHub release'
 
 require_environment GITHUB_REF_NAME
@@ -378,6 +366,11 @@ elif [[ "$GITHUB_REF_NAME" == "$A60_TAG" && "$COMPANION_VERSION" == "$A60_VERSIO
   # A59 shipped the same shape as A58: four archives, checksums, and the
   # companion manifest inside each darwin bundle.
   prior_tag_object="$A59_TAG_OBJECT_SHA" prior_checksums="$A59_CHECKSUMS_SHA256" prior_amd64_archive="$A59_AMD64_ARCHIVE_SHA256" prior_arm64_archive="$A59_ARM64_ARCHIVE_SHA256" prior_linux_amd64_archive="$A59_LINUX_AMD64_ARCHIVE_SHA256" prior_linux_arm64_archive="$A59_LINUX_ARM64_ARCHIVE_SHA256" prior_amd64_manifest="$A59_AMD64_MANIFEST_SHA256" prior_arm64_manifest="$A59_ARM64_MANIFEST_SHA256"
+elif [[ "$GITHUB_REF_NAME" == "$A61_TAG" && "$COMPANION_VERSION" == "$A61_VERSION" ]]; then
+  release_phase='A61' prior_phase='A60' prior_repository="$A60_REPOSITORY" prior_evidence_source='immutable A60 GitHub release' prior_tag="$A60_TAG" prior_version="$A60_VERSION" prior_commit="$A60_COMMIT_SHA" prior_release_id="$A60_RELEASE_ID" prior_tree="$A60_TREE_SHA"
+  # A60 shipped the same shape as A59: four archives, checksums, and the
+  # companion manifest inside each darwin bundle.
+  prior_tag_object="$A60_TAG_OBJECT_SHA" prior_checksums="$A60_CHECKSUMS_SHA256" prior_amd64_archive="$A60_AMD64_ARCHIVE_SHA256" prior_arm64_archive="$A60_ARM64_ARCHIVE_SHA256" prior_linux_amd64_archive="$A60_LINUX_AMD64_ARCHIVE_SHA256" prior_linux_arm64_archive="$A60_LINUX_ARM64_ARCHIVE_SHA256" prior_amd64_manifest="$A60_AMD64_MANIFEST_SHA256" prior_arm64_manifest="$A60_ARM64_MANIFEST_SHA256"
 else
-  fail prior_release_identity_mismatch 'release is outside the frozen A0/A1/A2/A3/A4/A5/A6/A7/A8/A9/A10/A11/A12/A13/A14/A15/A16/A17/A18/A19/A20/A21/A22/A23/A24/A25/A26/A27/A28/A29/A30/A31/A32/A33/A34/A35/A36/A37/A38/A39/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60 policy'
+  fail prior_release_identity_mismatch 'release is outside the frozen A0/A1/A2/A3/A4/A5/A6/A7/A8/A9/A10/A11/A12/A13/A14/A15/A16/A17/A18/A19/A20/A21/A22/A23/A24/A25/A26/A27/A28/A29/A30/A31/A32/A33/A34/A35/A36/A37/A38/A39/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61 policy'
 fi
