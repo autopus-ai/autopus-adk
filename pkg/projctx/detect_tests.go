@@ -2,6 +2,8 @@ package projctx
 
 import (
 	"fmt"
+	"go/scanner"
+	"go/token"
 	"maps"
 	"path"
 	"regexp"
@@ -59,30 +61,83 @@ var (
 	envConst = regexp.MustCompile(`^\s*(?:const\s+)?([A-Za-z_]\w*)\s*=\s*"([A-Z0-9_]*(?:UPDATE|GOLDEN|RECORD|REGEN|WRITE)[A-Z0-9_]*)"`)
 )
 
+// goldenHelper is a shared golden helper's record switch. owns is true when
+// goldens are the helper's subject (its directory or switch is named for
+// them, or its code, not only a comment, refers to them); only such a helper
+// overrides a test package's own switch, any other is a fallback.
+type goldenHelper struct {
+	env  string
+	owns bool
+}
+
 // goldenHelpers maps the import path of each non-test package that owns a
 // golden record switch to that switch: tests importing it record with the
-// helper's variable, whatever older per-test switch they also keep.
-func (r *Repo) goldenHelpers() map[string]string {
-	helpers := map[string]string{}
+// helper's variable, whatever older per-test switch they also keep. A switch
+// is taken only from a file that refers to goldens, so a sibling file's
+// cassette or trace switch is not mistaken for it; the read of a switch
+// constant may sit in another file of the package.
+func (r *Repo) goldenHelpers() map[string]goldenHelper {
+	byDir := map[string][]string{}
 	for _, f := range r.GoFiles {
-		if strings.HasSuffix(f, "_test.go") || len(r.Grep([]string{f}, goldenRef)) == 0 {
-			continue
+		if !strings.HasSuffix(f, "_test.go") {
+			byDir[path.Dir(f)] = append(byDir[path.Dir(f)], f)
 		}
-		env := ""
-		if m := r.Grep([]string{f}, updateEnv); len(m) > 0 {
-			env = m[0].Groups[1]
-		}
-		for _, c := range r.Grep([]string{f}, envConst) {
-			read := regexp.MustCompile(`os\.(?:Getenv|LookupEnv)\(` + regexp.QuoteMeta(c.Groups[1]) + `\)`)
-			if env == "" && len(r.Grep([]string{f}, read)) > 0 {
-				env = c.Groups[2]
+	}
+	helpers := map[string]goldenHelper{}
+	for dir, files := range byDir {
+		namedDir := goldenRef.MatchString(path.Base(dir))
+		var best goldenHelper
+		for _, f := range files {
+			text, _ := r.Read(f)
+			if !namedDir && !goldenRef.MatchString(text) {
+				continue
+			}
+			code := codeMentionsGolden(text)
+			for _, env := range r.fileSwitches(f, files) {
+				h := goldenHelper{env, namedDir || code || goldenRef.MatchString(env)}
+				if best.env == "" || (h.owns && !best.owns) {
+					best = h
+				}
 			}
 		}
-		if ip := r.importPath(path.Dir(f)); env != "" && ip != "" {
-			helpers[ip] = env
+		if ip := r.importPath(dir); best.env != "" && ip != "" {
+			helpers[ip] = best
 		}
 	}
 	return helpers
+}
+
+// fileSwitches are the record switches file reads: a literal variable name,
+// or a constant it declares that some file of pkg reads.
+func (r *Repo) fileSwitches(file string, pkg []string) []string {
+	var envs []string
+	for _, m := range r.Grep([]string{file}, updateEnv) {
+		envs = append(envs, m.Groups[1])
+	}
+	for _, c := range r.Grep([]string{file}, envConst) {
+		read := regexp.MustCompile(`os\.(?:Getenv|LookupEnv)\(` + regexp.QuoteMeta(c.Groups[1]) + `\)`)
+		if len(r.Grep(pkg, read)) > 0 {
+			envs = append(envs, c.Groups[2])
+		}
+	}
+	return envs
+}
+
+// codeMentionsGolden reports a golden reference in an identifier or string
+// literal of Go source; comments, line or block, do not count.
+func codeMentionsGolden(src string) bool {
+	var s scanner.Scanner
+	file := token.NewFileSet().AddFile("", -1, len(src))
+	s.Init(file, []byte(src), nil, 0)
+	for {
+		_, tok, lit := s.Scan()
+		if tok == token.EOF {
+			return false
+		}
+		if (tok == token.IDENT || tok == token.STRING) && goldenRef.MatchString(lit) {
+			return true
+		}
+	}
 }
 
 // importPath is the Go import path of the package in dir, or "" when no
@@ -131,12 +186,13 @@ func detectGoldens(r *Repo) []Fact {
 		var sw string
 		var at Loc
 		tags := r.buildTags(golden[0].Loc.File)
-		if env, m := r.importedHelper(files, helpers); env != "" {
-			sw, at = env+"=1 go test"+tags+" "+p, m.Loc
-		} else if m := r.Grep(files, updateEnv); len(m) > 0 {
+		helper, hm := r.importedHelper(files, helpers)
+		if m := r.Grep(files, updateEnv); !helper.owns && len(m) > 0 {
 			sw, at = m[0].Groups[1]+"=1 go test"+tags+" "+p, m[0].Loc
-		} else if m := r.Grep(files, updateFlag); len(m) > 0 {
+		} else if m := r.Grep(files, updateFlag); !helper.owns && len(m) > 0 {
 			sw, at = "go test"+tags+" "+p+" -"+m[0].Groups[1], m[0].Loc
+		} else if helper.env != "" {
+			sw, at = helper.env+"=1 go test"+tags+" "+p, hm.Loc
 		} else {
 			continue
 		}
@@ -154,15 +210,15 @@ func detectGoldens(r *Repo) []Fact {
 	return out
 }
 
-// importedHelper is the record switch of the first golden helper the files
-// import, with the import line; "" when they import none.
-func (r *Repo) importedHelper(files []string, helpers map[string]string) (string, LineMatch) {
+// importedHelper is the first golden helper the files import, with the
+// import line; the zero helper when they import none.
+func (r *Repo) importedHelper(files []string, helpers map[string]goldenHelper) (goldenHelper, LineMatch) {
 	for _, ip := range slices.Sorted(maps.Keys(helpers)) {
 		if m := r.Grep(files, regexp.MustCompile(`"`+regexp.QuoteMeta(ip)+`"`)); len(m) > 0 {
 			return helpers[ip], m[0]
 		}
 	}
-	return "", LineMatch{}
+	return goldenHelper{}, LineMatch{}
 }
 
 var buildIdent = regexp.MustCompile(`(!?)([A-Za-z_][A-Za-z0-9_.]*)`)

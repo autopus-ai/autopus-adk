@@ -77,6 +77,33 @@ func TestDetectors(t *testing.T) {
 			"svc/api/api_test.go":        "package api\nimport \"example.com/svc/internal/gf\"\nvar g = \"testdata/a.golden\"\nvar _ = gf.On\n",
 			"svc/internal/gf/gf_test.go": "package gf\nvar g = \"golden\"\n"},
 			[]string{"golden-svc-api"}, []string{"svc/api/api_test.go:2"}, "REGEN_GOLDEN=1 go test ./svc/api"},
+		{"a helper's switch constant and its read in two files", detectGoldens, map[string]string{
+			"go.mod":                goMod,
+			"golden/env.go":         "package golden\n// Env names the golden record switch.\nconst Env = \"UPDATE_GOLDEN\"\n",
+			"golden/golden.go":      "package golden\nimport \"os\"\nfunc On() bool { return os.Getenv(Env) == \"1\" }\n",
+			"render/render_test.go": "package render\nimport (\n\t\"os\"\n\t\"example.com/m/golden\"\n)\nvar legacy = os.Getenv(\"WRITE_GOLDENS\") != \"\"\nvar g = \"testdata/out.golden\"\n"},
+			[]string{"golden-render"}, []string{"render/render_test.go:4"}, "UPDATE_GOLDEN=1 go test ./render"},
+		{"a package that only mentions goldens in a comment is no helper", detectGoldens, map[string]string{
+			"go.mod":         goMod,
+			"trace/trace.go": "package trace\nimport \"os\"\n// The golden path for tracing.\nconst envRecord = \"APP_RECORD_TRACES\"\nfunc On() bool { return os.Getenv(envRecord) == \"1\" }\n",
+			"r/r_test.go":    "package r\nimport (\n\t\"os\"\n\t\"example.com/m/trace\"\n)\nvar u = os.Getenv(\"UPDATE_SNAPSHOTS\") != \"\"\nvar g = \"testdata/x.golden\"\nvar _ = trace.On\n"},
+			[]string{"golden-r"}, []string{"r/r_test.go:6"}, "UPDATE_SNAPSHOTS=1 go test ./r"},
+		{"a trailing comment about goldens does not make a helper own them", detectGoldens, map[string]string{
+			"go.mod":         goMod,
+			"trace/trace.go": "package trace\nimport \"os\"\nconst envRecord = \"APP_RECORD_TRACES\" // unrelated to golden files\nfunc On() bool { return os.Getenv(envRecord) == \"1\" }\n",
+			"r/r_test.go":    "package r\nimport (\n\t\"os\"\n\t\"example.com/m/trace\"\n)\nvar u = os.Getenv(\"UPDATE_SNAPSHOTS\") != \"\"\nvar g = \"testdata/x.golden\"\nvar _ = trace.On\n"},
+			[]string{"golden-r"}, []string{"r/r_test.go:6"}, "UPDATE_SNAPSHOTS=1 go test ./r"},
+		{"a helper that names goldens only in a comment is still the fallback", detectGoldens, map[string]string{
+			"go.mod":          goMod,
+			"testutil/rec.go": "package testutil\nimport \"os\"\n// Update rewrites golden files.\nvar Update = os.Getenv(\"UPDATE\") == \"1\"\n",
+			"api/api_test.go": "package api\nimport \"example.com/m/testutil\"\nvar g = \"testdata/a.golden\"\nvar _ = testutil.Update\n"},
+			[]string{"golden-api"}, []string{"api/api_test.go:2"}, "UPDATE=1 go test ./api"},
+		{"a sibling file's RECORD switch is not the helper's", detectGoldens, map[string]string{
+			"go.mod":               goMod,
+			"testutil/cassette.go": "package testutil\nimport \"os\"\nvar X = os.Getenv(\"RECORD_CASSETTES\") == \"1\"\n",
+			"testutil/golden.go":   "package testutil\nimport \"os\"\nvar U = os.Getenv(\"UPDATE_GOLDEN\") == \"1\"\n",
+			"api/api_test.go":      "package api\nimport \"example.com/m/testutil\"\nvar g = \"testdata/a.golden\"\nvar _ = testutil.X\n"},
+			[]string{"golden-api"}, []string{"api/api_test.go:2"}, "UPDATE_GOLDEN=1 go test ./api"},
 		{"golden with update flag", detectGoldens, map[string]string{
 			"go.mod": goMod, "e/e_test.go": "package e\nimport \"flag\"\nvar u = flag.Bool(\"update\", false, \"rewrite golden files\")\n"},
 			[]string{"golden-e"}, []string{"e/e_test.go:3"}, "go test ./e -update"},
