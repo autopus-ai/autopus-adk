@@ -36,7 +36,8 @@ var bridgeDigests = []string{
 	strings.Repeat("3", 64), strings.Repeat("4", 64),
 }
 
-func TestHomebrewFormulaBridge_A59UpdatesOnlyCaskThenIsIdempotent(t *testing.T) {
+func TestHomebrewFormulaBridge_CurrentUpdatesOnlyCaskThenIsIdempotent(t *testing.T) {
+	c := currentReleaseCoordinate()
 	fixture := newHomebrewBridgeFixture(t)
 	frozenFormula, err := os.ReadFile(filepath.Join(fixture.state, "formula.json"))
 	if err != nil {
@@ -44,10 +45,10 @@ func TestHomebrewFormulaBridge_A59UpdatesOnlyCaskThenIsIdempotent(t *testing.T) 
 	}
 	output, err := fixture.run(nil)
 	if err != nil {
-		t.Fatalf("publish A59 Cask: %v\n%s", err, output)
+		t.Fatalf("publish current Cask: %v\n%s", err, output)
 	}
-	if cask := fixture.apiContent(t, "cask.json"); !strings.Contains(cask, `version "0.59.0"`) {
-		t.Fatalf("published Cask is not v0.59.0:\n%s", cask)
+	if cask := fixture.apiContent(t, "cask.json"); !strings.Contains(cask, fmt.Sprintf("version %q", c.version)) {
+		t.Fatalf("published Cask is not %s:\n%s", c.tag, cask)
 	}
 	if got := fixture.updateCount(t, "cask"); got != "1" {
 		t.Fatalf("Cask update count = %q, want 1", got)
@@ -187,7 +188,7 @@ func (fixture homebrewBridgeFixture) run(overrides map[string]string) ([]byte, e
 	environment := map[string]string{
 		"PATH":   filepath.Join(fixture.root, "bin") + string(os.PathListSeparator) + os.Getenv("PATH"),
 		"TMPDIR": filepath.Join(fixture.root, "tmp"), "MOCK_TAP_STATE": fixture.state,
-		"GITHUB_REF_NAME": "v0.59.0", "COMPANION_VERSION": "0.59.0",
+		"GITHUB_REF_NAME": currentReleaseCoordinate().tag, "COMPANION_VERSION": currentReleaseCoordinate().version,
 		"COMPANION_HOMEBREW_POLICY": "cask-only",
 		"MOCK_TAP_PRIOR_COMMIT":     fixture.priorCommit,
 		"COMPANION_CHECKSUMS_PATH":  fixture.checksums,
@@ -289,10 +290,11 @@ func (fixture homebrewBridgeFixture) callCount(t *testing.T, name string) string
 
 func homebrewBridgeChecksums() string {
 	names := []string{"darwin_amd64", "darwin_arm64", "linux_amd64", "linux_arm64"}
+	version := currentReleaseCoordinate().version
 	var output strings.Builder
 	for index, name := range names {
-		fmt.Fprintf(&output, "%s  autopus-adk_0.59.0_%s.tar.gz\n", bridgeDigests[index], name)
+		fmt.Fprintf(&output, "%s  autopus-adk_%s_%s.tar.gz\n", bridgeDigests[index], version, name)
 	}
-	fmt.Fprintf(&output, "%s  autopus-adk_0.59.0_windows_amd64.zip\n", strings.Repeat("5", 64))
+	fmt.Fprintf(&output, "%s  autopus-adk_%s_windows_amd64.zip\n", strings.Repeat("5", 64), version)
 	return output.String()
 }

@@ -99,6 +99,18 @@ history_lines() {
     "$copy/scripts/companion-release/tests/release-hardening-test.sh" \
     "$copy/internal/companionmanifest/release_lineage_phase_matrix_test.go"
 }
+# Go tests name the current coordinate only through the declaration file and
+# the append-only lineage history. A Go test that grows its own literal of the
+# FROM coordinate or a predecessor pin again is listed here before the move,
+# because a file outside the rules would otherwise just keep a stale value.
+expected_go='internal/companionmanifest/release_coordinate_current_test.go internal/companionmanifest/release_lineage_phase_matrix_test.go internal/companionmanifest/release_lineage_shipped_phases_test.go internal/companionmanifest/release_lineage_test.go'
+prev_pins=$(sed -nE "s/^readonly ${prev_phase}_[A-Z0-9_]+='([0-9a-f]+|[0-9]+)'\$/\1/p" "$coordinates" | paste -sd '|' -)
+prior_cask=$(sed -nE "s/^readonly PRIOR_CASK_BLOB='([0-9a-f]{40})'\$/\1/p" "$bridge")
+[[ -n "$prev_pins" && -n "$prior_cask" ]] || fail 'cannot read the predecessor pins to scan Go tests for'
+naming_go=$(cd "$copy" && grep -lE -- "${from_version//./\\.}|${from_phase}([^0-9]|\$)|${prev_pins}|${prior_tap}|${prior_cask}" \
+  internal/companionmanifest/*.go pkg/companionmanifest/*.go | paste -sd ' ' -)
+[[ "$naming_go" == "$expected_go" ]] ||
+  fail "Go files naming the ${from_phase} coordinate are not just its declaration and lineage history: ${naming_go}"
 history_lines >"$temp/history-before"
 grep -E "^readonly ${prev_phase}_" "$coordinates" >"$temp/prev-declaration-before"
 run_move "$temp/measurement.json" >"$temp/move.log" 2>&1 || { cat "$temp/move.log" >&2; fail 'the fixture move failed'; }
@@ -124,6 +136,16 @@ has scripts/companion-release/publish-homebrew-formula-bridge.sh "readonly PRIOR
 has scripts/companion-release/publish-homebrew-formula-bridge.sh "readonly PRIOR_CASK_BLOB='$(hex f 40)'"
 has internal/companionmanifest/release_lineage_shipped_phases_test.go "phase: \"${to_phase}\", tag: \"${to_tag}\""
 has internal/companionmanifest/release_lineage_phase_matrix_test.go "{name: \"${to_phase}\", tag: \"${to_tag}\""
+has internal/companionmanifest/release_coordinate_current_test.go "releaseID:         \"987654321\""
+has internal/companionmanifest/release_coordinate_current_test.go "tagObjectSHA:      \"$(hex e 40)\""
+has internal/companionmanifest/release_coordinate_current_test.go "arm64Archive:      \"$(hex 3 64)\""
+has internal/companionmanifest/release_coordinate_current_test.go "tapCommit:         \"$(hex b 40)\""
+has internal/companionmanifest/release_coordinate_current_test.go "caskBlob:          \"$(hex f 40)\""
+lacks internal/companionmanifest/release_coordinate_current_test.go "$prior_tap"
+# The move itself rewrites no Go file beyond that declaration and history.
+moved_go=$(git -C "$copy" diff --name-only -- '*.go' | paste -sd ' ' -)
+[[ "$moved_go" == "$expected_go" ]] ||
+  fail "the move rewrote Go files beyond the coordinate declaration and lineage history: ${moved_go}"
 has "docs/runbooks/release-${to_tag}.md" "# Release ${to_tag} (${to_phase})"
 has "docs/runbooks/release-${to_tag}.md" '`987654321`'
 has "docs/runbooks/release-${from_tag}.md" 'Release run `11` concluded `success`'
