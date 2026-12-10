@@ -60,6 +60,22 @@ func TestDetectors(t *testing.T) {
 			"render/render_test.go": "package render\nimport \"os\"\nvar update = os.Getenv(\"WRITE_GOLDENS\") != \"\"\nvar golden = \"testdata/out.golden\"\nvar src = \"templates/a.tmpl\"\n",
 			"plain/plain_test.go":   "package plain\nvar golden = \"testdata/x.golden\"\n"},
 			[]string{"golden-render"}, []string{"render/render_test.go:3"}, "WRITE_GOLDENS=1 go test ./render"},
+		{"golden through a shared helper's switch", detectGoldens, map[string]string{
+			"go.mod":                goMod,
+			"golden/golden.go":      "package golden\nimport \"os\"\n// Env makes golden tests record.\nconst Env = \"UPDATE_GOLDEN\"\nvar on = os.Getenv(Env)\n",
+			"render/render_test.go": "package render\nimport (\n\t\"os\"\n\t\"example.com/m/golden\"\n)\nvar legacy = os.Getenv(\"WRITE_GOLDENS\") != \"\"\nvar g = \"testdata/out.golden\"\n"},
+			[]string{"golden-render"}, []string{"render/render_test.go:4"}, "UPDATE_GOLDEN=1 go test ./render"},
+		{"a constant the helper never reads is no switch", detectGoldens, map[string]string{
+			"go.mod":                goMod,
+			"golden/golden.go":      "package golden\nconst Env = \"UPDATE_GOLDEN\" // golden\n",
+			"render/render_test.go": "package render\nimport (\n\t\"os\"\n\t\"example.com/m/golden\"\n)\nvar legacy = os.Getenv(\"WRITE_GOLDENS\") != \"\"\nvar g = \"testdata/out.golden\"\n"},
+			[]string{"golden-render"}, []string{"render/render_test.go:6"}, "WRITE_GOLDENS=1 go test ./render"},
+		{"a helper in a nested module", detectGoldens, map[string]string{
+			"svc/go.mod":                 "module example.com/svc\n\ngo 1.22\n",
+			"svc/internal/gf/gf.go":      "package gf\nimport \"os\"\nconst Env = \"REGEN_GOLDEN\"\nfunc On() bool { return os.Getenv(Env) == \"1\" }\n",
+			"svc/api/api_test.go":        "package api\nimport \"example.com/svc/internal/gf\"\nvar g = \"testdata/a.golden\"\nvar _ = gf.On\n",
+			"svc/internal/gf/gf_test.go": "package gf\nvar g = \"golden\"\n"},
+			[]string{"golden-svc-api"}, []string{"svc/api/api_test.go:2"}, "REGEN_GOLDEN=1 go test ./svc/api"},
 		{"golden with update flag", detectGoldens, map[string]string{
 			"go.mod": goMod, "e/e_test.go": "package e\nimport \"flag\"\nvar u = flag.Bool(\"update\", false, \"rewrite golden files\")\n"},
 			[]string{"golden-e"}, []string{"e/e_test.go:3"}, "go test ./e -update"},
