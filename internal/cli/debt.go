@@ -18,7 +18,7 @@ import (
 // newDebtCmd measures technical debt as items code can count and keeps a
 // committed baseline the Stop hook ratchets against.
 func newDebtCmd() *cobra.Command {
-	var asJSON, noOrphans bool
+	var asJSON, noOrphans, keys bool
 	var callers []string
 	cmd := &cobra.Command{
 		Use:   "debt",
@@ -31,7 +31,13 @@ func newDebtCmd() *cobra.Command {
 			"hooks.debt_stop: false turns that off). `cleanup` prints the largest items to clean first. Capability items are " +
 			"one role (scheduler, approval queue, notification path, tables of one purpose, roles in " + debt.ConceptsPath +
 			") built more than once; `concepts` lists the roles and their owners. Half-wired code (uncalled functions, " +
-			"routes no client requests, unused tables) is reported here and by `orphans`, and never blocks.",
+			"routes no client requests, unused tables) is reported here and by `orphans`, and never blocks. A repeated " +
+			"block, parallel implementation or half-wired item that is not debt is declared in " + debt.FalsePositivesPath +
+			": one row per item, `key<TAB>location<TAB>other_location<TAB>reason`, with NUL in the key written as \\u0000 " +
+			"and the reason required; a row stands for one item (the one in its location's file first, else any of its key), " +
+			"and the key holds no file, so a moved item keeps its row. " +
+			"`--keys` (here, on `check` and on `orphans`) prints the rows to copy. A declared item leaves the report and the " +
+			"baseline; a row without a reason, or one that matches nothing any more, is reported and blocks like new debt.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			root, items, err := debtScan(cmd)
@@ -49,11 +55,16 @@ func newDebtCmd() *cobra.Command {
 			if asJSON {
 				return printJSON(cmd.OutOrStdout(), shownItems(root, items))
 			}
+			if keys {
+				printDeclRows(cmd.OutOrStdout(), items)
+				return nil
+			}
 			printDebt(cmd.OutOrStdout(), root, items)
 			return nil
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Print JSON")
+	cmd.Flags().BoolVar(&keys, "keys", false, "Print each item that can be declared a false positive as a row of "+debt.FalsePositivesPath)
 	cmd.Flags().BoolVar(&noOrphans, "no-orphans", false, "Skip the half-wired measure (it reads every code file)")
 	cmd.Flags().StringSliceVar(&callers, "callers", nil, "More directories whose code calls this project's routes (another repository)")
 	cmd.AddCommand(newDebtBaselineCmd(), newDebtCheckCmd(), newDebtCleanupCmd(), newDebtConceptsCmd(), newDebtOrphansCmd())
