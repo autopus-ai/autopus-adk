@@ -1,6 +1,7 @@
 package companionmanifest
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -173,7 +174,11 @@ func TestCIWorkflow_StaticAndMacOSContractsArePullRequestSafe(t *testing.T) {
 			macOS.RunsOn, strings.Contains(macOSRaw, "${{ secrets."))
 	}
 	macRun := ciStepRun(t, macOS, "Test macOS companion runtime contracts")
-	for _, required := range []string{"-timeout=8m", "./internal/companionmanifest/...", "./pkg/companionmanifest/..."} {
+	// The gate must be bounded; the bound itself grows with the coordinate.
+	if !regexp.MustCompile(`-timeout=[1-9][0-9]*m\b`).MatchString(macRun) {
+		t.Fatalf("macOS runtime gate has no -timeout=<n>m bound: %q", macRun)
+	}
+	for _, required := range []string{"./internal/companionmanifest/...", "./pkg/companionmanifest/..."} {
 		if !strings.Contains(macRun, required) {
 			t.Fatalf("macOS runtime gate missing %q", required)
 		}
