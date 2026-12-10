@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **`auto debt`가 리터럴만 거듭 고친 테스트 줄(`churned-pin`)을 보고한다** (2026-12-10): 최근 90일의 git 기록에서
+  문자열·숫자 리터럴만 바뀐 편집이 3번 이상인 테스트 줄(릴리스 버전, "agent 17개" 같은 개수, UI 문구를 손으로 고정한 줄)을
+  지금 줄 번호와 함께, 가장 많이 고친 줄부터 보여 준다. 줄은 줄 번호가 아니라 텍스트로 따라가므로 브랜치가 섞여도 맞고, 모양이
+  바뀌면 횟수가 다시 시작하며, 이름이 바뀐 파일도 따라간다. golden·`testdata` 파일과 주석 줄은 세지 않는다. 고칠 방법(진실의
+  원천에서 기대값 얻기, 문구 대신 오류 종류 비교, 출력 전체를 한 명령으로 갱신하는 golden으로 옮기기)을 함께 알린다. 보고 전용이라
+  `auto debt check`·baseline·Stop hook은 세지 않는다. `--no-churn`으로 끄고 `--churn-days`·`--churn-min`으로 기준을 바꾸며,
+  남겨야 하는 고정값은 `.autopus/debt/false-positives.tsv`에 key(줄 번호 없음)와 이유로 선언한다. ADK에서는 41개 파일
+  145줄, 약 2초가 걸렸다.
 - **`auto debt`의 오탐을 한 파일에 선언한다** (2026-12-10): `.autopus/debt/false-positives.tsv`의 한 줄(`key<TAB>location<TAB>other_location<TAB>reason`)이
   `duplicate`·`parallel`·`orphan` 항목 하나를 오탐으로 선언한다. key는 항목의 key이고 NUL은 `\u0000`(또는 `\x00`)으로 쓴다.
   duplicate·parallel key에는 경로가 없고 orphan은 파일을 빼고 종류와 이름(함수 이름, route 경로)으로 맞추므로, 줄이나
