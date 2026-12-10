@@ -1,42 +1,158 @@
 package debt
 
 import (
+	"path"
 	"regexp"
 	"strings"
 )
 
 var (
-	// churnString is a string or character literal: double-quoted, single-
-	// quoted or backquoted, with backslash escapes in the quoted forms.
-	churnString = regexp.MustCompile("\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*'|`[^`]*`")
-	// churnNumber is a decimal number standing on its own (not the digits
-	// of an identifier such as v2 or x1).
-	churnNumber = regexp.MustCompile(`\b\d+(?:\.\d+)?\b`)
-	churnSpace  = regexp.MustCompile(`\s+`)
-	// churnLiteral finds the literals of a line in order, for the "last"
-	// part of an item's text.
-	churnLiteral = regexp.MustCompile(churnString.String() + `|` + churnNumber.String())
+	churnSpace = regexp.MustCompile(`\s+`)
+	// churnLiteral finds the literals of a code text in order, for the
+	// "last" part of an item's text.
+	churnLiteral = regexp.MustCompile("\"(?:[^\"\\\\]|\\\\.)*\"|'(?:[^'\\\\]|\\\\.)*'|`[^`]*`|\\b\\d[\\w.]*")
 )
 
-// churnNorm trims a line and collapses its runs of white space, so a
-// formatter realigning a line is not an edit of its own.
-func churnNorm(line string) string { return churnSpace.ReplaceAllString(strings.TrimSpace(line), " ") }
-
-// churnMask is a normalized line with its string literals replaced by S
-// and its numbers by N: the line's shape, which a literal-only edit keeps.
-func churnMask(norm string) string {
-	return churnNumber.ReplaceAllString(churnString.ReplaceAllString(norm, "S"), "N")
+// churnLang is what the scanner needs to know of a file's language.
+type churnLang struct {
+	hash     bool // # starts a comment (Python)
+	rawQuote bool // a backquoted string has no escapes (Go)
 }
 
-// churnSkip are lines whose literals pin nothing: blank lines and comments
-// (a number in a comment is prose).
-func churnSkip(norm string) bool {
-	for _, p := range []string{"//", "#", "/*", "*", "--"} {
-		if strings.HasPrefix(norm, p) {
-			return true
+func churnLangOf(file string) churnLang {
+	switch strings.ToLower(path.Ext(file)) {
+	case ".py":
+		return churnLang{hash: true}
+	case ".go":
+		return churnLang{rawQuote: true}
+	}
+	return churnLang{}
+}
+
+// churnShape reads a line into its code (white space collapsed, a trailing
+// comment cut off) and its shape: the code with each string literal as S
+// and each number as N. A template or f-string keeps its interpolated
+// expressions in the shape, as they are code. A blank or comment-only line
+// has no code.
+func churnShape(line string, lang churnLang) (code, shape string) {
+	s := churnSpace.ReplaceAllString(strings.TrimSpace(line), " ")
+	if s == "*" || strings.HasPrefix(s, "* ") || strings.HasPrefix(s, "*/") {
+		return "", "" // a block comment's continuation; `*p = 3` is code
+	}
+	var c, m strings.Builder
+	for i := 0; i < len(s); {
+		ch := s[i]
+		switch {
+		case lang.hash && ch == '#', !lang.hash && strings.HasPrefix(s[i:], "//"):
+			i = len(s)
+		case !lang.hash && strings.HasPrefix(s[i:], "/*"):
+			end := strings.Index(s[i+2:], "*/")
+			if end < 0 {
+				i = len(s)
+			} else {
+				i += end + 4
+			}
+		case ch == '"' || ch == '\'' || ch == '`':
+			end := churnStringEnd(s, i, ch == '`' && lang.rawQuote)
+			lit := s[i:end]
+			c.WriteString(lit)
+			switch {
+			case ch == '`' && !lang.rawQuote:
+				m.WriteString("S" + churnInterp(lit, "${") + "S")
+			case lang.hash && churnFPrefix(s, i):
+				m.WriteString("S" + churnInterp(lit, "{") + "S")
+			default:
+				m.WriteString("S")
+			}
+			i = end
+		case ch >= '0' && ch <= '9' && (i == 0 || !churnIdent(s[i-1])):
+			end := churnNumberEnd(s, i)
+			c.WriteString(s[i:end])
+			m.WriteByte('N')
+			i = end
+		default:
+			c.WriteByte(ch)
+			m.WriteByte(ch)
+			i++
 		}
 	}
-	return norm == ""
+	return strings.TrimSpace(c.String()), strings.TrimSpace(m.String())
+}
+
+func churnIdent(b byte) bool {
+	return b == '_' || b == '$' || b >= '0' && b <= '9' || b >= 'a' && b <= 'z' || b >= 'A' && b <= 'Z'
+}
+
+// churnStringEnd is the index after the string literal opening at i (the
+// line's end when it does not close on this line).
+func churnStringEnd(s string, i int, raw bool) int {
+	q := s[i]
+	for j := i + 1; j < len(s); j++ {
+		switch {
+		case s[j] == '\\' && !raw:
+			j++
+		case s[j] == q:
+			return j + 1
+		}
+	}
+	return len(s)
+}
+
+// churnNumberEnd is the index after the number starting at i: digits,
+// letters and underscores (0x1F, 1_000, 10ms), a fraction (1.5) and an
+// exponent sign (1e-3).
+func churnNumberEnd(s string, i int) int {
+	hex := strings.HasPrefix(s[i:], "0x") || strings.HasPrefix(s[i:], "0X")
+	j := i
+	for j < len(s) {
+		b := s[j]
+		switch {
+		case churnIdent(b) && b != '$':
+		case b == '.' && j+1 < len(s) && s[j+1] >= '0' && s[j+1] <= '9':
+		case (b == '+' || b == '-') && !hex && (s[j-1] == 'e' || s[j-1] == 'E') && j+1 < len(s) && s[j+1] >= '0' && s[j+1] <= '9':
+		default:
+			return j
+		}
+		j++
+	}
+	return j
+}
+
+// churnFPrefix reports a Python f-string: the quote at i follows a prefix
+// of at most two of r, b, f, u holding an f.
+func churnFPrefix(s string, i int) bool {
+	j := i
+	for j > 0 && i-j < 2 && strings.ContainsRune("rRbBfFuU", rune(s[j-1])) {
+		j--
+	}
+	if j > 0 && churnIdent(s[j-1]) {
+		return false
+	}
+	return strings.ContainsAny(s[j:i], "fF")
+}
+
+// churnInterp are a literal's interpolated expressions (open is "${" or
+// "{"; "{{" is an escaped brace), joined in order.
+func churnInterp(lit, open string) string {
+	var out []string
+	for i := 0; i < len(lit); {
+		k := strings.Index(lit[i:], open)
+		if k < 0 {
+			break
+		}
+		k += i
+		if open == "{" && strings.HasPrefix(lit[k:], "{{") {
+			i = k + 2
+			continue
+		}
+		end := strings.IndexByte(lit[k:], '}')
+		if end < 0 {
+			break
+		}
+		out = append(out, lit[k:k+end+1])
+		i = k + end + 1
+	}
+	return strings.Join(out, "S")
 }
 
 // churnChange names the first literal that differs between two lines of

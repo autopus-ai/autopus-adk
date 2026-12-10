@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -19,6 +20,7 @@ const FalsePositivesHeader = "key\tlocation\tother_location\treason"
 type falsePositive struct {
 	key    string // the declaration key (see DeclKey)
 	file   string // the location column's file: which item of a shared key
+	at     int    // the location column's line, 0 when it names none
 	line   int
 	reason string
 	orphan bool // judged where orphans are measured, never by Scan
@@ -49,10 +51,23 @@ func DeclKey(it Item) string {
 	if !declarable(it.Kind) {
 		return ""
 	}
-	if it.Kind == KindOrphan {
-		return orphanDeclKey(it.Key)
+	if it.Kind == KindOrphan || it.Kind == KindChurnedPin {
+		return dropFileKey(it.Key)
 	}
 	return it.Key
+}
+
+// dropFileKey drops the file part of an orphan or churned-pin key, so a
+// declaration follows a moved function or a renamed test file.
+func dropFileKey(key string) string {
+	if strings.HasPrefix(key, string(KindChurnedPin)+"\x00") {
+		p := strings.Split(key, "\x00")
+		if len(p) == 3 {
+			return p[0] + "\x00" + p[2]
+		}
+		return key
+	}
+	return orphanDeclKey(key)
 }
 
 // orphanDeclKey turns `orphan\x00<sort>\x00<file>\x00<name>` into
@@ -121,8 +136,8 @@ func parseRow(line string, n int) (falsePositive, string) {
 	if !declarable(Kind(kind)) || !strings.Contains(key, "\x00") {
 		return row, fmt.Sprintf("key %q is not a duplicate, parallel, orphan or churned-pin item key (copy it from `auto debt check --keys`)", cols[0])
 	}
-	if row.orphan {
-		row.key = orphanDeclKey(key)
+	if row.orphan || row.churn {
+		row.key = dropFileKey(key)
 	}
 	row.reason = strings.TrimSpace(cols[3])
 	if row.reason == "" {
@@ -130,6 +145,7 @@ func parseRow(line string, n int) (falsePositive, string) {
 	}
 	row.file = strings.TrimSpace(cols[1])
 	if i := strings.LastIndex(row.file, ":"); i > 0 {
+		row.at, _ = strconv.Atoi(row.file[i+1:])
 		row.file = row.file[:i]
 	}
 	return row, ""
@@ -161,17 +177,6 @@ func (fp falsePositives) apply(items []Item, orphans bool) []Item {
 	var rows []falsePositive
 	for _, r := range fp.rows {
 		if r.orphan == orphans && !r.churn {
-			rows = append(rows, r)
-		}
-	}
-	return applyRows(items, rows)
-}
-
-// applyChurn is apply for the churned-pin rows, judged by ChurnedPins.
-func (fp falsePositives) applyChurn(items []Item) []Item {
-	var rows []falsePositive
-	for _, r := range fp.rows {
-		if r.churn {
 			rows = append(rows, r)
 		}
 	}

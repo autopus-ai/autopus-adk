@@ -40,9 +40,15 @@ func newDebtCmd() *cobra.Command {
 			"and the reason required; a row stands for one item (the one in its location's file first, else any of its key), " +
 			"and the key holds no file, so a moved item keeps its row. " +
 			"`--keys` (here, on `check` and on `orphans`) prints the rows to copy. A declared item leaves the report and the " +
-			"baseline; a row without a reason, or one that matches nothing any more, is reported and blocks like new debt.",
+			"baseline; a row without a reason, or one that matches nothing any more, is reported and blocks like new debt. " +
+			"Orphan and churned-pin rows are judged where those are measured and never block. A churned-pin key is the " +
+			"line's shape; the location binds the row to its file and line (a renamed file's row follows the line), and " +
+			"the row is stale once no line of that shape is left in the file.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if churnDays < 1 || churnMin < 1 {
+				return fmt.Errorf("--churn-days and --churn-min must be at least 1 (got %d and %d)", churnDays, churnMin)
+			}
 			root, items, err := debtScan(cmd)
 			if err != nil {
 				return err

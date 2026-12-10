@@ -80,7 +80,8 @@ func TestDebt_ChurnedPinsReportOnly(t *testing.T) {
 
 	out, err = runCobra(t, dir, newDebtCmd(), "--no-orphans", "--keys")
 	require.NoError(t, err, out)
-	assert.Contains(t, out, debt.EscapeKey(pins[0].Key)+"\ta/a_test.go:4\t")
+	assert.Contains(t, out, debt.EscapeKey(debt.DeclKey(pins[0]))+"\ta/a_test.go:4\t")
+	assert.NotContains(t, debt.DeclKey(pins[0]), "a_test.go", "the declaration key holds no file")
 
 	out, err = runCobra(t, dir, newDebtBaselineCmd())
 	require.NoError(t, err, out)
@@ -92,4 +93,17 @@ func TestDebt_ChurnedPinsReportOnly(t *testing.T) {
 	out, err = runDebtCheckArgs(t, dir)
 	require.NoError(t, err, out)
 	assert.NotContains(t, out, "churned")
+}
+
+func TestDebt_ChurnFlagsMustBePositive(t *testing.T) {
+	isolateStop(t)
+	dir := churnedRepo(t)
+	for _, args := range [][]string{{"--churn-min", "0"}, {"--churn-days", "0"}, {"--churn-days", "-5"}} {
+		out, err := runCobra(t, dir, newDebtCmd(), append([]string{"--no-orphans"}, args...)...)
+		require.Error(t, err, args)
+		assert.Contains(t, err.Error(), "must be at least 1", out)
+	}
+	out, err := runCobra(t, dir, newDebtCmd(), "--no-orphans", "--churn-min", "1", "--churn-days", "36500")
+	require.NoError(t, err, "positive control: the smallest valid values")
+	assert.Contains(t, out, "a/a_test.go:4 edited 3 times in 36500 days")
 }

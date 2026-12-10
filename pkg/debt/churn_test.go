@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os/exec"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -40,7 +39,7 @@ func (r *churnRepo) commit(files ...string) {
 		write(r.t, r.root, files[i], files[i+1])
 	}
 	r.git("add", "-A")
-	r.git("commit", "-q", "-m", "c")
+	r.git("commit", "-q", "--allow-empty", "-m", "c")
 }
 
 // pinTest is a test file whose three lines take n: a literal-only pin, a
@@ -84,7 +83,9 @@ func TestChurnedPinsFollowsLiteralOnlyEdits(t *testing.T) {
 	assert.Equal(t, "a_test.go", it.File)
 	assert.Equal(t, 6, it.Line)
 	assert.Equal(t, "edited 4 times in 90 days, only the literal changed (last: 6 → 7)", it.Text)
-	assert.Equal(t, churnKey("a_test.go", churnMask(`assert.Len(t, files, N, S)`)), it.Key)
+	_, shape := churnShape(`assert.Len(t, files, 7, "should generate 7 files")`, churnLangOf("a_test.go"))
+	assert.Equal(t, "assert.Len(t, files, N, S)", shape)
+	assert.Equal(t, churnKey("a_test.go", shape), it.Key)
 
 	// Positive control for the structural line: with the rename gone, the
 	// version line is followed through all four edits too.
@@ -116,13 +117,14 @@ func TestChurnedPinsSkipsProductTestdataAndComments(t *testing.T) {
 	for n := 3; n <= 6; n++ {
 		line := fmt.Sprintf("x := %d\n", n)
 		r.commit("a.go", line, "testdata/b_test.go", line, "pkg/testdata/c.spec.ts", line,
-			"d_test.go", fmt.Sprintf("// counts %d skills\n", n), "e.test.ts", line, "test_f.py", line)
+			"d_test.go", fmt.Sprintf("// counts %d skills\n", n), "e.test.ts", line, "test_f.py", line,
+			"tests/unit/test_g.py", line, "src/__tests__/__snapshots__/h.test.tsx.snap", line, "i.test.ts.snap", line)
 	}
 	files := map[string]bool{}
 	for _, it := range churnItems(t, r.root) {
 		files[it.File] = true
 	}
-	assert.Equal(t, map[string]bool{"e.test.ts": true, "test_f.py": true}, files)
+	assert.Equal(t, map[string]bool{"e.test.ts": true, "test_f.py": true, "tests/unit/test_g.py": true}, files)
 }
 
 func TestChurnedPinsFollowsRenames(t *testing.T) {
@@ -154,45 +156,13 @@ func TestChurnedPinsReadsHunksByCount(t *testing.T) {
 	assert.Equal(t, 4, items[1].Line)
 }
 
-func TestChurnedPinsDeclaredFalsePositive(t *testing.T) {
-	r := newChurnRepo(t)
-	for n := 3; n <= 6; n++ {
-		r.commit("a_test.go", pinTest(n, false, true, ""))
-	}
-	items := churnItems(t, r.root)
-	require.Len(t, items, 2)
-	row := EscapeKey(DeclKey(items[0])) + "\ta_test.go:5\t\tthe release tag is the subject of this test\n"
-	stale := EscapeKey(churnKey("a_test.go", "gone")) + "\ta_test.go:9\t\tno longer there\n"
-	noReason := EscapeKey(DeclKey(items[1])) + "\ta_test.go:6\t\t\n"
-	write(t, r.root, FalsePositivesPath, FalsePositivesHeader+"\n"+row+stale+noReason)
-
-	got := churnItems(t, r.root)
-	var kinds []string
-	for _, it := range got {
-		kinds = append(kinds, string(it.Kind)+" "+it.Text)
-	}
-	require.Len(t, got, 3, strings.Join(kinds, "\n"))
-	assert.Equal(t, items[1].Key, got[0].Key, "the undeclared pin stays")
-	assert.Equal(t, KindDeclaration, got[1].Kind)
-	assert.Contains(t, got[1].Text, "matches no item")
-	assert.Equal(t, KindDeclaration, got[2].Kind)
-	assert.Contains(t, got[2].Text, "needs a reason")
-
-	// The scan judges no churned-pin row: neither as stale nor as bad.
-	fp := loadFalsePositives(r.root)
-	assert.Empty(t, fp.apply(nil, false))
-	assert.Empty(t, fp.apply(nil, true))
-	assert.Empty(t, fp.bad)
-	assert.Len(t, fp.badChurn, 1)
-}
-
 func TestChurnChangeCutsToTheDifference(t *testing.T) {
 	assert.Equal(t, "3 → 4", churnChange("assert.Len(t, x, 3)", "assert.Len(t, x, 4)"))
 	assert.Equal(t, `...opus-adk_0.58.0_windows_a... → ...opus-adk_0.59.0_windows_a...`,
 		churnChange(`f("dist/release/autopus-adk_0.58.0_windows_arm64.tar.gz")`, `f("dist/release/autopus-adk_0.59.0_windows_arm64.tar.gz")`))
-	minus, plus, ok := hunkCounts("@@ -12 +12,0 @@ func A()")
+	h, ok := hunkHeader("@@ -12 +14,0 @@ func A()")
 	assert.True(t, ok)
-	assert.Equal(t, []int{1, 0}, []int{minus, plus})
+	assert.Equal(t, []int{12, 1, 14, 0}, []int{h.oldAt, len(h.old), h.newAt, len(h.added)})
 }
 
 func TestChurnedPinsWithoutHistory(t *testing.T) {

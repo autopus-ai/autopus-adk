@@ -35,9 +35,10 @@ stayed forever and a renamed key needed `--force`, which also hid real new debt.
   `auto debt check`, `auto debt baseline` and the Stop hook (which blocks it as the change's own, since the change that
   deleted the code made the row stale). Orphan rows are judged where orphans are measured (`auto debt`,
   `auto debt orphans`) and, like orphans, never block; a malformed orphan row is reported there too.
-- **Churned test pins** (`churned-pin`, see `debt-churned-pins.md`) are declared the same way. Their key holds the
-  file and the line's shape, never its line number; their rows are judged where pins are measured (`auto debt`) and,
-  like orphan rows, never block.
+- **Churned test pins** (`churned-pin`, see `debt-churned-pins.md`) are declared the same way. Their declaration key
+  is the line's shape (no file, no line number); the location column binds a row to its file and line, and to another
+  file only once its own is gone (a rename). Their rows are judged where pins are measured (`auto debt`), are stale
+  only once no line of the shape is left, and, like orphan rows, never block.
 - **Getting the key:** `auto debt check --keys` prints each new declarable item as a row with an empty reason;
   `auto debt --keys` and `auto debt orphans --keys` print every declarable item. Copy the row and fill in the reason.
 

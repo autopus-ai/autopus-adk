@@ -13,8 +13,11 @@ All notable changes to this project will be documented in this file.
   바뀌면 횟수가 다시 시작하며, 이름이 바뀐 파일도 따라간다. golden·`testdata` 파일과 주석 줄은 세지 않는다. 고칠 방법(진실의
   원천에서 기대값 얻기, 문구 대신 오류 종류 비교, 출력 전체를 한 명령으로 갱신하는 golden으로 옮기기)을 함께 알린다. 보고 전용이라
   `auto debt check`·baseline·Stop hook은 세지 않는다. `--no-churn`으로 끄고 `--churn-days`·`--churn-min`으로 기준을 바꾸며,
-  남겨야 하는 고정값은 `.autopus/debt/false-positives.tsv`에 key(줄 번호 없음)와 이유로 선언한다. ADK에서는 41개 파일
-  145줄, 약 2초가 걸렸다.
+  남겨야 하는 고정값은 `.autopus/debt/false-positives.tsv`에 key(줄의 모양, 파일·줄 번호 없음)와 이유로 선언한다. 위치
+  열이 그 파일·줄에 묶고, 파일 이름이 바뀌면 따라간다. 같은 텍스트의 줄 여러 개는 따로 세고, 지운 줄·모양이 바뀐 줄·지운 파일은
+  기록이 끝나며, TS 템플릿·Python f-string의 식, 줄 끝 주석은 리터럴로 보지 않는다. 사용자의 git 설정(접두어, 문맥 줄,
+  `GIT_DIFF_OPTS`)과 공백 있는 경로, 하위 폴더의 pytest 파일도 다루고 snapshot은 제외한다. ADK에서는 43개 파일 154줄,
+  약 2초가 걸렸다.
 - **`auto debt`의 오탐을 한 파일에 선언한다** (2026-12-10): `.autopus/debt/false-positives.tsv`의 한 줄(`key<TAB>location<TAB>other_location<TAB>reason`)이
   `duplicate`·`parallel`·`orphan` 항목 하나를 오탐으로 선언한다. key는 항목의 key이고 NUL은 `\u0000`(또는 `\x00`)으로 쓴다.
   duplicate·parallel key에는 경로가 없고 orphan은 파일을 빼고 종류와 이름(함수 이름, route 경로)으로 맞추므로, 줄이나
