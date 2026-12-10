@@ -1,6 +1,6 @@
 # Release v0.60.0 (A60)
 
-Status: prepared 2026-12-10, not published. A60 is `v0.60.0`. A59 is
+Status: published 2026-12-10 (release `476512693`, tag object `bd66aa7f`, source `dd0e88f4`; Release run 48527417898 passed on attempt 1, Upgrade Canary 48532209705 passed, tap `a18330d0`; `--apply` committed on the first attempt). A60 is `v0.60.0`. A59 is
 `v0.59.0`, immutable release `475597271`; see
 [release-v0.59.0.md](release-v0.59.0.md).
 
