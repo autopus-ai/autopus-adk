@@ -33,7 +33,7 @@ readonly A21_A20_ANCESTOR_SHA='7f44e4f143b2348c02553bab2209088c966f81ae'
 readonly A22_A21_ANCESTOR_SHA='b86fab067599f457261287552c5a9dd86460d7f4'
 readonly A23_A22_ANCESTOR_SHA='67f3def5d4a0a11aadd9e103389de6cc1cafc34e'
 ANCESTORS
-for helper_name in pins shipped_pins coordinates archive assets; do
+for helper_name in pins shipped_pins shipped_pins_a57 coordinates archive assets; do
   contains "$lineage" "[[ -f \"\$${helper_name}_helper\" && ! -L \"\$${helper_name}_helper\" ]]"
   contains "$lineage" "source \"\$${helper_name}_helper\""
 done

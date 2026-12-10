@@ -29,9 +29,9 @@ readonly A23_REPOSITORY='Insajin/autopus-adk' A24_TAG='v0.50.113' A24_VERSION='0
 # The A23 through A30 predecessor pins follow A22's in
 # verify-public-key-lineage-pins.sh, which the lineage verifier sources first,
 # the A31 through A56 pins are in verify-public-key-lineage-shipped-pins.sh and
-# A57 through A58 in verify-public-key-lineage-shipped-pins-a57.sh, which it
+# those from A57 on in verify-public-key-lineage-shipped-pins-a57.sh, which it
 # sources next. They moved there unchanged, block by block, as this file
-# reached the 300-line source limit. Later pins are declared below.
+# reached the 300-line source limit. Pins not carried yet are declared below.
 readonly A24_REPOSITORY='Insajin/autopus-adk' A25_TAG='v0.50.114' A25_VERSION='0.50.114'
 readonly A25_REPOSITORY='Insajin/autopus-adk' A26_TAG='v0.50.115' A26_VERSION='0.50.115'
 readonly A26_REPOSITORY='Insajin/autopus-adk' A27_TAG='v0.50.116' A27_VERSION='0.50.116'
