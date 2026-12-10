@@ -42,7 +42,7 @@ const releaseSourceValidatorPinsScript = "scripts/companion-release/validate-sou
 // sources, so a declaration check sees every pin wherever it lives.
 func readReleaseSourceValidator(t *testing.T) string {
 	t.Helper()
-	return readReleaseFile(t, releaseSourceValidatorPinsScript) + readReleaseFile(t, "scripts/companion-release/validate-source.sh")
+	return readReleaseFile(t, releaseSourceValidatorPinsScript) + readReleaseFile(t, releaseSourceValidatorScript)
 }
 
 func repositoryRoot(t *testing.T) string {
