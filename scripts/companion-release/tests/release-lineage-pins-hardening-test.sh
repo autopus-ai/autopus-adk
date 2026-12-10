@@ -11,9 +11,8 @@ lineage="$script_dir/verify-public-key-lineage.sh"
 lineage_pins="$script_dir/verify-public-key-lineage-pins.sh"
 lineage_coordinates="$script_dir/verify-public-key-lineage-coordinates.sh"
 lineage_assets="$script_dir/verify-public-key-lineage-assets.sh"
-for want in '[[ -f "$ancestry_pins" && ! -L "$ancestry_pins" ]]' 'source "$ancestry_pins"'; do contains "$source_gate" "$want"; done
 while IFS= read -r declaration; do
-  contains "$script_dir/validate-source-ancestry-pins.sh" "$declaration"
+  contains "$source_gate" "$declaration"
 done <<'ANCESTORS'
 readonly A6_A5_ANCESTOR_SHA='b27252cb1148192a8ae1a95195c50e5f221453a4'
 readonly A7_A6_ANCESTOR_SHA='902f1acfa91f1d0a2ac9471d5cd79117031a2599'

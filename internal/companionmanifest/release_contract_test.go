@@ -145,7 +145,7 @@ func TestGoReleaser_UsesValidatedSourceAndEmptyDraft(t *testing.T) {
 }
 
 func TestReleaseSourceValidator_PreservesImmutableAncestry(t *testing.T) {
-	source := readReleaseSourceValidator(t)
+	source := readReleaseFile(t, "scripts/companion-release/validate-source.sh")
 	declarations := []string{
 		"readonly A2_A1_ANCESTOR_SHA='e25e8be02b55b9385f58919c30ad1ccf92179030'",
 		"readonly A2_MAIN_ANCESTOR_SHA='acb735cca0ef120cfed0d01863de09535310b5a3'",
@@ -167,7 +167,6 @@ func TestReleaseSourceValidator_PreservesImmutableAncestry(t *testing.T) {
 		`git cat-file -t "refs/tags/$GITHUB_REF_NAME"`, `[[ "$tag_object_type" == 'tag' ]]`,
 		`git merge-base --is-ancestor "$A23_A22_ANCESTOR_SHA" "$GITHUB_SHA"`,
 		"COMPANION_APPROVED_SOURCE_COMMIT", "COMPANION_APPROVED_SOURCE_TREE",
-		`[[ -f "$ancestry_pins" && ! -L "$ancestry_pins" ]]`, `source "$ancestry_pins"`,
 	} {
 		if !strings.Contains(source, required) {
 			t.Fatalf("release source gate missing %q", required)

@@ -111,7 +111,7 @@ func TestReleaseSourceValidator_PhasesRejectUnsignedTagWhenProductionSignatureIs
 }
 
 func TestReleaseSourceValidator_PhasesPinDirectPredecessorAncestor(t *testing.T) {
-	source := readReleaseSourceValidator(t)
+	source := readReleaseFile(t, releaseSourceValidatorScript)
 	for _, phase := range releasePhases {
 		t.Run(phase.phase, func(t *testing.T) {
 			// 모든 좌표는 validate-source.sh의 phase 표에 정확히 한 번 등장한다.
