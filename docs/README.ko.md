@@ -1076,6 +1076,12 @@ make coverage   # 커버리지 리포트
 CI는 `internal/cli` 테스트를 이름 해시 shard로 나눕니다. `test-cli (3/5)` 같은 이름의 job이 실패하면 로컬에서
 `make test-cli-shard SHARD=3/5`로 그 shard만 다시 돌릴 수 있습니다.
 
+golden 테스트는 `internal/goldenfile`로 출력과 기록된 파일을 비교하고, 스위치 하나로 모두 다시 기록합니다:
+`UPDATE_GOLDEN=1 go test ./...`, 또는 이를 쓰는 패키지의 golden 테스트만 도는 `make golden`. 바이트가 바뀐 파일만 쓰므로
+커밋 전에 diff를 검토합니다. CI는 비교만 합니다. `CI`가 설정된 실행에서 기록을 요청하면 테스트가 실패합니다. 예전 개별
+스위치(`-update`, `-update-compose-table`, `TUIUX_WRITE_GOLDENS=1`, `AUTOPUS_PANERM_S16_CAPTURE=1`)는 폐기 예정 별칭으로
+계속 동작합니다. 이유: [design/test-maintenance.md](design/test-maintenance.md).
+
 커밋은 위에서 설명한 Lore 형식을 따릅니다. 릴리스 노트는 [CHANGELOG.md](../CHANGELOG.md)에 있습니다.
 
 ## 라이선스

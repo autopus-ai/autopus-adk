@@ -16,10 +16,12 @@ package cli
 // re-records for generated-file changes are listed in its numbered sections;
 // section 13 adds the review hint line to quality-no-tty.stdout, and section
 // 21 the claude review model line to quality-line-b.stdout.
-// TUIUX_WRITE_GOLDENS=1 writes them again: every flow then runs twice more
-// than a second apart, and any difference between the two runs, such as a
-// time field outside the NPD normalization, fails the write. It runs on a
-// tree without TUIUX, never on the tree under test.
+// UPDATE_GOLDEN=1 (goldenfile.Env; the older TUIUX_WRITE_GOLDENS=1 is a
+// deprecated alias) writes them again: every flow then runs twice more than
+// a second apart, any difference between the two runs, such as a time field
+// outside the NPD normalization, fails the write, and only files whose bytes
+// changed are written. Record on a tree whose TUIUX code is released, and
+// review the diff against the recapture notes.
 
 import (
 	"os"
@@ -30,6 +32,8 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+
+	"github.com/insajin/autopus-adk/internal/goldenfile"
 )
 
 const tuiuxGoldenDir = "../../.autopus/specs/SPEC-TUIUX-001/evidence/base-goldens"
@@ -135,7 +139,7 @@ var tuiuxFrameStrings = []string{
 }
 
 func TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput(t *testing.T) {
-	if os.Getenv("TUIUX_WRITE_GOLDENS") == "1" {
+	if goldenfile.Updating(t, os.Getenv("TUIUX_WRITE_GOLDENS") == "1") {
 		writeTUIUXBaseGoldens(t)
 		return
 	}
@@ -159,7 +163,6 @@ func TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput(t *testing.T) {
 // writeTUIUXBaseGoldens runs every flow twice, more than a second apart,
 // requires both runs to agree, and writes the goldens.
 func writeTUIUXBaseGoldens(t *testing.T) {
-	require.NoError(t, os.MkdirAll(tuiuxGoldenDir, 0o755))
 	for _, flow := range tuiuxBaseFlows() {
 		var outs, npds [2]string
 		for i := range outs {
@@ -170,12 +173,12 @@ func writeTUIUXBaseGoldens(t *testing.T) {
 		}
 		require.Equal(t, npds[0], npds[1], flow.name)
 		require.Equal(t, outs[0], outs[1], flow.name)
-		require.NoError(t, os.WriteFile(filepath.Join(tuiuxGoldenDir, flow.name+".npd"), []byte(npds[0]), 0o644))
+		goldenfile.Write(t, filepath.Join(tuiuxGoldenDir, flow.name+".npd"), []byte(npds[0]))
 		// A flow whose stdout is not asserted prints machine-dependent lines
 		// (Desktop install state, local model catalog), so writing it would
 		// only produce drift to revert by hand.
 		if flow.stdout {
-			require.NoError(t, os.WriteFile(filepath.Join(tuiuxGoldenDir, flow.name+".stdout"), []byte(outs[0]), 0o644))
+			goldenfile.Write(t, filepath.Join(tuiuxGoldenDir, flow.name+".stdout"), []byte(outs[0]))
 		}
 	}
 }

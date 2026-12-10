@@ -1132,6 +1132,12 @@ make coverage   # coverage report
 CI splits the `internal/cli` tests into name-hash shards. A failing job named like
 `test-cli (3/5)` can be re-run locally with `make test-cli-shard SHARD=3/5`.
 
+Golden tests compare output with recorded files through `internal/goldenfile`, and one switch records them all:
+`UPDATE_GOLDEN=1 go test ./...`, or `make golden` for only the golden tests of the packages that use it. Only files
+whose bytes changed are written, so review the diff before committing it. CI compares only: a recording run with
+`CI` set fails. The older per-test switches (`-update`, `-update-compose-table`, `TUIUX_WRITE_GOLDENS=1`,
+`AUTOPUS_PANERM_S16_CAPTURE=1`) still work as deprecated aliases. Why: [docs/design/test-maintenance.md](docs/design/test-maintenance.md).
+
 Commits use the Lore format described above. See [CHANGELOG.md](CHANGELOG.md) for release notes.
 
 ## License

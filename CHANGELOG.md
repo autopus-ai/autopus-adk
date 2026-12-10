@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **golden 파일을 스위치 하나로 다시 기록한다** (2026-12-10): 새 `internal/goldenfile`이 저장소의 golden 테스트
+  (quality_compose 표, TUIUX base golden, PANERM S16 parity, e2e version 출력)를 맡는다. `UPDATE_GOLDEN=1 go test ./...`나
+  `make golden`(이를 쓰는 패키지의 golden 테스트만)이 모두 다시 기록하고, 바이트가 바뀐 파일만 쓴다. `CI`가 설정된 실행에서
+  기록을 요청하면 테스트가 실패한다. 예전 스위치 `-update`, `-update-compose-table`, `TUIUX_WRITE_GOLDENS=1`,
+  `AUTOPUS_PANERM_S16_CAPTURE=1`은 폐기 예정 별칭으로 계속 동작하고, `make update-golden`은 `make golden`을 부른다.
+  배경과 다음 단계는 `docs/design/test-maintenance.md`에 있다.
+
 - **구현 체크리스트에 "바뀌어도 되는 것을 고정하는 테스트" 분류를 더한다** (2026-12-10): 다섯째 분류
   `change-detector-test`는 테스트를 이번 변경이 만든 동작과 사용자가 겪을 수 있는 확인된 버그(버그 하나에 회귀 테스트
   하나)로 제한하고, 레지스트리 개수·메시지 문구 전체·버전이나 릴리스 좌표·생성된 표면 전체를 고정하지 말고 기대값을

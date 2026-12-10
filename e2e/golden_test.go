@@ -9,13 +9,14 @@ import (
 	"regexp"
 	"testing"
 
-	"github.com/stretchr/testify/assert"
-	"github.com/stretchr/testify/require"
+	"github.com/insajin/autopus-adk/internal/goldenfile"
 )
 
-// updateGolden controls whether golden files are refreshed on this run.
-// Use: go test -tags e2e -run TestGolden ./e2e/... -update
-var updateGolden = flag.Bool("update", false, "update golden files")
+// updateGolden refreshes golden files on this run. Deprecated: use
+// UPDATE_GOLDEN=1 (goldenfile.Env), which records every golden in the
+// repository; this flag is kept as an alias.
+// Use: UPDATE_GOLDEN=1 go test -tags e2e -run TestGolden ./e2e/...
+var updateGolden = flag.Bool("update", false, "deprecated alias of UPDATE_GOLDEN=1: update golden files")
 
 // TestGolden validates CLI output against golden files stored in testdata/.
 func TestGolden(t *testing.T) {
@@ -42,23 +43,7 @@ func TestGolden(t *testing.T) {
 			r := runBinary(t, bin, tc.args...)
 			got := normalizeGoldenOutput(tc.golden, r.Stdout+r.Stderr)
 
-			goldenPath := filepath.Join("testdata", tc.golden)
-
-			if *updateGolden {
-				require.NoError(t, os.MkdirAll("testdata", 0o755))
-				require.NoError(t, os.WriteFile(goldenPath, []byte(got), 0o644))
-				t.Logf("updated golden file: %s", goldenPath)
-				return
-			}
-
-			data, err := os.ReadFile(goldenPath)
-			if os.IsNotExist(err) {
-				t.Skipf("golden file missing: %s (run with -update to create)", goldenPath)
-				return
-			}
-			require.NoError(t, err)
-
-			assert.Equal(t, string(data), got, "output does not match golden file %s", goldenPath)
+			compareGolden(t, filepath.Join("testdata", tc.golden), got)
 		})
 	}
 }
@@ -80,25 +65,14 @@ func normalizeGoldenOutput(name, got string) string {
 	return got
 }
 
-// compareGolden compares got against the named golden file in testdata/.
-// If the -update flag is set, it writes got to the golden file instead.
-func compareGolden(t *testing.T, name, got string) {
+// compareGolden compares got with the golden file at goldenPath and records
+// it under UPDATE_GOLDEN=1 or -update. A golden not recorded yet skips the
+// comparison.
+func compareGolden(t *testing.T, goldenPath, got string) {
 	t.Helper()
-
-	goldenPath := filepath.Join("testdata", name+".golden")
-
-	if *updateGolden {
-		require.NoError(t, os.MkdirAll("testdata", 0o755))
-		require.NoError(t, os.WriteFile(goldenPath, []byte(got), 0o644))
-		t.Logf("updated golden file: %s", goldenPath)
+	if _, err := os.Stat(goldenPath); os.IsNotExist(err) && !goldenfile.Updating(t, *updateGolden) {
+		t.Skipf("golden file missing: %s (record it with %s=1)", goldenPath, goldenfile.Env)
 		return
 	}
-
-	data, err := os.ReadFile(goldenPath)
-	if os.IsNotExist(err) {
-		t.Skipf("golden file missing: %s (run with -update to create)", goldenPath)
-		return
-	}
-	require.NoError(t, err)
-	assert.Equal(t, string(data), got)
+	goldenfile.Assert(t, goldenPath, []byte(got), *updateGolden)
 }
