@@ -18,6 +18,26 @@ All notable changes to this project will be documented in this file.
   기록이 끝나며, TS 템플릿·Python f-string의 식, 줄 끝 주석은 리터럴로 보지 않는다. 사용자의 git 설정(접두어, 문맥 줄,
   `GIT_DIFF_OPTS`)과 공백 있는 경로, 하위 폴더의 pytest 파일도 다루고 snapshot은 제외한다. ADK에서는 43개 파일 154줄,
   약 2초가 걸렸다.
+- **`auto debt orphans`가 다른 곳에 마운트된 그룹의 라우트와 `{name}` 자리표시자 호출을 따라간다** (2026-12-10): 핸들러가
+  넘겨받은 그룹(`h.RegisterRoutes(group)`)에 등록한 라우트를, 그룹을 만들어 넘긴 호출에서 접두어를 따라가 전체 경로로
+  해석하고 그 경로로 알린다(파일이 달라도, 필드·생성자로 받는 타입을 따라 메서드를 찾는다). 클라이언트 경로의
+  `{action}`·`${route}` 같은 자리표시자는 라우트의 리터럴 세그먼트 하나를 대신하되, 같은 리터럴이 둘 이상 맞을 때만
+  (`/workspaces/{id}/symphony/{action}`은 `symphony/enable`을 부르고 `/messages/{id}`는 `messages/search`를 부르지 않는다)
+  센다. id 이름의 자리표시자는 라우트 파라미터만, 테스트 지원 파일(e2e 탐침)의 자리표시자는 리터럴을 대신하지 않고,
+  정적 라우트가 있으면 같은 호출을 파라미터 라우트의 호출로 세지 않는다. `{}/api/...`처럼 포맷한 base 뒤 경로도 읽는다.
+  호출 쪽 세그먼트와 라우트 쪽이 모두 와일드카드일 때만 맞던 우연한 일치는 더 세지 않아, 백엔드에서 그렇게 가려지던
+  라우트 19개가 새로 보고된다(그중 `recurring-intents/:scheduleId` 두 개는 데스크톱이 `format!("{}/{}", base, id)`로
+  부르는데 리터럴이 없어 정적으로 볼 수 없다).
+- **`auto debt orphans`가 SQL 문자열 연결 안의 호출을 호출로 센다** (2026-12-10): 여러 줄에 걸친 Go raw 문자열과
+  JavaScript 템플릿 리터럴의 상태를 줄 사이로 이어 읽는다. 전에는 줄마다 문자열 상태를 새로 시작해, `` `SELECT ...` +
+  fn(x) + ` ...` ``나 raw 문자열 다음 인자 `` )`, ws, fn()) ``처럼 raw 문자열 안에서 시작하는 줄의 코드와 문자열이
+  뒤바뀌었다. 호출은 문자열로 건너뛰고 SQL 본문에 쓴 이름은 호출로 세서, 부르는 함수를 uncalled로 알리고(백엔드 29개)
+  SQL 주석에만 나오는 이름은 놓쳤다. 템플릿 리터럴의 `${...}`는 코드로 읽고, 백틱이 든 정규식 리터럴은 건너뛴다.
+- **릴리즈 Go 테스트가 현재 좌표를 한 곳에서 읽는다** (2026-12-10): `internal/companionmanifest`와
+  `pkg/companionmanifest`의 릴리즈 계약 테스트가 현재 tag·version·phase와 직전 릴리즈의 측정 핀을 리터럴로 반복하지
+  않고, append-only 계보 표 `releasePhases`의 마지막 행과 `release_coordinate_current_test.go`의 직전 핀 선언에서 읽는다.
+  workflow·스크립트가 다른 좌표를 말하면 테스트는 전처럼 실패한다. 좌표 이동이 바꾸는 Go 파일은 14개 226줄에서 좌표
+  선언과 계보 이력 4개 38줄로 줄고, 좌표가 들어간 테스트 이름(`ExactA59…` 등)은 `Current`로 바뀐다.
 - **`auto debt`의 오탐을 한 파일에 선언한다** (2026-12-10): `.autopus/debt/false-positives.tsv`의 한 줄(`key<TAB>location<TAB>other_location<TAB>reason`)이
   `duplicate`·`parallel`·`orphan` 항목 하나를 오탐으로 선언한다. key는 항목의 key이고 NUL은 `\u0000`(또는 `\x00`)으로 쓴다.
   duplicate·parallel key에는 경로가 없고 orphan은 파일을 빼고 종류와 이름(함수 이름, route 경로)으로 맞추므로, 줄이나

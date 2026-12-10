@@ -122,24 +122,66 @@ func OrphanSort(it Item) string {
 	return s
 }
 
+// scanState is what a code scan carries from one line to the next: a
+// block comment, or a backtick string (a Go raw string or a JavaScript
+// template literal) that spans lines.
+type scanState struct {
+	block bool
+	raw   bool // inside a backtick string's text
+	tmpl  bool // backtick strings interpolate ${...} (JavaScript)
+	// interp holds the brace depth of each open ${...}, outermost first:
+	// its code may open a nested template, whose text ends at its own
+	// backtick and returns to the interpolation around it.
+	interp []int
+}
+
 // identifiers calls f with each identifier of a code line outside its
-// string literals and comments; inBlock carries a block comment across
-// lines.
-func identifiers(line string, inBlock *bool, f func(string)) {
+// string literals and comments; st carries comment and raw-string state
+// across lines, so a line that starts inside a raw string reads its text
+// as text and the code after the closing backtick as code.
+func identifiers(line string, st *scanState, f func(string)) {
 	for i := 0; i < len(line); {
 		c := line[i]
 		switch {
-		case *inBlock:
+		case st.block:
 			if j := strings.Index(line[i:], "*/"); j >= 0 {
-				*inBlock, i = false, i+j+2
+				st.block, i = false, i+j+2
 				continue
 			}
 			return
+		case st.raw:
+			j := i
+			for j < len(line) && line[j] != '`' && !(st.tmpl && line[j] == '$' && j+1 < len(line) && line[j+1] == '{') {
+				if st.tmpl && line[j] == '\\' { // a Go raw string has no escapes
+					j++
+				}
+				j++
+			}
+			switch {
+			case j >= len(line):
+				return
+			case line[j] == '`':
+				st.raw, i = false, j+1
+			default:
+				st.raw, st.interp, i = false, append(st.interp, 1), j+2
+			}
+		case len(st.interp) > 0 && (c == '{' || c == '}'):
+			top := len(st.interp) - 1
+			if c == '{' {
+				st.interp[top]++
+			} else if st.interp[top]--; st.interp[top] == 0 {
+				st.raw, st.interp = true, st.interp[:top] // back in the template's text
+			}
+			i++
 		case c == '/' && i+1 < len(line) && line[i+1] == '/':
 			return
 		case c == '/' && i+1 < len(line) && line[i+1] == '*':
-			*inBlock, i = true, i+2
-		case c == '"' || c == '\'' || c == '`':
+			st.block, i = true, i+2
+		case st.tmpl && c == '/' && regexStart(line[:i]):
+			i = regexEnd(line, i)
+		case c == '`':
+			st.raw, i = true, i+1
+		case c == '"' || c == '\'':
 			j := i + 1
 			for j < len(line) && line[j] != c {
 				if line[j] == '\\' {
@@ -159,4 +201,35 @@ func identifiers(line string, inBlock *bool, f func(string)) {
 			i++
 		}
 	}
+}
+
+// regexStart reports whether a JavaScript "/" after before opens a regex
+// literal: nothing but an operator or an opening bracket comes before it.
+func regexStart(before string) bool {
+	b := strings.TrimRight(before, " \t")
+	if b == "" || strings.HasSuffix(b, "return") {
+		return true
+	}
+	return strings.ContainsRune("(,=:[!&|?{};+-*%>~^", rune(b[len(b)-1])) // not "<": a JSX closing tag
+}
+
+// regexEnd is the index after the regex literal that opens at line[i],
+// its flags included: a "/" inside a character class does not close it.
+func regexEnd(line string, i int) int {
+	class := false
+	for j := i + 1; j < len(line); j++ {
+		switch c := line[j]; {
+		case c == '\\':
+			j++
+		case c == '[':
+			class = true
+		case c == ']':
+			class = false
+		case c == '/' && !class:
+			for j++; j < len(line) && line[j] >= 'a' && line[j] <= 'z'; j++ {
+			}
+			return j
+		}
+	}
+	return len(line)
 }
