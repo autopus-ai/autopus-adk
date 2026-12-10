@@ -9,7 +9,9 @@ All notable changes to this project will be documented in this file.
   에이전트 레지스트리, content 소스, `WorkflowSpecs`, 모델 상수에서 계산하거나 이름 집합으로 비교하고, effort 선택지
   전체는 golden 파일(`UPDATE_GOLDEN=1`)로 옮겼다. 영역마다 제품 변조로 원래 테스트가 잡던 것을 여전히 잡는지,
   정당한 변경(에이전트·규칙 추가, 모델 이동)에서는 통과하는지 확인했다. `auto` 문맥 사실의 golden 탐지는 공유 golden 도우미(`internal/goldenfile`처럼 기록 스위치를 상수로 읽는 패키지)를 들여오는 테스트에
-  그 스위치(`UPDATE_GOLDEN=1`)를 안내한다.
+  그 스위치(`UPDATE_GOLDEN=1`)를 안내한다. 릴리스 셸 테스트 9개와 gh mock 2개는 좌표를
+  `scripts/companion-release/tests/testdata/release-coordinate.sh` 하나에서 읽어, 좌표 이동 때 테스트 쪽에서 바뀌는 줄이
+  96줄에서 4줄로 줄었다. 일부러 남긴 34줄은 이유와 함께 `.autopus/debt/false-positives.tsv`에 선언했다.
 
 - **`auto debt` 보고가 orphan을 baseline 대비 새 항목으로 세지 않는다** (2026-12-10): orphan 측정을 켠 `auto debt`가
   uncalled-code를 모두 `new:`로 나열했다(ADK에서 `new since it: 271` 중 269개). orphan은 보고 전용이라 baseline에 기록되지
