@@ -781,9 +781,12 @@ jobs:
           fi
           rm -f "$runtime_output_file"
 
+      # The race-instrumented companionmanifest run grows with every release
+      # coordinate (each phase adds matrix rows) and took 5-8.4 min on hosted
+      # runners in 2026-12; 8m failed a coordinate move under load.
       - name: Test macOS companion runtime contracts
         run: >-
-          go test -race -count=1 -timeout=8m
+          go test -race -count=1 -timeout=15m
           ./internal/companionmanifest/... ./pkg/companionmanifest/... ./pkg/selfupdate
           ./scripts/companion-release/execsmoke
 
