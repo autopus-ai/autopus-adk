@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **`auto debt orphans`가 SQL 문자열 연결 안의 호출을 호출로 센다** (2026-12-10): 여러 줄에 걸친 Go raw 문자열과
+  JavaScript 템플릿 리터럴의 상태를 줄 사이로 이어 읽는다. 전에는 줄마다 문자열 상태를 새로 시작해, `` `SELECT ...` +
+  fn(x) + ` ...` ``나 raw 문자열 다음 인자 `` )`, ws, fn()) ``처럼 raw 문자열 안에서 시작하는 줄의 코드와 문자열이
+  뒤바뀌었다. 호출은 문자열로 건너뛰고 SQL 본문에 쓴 이름은 호출로 세서, 부르는 함수를 uncalled로 알리고(백엔드 29개)
+  SQL 주석에만 나오는 이름은 놓쳤다. 템플릿 리터럴의 `${...}`는 코드로 읽고, 백틱이 든 정규식 리터럴은 건너뛴다.
 - **백그라운드 실행이 끝난 뒤 잠든 세션을 깨운다** (2026-12-09): Claude Code Stop hook에 `auto verify rewake`를
   `asyncRewake`(timeout 3600초)로 더한다. 턴이 백그라운드 작업(팀원 제외)이나 외부 일을 두고 한 약속을 남기고 예약된
   깨우기 없이 끝나면 뒤에서 기다리다가, 20분(`AUTOPUS_REWAKE_MINUTES`, 최대 50) 안에 세션이 다시 멈추지 않고 세션
