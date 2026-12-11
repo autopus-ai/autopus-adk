@@ -1,6 +1,6 @@
 # Release v0.60.2 (A62)
 
-Status: prepared 2026-12-11, not published. A62 is `v0.60.2`. A61 is
+Status: published 2026-12-10 (release `477404484`, tag object `bb06c788`, source `1a988119`; Release run 48662054891 passed on attempt 1, Upgrade Canary 48671902747 passed, tap `41ee1939`; `--apply` committed on the first attempt). A62 is `v0.60.2`. A61 is
 `v0.60.1`, immutable release `476913061`; see
 [release-v0.60.1.md](release-v0.60.1.md).
 
