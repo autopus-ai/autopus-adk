@@ -46,6 +46,11 @@ clean_git() {
   /usr/bin/git init --quiet --bare --template= "$temp/repo"
 clean_git fetch --quiet --no-tags "$source_url" refs/heads/main
 commit=$(clean_git rev-parse --verify 'FETCH_HEAD^{commit}')
+# release-prep.sh decided to reinstall because its HEAD is main; if main moved
+# in between, what would be built is not what it checked.
+if [[ -n "${ADK_CANARY_HELPER_EXPECTED_COMMIT:-}" && "$commit" != "$ADK_CANARY_HELPER_EXPECTED_COMMIT" ]]; then
+  fail "main is now ${commit}, not the expected ${ADK_CANARY_HELPER_EXPECTED_COMMIT}; pull and run release prep again"
+fi
 mkdir "$temp/src"
 clean_git archive "$commit" | /usr/bin/tar -x -C "$temp/src"
 printf 'building from %s main %s\n' "$source_url" "$commit"
@@ -93,8 +98,19 @@ printf "%s ALL=(root) NOPASSWD: %s\n" "$5" "$2" >"$staged"
     -e 'end repeat' \
     -e 'do shell script command with prompt "Autopus release prep needs to install its canary helper." with administrator privileges' \
     -e 'end run' \
-    "$root_steps" "$temp/canaryhelper" "$destination" "$built_sha" "$rule" "$account" >/dev/null ||
-    fail 'the password dialog was cancelled or a root step failed; nothing usable was installed'
+    "$root_steps" "$temp/canaryhelper" "$destination" "$built_sha" "$rule" "$account" \
+    >/dev/null 2>"$temp/osascript.err" && osa_status=0 || osa_status=$?
+  if [[ "$osa_status" -ne 0 ]]; then
+    # do shell script reports the root shell's exit status, or -128 for a
+    # cancelled dialog, in parentheses at the end of its error.
+    case "$(sed -n 's/.*(\(-\{0,1\}[0-9]*\))[[:space:]]*$/\1/p' "$temp/osascript.err" | tail -1)" in
+      -128) fail 'the password dialog was cancelled; nothing changed' ;;
+      3) fail 'the installed helper differed from the one just built and was removed; the sudoers rule is unchanged' ;;
+      4) fail 'visudo rejected the generated rule; the helper was replaced but the sudoers rule is unchanged' ;;
+      5) fail 'sudoers no longer parses after the new rule; remove it with sudo rm /etc/sudoers.d/autopus-release-canary' ;;
+      *) fail "a root step failed; check the helper and the sudoers rule: $(tr '\n' ' ' <"$temp/osascript.err")" ;;
+    esac
+  fi
 fi
 /usr/bin/sudo -k
 /usr/bin/sudo -n "$destination" >/dev/null 2>&1 && status=0 || status=$?
