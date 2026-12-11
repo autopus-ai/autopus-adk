@@ -121,11 +121,26 @@ func projectClaudeStatusLine(existing any, managed map[string]any) map[string]an
 	}
 	for key, value := range managed {
 		if key == "padding" || key == "refreshInterval" {
-			if _, present := projected[key]; present {
+			if current, present := projected[key]; present && !isFormerRefresh(key, current) {
 				continue
 			}
 		}
 		projected[key] = value
 	}
 	return projected
+}
+
+// isFormerRefresh reports the refresh an earlier version wrote, which the
+// current default replaces. JSON numbers decode as float64.
+func isFormerRefresh(key string, value any) bool {
+	if key != "refreshInterval" {
+		return false
+	}
+	switch v := value.(type) {
+	case float64:
+		return v == claudeStatusLineRefreshBefore
+	case int:
+		return v == claudeStatusLineRefreshBefore
+	}
+	return false
 }

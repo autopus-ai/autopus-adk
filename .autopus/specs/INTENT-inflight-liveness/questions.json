@@ -1,0 +1,54 @@
+[
+  {
+    "id": "Q1",
+    "criterion": "AC-3",
+    "question": "How should tasks that stopped without a result notification appear in the status line?",
+    "options": [
+      "Separate stalled segment",
+      "Hide them completely",
+      "Keep in count, mark as stalled"
+    ],
+    "details": [
+      "You see a separate non-animated count such as `1 멈춤` next to the running count, so you notice tasks that need attention. It costs a little more status-line space.",
+      "Stopped tasks disappear and only running ones are counted. This keeps the line shortest, but you get no signal that a task died without reporting.",
+      "One segment shows the total with the stalled share marked inside it (for example `3 진행 중 (1 멈춤)`). This keeps one segment but makes it longer and harder to read."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "recommended"
+  },
+  {
+    "id": "Q2",
+    "criterion": "AC-2",
+    "question": "When should a recorded task count as stopped?",
+    "options": [
+      "Its task has ended",
+      "No activity for a set time",
+      "Either one"
+    ],
+    "details": [
+      "A task becomes stalled as soon as it has ended without a result notification. This is accurate for tasks that died, but a task that is still alive and hung keeps showing as in progress.",
+      "A task becomes stalled after it has shown no activity for a fixed period. This also catches hung tasks, but a slow task that is still healthy may be wrongly shown as stalled, and you have to pick the time limit.",
+      "A task becomes stalled when it has ended or has been inactive for a while. This catches the most cases, at the cost of the same false alarms on slow tasks as the time-based option."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "recommended"
+  },
+  {
+    "id": "Q3",
+    "criterion": "AC-1",
+    "question": "What should the animation for running tasks look like?",
+    "options": [
+      "Rotating spinner glyph",
+      "Alternating hourglass icons"
+    ],
+    "details": [
+      "The `⏳` is replaced by a spinner that moves to the next frame on each draw (for example ⠋⠙⠹…). This clearly shows activity, but drops the familiar hourglass.",
+      "The hourglass switches between `⏳` and `⌛` on each draw. This keeps the current look, but the movement is more subtle and easier to miss."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "recommended"
+  }
+]

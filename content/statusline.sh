@@ -202,12 +202,12 @@ fi
 # --- In-flight background work (recorded by the Stop hook) ---
 # A failing or missing auto leaves the line as it is, and so does an older
 # auto that prints its help for the unknown command: only a first line that
-# starts with the segment's marker is shown.
+# starts with one of the segment's markers is shown.
 if command -v auto >/dev/null 2>&1; then
   inflight=$(printf '%s' "$input" | auto statusline inflight 2>/dev/null || true)
   inflight=${inflight%%$'\n'*}
   case "$inflight" in
-    "⏳ "*) line="${line} │ ${inflight//\\/\\\\}" ;;
+    "⏳ "*|"◴ "*|"◷ "*|"◶ "*|"◵ "*|"⚠ "*) line="${line} │ ${inflight//\\/\\\\}" ;;
   esac
 fi
 

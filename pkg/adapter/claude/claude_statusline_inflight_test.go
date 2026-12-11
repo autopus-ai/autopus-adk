@@ -15,15 +15,21 @@ import (
 )
 
 func TestStatusLineSettings_RefreshOnlyForTheAutopusScript(t *testing.T) {
-	assert.Equal(t, 30, defaultClaudeStatusLine()["refreshInterval"])
+	assert.Equal(t, claudeStatusLineRefresh, defaultClaudeStatusLine()["refreshInterval"])
 	assert.NotContains(t, defaultClaudeCombinedStatusLine(), "refreshInterval")
 
 	// A refresh the user set on the managed entry is kept.
-	got := projectClaudeStatusLine(map[string]any{"command": autopusClaudeStatusLineCommand, "refreshInterval": float64(5)},
+	got := projectClaudeStatusLine(map[string]any{"command": autopusClaudeStatusLineCommand, "refreshInterval": float64(12)},
 		defaultClaudeStatusLine())
-	assert.Equal(t, float64(5), got["refreshInterval"])
+	assert.Equal(t, float64(12), got["refreshInterval"])
 	got = projectClaudeStatusLine(nil, defaultClaudeStatusLine())
-	assert.Equal(t, 30, got["refreshInterval"])
+	assert.Equal(t, claudeStatusLineRefresh, got["refreshInterval"])
+
+	// The refresh an earlier version wrote moves to the current one.
+	require.NotEqual(t, claudeStatusLineRefreshBefore, claudeStatusLineRefresh)
+	got = projectClaudeStatusLine(map[string]any{"command": autopusClaudeStatusLineCommand,
+		"refreshInterval": float64(claudeStatusLineRefreshBefore)}, defaultClaudeStatusLine())
+	assert.Equal(t, claudeStatusLineRefresh, got["refreshInterval"])
 }
 
 func TestStatusLineScript_CallsInflight(t *testing.T) {
@@ -65,6 +71,10 @@ func TestStatusLineScript_AppendsInflightSegment(t *testing.T) {
 	segment := `case "$1 $2" in "statusline inflight") cat >/dev/null; printf '⏳ 2 in flight · go test \\n x';; *) echo 1.0.0;; esac`
 	out := runStatusScript(t, segment)
 	assert.Contains(t, out, "│ ⏳ 2 in flight · go test \\n x\n", "the segment is appended and its backslash printed literally")
+	for _, seg := range []string{"◷ 1 in flight · go test", "⚠ 2 stalled · lint"} {
+		out = runStatusScript(t, `case "$1 $2" in "statusline inflight") cat >/dev/null; printf '`+seg+`';; *) echo 1.0.0;; esac`)
+		assert.Contains(t, out, "│ "+seg+"\n", "a turning or stalled segment is appended too")
+	}
 
 	// Silence or a failing auto leaves the line without the segment.
 	for _, fake := range []string{

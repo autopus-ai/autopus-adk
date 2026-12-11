@@ -598,3 +598,13 @@ RC에 TUIUX 밖의 생성 내용 변경이 더 들어오면 golden은 다시 깨
   `codex-verification`, `AGENTS.md`의 checksum과 두 manifest, 두 journal(update 흐름은 backup 사본까지)만 바뀐다.
   더해지거나 사라진 경로는 없고 stdout golden은 그대로다.
 - 검증: 기록 전 다섯 흐름이 이 경로들의 차이로 실패했고, 기록 뒤 `TUIUX`·`TestInitReview` 테스트가 env 없이 통과한다.
+
+## 2026-12-11: 진행 중 표시의 생사 판정 (feat/inflight-liveness)
+
+- 원인: `content/statusline.sh`가 `⏳ ` 외에 돌아가는 글리프(`◴◷◶◵`)와 `⚠ `로 시작하는 구간도 덧붙이고, Autopus
+  `.claude/statusline.sh`를 가리키는 settings.json `statusLine`의 `refreshInterval`이 30에서 5로 바뀌었다.
+- 기록: `UPDATE_GOLDEN=1 go test ./internal/cli -run '^(TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput|TestInitReview_S6ShowsTheSettingsBeforeAnyWrite)$'`.
+- 차이: NPD 다섯 개에서 `.claude/statusline.sh`, `.claude/settings.json` checksum과 claude-code manifest, txn journal
+  (update 흐름은 backup 사본까지)만 바뀐다. 더해지거나 사라진 경로는 없고 stdout golden은 그대로다.
+- 검증: 기록 전 CI의 `test-cli (1/5)`가 `TestInitReview_S6ShowsTheSettingsBeforeAnyWrite`의 이 checksum 차이로 실패했고,
+  기록 뒤 두 테스트가 env 없이 통과한다.

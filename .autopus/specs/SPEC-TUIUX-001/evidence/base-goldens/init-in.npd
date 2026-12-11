@@ -2,7 +2,7 @@
 .agents/plugins/
 .agents/plugins/marketplace.json 7bac9f0f7c15eecf46023308f334e2122d112d03aa7b498f9e01adabd48ac03c
 .autopus/
-.autopus/claude-code-manifest.json 84aa11f089abd5a6c8b1c40926519f70853b3be896597188053ed7acac5b9b27
+.autopus/claude-code-manifest.json 9457ca61ba4a97e1f16da4d23fb1e12cbfb1bd68fca0017f466ca4fb6a992ba8
 .autopus/claude-code-permissions.json 1f67bb93d7f5d12c791be89828931e8f7ef57710c2ead761fe38e38f7361a296
 .autopus/codex-manifest.json 3d6ae5ccc46ee14e8dc942e670b6c771598ff1132a63bf42a8cda098346ad5e2
 .autopus/context/
@@ -16,7 +16,7 @@
 .autopus/plugins/auto/skills/auto/SKILL.md 6f29e4b9baa300865f114e0affa5872691e3136d50f9bea40d84c70e40e9d311
 .autopus/txns/
 .autopus/txns/<TX>-claude-code/
-.autopus/txns/<TX>-claude-code/journal.json fca70e18f228bafe5d3ed4d8c4614a53a79b0bbd7b9ebcc6d139b3cc39743d99
+.autopus/txns/<TX>-claude-code/journal.json f84166f739c24e7ee63da0d5db4f775ed3acec4640a2c3ad58526d8c568a4552
 .autopus/txns/<TX>-codex/
 .autopus/txns/<TX>-codex/journal.json 006e9f986cd20b843105b6344c561dd01587b38e7a27b65d29c564d92bb4f7dc
 .claude/
@@ -43,7 +43,7 @@
 .claude/rules/autopus/file-size-limit.md c4250d144ef919d17b6edb7ee3f28b9bfa4902bfb5e5fdf0c0e13f0c9a29751c
 .claude/rules/autopus/language-policy.md 7da1d2d97e862b6250d06bbbdba503cccb2faa38b6fc59585a25ea91c5e593c3
 .claude/rules/implementation-checklist.md 2fe586aa51e2ef6b5f2ae37c0e76188bb6c2b45b17b721d55197ca1daa514414
-.claude/settings.json 41ac498563729e20c9d14e0b3b091783ead914edffbbfce03875bf80d3d9212c
+.claude/settings.json 7848aad17b9d7569379b69b3ed96033cc94a52b89ea9f23920c5d49bcefd12ab
 .claude/skills/
 .claude/skills/auto-doctor/
 .claude/skills/auto-doctor/SKILL.md 9796d1b85cf212c04b25af789c6b67febd53a933c791b78e22d9b83b713443ee
@@ -89,7 +89,7 @@
 .claude/skills/verification/SKILL.md cf8914dc55e56760abc2e16ade22225cce505f580f746521d126a604992fb27c
 .claude/statusline-combined.sh 62219cb455d52cdc2ebcaeacc6e085da074a2c3409410ce152bba93e0d26f01b
 .claude/statusline-user-command.txt e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
-.claude/statusline.sh 47464d041c75d828b6f1f1c2992052136370d18dd13f1345fffb6ddfae2f6eb6
+.claude/statusline.sh e7bcb4a0721a1e82fe3ef1d14226a301e98b925c900aa445d69f77f14912f129
 .codex/
 .codex/agents/
 .codex/agents/frontend-specialist.toml cc98f072924693a70b9a200e11e63d0dd6f7bebc63f5682a0759c3427fb1afd0
