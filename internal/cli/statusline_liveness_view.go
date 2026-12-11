@@ -53,7 +53,7 @@ func loadTranscriptView(path string, tail int64) *transcriptView {
 }
 
 var inflightMarkers = [][]byte{[]byte("task-id"), []byte("running in background with ID: "),
-	[]byte("Monitor started (task "), []byte(`"TaskStop"`), []byte("SubagentStop")}
+	[]byte("Monitor started (task "), []byte("moved to the background (ID: "), []byte(`"TaskStop"`), []byte("SubagentStop")}
 
 func inflightLineMatters(line []byte) bool {
 	for _, m := range inflightMarkers {
@@ -116,8 +116,10 @@ func (v *transcriptView) read(line []byte) {
 			v.markDelivered(line)
 			break
 		}
-		for _, m := range inflightLaunched.FindAllSubmatch(line, -1) {
-			v.launched = append(v.launched, string(m[1]))
+		for _, text := range toolResultTexts(e.Message.Content) {
+			if m := inflightLaunched.FindStringSubmatch(text); m != nil {
+				v.launched = append(v.launched, m[1])
+			}
 		}
 	case e.Type == "attachment" && e.Attachment.Type == "queued_command":
 		v.markDelivered(line)
@@ -248,4 +250,34 @@ func earliestTime(lines [][]byte) time.Time {
 		}
 	}
 	return time.Time{}
+}
+
+// toolResultTexts returns the text of each tool result in a user message's
+// content; a result's content is a string or a list of text blocks.
+func toolResultTexts(content json.RawMessage) []string {
+	var items []struct {
+		Type    string          `json:"type"`
+		Content json.RawMessage `json:"content"`
+	}
+	if json.Unmarshal(content, &items) != nil {
+		return nil
+	}
+	var texts []string
+	for _, item := range items {
+		if item.Type != "tool_result" {
+			continue
+		}
+		var text string
+		if json.Unmarshal(item.Content, &text) == nil {
+			texts = append(texts, text)
+			continue
+		}
+		var blocks []struct {
+			Text string `json:"text"`
+		}
+		if json.Unmarshal(item.Content, &blocks) == nil && len(blocks) > 0 {
+			texts = append(texts, blocks[0].Text)
+		}
+	}
+	return texts
 }

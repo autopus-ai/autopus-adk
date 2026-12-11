@@ -40,9 +40,12 @@ const (
 var (
 	inflightEnded  = regexp.MustCompile(`\n\[(?:exited with code -?[0-9]+|killed)\]\n?$`)
 	inflightTaskID = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
-	// inflightLaunched finds the background tasks an agent started, in the
-	// tool results that announce them.
-	inflightLaunched = regexp.MustCompile(`(?:running in background with ID: |Monitor started \(task )([A-Za-z0-9_-]{1,64})`)
+	// inflightLaunched reads the task a tool result announces at its start:
+	// a background Bash call, a Monitor, or a Bash call moved to the
+	// background at its timeout. A result that only quotes such a line (a
+	// file read, a grep) does not start with it.
+	inflightLaunched = regexp.MustCompile(`^(?:Command running in background with ID: |Monitor started \(task |` +
+		`Command did not complete within [^.(]{1,40} and was moved to the background \(ID: )([A-Za-z0-9_-]{1,64})`)
 )
 
 func (p *inflightProbe) state(t inflightTask) inflightState {
