@@ -163,6 +163,7 @@ contains "$producer_receipt" 'v0.59.0 0.59.0 A59'
 contains "$producer_receipt" 'v0.60.0 0.60.0 A60'
 contains "$producer_receipt" 'v0.60.1 0.60.1 A61'
 contains "$producer_receipt" 'v0.60.2 0.60.2 A62'
+contains "$producer_receipt" 'v0.60.3 0.60.3 A63'
 contains "$producer_receipt" "fail 'public_key_receipt_release_identity_mismatch'"
 contains "$homebrew_bridge" "readonly RELEASE_TAG='${coord_tag}'"
 contains "$homebrew_bridge" "readonly RELEASE_VERSION='${coord_version}'"
