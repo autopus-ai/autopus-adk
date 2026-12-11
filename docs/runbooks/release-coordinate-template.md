@@ -90,9 +90,11 @@ scripts/companion-release/verify-release-tag-ruleset.sh --armed
 ```
 
 {{TO_PHASE}} needs fresh evidence. Never reuse any earlier report, attestation,
-evidence commit, evidence tag object, draft, or workflow artifact. If
-`scripts/release-tools/install-canary-helper.sh` changed since the helper was
-installed, reinstall it in a real terminal before `--apply`.
+evidence commit, evidence tag object, draft, or workflow artifact.
+`release-prep.sh` checks the canary helper before either mode and, when the
+helper source or the Go toolchain changed since it was installed, reinstalls it
+from main; macOS asks for the password once (a dialog when no terminal is
+attached). `ADK_RELEASE_HELPER_AUTO_INSTALL=0` turns that into a message.
 
 ```bash
 export OMP_AUTH_BROKER_URL=http://127.0.0.1:47311

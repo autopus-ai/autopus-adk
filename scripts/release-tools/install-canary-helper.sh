@@ -5,7 +5,9 @@
 # password. After this, `release-prep.sh --apply` needs no interactive sudo.
 #
 # Run it once, and again whenever prepare-release reports that the installed
-# helper differs from the source commit. It asks for your password itself.
+# helper differs from the source commit; release-prep.sh does that for you. It
+# asks for your password itself: through sudo in a terminal, and through the
+# macOS password dialog when there is no terminal (an agent runs it).
 # Remove with: sudo rm /etc/sudoers.d/autopus-release-canary /Library/PrivilegedHelperTools/co.autopus.release-canary
 set -euo pipefail
 umask 077
@@ -44,6 +46,11 @@ clean_git() {
   /usr/bin/git init --quiet --bare --template= "$temp/repo"
 clean_git fetch --quiet --no-tags "$source_url" refs/heads/main
 commit=$(clean_git rev-parse --verify 'FETCH_HEAD^{commit}')
+# release-prep.sh decided to reinstall because its HEAD is main; if main moved
+# in between, what would be built is not what it checked.
+if [[ -n "${ADK_CANARY_HELPER_EXPECTED_COMMIT:-}" && "$commit" != "$ADK_CANARY_HELPER_EXPECTED_COMMIT" ]]; then
+  fail "main is now ${commit}, not the expected ${ADK_CANARY_HELPER_EXPECTED_COMMIT}; pull and run release prep again"
+fi
 mkdir "$temp/src"
 clean_git archive "$commit" | /usr/bin/tar -x -C "$temp/src"
 printf 'building from %s main %s\n' "$source_url" "$commit"
@@ -57,15 +64,54 @@ printf '%s ALL=(root) NOPASSWD: %s\n' "$account" "$destination" >"$temp/rule"
 
 printf 'installing %s (sha256 %s)\n' "$destination" "$built_sha"
 printf 'and %s: %s\n' "$rule" "$(cat "$temp/rule")"
-/usr/bin/sudo /usr/bin/install -o root -g wheel -m 0755 "$temp/canaryhelper" "$destination"
-# The build output was this account's file until install copied it; check
-# what landed is what was built.
-if [[ "$(/usr/bin/shasum -a 256 "$destination" | /usr/bin/awk '{print $1}')" != "$built_sha" ]]; then
-  /usr/bin/sudo /bin/rm -f "$destination"
-  fail 'the installed helper differs from the one just built; removed it'
+if [[ -t 0 ]]; then
+  /usr/bin/sudo /usr/bin/install -o root -g wheel -m 0755 "$temp/canaryhelper" "$destination"
+  # The build output was this account's file until install copied it; check
+  # what landed is what was built.
+  if [[ "$(/usr/bin/shasum -a 256 "$destination" | /usr/bin/awk '{print $1}')" != "$built_sha" ]]; then
+    /usr/bin/sudo /bin/rm -f "$destination"
+    fail 'the installed helper differs from the one just built; removed it'
+  fi
+  /usr/bin/sudo /usr/bin/install -o root -g wheel -m 0440 "$temp/rule" "$rule"
+  /usr/bin/sudo /usr/sbin/visudo -cq || fail 'sudoers no longer parses; remove the rule with sudo rm /etc/sudoers.d/autopus-release-canary'
+else
+  # No terminal for sudo to ask on (an agent or release-prep.sh runs this), so
+  # macOS asks for the password in its own dialog. The same steps run as root
+  # in one script; every value reaches it as an argument, never as code. The
+  # rule is written by root from the validated account name, not copied from
+  # this account's temp directory, and only a rule visudo accepts is moved in.
+  # shellcheck disable=SC2016 # expanded by the root shell, not this one
+  root_steps='set -eu
+/usr/bin/install -o root -g wheel -m 0755 "$1" "$2"
+if [ "$(/usr/bin/shasum -a 256 "$2" | /usr/bin/awk "{print \$1}")" != "$3" ]; then /bin/rm -f "$2"; exit 3; fi
+staged=$(/usr/bin/mktemp /etc/sudoers.d/.autopus-release-canary.XXXXXX)
+printf "%s ALL=(root) NOPASSWD: %s\n" "$5" "$2" >"$staged"
+/bin/chmod 0440 "$staged"
+/usr/sbin/visudo -cqf "$staged" || { /bin/rm -f "$staged"; exit 4; }
+/bin/mv -f "$staged" "$4"
+/usr/sbin/visudo -cq || exit 5'
+  /usr/bin/osascript \
+    -e 'on run argv' \
+    -e 'set command to "/bin/sh -c " & quoted form of (item 1 of argv) & " sh"' \
+    -e 'repeat with i from 2 to count of argv' \
+    -e 'set command to command & " " & quoted form of (item i of argv)' \
+    -e 'end repeat' \
+    -e 'do shell script command with prompt "Autopus release prep needs to install its canary helper." with administrator privileges' \
+    -e 'end run' \
+    "$root_steps" "$temp/canaryhelper" "$destination" "$built_sha" "$rule" "$account" \
+    >/dev/null 2>"$temp/osascript.err" && osa_status=0 || osa_status=$?
+  if [[ "$osa_status" -ne 0 ]]; then
+    # do shell script reports the root shell's exit status, or -128 for a
+    # cancelled dialog, in parentheses at the end of its error.
+    case "$(sed -n 's/.*(\(-\{0,1\}[0-9]*\))[[:space:]]*$/\1/p' "$temp/osascript.err" | tail -1)" in
+      -128) fail 'the password dialog was cancelled; nothing changed' ;;
+      3) fail 'the installed helper differed from the one just built and was removed; the sudoers rule is unchanged' ;;
+      4) fail 'visudo rejected the generated rule; the helper was replaced but the sudoers rule is unchanged' ;;
+      5) fail 'sudoers no longer parses after the new rule; remove it with sudo rm /etc/sudoers.d/autopus-release-canary' ;;
+      *) fail "a root step failed; check the helper and the sudoers rule: $(tr '\n' ' ' <"$temp/osascript.err")" ;;
+    esac
+  fi
 fi
-/usr/bin/sudo /usr/bin/install -o root -g wheel -m 0440 "$temp/rule" "$rule"
-/usr/bin/sudo /usr/sbin/visudo -cq || fail 'sudoers no longer parses; remove the rule with sudo rm /etc/sudoers.d/autopus-release-canary'
 /usr/bin/sudo -k
 /usr/bin/sudo -n "$destination" >/dev/null 2>&1 && status=0 || status=$?
 [[ "$status" -ne 1 ]] || fail 'the rule did not take effect'
