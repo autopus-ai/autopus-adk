@@ -224,6 +224,7 @@ bash "$tests_dir/release-omp-context-evidence-hardening-test.sh"
 bash "$tests_dir/release-prep-hardening-test.sh"
 bash "$tests_dir/release-prep-environment-inheritance-test.sh"
 bash "$tests_dir/release-prep-window-test.sh"
+bash "$tests_dir/release-prep-helper-test.sh"
 bash "$tests_dir/release-deployment-policy-pagination-test.sh"
 
 printf 'release hardening test: PASS\n'

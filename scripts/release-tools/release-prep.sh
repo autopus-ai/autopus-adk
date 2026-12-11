@@ -189,6 +189,13 @@ if [[ -n "${OMP_CONTEXT_PROBE_DIR:-}" ]]; then
     "$OMP_CONTEXT_PROBE_DIR" >&2
 fi
 
+# A stale canary helper used to surface only midway through --apply; check it
+# before either mode and reinstall it while the operator is still here.
+# shellcheck source=release-prep-helper-lib.sh
+. scripts/release-tools/release-prep-helper-lib.sh
+release_prep_ensure_helper "$repo_root" ||
+  fail 'the canary helper is not current; run scripts/release-tools/install-canary-helper.sh'
+
 printf 'release prep: %s via %s with provider=%s model=%s window=%s (%s) omp=%s\n' \
   "$mode" "$gateway_source" "$provider" "$model" "$model_context_window" "$window_origin" "$omp_version" >&2
 
