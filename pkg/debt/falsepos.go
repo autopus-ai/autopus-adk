@@ -38,9 +38,12 @@ type falsePositives struct {
 	badChurn  []Item
 }
 
-// declarable kinds can be declared false positives.
+// declarable kinds can be declared false positives. A mirror (a type or
+// list written again in another language) is declared like a parallel one:
+// either it is not a mirror (two enums sharing a few words), or a parity
+// test pins it and the reason names that test (see pinnedByPrefix).
 func declarable(k Kind) bool {
-	return k == KindDuplicate || k == KindParallel || k == KindOrphan || k == KindChurnedPin
+	return k == KindDuplicate || k == KindParallel || k == KindMirror || k == KindOrphan || k == KindChurnedPin
 }
 
 // DeclKey is the key a row of FalsePositivesPath names an item by, or ""
@@ -134,7 +137,7 @@ func parseRow(line string, n int) (falsePositive, string) {
 		return row, fmt.Sprintf("needs 4 tab-separated columns (%s), has %d", strings.ReplaceAll(FalsePositivesHeader, "\t", ", "), len(cols))
 	}
 	if !declarable(Kind(kind)) || !strings.Contains(key, "\x00") {
-		return row, fmt.Sprintf("key %q is not a duplicate, parallel, orphan or churned-pin item key (copy it from `auto debt check --keys`)", cols[0])
+		return row, fmt.Sprintf("key %q is not a duplicate, parallel, mirror, orphan or churned-pin item key (copy it from `auto debt check --keys`)", cols[0])
 	}
 	if row.orphan || row.churn {
 		row.key = dropFileKey(key)

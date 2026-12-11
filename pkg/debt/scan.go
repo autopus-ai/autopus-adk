@@ -260,6 +260,7 @@ func ScanWith(ctx context.Context, root string, opt Options) ([]Item, error) {
 	// Declared false positives leave the report and the baseline; a row
 	// that matches nothing or cannot be read is reported.
 	fp := loadFalsePositives(root)
+	fp.checkPinned(root, files)
 	items = append(fp.apply(items, false), fp.bad...)
 	if regErr != nil {
 		// A broken registry must not switch the ratchet off: the other
