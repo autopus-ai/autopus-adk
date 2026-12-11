@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bytes"
 	"encoding/json"
 	"io"
 	"os"
@@ -14,12 +13,13 @@ import (
 
 const (
 	inflightTailBytes    = 64 << 10  // a subagent's transcript
-	inflightTeammateTail = 256 << 10 // a teammate's: its last turn names the tasks it started
+	inflightTeammateTail = 512 << 10 // a teammate's: its last turn names the tasks it started
 	inflightSessionTail  = 2 << 20   // the session's: notifications delivered since the last stop
 )
 
 var (
 	inflightTaskTag = regexp.MustCompile(`<task-id>([A-Za-z0-9_-]{1,64})</task-id>`)
+	inflightStopped = regexp.MustCompile(`"(?:task_id|shell_id)":"([A-Za-z0-9_-]{1,64})"`)
 	// inflightTaskBase is the directory holding Claude Code's per-session
 	// task output files; tests point it elsewhere.
 	inflightTaskBase = defaultInflightTaskBase
@@ -55,7 +55,9 @@ type inflightProbe struct {
 	index        map[string]string // task id -> output file, built on first need
 	sessionView  *transcriptView
 	sessionTried bool
+	teammates    []string            // the labels of the teammates in the record
 	metas        map[string][]string // teammate label -> transcripts
+	views        map[string]*transcriptView
 }
 
 func newInflightProbe(transcript, session string, now time.Time) *inflightProbe {
@@ -115,16 +117,15 @@ func (p *inflightProbe) session() *transcriptView {
 	return p.sessionView
 }
 
-// teammateTranscript finds the transcript of the one teammate whose
-// description is the recorded label: <session transcript dir>/subagents/
-// agent-*.meta.json names it, and its .jsonl sits beside it. Two teammates
-// with one description cannot be told apart, so neither is judged.
-func (p *inflightProbe) teammateTranscript(label string) (string, bool) {
-	if p.transcript == "" || label == "" {
-		return "", false
-	}
+// teammateMetas maps each teammate's label to its transcripts:
+// <session transcript dir>/subagents/agent-*.meta.json with taskKind
+// in_process_teammate names it, and its .jsonl sits beside it.
+func (p *inflightProbe) teammateMetas() map[string][]string {
 	if p.metas == nil {
 		p.metas = map[string][]string{}
+		if p.transcript == "" {
+			return p.metas
+		}
 		dir := filepath.Join(strings.TrimSuffix(p.transcript, ".jsonl"), "subagents")
 		metas, _ := filepath.Glob(filepath.Join(dir, "agent-*.meta.json"))
 		for _, meta := range metas {
@@ -140,10 +141,55 @@ func (p *inflightProbe) teammateTranscript(label string) (string, bool) {
 			p.metas[key] = append(p.metas[key], strings.TrimSuffix(meta, ".meta.json")+".jsonl")
 		}
 	}
-	if found := p.metas[label]; len(found) == 1 {
+	return p.metas
+}
+
+// teammateTranscript finds the transcript of the one teammate whose
+// description is the recorded label. Two teammates with one description
+// cannot be told apart, so neither is judged.
+func (p *inflightProbe) teammateTranscript(label string) (string, bool) {
+	if found := p.teammateMetas()[label]; label != "" && len(found) == 1 {
 		return found[0], true
 	}
 	return "", false
+}
+
+// teammateView loads a teammate's transcript once per draw.
+func (p *inflightProbe) teammateView(path string) *transcriptView {
+	if p.views == nil {
+		p.views = map[string]*transcriptView{}
+	}
+	if v, ok := p.views[path]; ok {
+		return v
+	}
+	v := loadTranscriptView(path, inflightTeammateTail)
+	p.views[path] = v
+	return v
+}
+
+// waiterFor is the transcript of the agent a task that ended at the given
+// time notifies: the one that started it or already got its notification,
+// else the session. Only the teammates in the record that wrote after the
+// end are read (a session can have spawned hundreds): one that received,
+// stopped or is still working on the result has written since, and one that
+// has not is idle, which judges the same as an idle session.
+func (p *inflightProbe) waiterFor(id string, at time.Time) *transcriptView {
+	if s := p.session(); s != nil && (s.launchedTask(id) || s.deliveredTo(id)) {
+		return s
+	}
+	for _, label := range p.teammates {
+		path, ok := p.teammateTranscript(label)
+		if !ok {
+			continue
+		}
+		if info, err := os.Stat(path); err != nil || info.ModTime().Before(at.Add(-5*time.Second)) {
+			continue
+		}
+		if v := p.teammateView(path); v != nil && (v.launchedTask(id) || v.deliveredTo(id) || v.stopped[id]) {
+			return v
+		}
+	}
+	return p.session()
 }
 
 // readMetaFinished reads "finished" from the meta file beside the transcript
@@ -161,117 +207,6 @@ func readMetaFinished(output string) bool {
 		Finished bool `json:"finished"`
 	}
 	return json.Unmarshal(data, &m) == nil && m.Finished
-}
-
-// transcriptView is what a transcript's tail says about its agent.
-type transcriptView struct {
-	modTime   time.Time
-	lastKind  string // "user" or "assistant", "" when none was seen
-	lastStop  string
-	apiError  bool // the last reply is Claude Code's API error message (usage limit, overload)
-	finished  bool // a SubagentStop hook ran: the subagent is done
-	launched  []string
-	delivered map[string]bool
-}
-
-func loadTranscriptView(path string, tail int64) *transcriptView {
-	info, err := os.Stat(path)
-	if err != nil || !info.Mode().IsRegular() {
-		return nil
-	}
-	data := readTail(path, tail)
-	if data == nil {
-		return nil
-	}
-	v := &transcriptView{modTime: info.ModTime(), delivered: map[string]bool{}}
-	lines := bytes.Split(data, []byte("\n"))
-	if info.Size() > tail && len(lines) > 0 {
-		lines = lines[1:] // a cut first line is not JSON
-	}
-	for _, line := range lines {
-		v.read(line)
-	}
-	return v
-}
-
-func (v *transcriptView) read(line []byte) {
-	var e struct {
-		Type       string `json:"type"`
-		APIError   bool   `json:"isApiErrorMessage"`
-		Attachment struct {
-			Type      string `json:"type"`
-			HookEvent string `json:"hookEvent"`
-		} `json:"attachment"`
-		Message struct {
-			StopReason string `json:"stop_reason"`
-		} `json:"message"`
-	}
-	if json.Unmarshal(line, &e) != nil {
-		return
-	}
-	// The tags are matched in the raw line; a writer may escape < and >.
-	line = bytes.ReplaceAll(bytes.ReplaceAll(line, []byte(`\u003c`), []byte("<")), []byte(`\u003e`), []byte(">"))
-	switch {
-	case e.Type == "assistant":
-		v.lastKind, v.lastStop, v.apiError = e.Type, e.Message.StopReason, e.APIError
-	case e.Type == "user":
-		v.lastKind, v.lastStop, v.apiError = e.Type, "", false
-		for _, m := range inflightLaunched.FindAllSubmatch(line, -1) {
-			v.launched = append(v.launched, string(m[1]))
-		}
-		v.markDelivered(line)
-	case e.Type == "attachment" && e.Attachment.Type == "queued_command":
-		v.markDelivered(line)
-	case e.Type == "attachment" && e.Attachment.HookEvent == "SubagentStop":
-		v.finished = true
-	}
-}
-
-func (v *transcriptView) markDelivered(line []byte) {
-	if !bytes.Contains(line, []byte("<task-notification>")) {
-		return
-	}
-	for _, m := range inflightTaskTag.FindAllSubmatch(line, -1) {
-		v.delivered[string(m[1])] = true
-	}
-}
-
-func (v *transcriptView) deliveredTo(id string) bool { return v.delivered[id] }
-
-// turnEnded reports a last reply that ended the turn: any stop reason but a
-// tool call (a reply still streaming has none yet).
-func (v *transcriptView) turnEnded() bool {
-	return v.lastKind == "assistant" && v.lastStop != "" && v.lastStop != "tool_use"
-}
-
-// busy reports an agent inside a tool call, or waiting for the model; a
-// notification queued meanwhile is delivered when that ends.
-func (v *transcriptView) busy(now time.Time) bool {
-	switch {
-	case v.lastKind == "assistant":
-		return v.lastStop == "tool_use"
-	case v.lastKind == "user":
-		return now.Sub(v.modTime) < inflightModelQuiet
-	}
-	return false
-}
-
-// liveState judges an agent that has not finished: working inside a tool
-// call or while the model is answering; stalled when its last reply is an API
-// error (it waits for a limit to reset or someone to call it again) or a tool
-// result has gone unanswered for inflightModelQuiet.
-func (v *transcriptView) liveState(now time.Time) inflightState {
-	switch {
-	case v.lastKind == "":
-		return stateUnknown
-	case v.apiError:
-		return stateStalled
-	case v.busy(now) || v.turnEnded():
-		return stateRunning
-	case v.lastKind == "user":
-		return stateStalled
-	}
-	return stateRunning
 }
 
 // readTail returns up to n bytes from the end of the file, nil on error.

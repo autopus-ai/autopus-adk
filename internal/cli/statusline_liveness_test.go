@@ -242,6 +242,42 @@ func TestStatuslineLiveness_Subagents(t *testing.T) {
 	assert.Contains(t, f.draw(task, f.now), "1 진행 중 · reviewer: review")
 }
 
+func TestStatuslineLiveness_TasksTeammatesStartedAreJudgedByThem(t *testing.T) {
+	f := newLivenessFixture(t)
+	old := f.now.Add(-40 * time.Minute)
+	f.output("bteam", "[exited with code 0]", old)
+	// The session records a task a teammate started, and the teammate.
+	tasks := []stopBackgroundTask{shellTask("bteam", "teammate watcher"), teamTask("Watcher owner")}
+	queued := `{"type":"attachment","attachment":{"type":"queued_command","prompt":"<task-notification><task-id>bteam</task-id></task-notification>"}}` + "\n"
+
+	// Its notification went to the teammate; the idle session never sees it.
+	f.teammate("w1", "Watcher owner", launched("bteam")+queued+message("assistant", "end_turn", text("merged")), old)
+	assert.Equal(t, "", f.draw(tasks, f.now))
+	// Not delivered to it yet while it is inside a tool call: on its way.
+	f.teammate("w1", "Watcher owner", launched("bteam")+message("assistant", "tool_use", toolUse), f.now)
+	assert.Contains(t, f.draw(tasks, f.now), "2 진행 중")
+	// Never delivered and the teammate idle: both stalled.
+	f.teammate("w1", "Watcher owner", launched("bteam")+message("assistant", "end_turn", text("waiting")), old)
+	assert.Equal(t, "⚠ 2 멈춤 · teammate watcher (30분)", f.draw(tasks, f.now))
+	// Taken out of the session's queue for the teammate: delivered.
+	f.session(message("assistant", "end_turn", text("idle"))+`{"type":"queue-operation","operation":"remove","content":"<task-notification><task-id>bteam</task-id></task-notification>"}`+"\n", f.now)
+	assert.Equal(t, "⚠ 1 멈춤 · Watcher owner (30분)", f.draw(tasks, f.now), "the shell is handed over; the teammate's own transcript still lacks it")
+	f.session(message("assistant", "end_turn", text("idle")), old)
+	// Stopped by the teammate itself: no notification follows, so both are done.
+	stop := `{"type":"assistant","message":{"stop_reason":"tool_use","content":[{"type":"tool_use","name":"TaskStop","input":{"task_id":"bteam"}}]}}` + "\n"
+	f.teammate("w1", "Watcher owner", launched("bteam")+stop+message("assistant", "end_turn", text("stopped it")), old)
+	assert.Equal(t, "", f.draw(tasks, f.now))
+}
+
+func TestStatuslineLiveness_QuotedNotificationIsNotADelivery(t *testing.T) {
+	f := newLivenessFixture(t)
+	f.output("bq", "[exited with code 0]", f.now.Add(-time.Hour))
+	quoted, _ := json.Marshal(map[string]any{"type": "user", "message": map[string]any{"content": []map[string]string{
+		{"type": "tool_result", "content": "cat out: <task-notification><task-id>bq</task-id></task-notification>"}}}})
+	f.session(string(quoted)+"\n"+message("assistant", "end_turn", text("idle")), f.now.Add(-time.Hour))
+	assert.Equal(t, "⚠ 1 멈춤 · quoted (30분)", f.draw([]stopBackgroundTask{shellTask("bq", "quoted")}, f.now))
+}
+
 func TestStatuslineLiveness_SessionFlagFindsTheTranscript(t *testing.T) {
 	f := newLivenessFixture(t)
 	f.teammate("w1", "Idle", message("assistant", "end_turn", text("done")), f.now.Add(-time.Hour))

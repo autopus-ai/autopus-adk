@@ -68,6 +68,11 @@ func statuslineInflight(stdin io.Reader, session string, now time.Time) string {
 // inflightProbeMax tasks the rest keep the recorded, unknown state.
 func inflightStates(rec inflightRecord, transcript, session string, now time.Time) []inflightState {
 	probe := newInflightProbe(transcript, session, now)
+	for _, t := range rec.Tasks {
+		if t.Type == "teammate" {
+			probe.teammates = append(probe.teammates, t.Label)
+		}
+	}
 	states := make([]inflightState, len(rec.Tasks))
 	for i, t := range rec.Tasks {
 		if i < inflightProbeMax {

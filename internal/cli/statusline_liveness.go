@@ -58,7 +58,7 @@ func (p *inflightProbe) state(t inflightTask) inflightState {
 		if !ended {
 			return stateRunning
 		}
-		return p.delivered(p.session(), t.ID, at)
+		return p.delivered(p.waiterFor(t.ID, at), t.ID, at)
 	case "subagent":
 		return p.subagentState(t.ID)
 	case "teammate":
@@ -68,15 +68,15 @@ func (p *inflightProbe) state(t inflightTask) inflightState {
 }
 
 // delivered judges a task that ended at the given time against the
-// transcript of the agent waiting on it: done once its notification reached
-// that agent; still on its way while the agent is inside a tool call or
+// transcript of the agent waiting on it (the one that started it): done once
+// its notification reached that agent or that agent stopped it itself; still on its way while the agent is inside a tool call or
 // waiting for the model, or for a short grace; stalled after that.
 //
 // Without the waiter's transcript only time is left: a delivered notification
 // starts a turn whose Stop rewrites the record, so a task still recorded past
 // the grace was most likely never delivered.
 func (p *inflightProbe) delivered(waiter *transcriptView, id string, at time.Time) inflightState {
-	if waiter != nil && waiter.deliveredTo(id) {
+	if waiter != nil && (waiter.deliveredTo(id) || waiter.stopped[id]) || p.deliveredAnywhereSince(id, at) {
 		return stateDone
 	}
 	if waiter != nil && waiter.busy(p.now) || p.now.Sub(at) < inflightNoticeGrace {
@@ -95,7 +95,7 @@ func (p *inflightProbe) subagentState(id string) inflightState {
 		return stateUnknown
 	}
 	if view.finished || readMetaFinished(path) {
-		return p.delivered(p.session(), id, view.modTime)
+		return p.delivered(p.waiterFor(id, view.modTime), id, view.modTime)
 	}
 	return view.liveState(p.now)
 }
@@ -109,7 +109,7 @@ func (p *inflightProbe) teammateState(label string) inflightState {
 	if !ok {
 		return stateUnknown
 	}
-	view := loadTranscriptView(path, inflightTeammateTail)
+	view := p.teammateView(path)
 	if view == nil {
 		return stateUnknown
 	}
@@ -118,7 +118,7 @@ func (p *inflightProbe) teammateState(label string) inflightState {
 	}
 	onTheWay, lost := false, false
 	for _, id := range view.launched {
-		if view.deliveredTo(id) {
+		if view.deliveredTo(id) || view.stopped[id] {
 			continue
 		}
 		ended, at, found := p.taskEnded(id)
@@ -139,4 +139,11 @@ func (p *inflightProbe) teammateState(label string) inflightState {
 		return stateStalled
 	}
 	return stateDone
+}
+
+// deliveredAnywhereSince looks past the session tail already read, in the
+// part of the session transcript written after the task ended, for its
+// delivery or its removal from the queue to the teammate it was for.
+func (p *inflightProbe) deliveredAnywhereSince(id string, at time.Time) bool {
+	return p.transcript != "" && deliveredSince(p.transcript, id, at.Add(-5*time.Second))
 }
