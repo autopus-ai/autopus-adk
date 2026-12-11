@@ -1,6 +1,6 @@
 # Release v0.60.4 (A64)
 
-Status: prepared 2026-12-11, not published. A64 is `v0.60.4`. A63 is
+Status: published 2026-12-11 (release `478103098`, tag object `e95fcf6c`, source `9c36a402`; Release run 48777465192 passed on attempt 2 after a Sigstore rekor 500 at cosign signing on attempt 1, Upgrade Canary 48782574634 passed, tap `08f61ecc`; `--apply` committed on the first attempt). A64 is `v0.60.4`. A63 is
 `v0.60.3`, immutable release `477573984`; see
 [release-v0.60.3.md](release-v0.60.3.md).
 
