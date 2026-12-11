@@ -1,0 +1,507 @@
+schema_version: qamesh.test-scenarios.v1
+spec: INTENT-inflight-liveness
+cases:
+  - id: ac1-running-tasks-animate-between-draws
+    ac: AC-1
+    kind: happy
+    title: Two running tasks show a count of 2 and an indicator that changes between draws
+    given: The last Stop hook recorded two background shell tasks, and both are still running
+    when: The status line segment is drawn four times, about one second apart
+    then: The in-progress segment shows the running count 2, and its indicator changes from one draw to the next instead of staying a fixed ⏳
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 2m
+        files:
+          autopus.yaml: "mode: full\nproject_name: qa\nlanguage:\n  ai_responses: ko\n"
+          qa.py: |
+            import json, os, re, subprocess, sys, time, datetime
+            BIN = sys.argv[1]; W = os.getcwd(); SID = "qa-sess"
+            env = dict(os.environ, HOME=W, XDG_CACHE_HOME=os.path.join(W, "cache"), CLAUDE_CODE_TMPDIR=os.path.join(W, "tmp"))
+            env.pop("AUTOPUS_INFLIGHT", None)
+            cache = os.path.join(W, "Library", "Caches") if sys.platform == "darwin" else env["XDG_CACHE_HOME"]
+            rd = os.path.join(cache, "autopus", "inflight"); os.makedirs(rd, exist_ok=True)
+            os.chmod(os.path.join(cache, "autopus"), 0o700); os.chmod(rd, 0o700)
+            td = os.path.join(W, "tmp", "claude-%d" % os.getuid(), "proj", "sess", "tasks"); os.makedirs(td, exist_ok=True)
+            def record(ids, age_h=0):
+                t = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=age_h)).strftime("%Y-%m-%dT%H:%M:%SZ")
+                rec = {"recorded_at": t, "tasks": [{"id": i, "type": "shell", "label": "job " + i, "first_seen": t} for i in ids], "crons": []}
+                open(os.path.join(rd, SID + ".json"), "w").write(json.dumps(rec))
+            def running(i): open(os.path.join(td, i + ".output"), "w").write("working\n")
+            def draw():
+                return subprocess.run([BIN, "statusline", "inflight"], input=json.dumps({"session_id": SID, "cwd": W}), capture_output=True, text=True, env=env, cwd=W).stdout
+            def inprog(s):
+                m = re.search(r"(\d+) (?:진행 중|in flight)", s); return m
+            record(["t1", "t2"]); running("t1"); running("t2")
+            counts, glyphs = set(), set()
+            for _ in range(4):
+                s = draw(); m = inprog(s)
+                counts.add(m.group(1) if m else "none")
+                glyphs.add(s[:m.start()].strip() if m else "")
+                time.sleep(1.1)
+            print("IN_PROGRESS=" + ",".join(sorted(counts)))
+            print("MOVES=" + ("yes" if len(glyphs) > 1 else "no"))
+        expect:
+          exit_code: 0
+          stdout_contains: ["IN_PROGRESS=2\n", "MOVES=yes"]
+          stdout_not_contains: ["MOVES=no"]
+  - id: ac1-single-running-task-animates
+    ac: AC-1
+    kind: edge
+    title: A single running task still shows count 1 with a moving indicator
+    given: The last Stop hook recorded one background shell task that is still running
+    when: The status line segment is drawn four times, about one second apart
+    then: The in-progress segment shows the running count 1 and its indicator changes between draws
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 2m
+        files:
+          autopus.yaml: "mode: full\nproject_name: qa\nlanguage:\n  ai_responses: ko\n"
+          qa.py: |
+            import json, os, re, subprocess, sys, time, datetime
+            BIN = sys.argv[1]; W = os.getcwd(); SID = "qa-sess"
+            env = dict(os.environ, HOME=W, XDG_CACHE_HOME=os.path.join(W, "cache"), CLAUDE_CODE_TMPDIR=os.path.join(W, "tmp"))
+            env.pop("AUTOPUS_INFLIGHT", None)
+            cache = os.path.join(W, "Library", "Caches") if sys.platform == "darwin" else env["XDG_CACHE_HOME"]
+            rd = os.path.join(cache, "autopus", "inflight"); os.makedirs(rd, exist_ok=True)
+            os.chmod(os.path.join(cache, "autopus"), 0o700); os.chmod(rd, 0o700)
+            td = os.path.join(W, "tmp", "claude-%d" % os.getuid(), "proj", "sess", "tasks"); os.makedirs(td, exist_ok=True)
+            t = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            open(os.path.join(rd, SID + ".json"), "w").write(json.dumps({"recorded_at": t, "tasks": [{"id": "t1", "type": "shell", "label": "job t1", "first_seen": t}], "crons": []}))
+            open(os.path.join(td, "t1.output"), "w").write("working\n")
+            counts, glyphs = set(), set()
+            for _ in range(4):
+                s = subprocess.run([BIN, "statusline", "inflight"], input=json.dumps({"session_id": SID, "cwd": W}), capture_output=True, text=True, env=env, cwd=W).stdout
+                m = re.search(r"(\d+) (?:진행 중|in flight)", s)
+                counts.add(m.group(1) if m else "none"); glyphs.add(s[:m.start()].strip() if m else "")
+                time.sleep(1.1)
+            print("IN_PROGRESS=" + ",".join(sorted(counts)))
+            print("MOVES=" + ("yes" if len(glyphs) > 1 else "no"))
+        expect:
+          exit_code: 0
+          stdout_contains: ["IN_PROGRESS=1\n", "MOVES=yes"]
+  - id: ac2-three-stopped-tasks-not-in-progress
+    ac: AC-2
+    kind: happy
+    title: Three stopped tasks with no result notification show no in-progress count or animation
+    given: The last Stop hook recorded three background shell tasks; all three have ended (exit line written ten minutes ago) and no result notification was handled
+    when: The status line segment is drawn twice, about one second apart
+    then: No `3 진행 중` or any other in-progress count appears, and the output does not change between draws (no animated indicator)
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 2m
+        files:
+          autopus.yaml: "mode: full\nproject_name: qa\nlanguage:\n  ai_responses: ko\n"
+          qa.py: |
+            import json, os, re, subprocess, sys, time, datetime
+            BIN = sys.argv[1]; W = os.getcwd(); SID = "qa-sess"
+            env = dict(os.environ, HOME=W, XDG_CACHE_HOME=os.path.join(W, "cache"), CLAUDE_CODE_TMPDIR=os.path.join(W, "tmp"))
+            env.pop("AUTOPUS_INFLIGHT", None)
+            cache = os.path.join(W, "Library", "Caches") if sys.platform == "darwin" else env["XDG_CACHE_HOME"]
+            rd = os.path.join(cache, "autopus", "inflight"); os.makedirs(rd, exist_ok=True)
+            os.chmod(os.path.join(cache, "autopus"), 0o700); os.chmod(rd, 0o700)
+            td = os.path.join(W, "tmp", "claude-%d" % os.getuid(), "proj", "sess", "tasks"); os.makedirs(td, exist_ok=True)
+            t = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            ids = ["t1", "t2", "t3"]
+            open(os.path.join(rd, SID + ".json"), "w").write(json.dumps({"recorded_at": t, "tasks": [{"id": i, "type": "shell", "label": "job " + i, "first_seen": t} for i in ids], "crons": []}))
+            for i in ids:
+                p = os.path.join(td, i + ".output"); open(p, "w").write("working\n\n[exited with code 0]\n")
+                old = time.time() - 600; os.utime(p, (old, old))
+            def draw():
+                return subprocess.run([BIN, "statusline", "inflight"], input=json.dumps({"session_id": SID, "cwd": W}), capture_output=True, text=True, env=env, cwd=W).stdout
+            a = draw(); time.sleep(1.1); b = draw()
+            m = re.search(r"(\d+) (?:진행 중|in flight)", a + " " + b)
+            print("OUTPUT=" + a)
+            print("IN_PROGRESS=" + (m.group(1) if m else "none"))
+            print("STATIC=" + ("yes" if a == b else "no"))
+        expect:
+          exit_code: 0
+          stdout_contains: ["IN_PROGRESS=none", "STATIC=yes"]
+          stdout_not_contains: ["3 진행 중", "3 in flight", "STATIC=no"]
+  - id: ac2-running-control-is-counted
+    ac: AC-2
+    kind: negative
+    title: Positive control - the same three tasks while still running are counted as in progress
+    given: The last Stop hook recorded the same three background shell tasks, and none has ended yet; afterwards all three end without a notification
+    when: The status line segment is drawn before and after the tasks end
+    then: Before they end the in-progress count is 3; after they end no in-progress count is shown for them
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 2m
+        files:
+          autopus.yaml: "mode: full\nproject_name: qa\nlanguage:\n  ai_responses: ko\n"
+          qa.py: |
+            import json, os, re, subprocess, sys, time, datetime
+            BIN = sys.argv[1]; W = os.getcwd(); SID = "qa-sess"
+            env = dict(os.environ, HOME=W, XDG_CACHE_HOME=os.path.join(W, "cache"), CLAUDE_CODE_TMPDIR=os.path.join(W, "tmp"))
+            env.pop("AUTOPUS_INFLIGHT", None)
+            cache = os.path.join(W, "Library", "Caches") if sys.platform == "darwin" else env["XDG_CACHE_HOME"]
+            rd = os.path.join(cache, "autopus", "inflight"); os.makedirs(rd, exist_ok=True)
+            os.chmod(os.path.join(cache, "autopus"), 0o700); os.chmod(rd, 0o700)
+            td = os.path.join(W, "tmp", "claude-%d" % os.getuid(), "proj", "sess", "tasks"); os.makedirs(td, exist_ok=True)
+            t = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            ids = ["t1", "t2", "t3"]
+            open(os.path.join(rd, SID + ".json"), "w").write(json.dumps({"recorded_at": t, "tasks": [{"id": i, "type": "shell", "label": "job " + i, "first_seen": t} for i in ids], "crons": []}))
+            for i in ids: open(os.path.join(td, i + ".output"), "w").write("working\n")
+            def draw():
+                s = subprocess.run([BIN, "statusline", "inflight"], input=json.dumps({"session_id": SID, "cwd": W}), capture_output=True, text=True, env=env, cwd=W).stdout
+                m = re.search(r"(\d+) (?:진행 중|in flight)", s); return m.group(1) if m else "none"
+            print("BEFORE IN_PROGRESS=" + draw())
+            for i in ids:
+                p = os.path.join(td, i + ".output"); open(p, "a").write("\n[exited with code 0]\n")
+                old = time.time() - 600; os.utime(p, (old, old))
+            print("AFTER IN_PROGRESS=" + draw())
+        expect:
+          exit_code: 0
+          stdout_lines: ["BEFORE IN_PROGRESS=3", "AFTER IN_PROGRESS=none"]
+  - id: ac3-stopped-tasks-get-separate-stalled-segment
+    ac: AC-3
+    kind: happy
+    title: Stopped tasks appear in their own non-animated stalled segment, apart from the running one
+    given: The last Stop hook recorded three background shell tasks; one is running and two ended ten minutes ago without a result notification
+    when: The status line segment is drawn four times, about one second apart
+    then: A stalled segment shows the count 2 and does not change between draws, and the in-progress count is 1 (the stopped tasks are not added to it)
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 2m
+        files:
+          autopus.yaml: "mode: full\nproject_name: qa\nlanguage:\n  ai_responses: ko\n"
+          qa.py: |
+            import json, os, re, subprocess, sys, time, datetime
+            BIN = sys.argv[1]; W = os.getcwd(); SID = "qa-sess"
+            env = dict(os.environ, HOME=W, XDG_CACHE_HOME=os.path.join(W, "cache"), CLAUDE_CODE_TMPDIR=os.path.join(W, "tmp"))
+            env.pop("AUTOPUS_INFLIGHT", None)
+            cache = os.path.join(W, "Library", "Caches") if sys.platform == "darwin" else env["XDG_CACHE_HOME"]
+            rd = os.path.join(cache, "autopus", "inflight"); os.makedirs(rd, exist_ok=True)
+            os.chmod(os.path.join(cache, "autopus"), 0o700); os.chmod(rd, 0o700)
+            td = os.path.join(W, "tmp", "claude-%d" % os.getuid(), "proj", "sess", "tasks"); os.makedirs(td, exist_ok=True)
+            t = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            ids = ["t1", "t2", "t3"]
+            open(os.path.join(rd, SID + ".json"), "w").write(json.dumps({"recorded_at": t, "tasks": [{"id": i, "type": "shell", "label": "job " + i, "first_seen": t} for i in ids], "crons": []}))
+            open(os.path.join(td, "t1.output"), "w").write("working\n")
+            for i in ["t2", "t3"]:
+                p = os.path.join(td, i + ".output"); open(p, "w").write("working\n\n[exited with code 0]\n")
+                old = time.time() - 600; os.utime(p, (old, old))
+            ins, sts, segs = set(), set(), set()
+            for _ in range(4):
+                s = subprocess.run([BIN, "statusline", "inflight"], input=json.dumps({"session_id": SID, "cwd": W}), capture_output=True, text=True, env=env, cwd=W).stdout
+                a = re.search(r"(\d+) (?:진행 중|in flight)", s); b = re.search(r"\S*\s*(\d+) (?:멈춤|stalled)", s)
+                ins.add(a.group(1) if a else "none"); sts.add(b.group(1) if b else "none"); segs.add(b.group(0) if b else "")
+                time.sleep(1.1)
+            print("IN_PROGRESS=" + ",".join(sorted(ins)))
+            print("STALLED=" + ",".join(sorted(sts)))
+            print("STALLED_STATIC=" + ("yes" if len(segs) == 1 else "no"))
+        expect:
+          exit_code: 0
+          stdout_contains: ["IN_PROGRESS=1\n", "STALLED=2\n", "STALLED_STATIC=yes"]
+          stdout_not_contains: ["IN_PROGRESS=3", "STALLED_STATIC=no"]
+  - id: ac3-only-stopped-task-shown-as-stalled
+    ac: AC-3
+    kind: edge
+    title: A lone stopped task appears only as stalled with count 1
+    given: The last Stop hook recorded one background shell task that ended ten minutes ago without a result notification
+    when: The status line segment is drawn twice, about one second apart
+    then: A stalled segment with count 1 appears, it does not change between draws, and no in-progress count is shown
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 2m
+        files:
+          autopus.yaml: "mode: full\nproject_name: qa\nlanguage:\n  ai_responses: ko\n"
+          qa.py: |
+            import json, os, re, subprocess, sys, time, datetime
+            BIN = sys.argv[1]; W = os.getcwd(); SID = "qa-sess"
+            env = dict(os.environ, HOME=W, XDG_CACHE_HOME=os.path.join(W, "cache"), CLAUDE_CODE_TMPDIR=os.path.join(W, "tmp"))
+            env.pop("AUTOPUS_INFLIGHT", None)
+            cache = os.path.join(W, "Library", "Caches") if sys.platform == "darwin" else env["XDG_CACHE_HOME"]
+            rd = os.path.join(cache, "autopus", "inflight"); os.makedirs(rd, exist_ok=True)
+            os.chmod(os.path.join(cache, "autopus"), 0o700); os.chmod(rd, 0o700)
+            td = os.path.join(W, "tmp", "claude-%d" % os.getuid(), "proj", "sess", "tasks"); os.makedirs(td, exist_ok=True)
+            t = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            open(os.path.join(rd, SID + ".json"), "w").write(json.dumps({"recorded_at": t, "tasks": [{"id": "t1", "type": "shell", "label": "job t1", "first_seen": t}], "crons": []}))
+            p = os.path.join(td, "t1.output"); open(p, "w").write("working\n\n[exited with code 0]\n")
+            old = time.time() - 600; os.utime(p, (old, old))
+            def draw():
+                return subprocess.run([BIN, "statusline", "inflight"], input=json.dumps({"session_id": SID, "cwd": W}), capture_output=True, text=True, env=env, cwd=W).stdout
+            x = draw(); time.sleep(1.1); y = draw()
+            a = re.search(r"(\d+) (?:진행 중|in flight)", x); b = re.search(r"(\d+) (?:멈춤|stalled)", x)
+            print("IN_PROGRESS=" + (a.group(1) if a else "none"))
+            print("STALLED=" + (b.group(1) if b else "none"))
+            print("STATIC=" + ("yes" if x == y else "no"))
+        expect:
+          exit_code: 0
+          stdout_contains: ["IN_PROGRESS=none", "STALLED=1\n", "STATIC=yes"]
+  - id: ac4-two-running-one-stopped
+    ac: AC-4
+    kind: happy
+    title: Two running and one stopped task show 2 in progress with animation and 1 stalled
+    given: The last Stop hook recorded three background shell tasks; two are running and one ended ten minutes ago without a result notification
+    when: The status line segment is drawn four times, about one second apart
+    then: The in-progress segment shows `2 진행 중` with an indicator that changes between draws, and the stopped task appears only as stalled with count 1
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 2m
+        files:
+          autopus.yaml: "mode: full\nproject_name: qa\nlanguage:\n  ai_responses: ko\n"
+          qa.py: |
+            import json, os, re, subprocess, sys, time, datetime
+            BIN = sys.argv[1]; W = os.getcwd(); SID = "qa-sess"
+            env = dict(os.environ, HOME=W, XDG_CACHE_HOME=os.path.join(W, "cache"), CLAUDE_CODE_TMPDIR=os.path.join(W, "tmp"))
+            env.pop("AUTOPUS_INFLIGHT", None)
+            cache = os.path.join(W, "Library", "Caches") if sys.platform == "darwin" else env["XDG_CACHE_HOME"]
+            rd = os.path.join(cache, "autopus", "inflight"); os.makedirs(rd, exist_ok=True)
+            os.chmod(os.path.join(cache, "autopus"), 0o700); os.chmod(rd, 0o700)
+            td = os.path.join(W, "tmp", "claude-%d" % os.getuid(), "proj", "sess", "tasks"); os.makedirs(td, exist_ok=True)
+            t = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            ids = ["t1", "t2", "t3"]
+            open(os.path.join(rd, SID + ".json"), "w").write(json.dumps({"recorded_at": t, "tasks": [{"id": i, "type": "shell", "label": "job " + i, "first_seen": t} for i in ids], "crons": []}))
+            for i in ["t1", "t2"]: open(os.path.join(td, i + ".output"), "w").write("working\n")
+            p = os.path.join(td, "t3.output"); open(p, "w").write("working\n\n[exited with code 0]\n")
+            old = time.time() - 600; os.utime(p, (old, old))
+            ins, sts, glyphs = set(), set(), set()
+            for _ in range(4):
+                s = subprocess.run([BIN, "statusline", "inflight"], input=json.dumps({"session_id": SID, "cwd": W}), capture_output=True, text=True, env=env, cwd=W).stdout
+                a = re.search(r"(\d+) (?:진행 중|in flight)", s); b = re.search(r"(\d+) (?:멈춤|stalled)", s)
+                ins.add(a.group(1) if a else "none"); sts.add(b.group(1) if b else "none")
+                glyphs.add(s[:a.start()].strip() if a else "")
+                time.sleep(1.1)
+            print("IN_PROGRESS=" + ",".join(sorted(ins)))
+            print("STALLED=" + ",".join(sorted(sts)))
+            print("MOVES=" + ("yes" if len(glyphs) > 1 else "no"))
+        expect:
+          exit_code: 0
+          stdout_contains: ["IN_PROGRESS=2\n", "STALLED=1\n", "MOVES=yes"]
+          stdout_not_contains: ["IN_PROGRESS=3"]
+  - id: ac5-task-stopping-after-stop-hook-becomes-stalled
+    ac: AC-5
+    kind: happy
+    title: A task that ends after the last Stop is shown as stalled on the next draw without a new Stop
+    given: The last Stop hook recorded one background shell task that was running, and the record is not rewritten afterwards
+    when: The segment is drawn, the task then ends (its exit line written ten minutes ago), and the segment is drawn again
+    then: The first draw counts the task as in progress; the second no longer counts it in progress and shows it as stalled
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 2m
+        files:
+          autopus.yaml: "mode: full\nproject_name: qa\nlanguage:\n  ai_responses: ko\n"
+          qa.py: |
+            import json, os, re, subprocess, sys, time, datetime
+            BIN = sys.argv[1]; W = os.getcwd(); SID = "qa-sess"
+            env = dict(os.environ, HOME=W, XDG_CACHE_HOME=os.path.join(W, "cache"), CLAUDE_CODE_TMPDIR=os.path.join(W, "tmp"))
+            env.pop("AUTOPUS_INFLIGHT", None)
+            cache = os.path.join(W, "Library", "Caches") if sys.platform == "darwin" else env["XDG_CACHE_HOME"]
+            rd = os.path.join(cache, "autopus", "inflight"); os.makedirs(rd, exist_ok=True)
+            os.chmod(os.path.join(cache, "autopus"), 0o700); os.chmod(rd, 0o700)
+            td = os.path.join(W, "tmp", "claude-%d" % os.getuid(), "proj", "sess", "tasks"); os.makedirs(td, exist_ok=True)
+            t = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            rp = os.path.join(rd, SID + ".json")
+            open(rp, "w").write(json.dumps({"recorded_at": t, "tasks": [{"id": "t1", "type": "shell", "label": "job t1", "first_seen": t}], "crons": []}))
+            def draw():
+                s = subprocess.run([BIN, "statusline", "inflight"], input=json.dumps({"session_id": SID, "cwd": W}), capture_output=True, text=True, env=env, cwd=W).stdout
+                a = re.search(r"(\d+) (?:진행 중|in flight)", s); b = re.search(r"(\d+) (?:멈춤|stalled)", s)
+                return "IN_PROGRESS=%s STALLED=%s" % (a.group(1) if a else "none", b.group(1) if b else "none")
+            p = os.path.join(td, "t1.output"); open(p, "w").write("working\n")
+            print("DRAW1 " + draw())
+            before = open(rp).read()
+            open(p, "a").write("\n[exited with code 0]\n"); old = time.time() - 600; os.utime(p, (old, old))
+            print("DRAW2 " + draw())
+            print("RECORD_UNCHANGED=" + ("yes" if open(rp).read() == before else "no"))
+        expect:
+          exit_code: 0
+          stdout_lines: ["DRAW1 IN_PROGRESS=1 STALLED=none", "DRAW2 IN_PROGRESS=none STALLED=1", "RECORD_UNCHANGED=yes"]
+  - id: ac5-one-of-two-tasks-stops-after-stop-hook
+    ac: AC-5
+    kind: edge
+    title: Only the task that ended after the last Stop moves to stalled; the other stays in progress
+    given: The last Stop hook recorded two running background shell tasks
+    when: The segment is drawn, one task then ends (exit line ten minutes old), and the segment is drawn again with no new Stop
+    then: The first draw shows 2 in progress; the second shows 1 in progress and 1 stalled
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 2m
+        files:
+          autopus.yaml: "mode: full\nproject_name: qa\nlanguage:\n  ai_responses: ko\n"
+          qa.py: |
+            import json, os, re, subprocess, sys, time, datetime
+            BIN = sys.argv[1]; W = os.getcwd(); SID = "qa-sess"
+            env = dict(os.environ, HOME=W, XDG_CACHE_HOME=os.path.join(W, "cache"), CLAUDE_CODE_TMPDIR=os.path.join(W, "tmp"))
+            env.pop("AUTOPUS_INFLIGHT", None)
+            cache = os.path.join(W, "Library", "Caches") if sys.platform == "darwin" else env["XDG_CACHE_HOME"]
+            rd = os.path.join(cache, "autopus", "inflight"); os.makedirs(rd, exist_ok=True)
+            os.chmod(os.path.join(cache, "autopus"), 0o700); os.chmod(rd, 0o700)
+            td = os.path.join(W, "tmp", "claude-%d" % os.getuid(), "proj", "sess", "tasks"); os.makedirs(td, exist_ok=True)
+            t = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            ids = ["t1", "t2"]
+            open(os.path.join(rd, SID + ".json"), "w").write(json.dumps({"recorded_at": t, "tasks": [{"id": i, "type": "shell", "label": "job " + i, "first_seen": t} for i in ids], "crons": []}))
+            for i in ids: open(os.path.join(td, i + ".output"), "w").write("working\n")
+            def draw():
+                s = subprocess.run([BIN, "statusline", "inflight"], input=json.dumps({"session_id": SID, "cwd": W}), capture_output=True, text=True, env=env, cwd=W).stdout
+                a = re.search(r"(\d+) (?:진행 중|in flight)", s); b = re.search(r"(\d+) (?:멈춤|stalled)", s)
+                return "IN_PROGRESS=%s STALLED=%s" % (a.group(1) if a else "none", b.group(1) if b else "none")
+            print("DRAW1 " + draw())
+            p = os.path.join(td, "t2.output"); open(p, "a").write("\n[exited with code 0]\n"); old = time.time() - 600; os.utime(p, (old, old))
+            print("DRAW2 " + draw())
+        expect:
+          exit_code: 0
+          stdout_lines: ["DRAW1 IN_PROGRESS=2 STALLED=none", "DRAW2 IN_PROGRESS=1 STALLED=1"]
+  - id: ac6-empty-record-shows-no-segment
+    ac: AC-6
+    kind: happy
+    title: A Stop record with no background tasks draws neither segment
+    given: The last Stop hook recorded no background tasks (empty task list); as a positive control the same session later records one running task
+    when: The status line segment is drawn for the empty record, then for the control record
+    then: The empty record draws no in-progress and no stalled segment (empty output); the control draws a segment
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 2m
+        files:
+          autopus.yaml: "mode: full\nproject_name: qa\nlanguage:\n  ai_responses: ko\n"
+          qa.py: |
+            import json, os, re, subprocess, sys, time, datetime
+            BIN = sys.argv[1]; W = os.getcwd(); SID = "qa-sess"
+            env = dict(os.environ, HOME=W, XDG_CACHE_HOME=os.path.join(W, "cache"), CLAUDE_CODE_TMPDIR=os.path.join(W, "tmp"))
+            env.pop("AUTOPUS_INFLIGHT", None)
+            cache = os.path.join(W, "Library", "Caches") if sys.platform == "darwin" else env["XDG_CACHE_HOME"]
+            rd = os.path.join(cache, "autopus", "inflight"); os.makedirs(rd, exist_ok=True)
+            os.chmod(os.path.join(cache, "autopus"), 0o700); os.chmod(rd, 0o700)
+            td = os.path.join(W, "tmp", "claude-%d" % os.getuid(), "proj", "sess", "tasks"); os.makedirs(td, exist_ok=True)
+            t = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            rp = os.path.join(rd, SID + ".json")
+            def draw():
+                return subprocess.run([BIN, "statusline", "inflight"], input=json.dumps({"session_id": SID, "cwd": W}), capture_output=True, text=True, env=env, cwd=W).stdout
+            open(rp, "w").write(json.dumps({"recorded_at": t, "tasks": [], "crons": []}))
+            print("EMPTY_RECORD_OUTPUT=[" + draw() + "]")
+            open(rp, "w").write(json.dumps({"recorded_at": t, "tasks": [{"id": "t1", "type": "shell", "label": "job t1", "first_seen": t}], "crons": []}))
+            open(os.path.join(td, "t1.output"), "w").write("working\n")
+            print("CONTROL_SHOWS=" + ("yes" if re.search(r"\d+ (?:진행 중|in flight)", draw()) else "no"))
+        expect:
+          exit_code: 0
+          stdout_contains: ["EMPTY_RECORD_OUTPUT=[]", "CONTROL_SHOWS=yes"]
+          stdout_not_contains: ["CONTROL_SHOWS=no"]
+  - id: ac6-no-record-file-shows-no-segment
+    ac: AC-6
+    kind: edge
+    title: A session with no Stop record at all draws neither segment
+    given: No Stop hook has recorded anything for the session
+    when: The status line segment is drawn
+    then: Neither the in-progress segment nor a stalled segment appears (empty output) and the command exits 0
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 1m
+        files:
+          qa.py: |
+            import json, os, subprocess, sys
+            BIN = sys.argv[1]; W = os.getcwd()
+            env = dict(os.environ, HOME=W, XDG_CACHE_HOME=os.path.join(W, "cache"), CLAUDE_CODE_TMPDIR=os.path.join(W, "tmp"))
+            env.pop("AUTOPUS_INFLIGHT", None)
+            r = subprocess.run([BIN, "statusline", "inflight"], input=json.dumps({"session_id": "qa-none", "cwd": W}), capture_output=True, text=True, env=env, cwd=W)
+            print("EXIT=%d" % r.returncode)
+            print("OUTPUT=[" + r.stdout + "]")
+        expect:
+          exit_code: 0
+          stdout_contains: ["EXIT=0", "OUTPUT=[]"]
+  - id: ac7-record-older-than-24h-shows-nothing
+    ac: AC-7
+    kind: happy
+    title: A record older than 24 hours draws no segment for running or stopped tasks
+    given: The last Stop hook recorded one running and one stopped background shell task 25 hours ago; as a positive control the same tasks are recorded 1 hour ago
+    when: The status line segment is drawn for the old record, then for the control record
+    then: The 25-hour-old record draws neither an in-progress nor a stalled segment; the 1-hour-old control draws one
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 2m
+        files:
+          autopus.yaml: "mode: full\nproject_name: qa\nlanguage:\n  ai_responses: ko\n"
+          qa.py: |
+            import json, os, re, subprocess, sys, time, datetime
+            BIN = sys.argv[1]; W = os.getcwd(); SID = "qa-sess"
+            env = dict(os.environ, HOME=W, XDG_CACHE_HOME=os.path.join(W, "cache"), CLAUDE_CODE_TMPDIR=os.path.join(W, "tmp"))
+            env.pop("AUTOPUS_INFLIGHT", None)
+            cache = os.path.join(W, "Library", "Caches") if sys.platform == "darwin" else env["XDG_CACHE_HOME"]
+            rd = os.path.join(cache, "autopus", "inflight"); os.makedirs(rd, exist_ok=True)
+            os.chmod(os.path.join(cache, "autopus"), 0o700); os.chmod(rd, 0o700)
+            td = os.path.join(W, "tmp", "claude-%d" % os.getuid(), "proj", "sess", "tasks"); os.makedirs(td, exist_ok=True)
+            def record(age_h):
+                t = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=age_h)).strftime("%Y-%m-%dT%H:%M:%SZ")
+                open(os.path.join(rd, SID + ".json"), "w").write(json.dumps({"recorded_at": t, "tasks": [{"id": i, "type": "shell", "label": "job " + i, "first_seen": t} for i in ["t1", "t2"]], "crons": []}))
+            def draw():
+                return subprocess.run([BIN, "statusline", "inflight"], input=json.dumps({"session_id": SID, "cwd": W}), capture_output=True, text=True, env=env, cwd=W).stdout
+            open(os.path.join(td, "t1.output"), "w").write("working\n")
+            p = os.path.join(td, "t2.output"); open(p, "w").write("working\n\n[exited with code 0]\n"); old = time.time() - 600; os.utime(p, (old, old))
+            record(25)
+            print("OLD_RECORD_OUTPUT=[" + draw() + "]")
+            record(1)
+            s = draw()
+            print("CONTROL_IN_PROGRESS=" + ("yes" if re.search(r"\d+ (?:진행 중|in flight)", s) else "no"))
+            print("CONTROL_STALLED=" + ("yes" if re.search(r"\d+ (?:멈춤|stalled)", s) else "no"))
+        expect:
+          exit_code: 0
+          stdout_contains: ["OLD_RECORD_OUTPUT=[]", "CONTROL_IN_PROGRESS=yes", "CONTROL_STALLED=yes"]
+  - id: ac7-old-record-only-stopped-tasks
+    ac: AC-7
+    kind: edge
+    title: An old record whose tasks all stopped draws no stalled segment
+    given: The last Stop hook recorded two background shell tasks 25 hours ago, and both ended without a result notification
+    when: The status line segment is drawn
+    then: Neither a stalled segment nor an in-progress segment appears (empty output)
+    automation:
+      type: exec
+      exec:
+        build: [go, build, -o, $BIN/auto, ./cmd/auto]
+        argv: [python3, qa.py, $BIN/auto]
+        timeout: 1m
+        files:
+          autopus.yaml: "mode: full\nproject_name: qa\nlanguage:\n  ai_responses: ko\n"
+          qa.py: |
+            import json, os, subprocess, sys, time, datetime
+            BIN = sys.argv[1]; W = os.getcwd(); SID = "qa-sess"
+            env = dict(os.environ, HOME=W, XDG_CACHE_HOME=os.path.join(W, "cache"), CLAUDE_CODE_TMPDIR=os.path.join(W, "tmp"))
+            env.pop("AUTOPUS_INFLIGHT", None)
+            cache = os.path.join(W, "Library", "Caches") if sys.platform == "darwin" else env["XDG_CACHE_HOME"]
+            rd = os.path.join(cache, "autopus", "inflight"); os.makedirs(rd, exist_ok=True)
+            os.chmod(os.path.join(cache, "autopus"), 0o700); os.chmod(rd, 0o700)
+            td = os.path.join(W, "tmp", "claude-%d" % os.getuid(), "proj", "sess", "tasks"); os.makedirs(td, exist_ok=True)
+            t = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=25)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            open(os.path.join(rd, SID + ".json"), "w").write(json.dumps({"recorded_at": t, "tasks": [{"id": i, "type": "shell", "label": "job " + i, "first_seen": t} for i in ["t1", "t2"]], "crons": []}))
+            for i in ["t1", "t2"]:
+                p = os.path.join(td, i + ".output"); open(p, "w").write("working\n\n[exited with code 0]\n"); old = time.time() - 600; os.utime(p, (old, old))
+            s = subprocess.run([BIN, "statusline", "inflight"], input=json.dumps({"session_id": SID, "cwd": W}), capture_output=True, text=True, env=env, cwd=W).stdout
+            print("OUTPUT=[" + s + "]")
+        expect:
+          exit_code: 0
+          stdout_contains: ["OUTPUT=[]"]
+          stdout_not_contains: ["멈춤", "stalled"]

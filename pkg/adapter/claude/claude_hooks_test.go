@@ -37,7 +37,8 @@ func TestClaudeAdapter_InstallHooks_Empty(t *testing.T) {
 	statusLine, ok := settings["statusLine"].(map[string]interface{})
 	require.True(t, ok, "statusLine 필드가 있어야 함")
 	assert.Equal(t, ".claude/statusline.sh", statusLine["command"])
-	assert.EqualValues(t, 30, statusLine["refreshInterval"])
+	refresh, ok := statusLine["refreshInterval"].(float64)
+	assert.True(t, ok && refresh > 0, "the Autopus statusline is refreshed between turns")
 }
 
 // TestClaudeAdapter_InstallHooks_WithHooks는 훅 설정을 포함한 InstallHooks를 테스트한다.

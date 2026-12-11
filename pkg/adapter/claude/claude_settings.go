@@ -191,10 +191,20 @@ func defaultClaudeStatusLine() map[string]any {
 		"command": autopusClaudeStatusLineCommand,
 		"padding": 1,
 		// Re-run between turns so the in-flight segment (auto statusline
-		// inflight) ages while the session waits on background work.
-		"refreshInterval": 30,
+		// inflight) re-checks its tasks and its glyph turns while the
+		// session waits on background work.
+		"refreshInterval": claudeStatusLineRefresh,
 	}
 }
+
+// claudeStatusLineRefresh is the statusline refresh in seconds. The segment's
+// spinner has four frames, so five seconds steps through them in order.
+const claudeStatusLineRefresh = 5
+
+// claudeStatusLineRefreshBefore is the refresh earlier versions wrote; a
+// settings file that still holds it is moved to the current one, any other
+// value is the user's and is kept.
+const claudeStatusLineRefreshBefore = 30
 
 func defaultClaudeCombinedStatusLine() map[string]any {
 	return map[string]any{
