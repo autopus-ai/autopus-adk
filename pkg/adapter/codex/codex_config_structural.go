@@ -25,6 +25,7 @@ var codexManagedConfigKeys = map[string]map[string]bool{
 	"agents":                           {codexruntime.AgentConcurrencyKey: true},
 	`plugins."browser@openai-bundled"`: {"enabled": true},
 	"mcp_servers.context7":             {"command": true, "args": true},
+	"mcp_servers.floo":                 {"url": true, "bearer_token_env_var": true},
 }
 
 // max_threads is the documented legacy alias of the key Autopus emits, so
@@ -147,7 +148,7 @@ func collectManagedCodexConfig(content string) map[string][]codexConfigEntry {
 func managedCodexSectionOrder() []string {
 	return []string{
 		"", "features", "features.multi_agent_v2", "agents",
-		`plugins."browser@openai-bundled"`, "mcp_servers.context7",
+		`plugins."browser@openai-bundled"`, "mcp_servers.context7", "mcp_servers.floo",
 	}
 }
 
