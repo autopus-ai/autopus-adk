@@ -69,20 +69,6 @@ readonly A57_REPOSITORY='autopus-ai/autopus-adk' A58_TAG='v0.58.0' A58_VERSION='
 readonly A58_REPOSITORY='autopus-ai/autopus-adk' A59_TAG='v0.59.0' A59_VERSION='0.59.0'
 readonly A59_REPOSITORY='autopus-ai/autopus-adk' A60_TAG='v0.60.0' A60_VERSION='0.60.0'
 readonly A60_REPOSITORY='autopus-ai/autopus-adk' A61_TAG='v0.60.1' A61_VERSION='0.60.1'
-# A60 shipped the same fifteen-asset set as A59 under the same owner, all
-# measured from the immutable release 476512693. The two manifest digests come
-# from inside the darwin archives, where the companion manifest travels.
-readonly A60_RELEASE_ID='476512693'
-readonly A60_COMMIT_SHA='dd0e88f4038027259e7dbf5c68061876203929eb'
-readonly A60_TREE_SHA='661a474229701ca5862b3b4b7d1f9a72441484a7'
-readonly A60_TAG_OBJECT_SHA='bd66aa7ff329ca41a308a50cb7a68df9e10f03d0'
-readonly A60_CHECKSUMS_SHA256='4f3c08128435e4fd6a323837f8a8481fb7c94a96d122201e0c040e33b62a404a'
-readonly A60_AMD64_ARCHIVE_SHA256='331e27992b0751a6dc53d2c2db1ced9a1a1956e534a073df2253b86237fd869c'
-readonly A60_ARM64_ARCHIVE_SHA256='1b40ff1b10024c94b905d8d6ac6e36d97cd392860357901ebc7fa3bf520ff92f'
-readonly A60_LINUX_AMD64_ARCHIVE_SHA256='89180a13c66ebc027566c827bf9975d7b1d441e53e62cafdd7804336d1d2c3ee'
-readonly A60_LINUX_ARM64_ARCHIVE_SHA256='18c99c5fc3b3c361edcdd1f584b643a69d53808501950e5e7f30d9d286930275'
-readonly A60_AMD64_MANIFEST_SHA256='7aa07d5ea5f64a004833caf481c25982fc50297cd2233c54cc5b075f58f7a166'
-readonly A60_ARM64_MANIFEST_SHA256='bab125251b03de7d553d76721252fd648161258df647e5a6a5f329c3a2d9062c'
 readonly A61_REPOSITORY='autopus-ai/autopus-adk' A62_TAG='v0.60.2' A62_VERSION='0.60.2'
 # A61 shipped the same fifteen-asset set as A60 under the same owner, all
 # measured from the immutable release 476913061. The two manifest digests come
