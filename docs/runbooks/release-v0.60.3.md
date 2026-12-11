@@ -1,5 +1,20 @@
 # Release v0.60.3 (A63)
 
+**Published 2026-12-11.** Immutable release `477573984` (15 assets, Latest: yes),
+published 2026-12-11T02:30:39Z, tag object
+`ac8cbd15c924eb71e951f006df67d13b0ba206b1`, source commit
+`b626e000ad0254488fe2a74b6b22106d5efbb27b`, tree
+`730437fa32260869376ad0d14d9fccf728157fb0`.
+
+Release run `48695657731` concluded `success`. The Homebrew tap head is
+`3d3de5ff` ("Publish signed Cask for v0.60.3", parent `41ee1939`), and its Cask
+carries the four `checksums.txt` archive digests. Upgrade Canary
+`48698879121` (0.60.2 -> 0.60.3) concluded `success`. Ruleset
+`29247583` is sealed (no bypass actor), tag policy `70449484`.
+
+The next coordinate is A64 = `v0.60.4`; see
+[release-v0.60.4.md](release-v0.60.4.md).
+
 Status: published 2026-12-11 (release `477573984`, tag object `ac8cbd15`, source `b626e000`; Release run 48695657731 passed on attempt 1, Upgrade Canary 48698879121 passed, tap `3d3de5ff`; `--apply` committed on the first attempt, after `release-prep.sh` reinstalled the canary helper through the macOS password dialog in `--preflight`). A63 is `v0.60.3`. A62 is
 `v0.60.2`, immutable release `477404484`; see
 [release-v0.60.2.md](release-v0.60.2.md).
