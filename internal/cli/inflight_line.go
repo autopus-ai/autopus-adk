@@ -41,7 +41,7 @@ func withInflight(in stopHookInput, rec *inflightRecord, out stopHookOutput, now
 	// Claude Code lists an idle teammate as running, so the line is built
 	// from what is still working; stalled tasks get their own count.
 	ko := inflightKorean(dir)
-	live, stalled := splitInflight(*rec, inflightStates(*rec, in.TranscriptPath, now))
+	live, stalled := splitInflight(*rec, inflightStates(*rec, in.TranscriptPath, in.SessionID, now))
 	line := inflightLine(live, ko, now)
 	if len(stalled) > 0 {
 		note := fmt.Sprintf("⚠ %d stalled: %s", len(stalled), inflightItem(stalled[0], now, ko, 40))

@@ -17,9 +17,9 @@ import (
 // subagents directory.
 type livenessFixture struct {
 	t          *testing.T
-	base       string
 	tasks      string
 	transcript string
+	subagents  string
 	cwd        string
 	now        time.Time
 }
@@ -29,14 +29,17 @@ func newLivenessFixture(t *testing.T) *livenessFixture {
 	parent := t.TempDir()
 	useInflightDir(t, filepath.Join(parent, "inflight"))
 	base := filepath.Join(parent, "claude-tmp")
-	prev := inflightTaskBase
+	projects := filepath.Join(parent, "projects")
+	prevBase, prevProjects := inflightTaskBase, inflightProjectsDir
 	inflightTaskBase = func() string { return base }
-	t.Cleanup(func() { inflightTaskBase = prev })
-	f := &livenessFixture{t: t, base: base, tasks: filepath.Join(base, "-proj", "sess-dir", "tasks"),
-		transcript: filepath.Join(parent, "projects", "sess.jsonl"), cwd: languageProject(t, "ko", nil), now: time.Now()}
+	inflightProjectsDir = func() string { return projects }
+	t.Cleanup(func() { inflightTaskBase, inflightProjectsDir = prevBase, prevProjects })
+	f := &livenessFixture{t: t, tasks: filepath.Join(base, "-proj", "other-session", "tasks"),
+		transcript: filepath.Join(projects, "-proj", "live.jsonl"), cwd: languageProject(t, "ko", nil), now: time.Now()}
+	f.subagents = filepath.Join(strings.TrimSuffix(f.transcript, ".jsonl"), "subagents")
 	require.NoError(t, os.MkdirAll(f.tasks, 0o700))
-	require.NoError(t, os.MkdirAll(filepath.Join(strings.TrimSuffix(f.transcript, ".jsonl"), "subagents"), 0o700))
-	f.touch(f.transcript, "{}\n", f.now.Add(-time.Hour))
+	require.NoError(t, os.MkdirAll(f.subagents, 0o700))
+	f.session(message("assistant", "end_turn", text("done for now")), f.now.Add(-time.Hour))
 	return f
 }
 
@@ -46,16 +49,18 @@ func (f *livenessFixture) touch(path, body string, at time.Time) {
 	require.NoError(f.t, os.Chtimes(path, at, at))
 }
 
-// shell writes a background shell's output file, ended or not, last written at.
-func (f *livenessFixture) shell(id string, exited bool, at time.Time) {
+// session writes the session transcript.
+func (f *livenessFixture) session(body string, at time.Time) { f.touch(f.transcript, body, at) }
+
+// output writes a background task's output file, ended with end ("" while running).
+func (f *livenessFixture) output(id, end string, at time.Time) {
 	body := "running\n"
-	if exited {
-		body += "\n[exited with code 0]\n"
+	if end != "" {
+		body += "\n" + end + "\n"
 	}
 	f.touch(filepath.Join(f.tasks, id+".output"), body, at)
 }
 
-// message is one transcript line.
 func message(kind, stop string, content ...map[string]string) string {
 	data, _ := json.Marshal(map[string]any{"type": kind, "message": map[string]any{"stop_reason": stop, "content": content}})
 	return string(data) + "\n"
@@ -63,14 +68,26 @@ func message(kind, stop string, content ...map[string]string) string {
 
 func text(s string) map[string]string { return map[string]string{"type": "text", "text": s} }
 
-const hookLine = `{"type":"attachment","attachment":{"type":"hook_success"}}` + "\n"
+var toolUse = map[string]string{"type": "tool_use"}
 
-// teammate writes a teammate's meta file and transcript.
+// notification is a task notification delivered as a user message.
+func notification(id string) string {
+	data, _ := json.Marshal(map[string]any{"type": "user", "message": map[string]any{"role": "user",
+		"content": "<task-notification>\n<task-id>" + id + "</task-id>\n<status>completed</status>\n</task-notification>"}})
+	return string(data) + "\n"
+}
+
+// launched is the tool result that announces a background task.
+func launched(id string) string {
+	data, _ := json.Marshal(map[string]any{"type": "user", "message": map[string]any{"role": "user",
+		"content": []map[string]string{{"type": "tool_result", "content": "Command running in background with ID: " + id + ". Output is being written to: x"}}}})
+	return string(data) + "\n"
+}
+
 func (f *livenessFixture) teammate(name, description, transcript string, at time.Time) {
-	dir := filepath.Join(strings.TrimSuffix(f.transcript, ".jsonl"), "subagents")
 	meta, _ := json.Marshal(map[string]string{"description": description, "taskKind": "in_process_teammate"})
-	f.touch(filepath.Join(dir, "agent-"+name+".meta.json"), string(meta), at)
-	f.touch(filepath.Join(dir, "agent-"+name+".jsonl"), transcript, at)
+	f.touch(filepath.Join(f.subagents, "agent-"+name+".meta.json"), string(meta), at)
+	f.touch(filepath.Join(f.subagents, "agent-"+name+".jsonl"), transcript, at)
 }
 
 func (f *livenessFixture) draw(tasks []stopBackgroundTask, at time.Time) string {
@@ -84,6 +101,10 @@ func shellTask(id, desc string) stopBackgroundTask {
 	return stopBackgroundTask{ID: id, Type: "shell", Description: desc, Command: "go test ./..."}
 }
 
+func teamTask(desc string) stopBackgroundTask {
+	return stopBackgroundTask{ID: "t" + strings.ToLower(strings.ReplaceAll(desc, " ", "")), Type: "teammate", Description: desc}
+}
+
 func isSpinner(s string) bool {
 	for _, frame := range inflightSpinner {
 		if strings.HasPrefix(s, frame+" ") {
@@ -95,7 +116,7 @@ func isSpinner(s string) bool {
 
 func TestStatuslineLiveness_RunningShellTurns(t *testing.T) {
 	f := newLivenessFixture(t)
-	f.shell("brun1", false, f.now.Add(-20*time.Minute))
+	f.output("brun1", "", f.now.Add(-20*time.Minute))
 	tasks := []stopBackgroundTask{shellTask("brun1", "tests")}
 
 	first, second := f.draw(tasks, f.now), f.draw(tasks, f.now.Add(5*time.Second))
@@ -103,84 +124,149 @@ func TestStatuslineLiveness_RunningShellTurns(t *testing.T) {
 	assert.Contains(t, first, "1 진행 중 · tests")
 	assert.NotEqual(t, first[:strings.Index(first, " ")], second[:strings.Index(second, " ")], "the glyph moves between draws")
 
-	// Nothing on disk for the task: the old static display.
+	// Nothing on disk for the task, or an output file that cannot be read:
+	// the old static display.
 	assert.True(t, strings.HasPrefix(f.draw([]stopBackgroundTask{shellTask("bnofile", "x")}, f.now), "⏳ 1 진행 중"))
+	f.output("blocked", "[exited with code 0]", f.now.Add(-time.Hour))
+	require.NoError(t, os.Chmod(filepath.Join(f.tasks, "blocked.output"), 0))
+	if readTail(filepath.Join(f.tasks, "blocked.output"), 8) == nil { // root reads anything
+		assert.True(t, strings.HasPrefix(f.draw([]stopBackgroundTask{shellTask("blocked", "x")}, f.now), "⏳ 1 진행 중"))
+	}
 }
 
-func TestStatuslineLiveness_EndedShellsAreStalledNotInFlight(t *testing.T) {
+func TestStatuslineLiveness_EndedShellsWhoseResultNeverArrived(t *testing.T) {
 	f := newLivenessFixture(t)
 	tasks := []stopBackgroundTask{shellTask("bend1", "unit tests"), shellTask("bend2", "lint"), shellTask("bend3", "e2e")}
-	for _, task := range tasks {
-		f.shell(task.ID, true, f.now.Add(-5*time.Minute))
-	}
-	got := f.draw(tasks, f.now)
-	assert.Equal(t, "⚠ 3 멈춤 · unit tests (30분)", got)
-	assert.NotContains(t, got, "진행 중")
+	f.output("bend1", "[exited with code 0]", f.now.Add(-5*time.Minute))
+	f.output("bend2", "[exited with code 1]", f.now.Add(-5*time.Minute))
+	f.output("bend3", "[killed]", f.now.Add(-5*time.Minute))
+	// The session wrote after they ended, but none of their notifications
+	// reached it: a queued but never delivered one is not a delivery.
+	f.session(message("assistant", "end_turn", text("idle"))+`{"type":"queue-operation","operation":"enqueue","content":"<task-notification><task-id>bend1</task-id></task-notification>"}`+"\n", f.now)
+	assert.Equal(t, "⚠ 3 멈춤 · unit tests (30분)", f.draw(tasks, f.now))
 
-	// Two running and one ended: counted apart.
-	f.shell("bend1", false, f.now)
-	f.shell("bend2", false, f.now)
-	got = f.draw(tasks, f.now)
+	// Two running again and one ended: counted apart.
+	f.output("bend1", "", f.now)
+	f.output("bend2", "", f.now)
+	got := f.draw(tasks, f.now)
 	assert.True(t, isSpinner(got), got)
 	assert.Contains(t, got, "2 진행 중 · unit tests (30분) · ⚠ 1 멈춤")
 }
 
-func TestStatuslineLiveness_RecheckedOnEveryDraw(t *testing.T) {
+func TestStatuslineLiveness_DeliveryAndBusySession(t *testing.T) {
 	f := newLivenessFixture(t)
 	tasks := []stopBackgroundTask{shellTask("bre1", "build")}
-	f.shell("bre1", false, f.now.Add(-10*time.Minute))
+	f.output("bre1", "", f.now.Add(-10*time.Minute))
 	require.Contains(t, f.draw(tasks, f.now), "1 진행 중")
 
-	// It ends after the stop, with no new Stop hook: just ended is still in
-	// flight while its notification may be on the way, then stalled.
-	f.shell("bre1", true, f.now)
+	// It ends after the stop with no new Stop hook: in flight for a short
+	// grace, then stalled while the session sits idle.
+	f.output("bre1", "[exited with code 0]", f.now)
 	assert.Contains(t, f.draw(tasks, f.now.Add(30*time.Second)), "1 진행 중")
 	assert.Equal(t, "⚠ 1 멈춤 · build (33분)", f.draw(tasks, f.now.Add(3*time.Minute)))
 
-	// The session wrote its transcript after the end: the result is being
-	// handled, so the task is neither in flight nor stalled.
-	f.touch(f.transcript, "{}\n", f.now.Add(time.Minute))
+	// Inside a long tool call the notification waits in the queue: in flight.
+	f.session(message("assistant", "tool_use", toolUse), f.now)
+	assert.Contains(t, f.draw(tasks, f.now.Add(9*time.Minute)), "1 진행 중")
+
+	// Delivered as a user message, or as a queued command during a turn: done.
+	f.session(notification("bre1")+message("assistant", "end_turn", text("ok")), f.now)
+	assert.Equal(t, "", f.draw(tasks, f.now.Add(3*time.Minute)))
+	f.session(`{"type":"attachment","attachment":{"type":"queued_command","prompt":"<task-notification><task-id>bre1</task-id></task-notification>"}}`+"\n"+
+		message("assistant", "end_turn", text("ok")), f.now)
 	assert.Equal(t, "", f.draw(tasks, f.now.Add(3*time.Minute)))
 }
 
-func TestStatuslineLiveness_Teammates(t *testing.T) {
+func TestStatuslineLiveness_TeammatesByTheirOwnWork(t *testing.T) {
 	f := newLivenessFixture(t)
 	old := f.now.Add(-40 * time.Minute)
-	f.teammate("w1", "Waiting on tests", message("assistant", "end_turn", text("테스트 결과가 나오면 머지하겠습니다."))+hookLine, old)
-	f.teammate("w2", "Finished work", message("assistant", "end_turn", text("Done: the fix is pushed."))+hookLine, old)
-	f.teammate("w3", "Running a tool", message("assistant", "tool_use", map[string]string{"type": "tool_use"}), old)
-	f.teammate("w4", "Model silent", message("user", "", map[string]string{"type": "tool_result"}), old)
-	team := func(desc string) stopBackgroundTask {
-		return stopBackgroundTask{ID: "t" + strings.ReplaceAll(strings.ToLower(desc), " ", ""), Type: "teammate", Description: desc}
-	}
+	waits := message("assistant", "end_turn", text("PR 236 결과가 나오면 머지하겠습니다."))
+	f.output("bwatch", "", f.now)
+	f.output("blost", "[exited with code 0]", old)
+	f.output("bgot", "[exited with code 0]", old)
+	f.teammate("w1", "Watching a PR", launched("bwatch")+waits, old)
+	f.teammate("w2", "Lost its result", launched("blost")+waits, old)
+	f.teammate("w3", "Got its result", launched("bgot")+notification("bgot")+waits, old)
+	f.teammate("w4", "Idle and says so", message("assistant", "end_turn", text("아무것도 실행하지 않고 기다리겠습니다.")), old)
+	f.teammate("w5", "Running a tool", message("assistant", "tool_use", toolUse), old)
+	f.teammate("w6", "Model silent", message("user", "", map[string]string{"type": "tool_result"}), old)
+	f.teammate("w8", "Hit the limit", `{"type":"assistant","isApiErrorMessage":true,"message":{"stop_reason":"stop_sequence","content":[{"type":"text","text":"You've hit your weekly limit"}]}}`+"\n", f.now)
 
-	// A subagent with the same description is not the teammate.
-	dir := filepath.Join(strings.TrimSuffix(f.transcript, ".jsonl"), "subagents")
-	f.touch(filepath.Join(dir, "agent-s1.meta.json"), `{"description":"Waiting on tests","taskKind":"local_agent"}`, f.now)
-	f.touch(filepath.Join(dir, "agent-s1.jsonl"), message("assistant", "tool_use", map[string]string{"type": "tool_use"}), f.now)
-
-	// A promise with nothing since: stalled. Idle with nothing pending: left out.
-	assert.Equal(t, "⚠ 1 멈춤 · Waiting on tests (30분)", f.draw([]stopBackgroundTask{team("Waiting on tests"), team("Finished work")}, f.now))
-	// A tool in progress is working however long it takes; a tool result the
-	// model never answered is stalled after ten minutes.
-	got := f.draw([]stopBackgroundTask{team("Running a tool"), team("Model silent")}, f.now)
+	// A teammate waiting on a task it started that still runs is in flight,
+	// whatever it said; one whose task ended and never reached it is stalled.
+	got := f.draw([]stopBackgroundTask{teamTask("Watching a PR"), teamTask("Lost its result")}, f.now)
 	assert.True(t, isSpinner(got), got)
-	assert.Contains(t, got, "1 진행 중 · Running a tool (30분) · ⚠ 1 멈춤")
-	// The same promise made a moment ago is still in flight.
-	f.teammate("w1", "Waiting on tests", message("assistant", "end_turn", text("테스트 결과가 나오면 머지하겠습니다.")), f.now)
-	assert.Contains(t, f.draw([]stopBackgroundTask{team("Waiting on tests")}, f.now), "1 진행 중")
+	assert.Contains(t, got, "1 진행 중 · Watching a PR (30분) · ⚠ 1 멈춤")
+	// Its result delivered, or nothing started: idle, left out.
+	assert.Equal(t, "", f.draw([]stopBackgroundTask{teamTask("Got its result"), teamTask("Idle and says so")}, f.now))
+	// A tool in progress works however long it takes; a tool result the model
+	// never answered is stalled after ten minutes.
+	assert.Contains(t, f.draw([]stopBackgroundTask{teamTask("Running a tool"), teamTask("Model silent")}, f.now),
+		"1 진행 중 · Running a tool (30분) · ⚠ 1 멈춤")
+
+	// Stopped by an API error (a usage limit): stalled at once.
+	assert.Equal(t, "⚠ 1 멈춤 · Hit the limit (30분)", f.draw([]stopBackgroundTask{teamTask("Hit the limit")}, f.now))
+
+	// A subagent with the same description is not the teammate; two teammates
+	// with one description cannot be told apart and keep the static display.
+	f.touch(filepath.Join(f.subagents, "agent-s1.meta.json"), `{"description":"Idle and says so","taskKind":"local_agent"}`, f.now)
+	f.touch(filepath.Join(f.subagents, "agent-s1.jsonl"), message("assistant", "tool_use", toolUse), f.now)
+	assert.Equal(t, "", f.draw([]stopBackgroundTask{teamTask("Idle and says so")}, f.now))
+	f.teammate("w7", "Lost its result", message("assistant", "tool_use", toolUse), f.now)
+	assert.True(t, strings.HasPrefix(f.draw([]stopBackgroundTask{teamTask("Lost its result")}, f.now), "⏳ 1 진행 중"))
 }
 
-func TestStatuslineLiveness_FinishedSubagentNobodyPickedUp(t *testing.T) {
+func TestStatuslineLiveness_Subagents(t *testing.T) {
 	f := newLivenessFixture(t)
-	agent := filepath.Join(strings.TrimSuffix(f.transcript, ".jsonl"), "subagents", "agent-a1.jsonl")
-	f.touch(agent, message("assistant", "end_turn", text("Review done: no findings.")), f.now.Add(-5*time.Minute))
+	agent := filepath.Join(f.subagents, "agent-a1.jsonl")
+	write := func(body, meta string, at time.Time) {
+		f.touch(agent, body, at)
+		f.touch(filepath.Join(f.subagents, "agent-a1.meta.json"), meta, at)
+	}
 	require.NoError(t, os.Symlink(agent, filepath.Join(f.tasks, "a1.output")))
 	task := []stopBackgroundTask{{ID: "a1", Type: "subagent", AgentType: "reviewer", Description: "review"}}
-	assert.Equal(t, "⚠ 1 멈춤 · reviewer: review (30분)", f.draw(task, f.now))
 
-	f.touch(agent, message("assistant", "tool_use", map[string]string{"type": "tool_use"}), f.now)
+	// Handed back through a tool and finished: its last line is a tool result,
+	// which is not an unanswered call. Not delivered to an idle session: stalled.
+	handback := message("assistant", "tool_use", toolUse) + message("user", "", map[string]string{"type": "tool_result"})
+	write(handback, `{"finished":true}`, f.now.Add(-5*time.Minute))
+	assert.Equal(t, "⚠ 1 멈춤 · reviewer: review (30분)", f.draw(task, f.now))
+	write(handback+`{"type":"attachment","attachment":{"type":"hook_success","hookEvent":"SubagentStop"}}`+"\n", `{}`, f.now.Add(-20*time.Minute))
+	assert.Equal(t, "⚠ 1 멈춤 · reviewer: review (30분)", f.draw(task, f.now))
+	// Delivered: done.
+	f.session(notification("a1")+message("assistant", "end_turn", text("ok")), f.now)
+	assert.Equal(t, "", f.draw(task, f.now))
+
+	// Still working.
+	write(message("assistant", "tool_use", toolUse), `{}`, f.now)
 	assert.Contains(t, f.draw(task, f.now), "1 진행 중 · reviewer: review")
+}
+
+func TestStatuslineLiveness_SessionFlagFindsTheTranscript(t *testing.T) {
+	f := newLivenessFixture(t)
+	f.teammate("w1", "Idle", message("assistant", "end_turn", text("done")), f.now.Add(-time.Hour))
+	f.output("brun", "", f.now)
+	recordInflight(stopHookInput{SessionID: "live", BackgroundTasks: []stopBackgroundTask{teamTask("Idle"), shellTask("brun", "tests")}}, f.now)
+	got := statuslineInflight(strings.NewReader(""), "live", f.now)
+	assert.Contains(t, got, "1 in flight · tests", "the idle teammate is judged through the transcript found by session id")
+}
+
+func TestStatuslineLiveness_TurnEndLineDropsIdleTeammates(t *testing.T) {
+	f := newLivenessFixture(t)
+	old := f.now.Add(-40 * time.Minute)
+	f.output("blost", "[exited with code 0]", old)
+	f.teammate("w1", "Lost its result", launched("blost")+message("assistant", "end_turn", text("waiting")), old)
+	f.teammate("w2", "Finished work", message("assistant", "end_turn", text("Done.")), old)
+	f.output("brun9", "", f.now)
+	in := stopHookInput{SessionID: "turnend", Cwd: f.cwd, TranscriptPath: f.transcript, BackgroundTasks: []stopBackgroundTask{
+		teamTask("Lost its result"), teamTask("Finished work"), shellTask("brun9", "tests"),
+	}}
+	out := withInflight(in, nil, stopHookOutput{}, f.now)
+	assert.Equal(t, "⏳ 진행 중 1개: tests\n⚠ 멈춤 1개: Lost its result", out.SystemMessage)
+
+	// Only idle teammates: no line at all.
+	in.BackgroundTasks = in.BackgroundTasks[1:2]
+	assert.Equal(t, "", withInflight(in, nil, stopHookOutput{}, f.now).SystemMessage)
 }
 
 // The statusline script shows a segment only when it starts with a marker it
@@ -198,23 +284,4 @@ func TestStatuslineLiveness_ScriptKnowsEveryMarker(t *testing.T) {
 	for _, marker := range append([]string{"⏳", "⚠"}, inflightSpinner...) {
 		assert.Contains(t, cases, `"`+marker+` "*`, marker)
 	}
-}
-
-func TestStatuslineLiveness_TurnEndLineDropsIdleTeammates(t *testing.T) {
-	f := newLivenessFixture(t)
-	old := f.now.Add(-40 * time.Minute)
-	f.teammate("w1", "Waiting on tests", message("assistant", "end_turn", text("테스트 결과가 나오면 머지하겠습니다.")), old)
-	f.teammate("w2", "Finished work", message("assistant", "end_turn", text("Done.")), old)
-	f.shell("brun9", false, f.now)
-	in := stopHookInput{SessionID: "turnend", Cwd: f.cwd, TranscriptPath: f.transcript, BackgroundTasks: []stopBackgroundTask{
-		{ID: "tw1", Type: "teammate", Description: "Waiting on tests"},
-		{ID: "tw2", Type: "teammate", Description: "Finished work"},
-		shellTask("brun9", "tests"),
-	}}
-	out := withInflight(in, nil, stopHookOutput{}, f.now)
-	assert.Equal(t, "⏳ 진행 중 1개: tests\n⚠ 멈춤 1개: Waiting on tests", out.SystemMessage)
-
-	// Only idle teammates: no line at all.
-	in.BackgroundTasks = in.BackgroundTasks[1:2]
-	assert.Equal(t, "", withInflight(in, nil, stopHookOutput{}, f.now).SystemMessage)
 }

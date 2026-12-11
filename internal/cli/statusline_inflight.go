@@ -61,13 +61,13 @@ func statuslineInflight(stdin io.Reader, session string, now time.Time) string {
 	if rec == nil || now.Sub(rec.RecordedAt) > inflightStale {
 		return ""
 	}
-	return inflightSegment(*rec, inflightStates(*rec, in.TranscriptPath, now), inflightKorean(in.Cwd), now)
+	return inflightSegment(*rec, inflightStates(*rec, in.TranscriptPath, session, now), inflightKorean(in.Cwd), now)
 }
 
 // inflightStates checks each recorded task against the files on disk; past
 // inflightProbeMax tasks the rest keep the recorded, unknown state.
-func inflightStates(rec inflightRecord, transcript string, now time.Time) []inflightState {
-	probe := &inflightProbe{transcript: transcript, now: now}
+func inflightStates(rec inflightRecord, transcript, session string, now time.Time) []inflightState {
+	probe := newInflightProbe(transcript, session, now)
 	states := make([]inflightState, len(rec.Tasks))
 	for i, t := range rec.Tasks {
 		if i < inflightProbeMax {
