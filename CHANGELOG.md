@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Go toolchain을 1.27.5로, golang.org/x/net을 v0.64.0으로 올린다** (2026-12-11): 새로 공개된 GO-2026-7052(ReverseProxy trailer 전달의
+  과도한 CPU), GO-2026-7051(IDNA 처리의 과도한 CPU), GO-2026-7049(HTTPS 프록시 HTTP/2 연결 풀 오분류),
+  GO-2026-7038(encoding/json 오류의 과도한 메모리)이 go1.27.4와
+  x/net v0.62.0의 `auto` 코드 경로에서 호출되어 Dependency Vulnerability Check가 실패했다. 올린 뒤 govulncheck는 취약점
+  0건이다. 릴리즈 빌드(`.goreleaser.yaml`), 릴리즈 준비 스크립트, canary helper 설치 스크립트의 toolchain 고정도 함께
+  옮겼으므로 다음 `--apply` 전에 canary helper를 다시 설치해야 한다. x/crypto는 x/net 요구로 v0.60.0이 됐다.
+
 - **값이 바뀔 때마다 고쳐 쓰던 테스트 줄을 원천에서 읽게 한다** (2026-12-10): churned-pin이 찾은 비릴리스 Go 테스트의
   고정값(에이전트·규칙·skill·workflow 개수, 모델 이름, 프리셋 차이 수, 훅 개수, 표의 변경 표시 수, OMP 순서)을 정규
   에이전트 레지스트리, content 소스, `WorkflowSpecs`, 모델 상수에서 계산하거나 이름 집합으로 비교하고, effort 선택지
