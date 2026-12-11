@@ -1,6 +1,6 @@
 # Release v0.60.3 (A63)
 
-Status: prepared 2026-12-11, not published. A63 is `v0.60.3`. A62 is
+Status: published 2026-12-11 (release `477573984`, tag object `ac8cbd15`, source `b626e000`; Release run 48695657731 passed on attempt 1, Upgrade Canary 48698879121 passed, tap `3d3de5ff`; `--apply` committed on the first attempt, after `release-prep.sh` reinstalled the canary helper through the macOS password dialog in `--preflight`). A63 is `v0.60.3`. A62 is
 `v0.60.2`, immutable release `477404484`; see
 [release-v0.60.2.md](release-v0.60.2.md).
 
