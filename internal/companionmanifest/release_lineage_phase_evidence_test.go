@@ -12,8 +12,23 @@ const (
 	releaseLineageAssetBundleCount = 3
 )
 
+// releaseLineageSourcedScripts are the lineage declarations in the order the
+// verifier sources them.
+var releaseLineageSourcedScripts = []string{
+	"scripts/companion-release/verify-public-key-lineage-pins.sh",
+	"scripts/companion-release/verify-public-key-lineage-shipped-pins.sh",
+	"scripts/companion-release/verify-public-key-lineage-shipped-pins-a57.sh",
+	releaseLineageCoordinateScript,
+}
+
 func TestLineageVerifier_PhasesUseExactPredecessorCoordinate(t *testing.T) {
-	coordinates := readReleaseFile(t, releaseLineageCoordinateScript)
+	// The verifier sources the pin helpers before the coordinates file, and
+	// old declarations move into them unchanged as the file nears its line
+	// limit, so the contract is read across all of them.
+	var coordinates string
+	for _, script := range releaseLineageSourcedScripts {
+		coordinates += readReleaseFile(t, script) + "\n"
+	}
 	caller := readReleaseFile(t, releaseLineageCallerScript)
 	assets := readReleaseFile(t, releaseLineageAssetScript)
 	for _, phase := range releasePhases {
