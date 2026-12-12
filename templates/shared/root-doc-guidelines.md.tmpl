@@ -29,7 +29,9 @@ passes its build and tests, run one independent review in the foreground and
 wait for it in the same turn. The reviewer runs the real program on the same
 inputs wherever the change models an external program or format (shell, CLI
 flags, git, file formats, protocols) and reports only reproduced findings;
-apply them and rerun the affected tests. Run user-scenario QA (`auto qa
+apply them and rerun the affected tests. Once it is committed, record the verdict
+with `auto review record --verdict pass|changes --evidence "..."` and run
+`auto review check` before merging. Run user-scenario QA (`auto qa
 intent`, `auto qa go <id> --auto --no-loop`, `auto qa exec --all`) and the QA
 hunt only for a large change (40+ product code lines or a new product file)
 that a user can run, a security or data-loss change, or when asked. Ask only when the

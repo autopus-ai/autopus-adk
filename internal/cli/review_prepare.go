@@ -27,10 +27,10 @@ type reviewPrepareEnvelope struct {
 func newReviewCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "review",
-		Short: "Prepare managed typed review contracts",
+		Short: "Prepare review contracts, and record and check review verdicts per commit",
 		Args:  cobra.NoArgs,
 	}
-	cmd.AddCommand(newReviewPrepareCmd())
+	cmd.AddCommand(newReviewPrepareCmd(), newReviewRecordCmd(), newReviewCheckCmd())
 	return cmd
 }
 

@@ -38,6 +38,12 @@ func checkTarget(r *os.Root, rel string) error {
 // rename, so a reader never sees half of it. A file that exists keeps its
 // permission bits; a new one is 0644.
 func writeFile(root, rel string, data []byte) error {
+	return writeFileMode(root, rel, data, 0o644, true)
+}
+
+// writeFileMode is writeFile with the mode of a new file; keep false gives an
+// existing file that mode too, for state that must stay owner-only.
+func writeFileMode(root, rel string, data []byte, perm os.FileMode, keep bool) error {
 	r, err := openRoot(root)
 	if err != nil {
 		return err
@@ -49,8 +55,7 @@ func writeFile(root, rel string, data []byte) error {
 	if err := checkTarget(r, rel); err != nil {
 		return err
 	}
-	perm := os.FileMode(0o644)
-	if info, err := r.Lstat(rel); err == nil {
+	if info, err := r.Lstat(rel); err == nil && keep {
 		perm = info.Mode().Perm()
 	}
 	tmp := path.Join(path.Dir(rel), "."+path.Base(rel)+"."+strconv.FormatInt(time.Now().UnixNano(), 36)+".tmp")
@@ -147,6 +152,12 @@ func ReadFile(root, rel string) ([]byte, error) { return readFile(root, rel) }
 
 // RemoveFile removes rel inside root; a missing file is not an error.
 func RemoveFile(root, rel string) error { return removeFile(root, rel) }
+
+// WritePrivateFile replaces rel inside root atomically with mode 0600,
+// whatever mode an earlier file had.
+func WritePrivateFile(root, rel string, data []byte) error {
+	return writeFileMode(root, rel, data, 0o600, false)
+}
 
 // AppendFile appends data to rel inside root with the same checks.
 func AppendFile(root, rel string, data []byte) error { return appendFile(root, rel, data) }

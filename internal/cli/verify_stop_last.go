@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -34,6 +35,11 @@ type lastRun struct {
 	// Run is the run behind a testfirst block, judged again without
 	// running anything once the reply carries a TDD-exempt line.
 	Run *verifygate.ChargedRun `json:"run,omitempty"`
+	// ContentTree is the git tree id of the work tree that was judged (see
+	// verifygate.ContentTree): `auto review record` matches it with the
+	// tree of the commit that was reviewed, which TreeHash cannot do once
+	// the work is committed.
+	ContentTree string `json:"content_tree,omitempty"`
 }
 
 const (
@@ -120,7 +126,8 @@ func recordLastRun(session, root, tree string, budget time.Duration, run verifyg
 }
 
 func saveLastRun(session, root, tree string, budget time.Duration, run verifygate.ChargedRun, out stopHookOutput) {
-	r := lastRun{Tree: tree, At: time.Now().UTC(), Budget: budget.String(), Session: session, Kind: lastPartial, Result: out.Reason}
+	r := lastRun{Tree: tree, At: time.Now().UTC(), Budget: budget.String(), Session: session, Kind: lastPartial, Result: out.Reason,
+		ContentTree: verifygate.ContentTree(context.Background(), root)}
 	if out.Decision != "block" {
 		r.Result = out.SystemMessage
 	}
@@ -138,6 +145,21 @@ func saveLastRun(session, root, tree string, budget time.Duration, run verifygat
 		// even on this tree; any other block is the tree's one block.
 		r.Kind = lastBlock
 	}
+	if data, err := json.Marshal(r); err == nil {
+		_ = saveStopState(followupTreeKey(root), "last", string(data))
+	}
+}
+
+// notePassReused makes a tree this session passed the repository's last run
+// again when the session comes back to it (an edit that failed, then
+// reverted): `auto review record` reads only the last run, and the pass is
+// still this session's result for exactly this tree.
+func notePassReused(session, root, tree string, budget time.Duration) {
+	if last, ok := readLastRun(root); ok && last.Tree == tree {
+		return
+	}
+	r := lastRun{Tree: tree, At: time.Now().UTC(), Budget: budget.String(), Session: session, Kind: lastPass,
+		Result: statusPassed, ContentTree: verifygate.ContentTree(context.Background(), root)}
 	if data, err := json.Marshal(r); err == nil {
 		_ = saveStopState(followupTreeKey(root), "last", string(data))
 	}

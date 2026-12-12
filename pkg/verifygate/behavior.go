@@ -39,19 +39,34 @@ func (b Behavior) None() bool { return b.Lines == 0 && len(b.NewFiles) == 0 && !
 // cannot turn an edited file into a "new" one. A file moved with plain mv
 // (a deletion plus an untracked file with the same content) is a rename too.
 func BehaviorChange(ctx context.Context, root string) Behavior {
-	return behaviorOf(ctx, root, true)
+	return behaviorOf(ctx, root, true, []string{"HEAD"})
+}
+
+// BehaviorBetween measures the same behavior-bearing change between two
+// commits, counted the way BehaviorChange counts the working tree. A diff git
+// cannot produce is Unmeasured, never "nothing changed". Whether a file is
+// generated is read from the working tree, as BehaviorChange reads it.
+func BehaviorBetween(ctx context.Context, root, from, to string) Behavior {
+	return behaviorOf(ctx, root, true, []string{from, to})
 }
 
 // ProductPaths lists the product source paths BehaviorChange would count,
 // without counting lines: enough to fingerprint the change cheaply.
 func ProductPaths(ctx context.Context, root string) []string {
-	return behaviorOf(ctx, root, false).Paths
+	return behaviorOf(ctx, root, false, []string{"HEAD"}).Paths
 }
 
-func behaviorOf(ctx context.Context, root string, count bool) Behavior {
+// behaviorOf diffs revs: one revision against the working tree (untracked
+// files included), or two commits.
+func behaviorOf(ctx context.Context, root string, count bool, revs []string) Behavior {
 	var b Behavior
-	entries := rawEntries(ctx, root)
-	untracked := untrackedProductFiles(ctx, root)
+	entries, listed := rawEntries(ctx, root, revs)
+	var untracked []string
+	if len(revs) == 1 {
+		untracked = untrackedProductFiles(ctx, root)
+	} else {
+		b.Unmeasured = !listed
+	}
 	deletedBlobs := map[string]int{}
 	for i, e := range entries {
 		// Only a product file can be the source of a rename; a test moved
@@ -71,25 +86,26 @@ func behaviorOf(ctx context.Context, root string, count bool) Behavior {
 	}
 	var hashPaths, slashPaths []string
 	for i, e := range entries {
-		if moved[i] || !productSource(root, e.path, e.status == 'D') {
+		side, ok := e.productSide(root)
+		if moved[i] || !ok {
 			continue
 		}
-		b.Paths = append(b.Paths, e.path)
-		if hashComments(e.path) {
-			hashPaths = append(hashPaths, e.paths...)
+		b.Paths = append(b.Paths, side.path)
+		if hashComments(side.path) {
+			hashPaths = append(hashPaths, side.paths...)
 		} else {
-			slashPaths = append(slashPaths, e.paths...)
+			slashPaths = append(slashPaths, side.paths...)
 		}
-		if e.status == 'A' {
-			b.NewFiles = append(b.NewFiles, e.path)
+		if side.status == 'A' {
+			b.NewFiles = append(b.NewFiles, side.path)
 		}
 	}
 	if !count {
 		return Behavior{Paths: append(b.Paths, added...)}
 	}
-	hashLines, okHash := trackedCodeLines(ctx, root, hashPaths, true)
-	slashLines, okSlash := trackedCodeLines(ctx, root, slashPaths, false)
-	b.Lines, b.Unmeasured = hashLines+slashLines, !okHash || !okSlash
+	hashLines, okHash := trackedCodeLines(ctx, root, revs, hashPaths, true)
+	slashLines, okSlash := trackedCodeLines(ctx, root, revs, slashPaths, false)
+	b.Lines, b.Unmeasured = hashLines+slashLines, b.Unmeasured || !okHash || !okSlash
 	slices.Sort(added)
 	for _, f := range added {
 		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
@@ -105,44 +121,6 @@ func behaviorOf(ctx context.Context, root string, count bool) Behavior {
 		}
 	}
 	return b
-}
-
-type rawEntry struct {
-	status  byte
-	oldBlob string
-	path    string   // the path after the change (the old path for a deletion)
-	paths   []string // every path the diff must cover: both sides of a rename
-}
-
-func rawEntries(ctx context.Context, root string) []rawEntry {
-	out, err := gitOutput(ctx, root, "diff", "--raw", "-z", "--no-abbrev", "-M", "HEAD", "--")
-	if err != nil {
-		return nil
-	}
-	return parseRawZ(out)
-}
-
-// parseRawZ reads `git diff --raw -z`: ":srcmode dstmode srcsha dstsha
-// STATUS", then one path, or two for a rename or copy (old, then new).
-func parseRawZ(out []byte) []rawEntry {
-	fields := strings.Split(string(out), "\x00")
-	var entries []rawEntry
-	for i := 0; i+1 < len(fields); i++ {
-		meta := strings.Fields(strings.TrimPrefix(fields[i], ":"))
-		if !strings.HasPrefix(fields[i], ":") || len(meta) < 5 || meta[4] == "" {
-			continue
-		}
-		e := rawEntry{status: meta[4][0], oldBlob: meta[2]}
-		if (e.status == 'R' || e.status == 'C') && i+2 < len(fields) {
-			e.path, e.paths = fields[i+2], []string{fields[i+1], fields[i+2]}
-			i += 2
-		} else {
-			e.path, e.paths = fields[i+1], []string{fields[i+1]}
-			i++
-		}
-		entries = append(entries, e)
-	}
-	return entries
 }
 
 func untrackedProductFiles(ctx context.Context, root string) []string {
@@ -198,9 +176,10 @@ func batches(paths []string) [][]string {
 // --ignore-cr-at-eol keeps a line-ending conversion from counting at all.
 // ok is false when git could not produce the diff: the caller must not read
 // that as "nothing changed".
-func trackedCodeLines(ctx context.Context, root string, paths []string, hash bool) (lines int, ok bool) {
+func trackedCodeLines(ctx context.Context, root string, revs, paths []string, hash bool) (lines int, ok bool) {
 	for _, batch := range batches(paths) {
-		args := []string{"diff", "-U0", "-M", "--no-color", "--no-ext-diff", "--no-textconv", "--text", "--ignore-cr-at-eol", "HEAD", "--"}
+		args := append([]string{"diff", "-U0", "-M", "--no-color", "--no-ext-diff", "--no-textconv", "--text", "--ignore-cr-at-eol"}, revs...)
+		args = append(args, "--")
 		for _, p := range batch {
 			args = append(args, ":(literal)"+p)
 		}
