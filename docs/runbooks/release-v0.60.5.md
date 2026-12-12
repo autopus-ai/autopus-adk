@@ -149,8 +149,11 @@ After v0.60.5 is published, the next move is
 `advance-release-coordinate.sh v0.60.5 A65 v0.60.6 A66 --measurements …`. The script
 refuses the move if a source file would pass 300 counted lines; the
 coordinates file then needs older pin blocks carried to
-`verify-public-key-lineage-shipped-pins-a57.sh` first. The A66 move needs
-this for `internal/companionmanifest/release_lineage_shipped_phases_test.go`,
-which is at 298 counted lines and gains a row of about 17 per move: carry the
-A49 through A51 rows to `release_lineage_published_phases_test.go` first. The
-coordinates file is at 277 and still fits one move (about 16).
+`verify-public-key-lineage-shipped-pins-a57.sh` first. The A66 move is
+prepared ahead of time: the A49 through A51 rows left
+`release_lineage_shipped_phases_test.go` (214 counted lines), the A46 through
+A51 rows now live in `release_lineage_released_phases_test.go`, and the A63
+pin block was carried to `verify-public-key-lineage-shipped-pins-a57.sh`, so
+the coordinates file is at 266 counted lines. A move adds about 16 to the
+coordinates file and about 17 to the shipped phase rows, so A66 and A67 fit;
+check again before A68.
