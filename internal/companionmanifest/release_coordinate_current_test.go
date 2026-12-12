@@ -33,15 +33,15 @@ var currentPredecessorPins = struct {
 	linuxAMD64Archive, linuxARM64Archive string
 	tapCommit, caskBlob                  string
 }{
-	releaseID:         "477573984",
-	treeSHA:           "730437fa32260869376ad0d14d9fccf728157fb0",
-	tagObjectSHA:      "ac8cbd15c924eb71e951f006df67d13b0ba206b1",
-	amd64Archive:      "3ea438598e0cb9b840b560c40605ac829931a86fa82e0da470f004ce4768571e",
-	arm64Archive:      "cd7c6065b4eb3594026db8222186df853295746fc93d51f49ea2aa3e14ccc8c1",
-	linuxAMD64Archive: "0169174ea6014c8e5f4b2a119ce26c8b094eafc7b73d97995c0ff1fd0ec5927f",
-	linuxARM64Archive: "e021a22f9bb7478707822843e4a4489234db826bca567a8fb9d546e90d7e73d8",
-	tapCommit:         "3d3de5ffb4d5aa72c6f8bf4a694846d4bf25c35c",
-	caskBlob:          "aa220a78dfbbd8435f8467a8d52d8a86f85f58d2",
+	releaseID:         "478103098",
+	treeSHA:           "276c64bc2277f027fb2aa3306bdd80d57863e535",
+	tagObjectSHA:      "e95fcf6cdd2c62e4d0ce7db440a4a55a295bc1fd",
+	amd64Archive:      "773c967790a71269bde70c9a78ea3fcc530729e2724514a9c1653d7e4b4bb6c1",
+	arm64Archive:      "16b2b38d6c4a709cdf565157b1743c014473ac0d8b2190dda5fcc95b4f8fcb94",
+	linuxAMD64Archive: "86da486204ebfe98746de48d0d4013c9966d9ec98ba4cb5ae132406b0eb6421d",
+	linuxARM64Archive: "f2063de0ff95c034a93f0bea71ad9aaa1fefc6d060a6d14ca91aa71f3bbedb21",
+	tapCommit:         "08f61eccabccef79ebaccc8b2b09b9b2cc22f4df",
+	caskBlob:          "86283c357333f7278c86e1d9726a952dd30c7106",
 }
 
 func currentReleaseCoordinate() releaseCoordinate {
