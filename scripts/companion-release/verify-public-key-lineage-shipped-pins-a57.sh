@@ -118,3 +118,17 @@ readonly A20_REPOSITORY='Insajin/autopus-adk' A21_TAG='v0.50.92' A21_VERSION='0.
 readonly A21_REPOSITORY='Insajin/autopus-adk' A22_TAG='v0.50.109' A22_VERSION='0.50.109'
 readonly A22_REPOSITORY='Insajin/autopus-adk' A23_TAG='v0.50.111' A23_VERSION='0.50.111'
 readonly A23_REPOSITORY='Insajin/autopus-adk' A24_TAG='v0.50.113' A24_VERSION='0.50.113'
+# A63 shipped the same fifteen-asset set as A62 under the same owner, all
+# measured from the immutable release 477573984. The two manifest digests come
+# from inside the darwin archives, where the companion manifest travels.
+readonly A63_RELEASE_ID='477573984'
+readonly A63_COMMIT_SHA='b626e000ad0254488fe2a74b6b22106d5efbb27b'
+readonly A63_TREE_SHA='730437fa32260869376ad0d14d9fccf728157fb0'
+readonly A63_TAG_OBJECT_SHA='ac8cbd15c924eb71e951f006df67d13b0ba206b1'
+readonly A63_CHECKSUMS_SHA256='6d72d7efac333ba647412107c9a185890f886ac35bb593ba9874e5393f16f411'
+readonly A63_AMD64_ARCHIVE_SHA256='3ea438598e0cb9b840b560c40605ac829931a86fa82e0da470f004ce4768571e'
+readonly A63_ARM64_ARCHIVE_SHA256='cd7c6065b4eb3594026db8222186df853295746fc93d51f49ea2aa3e14ccc8c1'
+readonly A63_LINUX_AMD64_ARCHIVE_SHA256='0169174ea6014c8e5f4b2a119ce26c8b094eafc7b73d97995c0ff1fd0ec5927f'
+readonly A63_LINUX_ARM64_ARCHIVE_SHA256='e021a22f9bb7478707822843e4a4489234db826bca567a8fb9d546e90d7e73d8'
+readonly A63_AMD64_MANIFEST_SHA256='e7648ba2ca660a9fba5b9072515ef17572b99cfcedc3d673c1857a1ce0791341'
+readonly A63_ARM64_MANIFEST_SHA256='11af0aaa6e0278dfca9b1f45857606448ea2fca45542268256bad610343eb2bc'
