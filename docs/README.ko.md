@@ -865,6 +865,15 @@ status는 이 표본으로 소비자를 증가량 순서로 보여 주고(예: `
 `hooks.disk_gate: false`만 두면 환경 변수가 동작할 hook이 없습니다. 설정은 세션 cwd에서 위로 가장 가까운
 `autopus.yaml`에서 읽습니다. `AUTOPUS_DISK_GATE=off`는 두 검사를 모두 끕니다.
 
+**kill 가드.** 같은 hook은 디스크 상태, 설정, `AUTOPUS_DISK_GATE`와 상관없이, 여러 세션이 함께 쓰는 기계에서
+다른 세션의 작업을 끝낼 수 있는 명령도 막습니다. `pkill`, `killall`, pgrep·pidof·ps·lsof·fuser로 찾은 pid를
+`kill`하는 명령(같은 명령줄에서 그 출력을 담은 변수 포함), `kill 0`과 음수 pid(프로세스 그룹), xargs·
+`find -exec`·parallel로 넘긴 `kill`이 대상이고, `sh -c`, `eval`, env·sudo 같은 래퍼, 서브셸, 치환 안에
+있어도 막습니다. 리터럴 pid, `"$pid"`나 `$!`, `"$(cat pidfile)"`의 `kill`, `kill -0`, `kill -l`은
+통과하며, 거부 사유가 그 형태(`<command> & echo $! > <pidfile>` 후 `kill "$(cat <pidfile>)"`)를 안내합니다.
+끄는 설정은 없고, 사용자는 막힌 명령을 `! <command>`로 직접 실행할 수 있습니다. hook이 등록된 곳에서만 동작하므로
+(위 참고) 두 게이트가 모두 없는 프로젝트에는 kill 가드도 없습니다.
+
 **회수.** `--apply`를 주지 않으면 모두 dry run이고, 심볼릭 링크는 따라가지 않으며, 스캔 뒤에 바뀐 항목은
 건너뜁니다. `auto disk reclaim`이 지우는 것:
 

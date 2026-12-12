@@ -36,13 +36,20 @@ type diskGateDecision struct {
 func newDiskGateCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "gate",
-		Short: "PreToolUse hook: deny heavy shell commands while free space is below disk.min_free_gb",
+		Short: "PreToolUse hook: deny heavy shell commands while free space is below disk.min_free_gb, and kills by name",
 		Long: "Reads a Claude Code PreToolUse payload on stdin. When the Bash command runs a build, test, install, " +
 			"container build, or `git worktree add` (see hooks.disk_gate.extra_commands to add more) and free space on " +
 			"the file system of the payload's cwd is below disk.min_free_gb, prints a deny decision telling the agent to " +
 			"pause and run `auto disk status`. Every `auto` command passes, `auto disk lease -- <command>` included. " +
 			"It costs one statfs and walks nothing. It always exits 0 and prints nothing when it allows. " +
-			"AUTOPUS_DISK_GATE=off turns the whole hook off; hooks.disk_gate: false turns the disk check off. With " +
+			"Before any of that it denies a command that ends processes it may not own, because on a shared machine it " +
+			"can end other sessions' work: pkill, killall, kill of a pid from pgrep/pidof/ps/lsof/fuser (directly or " +
+			"through a variable set from one), kill 0 or of a process group, and kill fed by xargs, find -exec or " +
+			"parallel, also inside sh -c, eval and wrappers. kill of a literal or recorded pid (\"$pid\", $!, " +
+			"\"$(cat pidfile)\"), kill -0 and kill -l pass. This check has no switch of its own; it runs wherever the hook " +
+			"is registered (hooks.disk_gate or hooks.cpu_gate on), and the user can run a refused command with " +
+			"`! <command>`. " +
+			"AUTOPUS_DISK_GATE=off turns the disk and CPU checks off; hooks.disk_gate: false turns the disk check off. With " +
 			"AUTOPUS_CPU_GATE=on (or hooks.cpu_gate: true; the env var wins) it also denies a heavy command, linters and " +
 			"test runners included, while a CPU lease runs or waits and the 1-minute load is above " +
 			"disk.lease.max_load_ratio × the logical CPUs, and points the agent at `auto disk lease --cpu N -- <command>`. " +
@@ -65,14 +72,19 @@ func newDiskGateCmd() *cobra.Command {
 // diskGateReason returns the deny reason, or "" to allow. Anything it cannot
 // read, measure, or parse allows: the gate must never stop work by failing.
 func diskGateReason(stdin io.Reader) string {
-	if strings.EqualFold(os.Getenv("AUTOPUS_DISK_GATE"), "off") {
-		return ""
-	}
 	var in diskGateInput
 	if json.NewDecoder(stdin).Decode(&in) != nil || (in.ToolName != "" && in.ToolName != "Bash") {
 		return ""
 	}
 	if strings.TrimSpace(in.ToolInput.Command) == "" {
+		return ""
+	}
+	// The kill guard reads no config and no disk, so neither switch below
+	// nor free space turns it off.
+	if reason := killGuardReason(in.ToolInput.Command); reason != "" {
+		return reason
+	}
+	if strings.EqualFold(os.Getenv("AUTOPUS_DISK_GATE"), "off") {
 		return ""
 	}
 	dir := in.Cwd

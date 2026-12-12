@@ -152,9 +152,17 @@ hooks:
     extra_commands: ["make release", "bazel build"]
 ```
 
-끄려면 `hooks.disk_gate: false` 또는 `AUTOPUS_DISK_GATE=off`를 씁니다. OMP에는 PreToolUse hook이 없어서
+디스크 검사를 끄려면 `hooks.disk_gate: false` 또는 `AUTOPUS_DISK_GATE=off`를 씁니다. OMP에는 PreToolUse hook이 없어서
 게이트가 적용되지 않습니다. Codex, Gemini, OpenCode, Antigravity에도 아직 등록하지 않습니다. 그
 플랫폼에서는 무거운 작업 전에 `auto disk check`를 직접 실행합니다.
+
+같은 hook은 디스크 상태나 위 설정과 상관없이, 여러 세션이 함께 쓰는 기계에서 다른 세션의 프로세스를 끝낼 수
+있는 명령도 막고 `Kill guard:` 사유를 돌려줍니다. `pkill`, `killall`, pgrep·pidof·ps·lsof·fuser로 찾은 pid(그
+출력을 담은 변수 포함)를 `kill`하는 명령, `kill 0`과 프로세스 그룹(음수 pid), xargs·`find -exec`·parallel로
+넘긴 `kill`이 대상입니다. 이 세션이 시작하고 기록한 pid만 끝냅니다: `<command> & echo $! > <pidfile>`로 시작하고
+`kill "$(cat <pidfile>)"`로 끝냅니다(pgrep이나 ps 출력으로 채운 pidfile은 안 됩니다). 이 검사만 끄는 설정은
+없지만, hook은 디스크 게이트나 CPU 게이트가 켜진 프로젝트에만 등록됩니다. 꼭 필요하면 사용자가 `! <command>`로
+직접 실행합니다.
 
 ## CPU 게이트
 

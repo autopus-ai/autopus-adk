@@ -125,6 +125,12 @@ func matchesPrefix(name string, args, prefix []string) bool {
 // xargsValued are the xargs options followed by a value.
 var xargsValued = []string{"-n", "-P", "-I", "-L", "-s", "-E", "-d", "-a", "-J", "-R", "-S"}
 
+// wrapperValued are the env and sudo options followed by a value.
+var wrapperValued = map[string][]string{
+	"env":  {"-u", "--unset", "-C", "--chdir", "-P"},
+	"sudo": {"-u", "--user", "-g", "--group", "-p", "--prompt", "-C", "--close-from", "-D", "--chdir", "-r", "--role", "-t", "--type", "-U", "--other-user", "-T", "--command-timeout", "-R", "--chroot"},
+}
+
 // stripPrefixes drops what runs before the command proper: `!`, NAME=value
 // assignments, and wrappers such as env, time, nice, nohup, command, exec,
 // sudo, timeout, and xargs, with their options. Wrappers are compared by
@@ -141,6 +147,9 @@ func stripPrefixes(words []string) []string {
 		case slices.Contains([]string{"env", "command", "exec", "nohup", "time", "sudo", "caffeinate"}, base):
 			words = words[1:]
 			for len(words) > 0 && (strings.HasPrefix(words[0], "-") || envAssign.MatchString(words[0])) {
+				if slices.Contains(wrapperValued[base], words[0]) && len(words) > 1 {
+					words = words[1:] // the option's value, such as env -u NAME
+				}
 				words = words[1:]
 			}
 		case base == "nice":
