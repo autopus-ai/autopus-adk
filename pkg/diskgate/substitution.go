@@ -35,3 +35,31 @@ func substitutions(expr string) []string {
 	}
 	return commands
 }
+
+// substitutionTokens lexes each command as a $( ... ) span of its own.
+func substitutionTokens(commands []string) []token {
+	var out []token
+	for _, command := range commands {
+		out = append(out, token{text: "$(", op: true})
+		out = append(out, lex(command)...)
+		out = append(out, token{text: ")", op: true})
+	}
+	return out
+}
+
+// unescaped blanks each backslash and the character it escapes, so an
+// escaped \$( or \` in a double-quoted span or a here-document body is not
+// read as a substitution.
+func unescaped(text string) string {
+	if !strings.Contains(text, "\\") {
+		return text
+	}
+	b := []byte(text)
+	for i := 0; i+1 < len(b); i++ {
+		if b[i] == '\\' {
+			b[i], b[i+1] = '_', '_'
+			i++
+		}
+	}
+	return string(b)
+}

@@ -27,6 +27,7 @@ func lex(line string) []token {
 	var out []token
 	var pending []heredoc
 	var word strings.Builder
+	var quotedSubs []string
 	inWord, quoted, lineStart := false, false, 0
 	flush := func() {
 		if inWord {
@@ -35,6 +36,9 @@ func lex(line string) []token {
 			inWord = false
 		}
 		quoted = false
+		// The substitutions a double-quoted span of the word runs follow it.
+		out = append(out, substitutionTokens(quotedSubs)...)
+		quotedSubs = nil
 	}
 	op := func(text string) {
 		flush()
@@ -55,7 +59,9 @@ func lex(line string) []token {
 			i += end + 1
 		case c == '"':
 			inWord, quoted = true, true
-			i = readDouble(line, i+1, &word)
+			start := i + 1
+			i = readDouble(line, start, &word)
+			quotedSubs = append(quotedSubs, substitutions(unescaped(line[start:min(i+1, len(line))]))...)
 		case c == '\\' && i+1 < len(line) && line[i+1] == '\n':
 			// A line continuation is removed; it adds nothing to the word.
 			i++
@@ -125,9 +131,14 @@ func lex(line string) []token {
 				bodies, next := readHeredocs(line, i+1, pending)
 				head := out[lineStart : len(out)-1]
 				for k, doc := range pending {
-					if heredocIsScript(head, doc.at-lineStart) {
+					switch {
+					case heredocIsScript(head, doc.at-lineStart):
 						out = append(out, lex(bodies[k])...)
 						out = append(out, token{text: "\n", op: true})
+					case !doc.quoted:
+						// An unquoted delimiter expands the body: its
+						// substitutions run even though the body is data.
+						out = append(out, substitutionTokens(substitutions(unescaped(bodies[k])))...)
 					}
 				}
 				i, pending = next-1, nil

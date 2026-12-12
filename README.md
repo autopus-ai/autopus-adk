@@ -907,6 +907,16 @@ inside the disk gate hook, so `hooks.disk_gate: false` without `hooks.cpu_gate` 
 variable to act in. The config is read from the nearest `autopus.yaml` at or above the session's cwd.
 `AUTOPUS_DISK_GATE=off` turns both checks off.
 
+**The kill guard.** The same hook also denies, whatever the disk, the config, or `AUTOPUS_DISK_GATE` say, a
+command that ends processes it may not own, because on a machine several sessions share it can end another
+session's work: `pkill`, `killall`, `kill` of a pid from pgrep, pidof, ps, lsof, or fuser (directly or through
+a variable set from one in the same command line), `kill 0` or a negative pid (a process group), and `kill`
+fed by xargs, `find -exec`, or parallel, also inside `sh -c`, `eval`, wrappers such as env or sudo,
+subshells, and substitutions. `kill` of a literal pid, of `"$pid"` or `$!`, of `"$(cat pidfile)"`,
+`kill -0`, and `kill -l` pass, and the deny reason points at that form (`<command> & echo $! > <pidfile>`,
+then `kill "$(cat <pidfile>)"`). It has no switch; the user can run a refused command with `! <command>`.
+It runs wherever the hook is registered (see above), so a project with neither gate has no kill guard.
+
 **Reclaim.** Everything is a dry run unless `--apply` is given, symlinks are never followed, and anything
 that changed since the scan is skipped. `auto disk reclaim` removes:
 

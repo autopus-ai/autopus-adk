@@ -10,6 +10,7 @@ import (
 type heredoc struct {
 	delim     string
 	stripTabs bool
+	quoted    bool
 	at        int
 }
 
@@ -29,6 +30,7 @@ func readHeredocWord(line string, i int) (heredoc, int) {
 	for ; i < len(line) && strings.IndexByte(" \t\n;&|<>()", line[i]) < 0; i++ {
 		switch c := line[i]; c {
 		case '\'', '"':
+			doc.quoted = true
 			end := strings.IndexByte(line[i+1:], c)
 			if end < 0 {
 				word.WriteString(line[i+1:])
@@ -38,6 +40,7 @@ func readHeredocWord(line string, i int) (heredoc, int) {
 			word.WriteString(line[i+1 : i+1+end])
 			i += end + 1
 		case '\\':
+			doc.quoted = true
 			if i+1 < len(line) {
 				word.WriteByte(line[i+1])
 				i++
