@@ -138,9 +138,9 @@ func TestBatches_SplitEveryPathOnce(t *testing.T) {
 // A diff git cannot produce must not read as "nothing changed".
 func TestTrackedCodeLines_GitFailureIsNotZero(t *testing.T) {
 	t.Parallel()
-	_, ok := trackedCodeLines(context.Background(), t.TempDir(), []string{"a.go"}, false)
+	_, ok := trackedCodeLines(context.Background(), t.TempDir(), []string{"HEAD"}, []string{"a.go"}, false)
 	assert.False(t, ok, "not a git repository")
-	lines, ok := trackedCodeLines(context.Background(), t.TempDir(), nil, false)
+	lines, ok := trackedCodeLines(context.Background(), t.TempDir(), []string{"HEAD"}, nil, false)
 	assert.True(t, ok)
 	assert.Zero(t, lines)
 }

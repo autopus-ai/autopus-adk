@@ -615,3 +615,16 @@ RC에 TUIUX 밖의 생성 내용 변경이 더 들어오면 golden은 다시 깨
 - 기록: `UPDATE_GOLDEN=1 go test ./internal/cli -run '^(TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput|TestInitReview_S6ShowsTheSettingsBeforeAnyWrite)$'`.
 - 차이: NPD 다섯 개에서 `.gitignore` checksum만 바뀐다. 더해지거나 사라진 경로는 없고 stdout golden은 그대로다.
 - 검증: 기록 전 두 테스트가 이 checksum 차이로 실패했고, 기록 뒤 env 없이 통과한다.
+
+## 2026-12-13: 리뷰 판정 기록과 merge 전 확인 (feat/review-record)
+
+- 원인: `content/rules/autonomy.md`의 리뷰 항목이 커밋 뒤 `auto review record --verdict pass|changes`로 판정을 기록하고
+  merge 전에 `auto review check`를 돌리라고 한다. sticky rule 본문 상한(`rulecond.MaxBodyBytes`, 4000 bytes)에 맞추려고 같은
+  항목의 문장을 줄였다. `templates/shared/root-doc-guidelines.md.tmpl`의 Autonomy 절(과 저장소의 `AGENTS.md`)에도 같은 문장을 더했다.
+- 기록: `UPDATE_GOLDEN=1 go test ./internal/cli -run '^(TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput|TestInitReview_S6ShowsTheSettingsBeforeAnyWrite)$'`.
+- 차이: NPD 다섯 개에서 `.claude/rules/autopus/autonomy.md`, `AGENTS.md`의 checksum과 두 manifest, 두 journal(update 흐름은
+  backup 사본까지)만 바뀐다. 더해지거나 사라진 경로는 없고 stdout golden은 그대로다.
+- 검증: 기록 전 다섯 흐름과 S6이 이 경로들의 checksum 차이로 실패했고(그 전에 상한을 넘긴 본문은 `body_too_large`로 실패했다),
+  기록 뒤 두 테스트가 env 없이 통과한다.
+- 다시 기록(리뷰 반영, 같은 날): 규칙 문구 그대로 실행하면 `--evidence`가 빠져 실패한다는 리뷰 지적에 따라 autonomy 항목에
+  `--evidence "..."`를 되살리고 같은 상한 안으로 문장을 줄여, 같은 명령으로 다시 기록했다. 차이는 같은 경로의 checksum뿐이다.

@@ -158,6 +158,7 @@ func verifyChanged(cmd *cobra.Command, in stopHookInput, root string, changed []
 	}
 	fingerprint := verifygate.TreeHash(cmd.Context(), root, budget.String())
 	if readStopState(in.SessionID, "pass") == fingerprint {
+		notePassReused(in.SessionID, root, fingerprint, budget)
 		return stopHookOutput{}
 	}
 	if note, ok := recordedNote(in.SessionID, "budget", fingerprint); ok {
