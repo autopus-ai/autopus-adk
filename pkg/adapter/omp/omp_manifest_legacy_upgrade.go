@@ -65,16 +65,18 @@ func legacyOMPFileNeedsHardening(workspace *ompRootedWorkspace, path string) (le
 }
 
 // rewriteUnverifiedOMPManifest replaces a legacy manifest with an owner-only
-// copy that keeps its identity but none of its file claims. Update then plans
-// as for files it never managed: an existing file is backed up before it is
-// replaced, an unrecorded agent definition is kept, and nothing is removed on
-// the manifest's word. The one claim kept is a marker-policy claim on the
-// project config whose marked block is exactly the retired bridge a
-// pre-v0.50.118 release wrote: it lets update strip that block, which holds
-// nothing of the user's. A marked block with anything else loses the claim,
-// as stripping it would take user entries with it. Genuine
-// stale files of a legacy install stay behind; that costs disk, while
-// trusting a foreign claim costs the user's files.
+// copy that keeps its identity and only the claims that trusted records back:
+//   - a file whose bytes on disk are exactly what v0.50.92 generated at that
+//     path (ompV05092Outputs) is ADK's own output, so update may refresh or
+//     prune it as before;
+//   - a marker-policy claim on the project config whose marked block is exactly
+//     the retired bridge, so update may strip that block.
+//
+// Every other claim is dropped, so update plans as for a file it never
+// managed: an existing file is backed up before it is replaced, an unrecorded
+// agent definition is kept, and nothing else is removed on the manifest's
+// word. A file the user changed, or one no record can vouch for, therefore
+// stays.
 func rewriteUnverifiedOMPManifest(workspace *ompRootedWorkspace, path string) error {
 	data, _, err := workspace.readFile(path, 4<<20)
 	if err != nil {
@@ -84,11 +86,11 @@ func rewriteUnverifiedOMPManifest(workspace *ompRootedWorkspace, path string) er
 	if err := json.Unmarshal(data, &manifest); err != nil {
 		return fmt.Errorf("매니페스트 파싱 실패: %w", err)
 	}
-	config, _, err := workspace.readFile(configFile, 4<<20)
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return err
+	read := func(rel string) ([]byte, error) {
+		data, _, err := workspace.readFile(rel, 4<<20)
+		return data, err
 	}
-	out, err := json.MarshalIndent(withoutUnverifiedOMPClaims(&manifest, config), "", "  ")
+	out, err := json.MarshalIndent(withoutUnverifiedOMPClaims(&manifest, read, ompV05092Outputs), "", "  ")
 	if err != nil {
 		return fmt.Errorf("manifest serialize: %w", err)
 	}
@@ -99,14 +101,38 @@ func rewriteUnverifiedOMPManifest(workspace *ompRootedWorkspace, path string) er
 }
 
 // withoutUnverifiedOMPClaims returns a copy of manifest that keeps its
-// identity and only the claims rewriteUnverifiedOMPManifest keeps; config is
-// the project config's current bytes, nil when it is missing.
-func withoutUnverifiedOMPClaims(manifest *adapter.Manifest, config []byte) *adapter.Manifest {
+// identity and only the claims rewriteUnverifiedOMPManifest keeps. read
+// returns a project file's bytes; outputs maps a path to the checksum of the
+// bytes a trusted release generated there.
+func withoutUnverifiedOMPClaims(
+	manifest *adapter.Manifest,
+	read func(rel string) ([]byte, error),
+	outputs map[string]string,
+) *adapter.Manifest {
 	untrusted := *manifest
 	untrusted.Files = map[string]adapter.ManifestFile{}
-	previous, ok := manifest.Files[configFile]
-	if ok && previous.Policy == adapter.OverwriteMarker && ompMarkedBlockIsLegacyBridge(string(config)) {
-		untrusted.Files[configFile] = previous
+	for rel, previous := range manifest.Files {
+		want, known := outputs[rel]
+		if rel != configFile && !known {
+			continue
+		}
+		data, err := read(rel)
+		if err != nil {
+			// Missing, unsafe or unreadable: nothing shows it is ADK's output,
+			// so the file is left as it is.
+			continue
+		}
+		if rel == configFile {
+			if previous.Policy == adapter.OverwriteMarker && ompMarkedBlockIsLegacyBridge(string(data)) {
+				untrusted.Files[rel] = adapter.ManifestFile{Checksum: previous.Checksum, Policy: adapter.OverwriteMarker}
+			}
+			continue
+		}
+		if adapter.Checksum(string(data)) == want {
+			// Built from the trusted record, not the unverified entry: v0.50.92
+			// recorded every one of these files under the always policy.
+			untrusted.Files[rel] = adapter.ManifestFile{Checksum: want, Policy: adapter.OverwriteAlways}
+		}
 	}
 	return &untrusted
 }
@@ -143,10 +169,18 @@ func PreviewManifest(root string, manifest *adapter.Manifest) *adapter.Manifest 
 	if err == nil && info.Mode().IsRegular() && info.Mode().Perm() == 0o600 {
 		return manifest
 	}
-	// A read failure drops the config claim, as update does for a config it
-	// cannot show to be the bridge.
-	config, _ := os.ReadFile(filepath.Join(root, configFile))
-	return withoutUnverifiedOMPClaims(manifest, config)
+	// The same rooted read as update, so a symlink anywhere on a path drops
+	// its claim here exactly as it does there.
+	workspace, err := openOMPRootedWorkspace(root)
+	if err != nil {
+		return withoutUnverifiedOMPClaims(manifest, func(string) ([]byte, error) { return nil, err }, ompV05092Outputs)
+	}
+	defer func() { _ = workspace.Close() }()
+	read := func(rel string) ([]byte, error) {
+		data, _, err := workspace.readFile(rel, 4<<20)
+		return data, err
+	}
+	return withoutUnverifiedOMPClaims(manifest, read, ompV05092Outputs)
 }
 
 func hardenLegacyOMPFileForUpdate(
