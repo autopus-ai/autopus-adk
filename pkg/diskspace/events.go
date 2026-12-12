@@ -33,6 +33,9 @@ const (
 	EventLeaseForced   = "lease_forced"
 	EventLowSpaceAlert = "low_space_alert"
 	EventAutoReclaim   = "auto_reclaim"
+	// EventBranchSquashDeleted logs, before the deletion, the tip and the
+	// restore command of a squash-merged branch `--branches --apply` deletes.
+	EventBranchSquashDeleted = "branch_squash_deleted"
 )
 
 // Event is one line of the event log.

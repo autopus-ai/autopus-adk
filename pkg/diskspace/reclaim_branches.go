@@ -18,6 +18,10 @@ const (
 	// ReasonBranchPushed selects a local branch whose tip equals its
 	// remote-tracking tip.
 	ReasonBranchPushed = "pushed"
+	// ReasonBranchSquashMerged selects a local branch squash-merged into the
+	// default remote branch: its changes are there, its commits are not, so
+	// its tip is logged with Restore before it is deleted.
+	ReasonBranchSquashMerged = MergeSquash
 
 	SkipBranchCheckedOut = "checked_out"
 	SkipBranchDefault    = "default_branch"
@@ -35,6 +39,8 @@ type BranchCandidate struct {
 	Tip    string `json:"tip"`
 	Reason string `json:"reason"`
 	Ref    string `json:"ref"`
+	// Restore recreates a squash-merged branch after its deletion.
+	Restore string `json:"restore,omitempty"`
 }
 
 // BranchScan is what a branch reclaim scan selected in one repository.
@@ -51,12 +57,15 @@ type BranchCounters struct {
 	SkippedChanged int      `json:"skipped_changed"`
 	Failed         int      `json:"failed"`
 	Failures       []string `json:"failures,omitempty"`
+	// Restores are the restore commands of the deleted squash-merged
+	// branches.
+	Restores []string `json:"restores,omitempty"`
 }
 
 // ScanBranches selects the local branches of the repository holding dir that
 // hold no commit found nowhere else: merged into the default remote branch
 // (origin/HEAD or origin/main), or with a tip equal to their remote-tracking
-// tip. A branch checked out in any worktree, and the default branch itself,
+// tip; and the ones squash-merged into that branch, whose changes it holds. A branch checked out in any worktree, and the default branch itself,
 // are never selected. Only refs already in the repository are read.
 func ScanBranches(ctx context.Context, run Runner, dir string) BranchScan {
 	scan := BranchScan{Skipped: map[string]int{}}
@@ -111,7 +120,7 @@ func ScanBranches(ctx context.Context, run Runner, dir string) BranchScan {
 		case defaults[name]:
 			scan.Skipped[SkipBranchDefault]++
 		default:
-			if c, ok := branchVerdict(ctx, run, dir, name, tip, baseRef); ok {
+			if c, ok := branchVerdict(ctx, run, dir, scan.Root.Path, name, tip, baseRef); ok {
 				scan.Candidates = append(scan.Candidates, c)
 			} else {
 				scan.Skipped[SkipBranchLocalOnly]++
@@ -121,16 +130,24 @@ func ScanBranches(ctx context.Context, run Runner, dir string) BranchScan {
 	return scan
 }
 
-// branchVerdict selects a branch merged into baseRef, or one whose tip
-// equals its remote-tracking tip.
-func branchVerdict(ctx context.Context, run Runner, dir, name, tip, baseRef string) (BranchCandidate, bool) {
+// branchVerdict selects a branch merged into baseRef, one whose tip equals
+// its remote-tracking tip, or, last, one squash-merged into baseRef: a
+// pushed branch keeps its commits on the remote, a squash-merged one only
+// its changes.
+func branchVerdict(ctx context.Context, run Runner, dir, root, name, tip, baseRef string) (BranchCandidate, bool) {
+	ancestor := -1
 	if baseRef != "" {
-		if _, err := git(ctx, run, dir, "merge-base", "--is-ancestor", tip, baseRef); err == nil {
+		_, err := git(ctx, run, dir, "merge-base", "--is-ancestor", tip, baseRef)
+		if ancestor = exitCode(err); ancestor == 0 {
 			return BranchCandidate{Name: name, Tip: tip, Reason: ReasonBranchMerged, Ref: baseRef}, true
 		}
 	}
 	if pushed, ref := pushedState(ctx, run, dir, name, tip); pushed == True {
 		return BranchCandidate{Name: name, Tip: tip, Reason: ReasonBranchPushed, Ref: ref}, true
+	}
+	if ancestor == 1 && squashMerged(ctx, run, dir, tip, baseRef) {
+		return BranchCandidate{Name: name, Tip: tip, Reason: ReasonBranchSquashMerged, Ref: baseRef,
+			Restore: restoreCommand(root, name, tip)}, true
 	}
 	return BranchCandidate{}, false
 }
@@ -208,8 +225,10 @@ func defaultBranches(ctx context.Context, run Runner, dir string) map[string]boo
 // deletion, everything that selected it: the branch is still checked out
 // nowhere and its ref still keeps the tip. The deletion is a compare-and-swap
 // on the tip (`git update-ref -d <ref> <tip>`), so a branch that moved since
-// is kept. Its branch.<name> configuration is then dropped.
-func ApplyBranches(ctx context.Context, run Runner, scan BranchScan) BranchCounters {
+// is kept. Its branch.<name> configuration is then dropped. A squash-merged
+// branch is deleted only after record has logged its tip and restore
+// command; when record fails it is kept and counted failed.
+func ApplyBranches(ctx context.Context, run Runner, scan BranchScan, record func(BranchCandidate) error) BranchCounters {
 	var counters BranchCounters
 	if !scan.Root.Available() {
 		return counters
@@ -219,6 +238,13 @@ func ApplyBranches(ctx context.Context, run Runner, scan BranchScan) BranchCount
 		if !branchStillSafe(ctx, run, dir, c) {
 			counters.SkippedChanged++
 			continue
+		}
+		if c.Reason == ReasonBranchSquashMerged {
+			if record == nil || record(c) != nil {
+				counters.Failed++
+				counters.Failures = append(counters.Failures, fmt.Sprintf("branch %s: kept, its restore record could not be logged", c.Name))
+				continue
+			}
 		}
 		if _, err := git(ctx, run, dir, "update-ref", "--no-deref", "-d", "refs/heads/"+c.Name, c.Tip); err != nil {
 			if refCommit(ctx, run, dir, "refs/heads/"+c.Name) != c.Tip {
@@ -231,6 +257,9 @@ func ApplyBranches(ctx context.Context, run Runner, scan BranchScan) BranchCount
 		}
 		_, _ = git(ctx, run, dir, "config", "--remove-section", "branch."+c.Name)
 		counters.Deleted++
+		if c.Restore != "" {
+			counters.Restores = append(counters.Restores, c.Restore)
+		}
 	}
 	return counters
 }
@@ -252,6 +281,8 @@ func branchStillSafe(ctx context.Context, run Runner, dir string, c BranchCandid
 		return err == nil
 	case ReasonBranchPushed:
 		return refCommit(ctx, run, dir, c.Ref) == c.Tip
+	case ReasonBranchSquashMerged:
+		return inBase(ctx, run, dir, c.Tip, c.Ref, MergeSquash)
 	}
 	return false
 }

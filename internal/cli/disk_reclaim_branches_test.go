@@ -76,3 +76,43 @@ func TestDiskReclaimBranches_RefusesAutoAndOutsideRepo(t *testing.T) {
 	assert.Equal(t, 1, outside.code)
 	assert.Contains(t, outside.stderr, "not in a git repository")
 }
+
+// A squash-merged branch is listed with its reason and restore command, and
+// --apply logs the restore command to `auto disk log` before deleting it.
+func TestDiskReclaimBranches_SquashMergedIsLoggedAndRestorable(t *testing.T) {
+	rf := newReclaimFixture(t)
+	repo := rf.repo
+	gitIn(t, repo, "remote", "add", "origin", filepath.Join(filepath.Dir(repo), "unreachable.git"))
+	gitIn(t, repo, "checkout", "-q", "-b", "squashed-1", "main")
+	require.NoError(t, os.WriteFile(filepath.Join(repo, "s.txt"), []byte("s\n"), 0o644))
+	gitIn(t, repo, "add", "s.txt")
+	gitIn(t, repo, "commit", "-q", "-m", "s")
+	gitIn(t, repo, "checkout", "-q", "main")
+	gitIn(t, repo, "merge", "-q", "--squash", "squashed-1")
+	gitIn(t, repo, "commit", "-q", "-m", "squash")
+	gitIn(t, repo, "update-ref", "refs/remotes/origin/main", "main")
+	tip := strings.TrimSpace(gitIn(t, repo, "rev-parse", "squashed-1"))
+
+	dry := runDiskCLI(t, "disk", "reclaim", "--branches", "--dir", repo)
+	require.Equal(t, 0, dry.code, dry.stderr)
+	assert.Contains(t, dry.stdout, "branch squashed-1 reason=squash_merged")
+	assert.Contains(t, gitIn(t, repo, "branch", "--list", "squashed-1"), "squashed-1", "a dry run deletes nothing")
+
+	applied := runDiskCLI(t, "disk", "reclaim", "--branches", "--apply", "--json", "--dir", repo)
+	require.Equal(t, 0, applied.code, applied.stderr)
+	var env struct {
+		Data diskBranchData `json:"data"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(applied.stdout), &env), applied.stdout)
+	require.NotNil(t, env.Data.Result)
+	require.Len(t, env.Data.Result.Restores, 1)
+	assert.Empty(t, gitIn(t, repo, "branch", "--list", "squashed-1"))
+
+	log := runDiskCLI(t, "disk", "log")
+	require.Equal(t, 0, log.code, log.stderr)
+	assert.Contains(t, log.stdout, env.Data.Result.Restores[0], "the restore command is in the event log")
+
+	out, err := exec.Command("sh", "-c", "cd \"$1\" && "+env.Data.Result.Restores[0], "sh", repo).CombinedOutput()
+	require.NoError(t, err, string(out))
+	assert.Equal(t, tip, strings.TrimSpace(gitIn(t, repo, "rev-parse", "refs/heads/squashed-1")))
+}

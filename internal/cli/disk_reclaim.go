@@ -67,7 +67,9 @@ const diskReclaimLong = "Removes finished work, as a dry run unless --apply is g
 	"Worktrees: an owned linked worktree (under .autopus/worktrees, .claude/worktrees, or .worktrees, or registered with " +
 	"`auto disk register`) that is clean, unlocked, does not hold the current directory, and is either released or merged " +
 	"and idle beyond disk.reclaim.worktree_idle_minutes, or, unmerged, idle with its branch tip equal to its " +
-	"remote-tracking tip (pushed_idle). Untracked files only under .autopus/qa/generate, .autopus/qa/hunt, or the " +
+	"remote-tracking tip (pushed_idle). Merged means HEAD is an ancestor of the base (merge=merged) or squash-merged into it " +
+	"(merge=squash_merged): HEAD changed something since the merge base and `git merge-tree --write-tree` of HEAD into the " +
+	"base merges without a conflict to exactly the base's tree; a detached HEAD counts only as an ancestor. Untracked files only under .autopus/qa/generate, .autopus/qa/hunt, or the " +
 	"scenario candidates directories are regenerable harness output: they do not make a worktree dirty and are deleted " +
 	"with it. Any other linked worktree qualifies when its HEAD is in the " +
 	"default remote branch (origin/HEAD or origin/main), it is clean with no untracked files, idle, and no running process " +
@@ -100,7 +102,7 @@ func newDiskReclaimCmd() *cobra.Command {
 	flags.register(cmd)
 	cmd.Flags().BoolVar(&opts.apply, "apply", false, "remove the candidates instead of listing what would go")
 	cmd.Flags().BoolVar(&opts.includeLarge, "include-large-files", false, "also remove the listed large scratchpad files (they may be backups)")
-	cmd.Flags().BoolVar(&opts.branches, "branches", false, "list (with --apply, delete) local branches merged into the default remote branch or equal to their remote-tracking branch")
+	cmd.Flags().BoolVar(&opts.branches, "branches", false, "list (with --apply, delete) local branches merged or squash-merged into the default remote branch or equal to their remote-tracking branch")
 	cmd.Flags().BoolVar(&opts.auto, "auto", false, "only clean, merged or pushed worktrees and idle build output, as the Stop hook runs it")
 	_ = cmd.Flags().MarkHidden("auto")
 	return cmd
