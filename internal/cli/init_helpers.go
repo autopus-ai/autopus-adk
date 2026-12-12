@@ -94,6 +94,10 @@ var gitignorePatterns = []string{
 	".autopus/qa/releases/",
 	".autopus/runtime/",
 	".autopus/omp-model-resolution-v1.json",
+	// The OMP ownership ledger is this machine's owner-only (0600) record of
+	// the OMP keys its updates wrote; git keeps no 0600, so a committed copy
+	// stops every clone's update (applyGitignoreUpdate hints at untracking it).
+	ompOwnershipLedgerRel,
 	".autopus/state.json",
 	".autopus/telemetry/",
 	".autopus/audit.jsonl",

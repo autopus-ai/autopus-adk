@@ -212,7 +212,10 @@ func (workspace *ompRootedWorkspace) readOwnerOnlyFile(path string, limit int64)
 		return nil, nil, err
 	}
 	if info.Mode().Perm() != 0o600 {
-		return nil, nil, fmt.Errorf("OMP path %s must have mode 0600", path)
+		// The usual cause is a copy git checked out: git keeps no 0600, so a
+		// committed owner-only file comes back 0644 in every clone.
+		return nil, nil, fmt.Errorf("OMP path %s must have mode 0600 (a copy git checked out has %#o: "+
+			"stop tracking it with git rm --cached %s, then chmod 600 %s)", path, info.Mode().Perm(), path, path)
 	}
 	return data, info, nil
 }

@@ -34,6 +34,7 @@ func TestOMPClean_RejectsWorldReadableManifestClaimingUserSkill(t *testing.T) {
 
 	err = NewWithRoot(root).Clean(context.Background())
 	require.ErrorContains(t, err, "must have mode 0600")
+	require.ErrorContains(t, err, "git rm --cached", "the refusal names the usual fix")
 	preserved, readErr := os.ReadFile(fullSkillPath)
 	require.NoError(t, readErr)
 	assert.Equal(t, skillContent, preserved)
