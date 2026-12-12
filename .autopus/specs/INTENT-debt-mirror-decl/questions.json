@@ -1,0 +1,50 @@
+[
+  {
+    "id": "Q1",
+    "criterion": "AC-6",
+    "question": "Should this change include the optional `pinned-by: \u003ctest name\u003e` reason form?",
+    "options": [
+      "Yes, include it now",
+      "No, mirror keys only for now"
+    ],
+    "details": [
+      "Reviewers can tell pinned mirrors from rows that are not mirrors at all, but there is more to build and check before it ships.",
+      "It ships sooner, but every mirror row looks the same and reviewers have to read the free-text reason to tell the two cases apart."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "recommended"
+  },
+  {
+    "id": "Q2",
+    "criterion": "AC-6",
+    "question": "Should `auto debt` check that the test named in `pinned-by:` actually exists?",
+    "options": [
+      "No, the name is only shown",
+      "Yes, report rows whose named test is missing as stale"
+    ],
+    "details": [
+      "The test name is displayed as written, so a typo or a renamed test goes unnoticed, but behavior stays simple and predictable.",
+      "Declarations whose pinning test has been deleted or renamed get flagged, but users get new findings whenever tests are renamed."
+    ],
+    "recommended": 0,
+    "answer": 1,
+    "answered_by": "agent"
+  },
+  {
+    "id": "Q3",
+    "criterion": "AC-7",
+    "question": "How should a `pinned-by:` reason with no test name be treated?",
+    "options": [
+      "Reject it like a missing reason",
+      "Accept it as an ordinary free-text reason"
+    ],
+    "details": [
+      "Incomplete pinned declarations are caught right away, but some existing rows that already start with that text might begin to fail.",
+      "No row that is valid today becomes invalid, but a half-written pin is quietly shown as 'not a mirror'."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "recommended"
+  }
+]

@@ -32,9 +32,11 @@ func printDeclRows(w io.Writer, items []debt.Item) int {
 }
 
 // falsePositiveHint is the way out for an item that is not debt.
-const falsePositiveHint = "If a repeated block, parallel implementation or half-wired item is not debt (the same words in " +
-	"unrelated enums, a wire type and a domain type, a package that may not import the other), declare it with a row in " +
-	debt.FalsePositivesPath + ": `auto debt check --keys` prints the rows, and the last column says why. A declared item " +
+const falsePositiveHint = "If a repeated block, parallel implementation, cross-language mirror or half-wired item is not debt " +
+	"(the same words in unrelated enums, a wire type and a domain type, a package that may not import the other, a mirror " +
+	"a parity test keeps in step: reason `pinned-by: <test>`), declare it with a row in " +
+	debt.FalsePositivesPath + ": `auto debt check --keys` prints the rows (`auto debt --keys` also for mirrors, which " +
+	"never block), and the last column says why. A declared item " +
 	"leaves the report and the baseline; a row that matches nothing any more is reported until it is removed."
 
 // falsePositiveRowHint fixes a row of the declarations file.
