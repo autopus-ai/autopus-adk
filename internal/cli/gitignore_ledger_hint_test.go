@@ -113,5 +113,6 @@ func TestApplyGitignoreUpdate_HintsAtATrackedOMPOwnershipLedger(t *testing.T) {
 	require.NoError(t, applyGitignoreUpdate(&out, dir))
 	assert.Contains(t, out.String(), hint)
 	assert.Contains(t, ompOwnershipLedgerTrackedHint, "git rm --cached "+ompOwnershipLedgerRel)
-	assert.Contains(t, ompOwnershipLedgerTrackedHint, "chmod 600 "+ompOwnershipLedgerRel)
+	assert.NotContains(t, ompOwnershipLedgerTrackedHint, "chmod 600", "a chmod would import another checkout's records")
+	assert.Contains(t, ompOwnershipLedgerTrackedHint, "auto update")
 }

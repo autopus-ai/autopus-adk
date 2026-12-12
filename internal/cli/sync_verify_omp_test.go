@@ -21,7 +21,7 @@ func TestSyncVerifyBlocksOMPGeneratedPathsInBothTopologies(t *testing.T) {
 			if multi {
 				owner = nestedRepo(t, root, "module")
 			}
-			for _, path := range []string{".omp/skills/review/SKILL.md", ".omp/commands/auto.md", ".autopus/claude-code-permissions.json"} {
+			for _, path := range []string{".omp/skills/review/SKILL.md", ".omp/commands/auto.md", ".autopus/claude-code-permissions.json", ".autopus/omp-model-project-ownership-v1.json"} {
 				syncWrite(t, owner, path, "generated\n")
 			}
 			var out bytes.Buffer
@@ -32,6 +32,7 @@ func TestSyncVerifyBlocksOMPGeneratedPathsInBothTopologies(t *testing.T) {
 			assert.Contains(t, out.String(), "blocked-path")
 			assert.Contains(t, out.String(), ".omp/skills/review/SKILL.md excluded (generated/runtime)")
 			assert.Contains(t, out.String(), ".autopus/claude-code-permissions.json excluded (generated/runtime)")
+			assert.Contains(t, out.String(), ".autopus/omp-model-project-ownership-v1.json excluded (generated/runtime)")
 		})
 	}
 }

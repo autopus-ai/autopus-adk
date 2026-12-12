@@ -16,6 +16,13 @@ func readOMPModelProjectOwnershipAt(workspace *ompRootedWorkspace) (ompModelProj
 	if errors.Is(err, fs.ErrNotExist) {
 		return ompModelProjectOwnership{}, false, nil
 	}
+	if errors.Is(err, errOMPNotOwnerOnly) {
+		// A ledger with another mode is usually a copy from git: its records
+		// belong to another checkout, so a chmod would import them.
+		return ompModelProjectOwnership{}, false, fmt.Errorf("read project ownership ledger: %w "+
+			"(do not chmod a copy from git: stop tracking it with git rm --cached %s, "+
+			"move the file out of .autopus/, then run auto update to rebuild it)", err, OMPModelProjectOwnershipRelativePath)
+	}
 	if err != nil {
 		return ompModelProjectOwnership{}, false, fmt.Errorf("read project ownership ledger: %w", err)
 	}

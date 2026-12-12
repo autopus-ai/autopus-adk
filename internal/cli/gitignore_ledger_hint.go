@@ -22,15 +22,16 @@ const permissionLedgerTrackedHint = "참고: " + permissionLedgerRel + "은 이�
 	"로컬 파일은 두고 추적만 멈추려면 git rm --cached " + permissionLedgerRel
 
 // ompOwnershipLedgerRel is the OMP model ownership ledger: owner-only state of
-// this machine, which a checkout from git turns 0644 and the OMP update then
-// refuses to read.
+// this machine that no other checkout can vouch for.
 const ompOwnershipLedgerRel = omp.OMPModelProjectOwnershipRelativePath
 
 // ompOwnershipLedgerTrackedHint is the update line for an OMP ledger git still
-// tracks; the chmod restores the mode a checkout dropped.
-const ompOwnershipLedgerTrackedHint = "참고: " + ompOwnershipLedgerRel + "은 이 기기 전용(0600) 기록인데 git이 추적합니다. " +
-	"체크아웃된 사본은 0644라 OMP 갱신이 거부합니다. git rm --cached " + ompOwnershipLedgerRel +
-	" 후 chmod 600 " + ompOwnershipLedgerRel
+// tracks. A tracked copy holds another checkout's records whatever its mode,
+// so the fix moves it aside and lets the update rebuild it; a chmod would
+// import those records instead.
+const ompOwnershipLedgerTrackedHint = "참고: " + ompOwnershipLedgerRel + "은 이 기기 전용 기록인데 git이 추적합니다. " +
+	"git rm --cached " + ompOwnershipLedgerRel + " 후 커밋하고, 체크아웃된 사본은 .autopus/ 밖으로 옮긴 뒤 auto update로 다시 만드세요. " +
+	"권한(chmod)만 바꿔 쓰면 다른 체크아웃의 기록을 그대로 들여옵니다."
 
 // hintTrackedPermissionLedger prints a hint for each machine-local ledger the
 // git index of dir holds.
