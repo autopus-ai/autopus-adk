@@ -241,7 +241,7 @@ for helper in pins shipped-pins shipped-pins-a57 coordinates archive; do
 done
 install -m 0700 "$lineage" "$temp/verify-public-key-lineage.sh"
 ln -s -- "$lineage_assets" "$temp/verify-public-key-lineage-assets.sh"
-if output=$(GITHUB_REF_NAME=v0.60.5 PATH="$PATH" \
+if output=$(GITHUB_REF_NAME=v0.60.6 PATH="$PATH" \
   bash "$temp/verify-public-key-lineage.sh" 2>&1); then
   fail 'symlinked lineage asset helper passed'
 fi
