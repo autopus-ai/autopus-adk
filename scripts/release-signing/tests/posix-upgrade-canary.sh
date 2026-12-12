@@ -256,6 +256,10 @@ case "$MODE" in
         write_provenance
         assert_version "$AUTO" "$NEW_VERSION"
         cp -R "$FIXTURE_ROOT/." "$PROJECT/"
+        # Git stores only 0644/0755, but v0.50.108 wrote these owner-only.
+        # Restore what that release left, or update treats the manifest as a
+        # copy from elsewhere and rightly trusts none of its claims.
+        chmod 0600 "$PROJECT/.autopus/omp-manifest.json" "$PROJECT/.omp/config.yml"
         initialize_git_repo
         assert_legacy_fixture
         run_update_and_assertions
