@@ -48,7 +48,7 @@ stayed forever and a renamed key needed `--force`, which also hid real new debt.
   can tell "pinned" from "not a mirror". The test is a Go test function, found by its declaration
   (`func TestUserParity(`; not `TestUserParityLater`, not a comment naming it), or a quoted test title, found inside
   a matching pair of quotes in a test file (`pinned-by: "user parity"` for `it('user parity', …)`; an apostrophe in
-  the title is kept). An unquoted name is a Go test function or a one-word title quoted whole in a test file (`it('UserParity', …)`); one found as neither is rejected with a hint to quote the title. It must appear in a
+  the title is kept). An unquoted name is a Go test function or a one-word title. A title counts only as the first argument of `it`, `test`, `describe` or a sibling (`it.each(…)`, `test.skip`), so `const role = 'user'` is not a test; a name found as neither is rejected with a hint to quote the title. It must appear in a
   test file the scan reads (Go and TypeScript/JavaScript test files, `verifygate.IsTest`); each file is searched
   for the plain name first, so the exact pattern runs only on the few files that contain it. The prefix is read in any case and spacing (`Pinned by:`).
   A row whose test no test file declares, or that names none, is a `bad-declaration` item, so deleting the parity

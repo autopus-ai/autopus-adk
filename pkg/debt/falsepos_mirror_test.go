@@ -138,6 +138,11 @@ func TestFalsePositives_PinnedByNeedsADeclaredTest(t *testing.T) {
 	write(t, root, "backend/other_test.go", "package backend\n\nfunc TestUserParity(t *testing.T) {}\n")
 	assert.Empty(t, check("pinned-by: TestUserParity"))
 
+	// A string that is not a test title does not count.
+	write(t, root, "frontend/login.test.ts", "const role = 'user'\nit('user can log in', () => { expect(role).toBe('user') })\n")
+	require.Len(t, check(`pinned-by: "user"`), 1)
+	require.Len(t, check("pinned-by: user"), 1)
+
 	// A quoted title keeps an apostrophe, and only its own title counts.
 	assert.Empty(t, check(`pinned-by: "doesn't drift from the Go type"`))
 	write(t, root, "frontend/user.test.ts", "it(\"doesn't crash on an empty form\", () => {})\n")
