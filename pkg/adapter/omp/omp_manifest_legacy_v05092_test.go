@@ -88,3 +88,23 @@ func TestPreviewManifest_KeepsOnlyClaimsTrustedRecordsBack(t *testing.T) {
 	require.NoError(t, os.WriteFile(full, append(sample, '\n'), 0o644))
 	assert.NotContains(t, PreviewManifest(root, manifest).Files, rel, "edited bytes lose it")
 }
+
+// v0.50.92 keyed its manifest with filepath.Join, so on Windows a key holds
+// backslashes while the record uses slashes. On other systems the native key
+// already is the slash form, and this only pins that the lookup still works.
+func TestWithoutUnverifiedOMPClaims_MatchesTheRecordUnderANativeKey(t *testing.T) {
+	t.Parallel()
+	rel := ".omp/agents/executor.md"
+	sample := readV05092Sample(t, rel)
+	native := filepath.FromSlash(rel)
+	manifest := adapter.NewManifest(adapterName)
+	manifest.Files[native] = adapter.ManifestFile{Checksum: "unverified", Policy: adapter.OverwriteAlways}
+	read := func(got string) ([]byte, error) {
+		require.Equal(t, native, got)
+		return sample, nil
+	}
+
+	kept := withoutUnverifiedOMPClaims(manifest, read, ompV05092Outputs)
+	require.Contains(t, kept.Files, native)
+	assert.Equal(t, ompV05092Outputs[rel], kept.Files[native].Checksum)
+}

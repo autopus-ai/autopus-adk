@@ -112,8 +112,10 @@ func withoutUnverifiedOMPClaims(
 	untrusted := *manifest
 	untrusted.Files = map[string]adapter.ManifestFile{}
 	for rel, previous := range manifest.Files {
-		want, known := outputs[rel]
-		if rel != configFile && !known {
+		// v0.50.92 keyed its manifest with the OS separator; the record uses
+		// slashes.
+		want, known := outputs[filepath.ToSlash(rel)]
+		if filepath.ToSlash(rel) != configFile && !known {
 			continue
 		}
 		data, err := read(rel)
@@ -122,7 +124,7 @@ func withoutUnverifiedOMPClaims(
 			// so the file is left as it is.
 			continue
 		}
-		if rel == configFile {
+		if filepath.ToSlash(rel) == configFile {
 			if previous.Policy == adapter.OverwriteMarker && ompMarkedBlockIsLegacyBridge(string(data)) {
 				untrusted.Files[rel] = adapter.ManifestFile{Checksum: previous.Checksum, Policy: adapter.OverwriteMarker}
 			}
