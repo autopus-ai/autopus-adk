@@ -1,6 +1,6 @@
 # Release v0.60.5 (A65)
 
-Status: prepared 2026-12-12, not published. A65 is `v0.60.5`. A64 is
+Status: published 2026-12-12 (release `479069089`, tag object `753fcad0`, source `e939df5c`; Release run 48915383994 passed on attempt 1, Upgrade Canary 48918189415 passed, tap `e3e761b4`; `--apply` committed on the first attempt). A65 is `v0.60.5`. A64 is
 `v0.60.4`, immutable release `478103098`; see
 [release-v0.60.4.md](release-v0.60.4.md).
 
