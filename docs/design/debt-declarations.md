@@ -44,13 +44,17 @@ stayed forever and a renamed key needed `--force`, which also hid real new debt.
   holds no path, a row stands for one side, and the scan judges the rows, so a stale mirror row blocks like a stale
   parallel row even though mirror items themselves never block. Two kinds of row are expected: "not a mirror" (two
   enums that share a few words, an SDK call beside an engine call), and a real mirror that a parity test keeps in step.
-- **`pinned-by: <test> [why]`** as the reason says a parity test keeps a real mirror in step, so a reviewer can tell
-  "pinned" from "not a mirror". The first word after the prefix must appear in a test file the scan reads
-  (`*_test.go`, `*_test.py`, `test_*.py`, `*.test.*`, `*.spec.*`): a Go test name or a TypeScript test title. A row
-  whose test no test file mentions, or that names none, is a `bad-declaration` item, so deleting the parity test
-  brings the mirror back instead of leaving it declared.
+- **`pinned-by: <test> [why]`** as a mirror row's reason says a parity test keeps a real mirror in step, so a reviewer
+  can tell "pinned" from "not a mirror". The test is a Go test name, matched as a whole word (`TestUserParity`, not
+  `TestUserParityLater`), or a quoted test title, matched with the quotes a test file writes around it
+  (`pinned-by: "user parity"` for `it('user parity', …)`). It must appear in a test file the scan reads (Go and
+  TypeScript/JavaScript test files, `verifygate.IsTest`). The prefix is read in any case and spacing (`Pinned by:`).
+  A row whose test no test file declares, or that names none, is a `bad-declaration` item, so deleting the parity
+  test brings the mirror back. Only mirror rows are checked: other kinds keep any reason, and orphan and
+  churned-pin rows stay judged where they are measured.
 - **Getting the key:** `auto debt check --keys` prints each new declarable item as a row with an empty reason;
-  `auto debt --keys` and `auto debt orphans --keys` print every declarable item. Copy the row and fill in the reason.
+  `auto debt --keys` and `auto debt orphans --keys` print every declarable item (mirrors never block, so their rows come
+  from `auto debt --keys`). Copy the row and fill in the reason.
 
 ## Why
 
@@ -72,6 +76,8 @@ stayed forever and a renamed key needed `--force`, which also hid real new debt.
   of the same shape exactly as a stale parallel row would.
 - **Checking that a `pinned-by` test compares the two sides.** Only that the name exists is checked; what the test
   asserts is left to review.
+- **A substring match on the first word.** A longer test name or a title containing the words would keep a deleted
+  parity test's row valid.
 - **Orphan rows by full key.** The key contains the file, so a moved function would lose its row.
 - **Judging orphan rows in `auto debt check`.** The check (and the Stop hook) do not measure orphans, which read every
   code file; judging the rows there would report every orphan row as stale.

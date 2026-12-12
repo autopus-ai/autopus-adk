@@ -35,7 +35,7 @@ func newDebtCmd() *cobra.Command {
 			"routes no client requests, unused tables) is reported here and by `orphans`, and never blocks. Churned pins are " +
 			"test lines git history shows edited again and again in a literal only (a version, a count, a wording pinned " +
 			"by hand); they are reported here and never block. A repeated " +
-			"block, parallel implementation, half-wired item or churned pin that is not debt is declared in " + debt.FalsePositivesPath +
+			"block, parallel implementation, cross-language mirror, half-wired item or churned pin that is not debt is declared in " + debt.FalsePositivesPath +
 			": one row per item, `key<TAB>location<TAB>other_location<TAB>reason`, with NUL in the key written as \\u0000 " +
 			"and the reason required; a row stands for one item (the one in its location's file first, else any of its key), " +
 			"and the key holds no file, so a moved item keeps its row. " +
@@ -43,7 +43,9 @@ func newDebtCmd() *cobra.Command {
 			"baseline; a row without a reason, or one that matches nothing any more, is reported and blocks like new debt. " +
 			"Orphan and churned-pin rows are judged where those are measured and never block. A churned-pin key is the " +
 			"line's shape; the location binds the row to its file and line (a renamed file's row follows the line), and " +
-			"the row is stale once no line of that shape is left in the file.",
+			"the row is stale once no line of that shape is left in the file. A mirror row's reason may be " +
+			"`pinned-by: <TestName>` or `pinned-by: \"<test title>\"`: the parity test must still be declared in a scanned " +
+			"test file, or the row is reported.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if churnDays < 1 || churnMin < 1 {

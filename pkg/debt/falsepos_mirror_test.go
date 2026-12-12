@@ -3,7 +3,6 @@ package debt
 import (
 	"context"
 	"os/exec"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -64,32 +63,51 @@ func TestFalsePositives_MirrorPinnedByATest(t *testing.T) {
 	require.NoError(t, err)
 	mirrors := kindItems(got, KindMirror)
 	require.Len(t, mirrors, 2)
-	rows := fpRow(mirrors[0], "pinned-by: TestUserParity the wire type") + fpRow(mirrors[1], "pinned-by: user parity")
+	scan := func(rows string) []Item {
+		t.Helper()
+		write(t, root, FalsePositivesPath, rows)
+		got, err := Scan(ctx, root, 300)
+		require.NoError(t, err)
+		return got
+	}
+	rows := fpRow(mirrors[0], "pinned-by: TestUserParity the wire type") + fpRow(mirrors[1], `pinned-by: "user parity" in vitest`)
 
-	// The named tests exist (a Go test, and a TS test named by its title).
+	// The named tests exist: a Go test name, a TS test title in quotes.
 	write(t, root, "backend/user_test.go", "package backend\n\nfunc TestUserParity(t *testing.T) {}\n")
 	write(t, root, "frontend/user.test.ts", "it('user parity', () => {})\n")
-	write(t, root, FalsePositivesPath, rows)
-	got, err = Scan(ctx, root, 300)
-	require.NoError(t, err)
+	got = scan(rows)
 	assert.Empty(t, kindItems(got, KindMirror))
 	assert.Empty(t, declItems(got))
 
-	// A test only a non-test file mentions does not pin anything.
-	write(t, root, "backend/user_test.go", "package backend\n")
+	// Deleting either parity test brings its mirror back, even when a test of
+	// a longer name or a title containing the words is left.
+	write(t, root, "backend/user_test.go", "package backend\n\nfunc TestUserParityLater(t *testing.T) {}\n")
 	write(t, root, "backend/notes.go", "package backend\n\n// TestUserParity was removed\n")
-	got, err = Scan(ctx, root, 300)
-	require.NoError(t, err)
+	write(t, root, "frontend/user.test.ts", "it('user parity check', () => {})\nit('the user parity', () => {})\n")
+	got = scan(rows)
 	bad := declItems(got)
-	require.Len(t, bad, 1)
-	assert.Contains(t, bad[0].Text, "no test file mentions")
-	assert.Len(t, kindItems(got, KindMirror), 1, "the rejected row declares nothing")
+	require.Len(t, bad, 2)
+	assert.Contains(t, bad[0].Text, "no test file declares")
+	assert.Len(t, kindItems(got, KindMirror), 2, "rejected rows declare nothing")
 
-	// The prefix with no name is rejected too.
-	write(t, root, FalsePositivesPath, fpRow(mirrors[0], "pinned-by:"))
+	// The prefix is read whatever its case and spacing; naming nothing is rejected.
+	for _, reason := range []string{"Pinned-by: TestNoSuch", "pinned by: TestNoSuch", "pinned-by : TestNoSuch", "pinned-by:"} {
+		bad = declItems(scan(fpRow(mirrors[0], reason)))
+		require.Len(t, bad, 1, reason)
+	}
+}
+
+func TestFalsePositives_PinnedByIsCheckedOnMirrorRowsOnly(t *testing.T) {
+	ctx := context.Background()
+	root := fpRepo(t)
+	got, err := Scan(ctx, root, 300)
+	require.NoError(t, err)
+	par := kindItems(got, KindParallel)
+	require.NotEmpty(t, par)
+	// Another kind keeps any reason, a pinned-by one included.
+	write(t, root, FalsePositivesPath, fpRow(par[0], "pinned-by: TestNoSuch two loaders"))
 	got, err = Scan(ctx, root, 300)
 	require.NoError(t, err)
-	bad = declItems(got)
-	require.Len(t, bad, 1)
-	assert.True(t, strings.Contains(bad[0].Text, "names no test"), bad[0].Text)
+	assert.Empty(t, declItems(got))
+	assert.Len(t, kindItems(got, KindParallel), len(par)-1)
 }

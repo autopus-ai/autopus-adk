@@ -1,91 +1,89 @@
 package debt
 
 import (
-	"bytes"
 	"fmt"
 	"os"
-	"path"
 	"path/filepath"
+	"regexp"
 	"strings"
+
+	"github.com/insajin/autopus-adk/pkg/verifygate"
 )
 
-// pinnedByPrefix starts the reason of a row that declares a real mirror
-// kept in step by a parity test: `pinned-by: <test name> [why]`. It tells a
-// reviewer "pinned" apart from "not a mirror", and a row whose test no test
-// file mentions any more is reported, so a removed test cannot leave its
-// mirror declared.
-const pinnedByPrefix = "pinned-by:"
+// A mirror row's reason `pinned-by: <test> [why]` says a parity test keeps a
+// real mirror in step. It tells a reviewer "pinned" apart from "not a
+// mirror", and a row whose test no test file declares any more is reported,
+// so deleting the parity test brings the mirror back. The test is a Go test
+// name (TestUserParity, matched as a whole word) or a quoted test title
+// (`pinned-by: "user parity"`, matched with the quotes a test file writes
+// around it).
+var (
+	pinnedByPrefix = regexp.MustCompile(`(?i)^\s*pinned[- ]by\s*:`)
+	pinnedQuoted   = regexp.MustCompile(`^\s*["'` + "`" + `]([^"'` + "`" + `]+)["'` + "`" + `]`)
+)
 
-// pinnedTest returns the test a reason names after pinnedByPrefix; ok is
-// false for any other reason, and name is "" when the prefix names nothing.
-func pinnedTest(reason string) (name string, ok bool) {
-	rest, ok := strings.CutPrefix(reason, pinnedByPrefix)
-	if !ok {
-		return "", false
+// pinnedTest returns how a test file must mention the named test; ok is
+// false for a reason without the prefix, and the pattern is nil when the
+// prefix names nothing.
+func pinnedTest(reason string) (name string, pattern *regexp.Regexp, ok bool) {
+	loc := pinnedByPrefix.FindStringIndex(reason)
+	if loc == nil {
+		return "", nil, false
 	}
-	if fields := strings.Fields(rest); len(fields) > 0 {
-		return fields[0], true
+	rest := reason[loc[1]:]
+	if m := pinnedQuoted.FindStringSubmatch(rest); m != nil && strings.TrimSpace(m[1]) != "" {
+		title := m[1]
+		return `"` + title + `"`, regexp.MustCompile(`["'` + "`" + `]` + regexp.QuoteMeta(title) + `["'` + "`" + `]`), true
 	}
-	return "", true
+	fields := strings.Fields(rest)
+	if len(fields) == 0 {
+		return "", nil, true
+	}
+	return fields[0], regexp.MustCompile(`(?:^|[^A-Za-z0-9_])` + regexp.QuoteMeta(fields[0]) + `(?:[^A-Za-z0-9_]|$)`), true
 }
 
-// isTestFile reports a test file of the languages the scan reads.
-func isTestFile(f string) bool {
-	base := path.Base(f)
-	for _, suffix := range []string{"_test.go", "_test.py"} {
-		if strings.HasSuffix(base, suffix) {
-			return true
-		}
-	}
-	if strings.HasPrefix(base, "test_") && strings.HasSuffix(base, ".py") {
-		return true
-	}
-	for _, infix := range []string{".test.", ".spec."} {
-		if strings.Contains(base, infix) {
-			return true
-		}
-	}
-	return false
-}
-
-// checkPinned moves each row whose pinned-by test is missing, or that names
-// none, from the valid rows to the bad ones. files are the scanned files,
-// relative to root; only test files among them are read, and only while a
-// named test is still unfound.
+// checkPinned moves each mirror row whose pinned-by test is missing, or that
+// names none, from the valid rows to the bad ones. Only mirror rows are
+// checked: other kinds keep any reason, and orphan and churned-pin rows are
+// judged where those are measured. files are the scanned files, relative to
+// root; only test files among them are read, and only while a named test is
+// still unfound.
 func (fp *falsePositives) checkPinned(root string, files []string) {
-	want := map[string]bool{}
+	isMirror := func(r falsePositive) bool { return strings.HasPrefix(r.key, string(KindMirror)+"\x00") }
+	want := map[string]*regexp.Regexp{}
+	found := map[string]bool{}
 	for _, r := range fp.rows {
-		if name, ok := pinnedTest(r.reason); ok && name != "" {
-			want[name] = false
+		if name, pattern, ok := pinnedTest(r.reason); ok && pattern != nil && isMirror(r) {
+			want[name] = pattern
 		}
 	}
-	missing := len(want)
 	for _, f := range files {
-		if missing == 0 {
+		if len(found) == len(want) {
 			break
 		}
-		if !isTestFile(f) {
+		if !verifygate.IsTest(f) {
 			continue
 		}
 		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
 		if err != nil {
 			continue
 		}
-		for name, found := range want {
-			if !found && bytes.Contains(data, []byte(name)) {
-				want[name] = true
-				missing--
+		for name, pattern := range want {
+			if !found[name] && pattern.Match(data) {
+				found[name] = true
 			}
 		}
 	}
 	kept := fp.rows[:0:0]
 	for _, r := range fp.rows {
-		name, ok := pinnedTest(r.reason)
+		name, pattern, ok := pinnedTest(r.reason)
 		switch {
-		case ok && name == "":
-			fp.bad = append(fp.bad, badRow(r.line, fmt.Sprintf("%s says %q but names no test", EscapeKey(r.key), pinnedByPrefix)))
-		case ok && !want[name]:
-			fp.bad = append(fp.bad, badRow(r.line, fmt.Sprintf("%s is pinned by %s, which no test file mentions; "+
+		case !ok || !isMirror(r):
+			kept = append(kept, r)
+		case pattern == nil:
+			fp.bad = append(fp.bad, badRow(r.line, fmt.Sprintf("%s says pinned-by but names no test", EscapeKey(r.key))))
+		case !found[name]:
+			fp.bad = append(fp.bad, badRow(r.line, fmt.Sprintf("%s is pinned by %s, which no test file declares; "+
 				"name the test that keeps the mirror in step, or give another reason", EscapeKey(r.key), name)))
 		default:
 			kept = append(kept, r)
