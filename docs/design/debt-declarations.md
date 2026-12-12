@@ -45,10 +45,12 @@ stayed forever and a renamed key needed `--force`, which also hid real new debt.
   parallel row even though mirror items themselves never block. Two kinds of row are expected: "not a mirror" (two
   enums that share a few words, an SDK call beside an engine call), and a real mirror that a parity test keeps in step.
 - **`pinned-by: <test> [why]`** as a mirror row's reason says a parity test keeps a real mirror in step, so a reviewer
-  can tell "pinned" from "not a mirror". The test is a Go test name, matched as a whole word (`TestUserParity`, not
-  `TestUserParityLater`), or a quoted test title, matched with the quotes a test file writes around it
-  (`pinned-by: "user parity"` for `it('user parity', …)`). It must appear in a test file the scan reads (Go and
-  TypeScript/JavaScript test files, `verifygate.IsTest`). The prefix is read in any case and spacing (`Pinned by:`).
+  can tell "pinned" from "not a mirror". The test is a Go test function, found by its declaration
+  (`func TestUserParity(`; not `TestUserParityLater`, not a comment naming it), or a quoted test title, found inside
+  a matching pair of quotes in a test file (`pinned-by: "user parity"` for `it('user parity', …)`; an apostrophe in
+  the title is kept). An unquoted name is a Go test function or a one-word title quoted whole in a test file (`it('UserParity', …)`); one found as neither is rejected with a hint to quote the title. It must appear in a
+  test file the scan reads (Go and TypeScript/JavaScript test files, `verifygate.IsTest`); each file is searched
+  for the plain name first, so the exact pattern runs only on the few files that contain it. The prefix is read in any case and spacing (`Pinned by:`).
   A row whose test no test file declares, or that names none, is a `bad-declaration` item, so deleting the parity
   test brings the mirror back. Only mirror rows are checked: other kinds keep any reason, and orphan and
   churned-pin rows stay judged where they are measured.

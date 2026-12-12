@@ -1,6 +1,7 @@
 package debt
 
 import (
+	"bytes"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -13,33 +14,55 @@ import (
 // A mirror row's reason `pinned-by: <test> [why]` says a parity test keeps a
 // real mirror in step. It tells a reviewer "pinned" apart from "not a
 // mirror", and a row whose test no test file declares any more is reported,
-// so deleting the parity test brings the mirror back. The test is a Go test
-// name (TestUserParity, matched as a whole word) or a quoted test title
-// (`pinned-by: "user parity"`, matched with the quotes a test file writes
-// around it).
+// so deleting the parity test brings the mirror back. An unquoted name is a
+// Go test function (found as `func TestUserParity(`) or a one-word test title
+// (found as the whole quoted title, 'UserParity'); a title of several words is
+// quoted in the reason (`pinned-by: "user parity"`) and found inside the same
+// kind of quotes in a test file. A comment naming the test is not the test.
 var (
 	pinnedByPrefix = regexp.MustCompile(`(?i)^\s*pinned[- ]by\s*:`)
-	pinnedQuoted   = regexp.MustCompile(`^\s*["'` + "`" + `]([^"'` + "`" + `]+)["'` + "`" + `]`)
+	pinnedQuoted   = regexp.MustCompile("^\\s*(?:\"([^\"]+)\"|'([^']+)'|`([^`]+)`)")
+	goIdent        = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 )
 
-// pinnedTest returns how a test file must mention the named test; ok is
-// false for a reason without the prefix, and the pattern is nil when the
-// prefix names nothing.
-func pinnedTest(reason string) (name string, pattern *regexp.Regexp, ok bool) {
+// pinnedRef is how a test file must name a pinned test: a cheap literal any
+// matching file contains, then the exact pattern.
+type pinnedRef struct {
+	name    string
+	literal []byte
+	pattern *regexp.Regexp
+	problem string // why the reason names no usable test
+}
+
+// pinnedTest reads a reason; ok is false for a reason without the prefix.
+func pinnedTest(reason string) (ref pinnedRef, ok bool) {
 	loc := pinnedByPrefix.FindStringIndex(reason)
 	if loc == nil {
-		return "", nil, false
+		return ref, false
 	}
 	rest := reason[loc[1]:]
-	if m := pinnedQuoted.FindStringSubmatch(rest); m != nil && strings.TrimSpace(m[1]) != "" {
-		title := m[1]
-		return `"` + title + `"`, regexp.MustCompile(`["'` + "`" + `]` + regexp.QuoteMeta(title) + `["'` + "`" + `]`), true
+	if m := pinnedQuoted.FindStringSubmatch(rest); m != nil {
+		title := m[1] + m[2] + m[3]
+		var alts []string
+		for _, q := range []string{`"`, `'`, "`"} {
+			if !strings.Contains(title, q) {
+				alts = append(alts, q+regexp.QuoteMeta(title)+q)
+			}
+		}
+		return pinnedRef{name: `"` + title + `"`, literal: []byte(title),
+			pattern: regexp.MustCompile(strings.Join(alts, "|"))}, true
 	}
 	fields := strings.Fields(rest)
-	if len(fields) == 0 {
-		return "", nil, true
+	switch {
+	case len(fields) == 0:
+		return pinnedRef{problem: "names no test"}, true
+	case !goIdent.MatchString(fields[0]):
+		return pinnedRef{name: fields[0], problem: "names no Go test function; quote a test title: pinned-by: \"<title>\""}, true
 	}
-	return fields[0], regexp.MustCompile(`(?:^|[^A-Za-z0-9_])` + regexp.QuoteMeta(fields[0]) + `(?:[^A-Za-z0-9_]|$)`), true
+	name := regexp.QuoteMeta(fields[0])
+	return pinnedRef{name: fields[0], literal: []byte(fields[0]),
+		pattern: regexp.MustCompile(`(?m)^func\s+(?:\([^)]*\)\s*)?` + name + `\s*[\[(]|"` + name + `"|'` + name + `'|` +
+			"`" + name + "`")}, true
 }
 
 // checkPinned moves each mirror row whose pinned-by test is missing, or that
@@ -50,11 +73,11 @@ func pinnedTest(reason string) (name string, pattern *regexp.Regexp, ok bool) {
 // still unfound.
 func (fp *falsePositives) checkPinned(root string, files []string) {
 	isMirror := func(r falsePositive) bool { return strings.HasPrefix(r.key, string(KindMirror)+"\x00") }
-	want := map[string]*regexp.Regexp{}
+	want := map[string]pinnedRef{}
 	found := map[string]bool{}
 	for _, r := range fp.rows {
-		if name, pattern, ok := pinnedTest(r.reason); ok && pattern != nil && isMirror(r) {
-			want[name] = pattern
+		if ref, ok := pinnedTest(r.reason); ok && ref.problem == "" && isMirror(r) {
+			want[ref.name] = ref
 		}
 	}
 	for _, f := range files {
@@ -68,23 +91,28 @@ func (fp *falsePositives) checkPinned(root string, files []string) {
 		if err != nil {
 			continue
 		}
-		for name, pattern := range want {
-			if !found[name] && pattern.Match(data) {
+		for name, ref := range want {
+			// The literal filter keeps the pattern off nearly every file.
+			if !found[name] && bytes.Contains(data, ref.literal) && ref.pattern.Match(data) {
 				found[name] = true
 			}
 		}
 	}
 	kept := fp.rows[:0:0]
 	for _, r := range fp.rows {
-		name, pattern, ok := pinnedTest(r.reason)
+		ref, ok := pinnedTest(r.reason)
 		switch {
 		case !ok || !isMirror(r):
 			kept = append(kept, r)
-		case pattern == nil:
-			fp.bad = append(fp.bad, badRow(r.line, fmt.Sprintf("%s says pinned-by but names no test", EscapeKey(r.key))))
-		case !found[name]:
-			fp.bad = append(fp.bad, badRow(r.line, fmt.Sprintf("%s is pinned by %s, which no test file declares; "+
-				"name the test that keeps the mirror in step, or give another reason", EscapeKey(r.key), name)))
+		case ref.problem != "":
+			fp.bad = append(fp.bad, badRow(r.line, fmt.Sprintf("%s says pinned-by but %s", EscapeKey(r.key), ref.problem)))
+		case !found[ref.name]:
+			hint := ""
+			if !strings.HasPrefix(ref.name, `"`) {
+				hint = " (a test title goes in quotes: pinned-by: \"<title>\")"
+			}
+			fp.bad = append(fp.bad, badRow(r.line, fmt.Sprintf("%s is pinned by %s, which no test file declares%s; "+
+				"name the test that keeps the mirror in step, or give another reason", EscapeKey(r.key), ref.name, hint)))
 		default:
 			kept = append(kept, r)
 		}

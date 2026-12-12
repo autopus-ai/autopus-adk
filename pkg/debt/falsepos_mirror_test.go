@@ -111,3 +111,35 @@ func TestFalsePositives_PinnedByIsCheckedOnMirrorRowsOnly(t *testing.T) {
 	assert.Empty(t, declItems(got))
 	assert.Len(t, kindItems(got, KindParallel), len(par)-1)
 }
+
+func TestFalsePositives_PinnedByNeedsADeclaredTest(t *testing.T) {
+	ctx := context.Background()
+	root := mirrorProject(t)
+	got, err := Scan(ctx, root, 300)
+	require.NoError(t, err)
+	mirror := kindItems(got, KindMirror)[0]
+	check := func(reason string) []Item {
+		t.Helper()
+		write(t, root, FalsePositivesPath, fpRow(mirror, reason))
+		got, err := Scan(ctx, root, 300)
+		require.NoError(t, err)
+		return declItems(got)
+	}
+	write(t, root, "frontend/user.test.ts", "it('user parity', () => {})\nit(\"doesn't drift from the Go type\", () => {})\n")
+
+	// An unquoted title is not a Go test function: rejected, with the fix.
+	bad := check("pinned-by: user parity")
+	require.Len(t, bad, 1)
+	assert.Contains(t, bad[0].Text, "a test title goes in quotes")
+
+	// A Go test only a comment of a test file names does not pin anything.
+	write(t, root, "backend/other_test.go", "package backend\n\n// The checks moved out of TestUserParity.\n")
+	require.Len(t, check("pinned-by: TestUserParity"), 1)
+	write(t, root, "backend/other_test.go", "package backend\n\nfunc TestUserParity(t *testing.T) {}\n")
+	assert.Empty(t, check("pinned-by: TestUserParity"))
+
+	// A quoted title keeps an apostrophe, and only its own title counts.
+	assert.Empty(t, check(`pinned-by: "doesn't drift from the Go type"`))
+	write(t, root, "frontend/user.test.ts", "it(\"doesn't crash on an empty form\", () => {})\n")
+	require.Len(t, check(`pinned-by: "doesn't drift from the Go type"`), 1)
+}
