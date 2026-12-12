@@ -206,13 +206,18 @@ func (workspace *ompRootedWorkspace) readFile(path string, limit int64) ([]byte,
 	return data, info, nil
 }
 
+// errOMPNotOwnerOnly marks an owner-only OMP file whose mode is not 0600. The
+// message stays neutral: a chmod would make the file pass without making its
+// content this machine's own.
+var errOMPNotOwnerOnly = errors.New("must have mode 0600")
+
 func (workspace *ompRootedWorkspace) readOwnerOnlyFile(path string, limit int64) ([]byte, fs.FileInfo, error) {
 	data, info, err := workspace.readFile(path, limit)
 	if err != nil {
 		return nil, nil, err
 	}
 	if info.Mode().Perm() != 0o600 {
-		return nil, nil, fmt.Errorf("OMP path %s must have mode 0600", path)
+		return nil, nil, fmt.Errorf("OMP path %s %w", path, errOMPNotOwnerOnly)
 	}
 	return data, info, nil
 }

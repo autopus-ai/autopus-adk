@@ -62,6 +62,7 @@ func TestReadOMPModelProjectOwnershipAt_MissingInvalidAndCanonical(t *testing.T)
 		_, exists, err := readOMPModelProjectOwnershipAt(workspace)
 		assert.False(t, exists)
 		assert.ErrorContains(t, err, "mode 0600")
+		assert.ErrorContains(t, err, "move the file out of .autopus/", "the refusal names the rebuild, not a chmod")
 	})
 }
 

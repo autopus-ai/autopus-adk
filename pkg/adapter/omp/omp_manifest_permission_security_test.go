@@ -34,6 +34,7 @@ func TestOMPClean_RejectsWorldReadableManifestClaimingUserSkill(t *testing.T) {
 
 	err = NewWithRoot(root).Clean(context.Background())
 	require.ErrorContains(t, err, "must have mode 0600")
+	assert.NotContains(t, err.Error(), "chmod", "a refusal for any owner-only file never suggests making it pass")
 	preserved, readErr := os.ReadFile(fullSkillPath)
 	require.NoError(t, readErr)
 	assert.Equal(t, skillContent, preserved)

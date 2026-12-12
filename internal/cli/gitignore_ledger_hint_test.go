@@ -88,3 +88,31 @@ func TestResolvePreviewAction_FollowsTheClaudeUpdate(t *testing.T) {
 	assert.Equal(t, adapter.ActionCreate, resolvePreviewAction(dir, "claude-code", ledger, manifest))
 	assert.Equal(t, adapter.ActionSkip, resolvePreviewAction(dir, "codex", ledger, manifest))
 }
+
+// A committed OMP ownership ledger comes back 0644 from every checkout, which
+// the OMP update refuses; update ignores it from now on and names the fix.
+func TestApplyGitignoreUpdate_HintsAtATrackedOMPOwnershipLedger(t *testing.T) {
+	t.Parallel()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("git unavailable")
+	}
+	dir := t.TempDir()
+	runLedgerGit(t, dir, "init", "-q")
+	ledger := filepath.Join(dir, filepath.FromSlash(ompOwnershipLedgerRel))
+	require.NoError(t, os.MkdirAll(filepath.Dir(ledger), 0o755))
+	require.NoError(t, os.WriteFile(ledger, []byte("{}\n"), 0o600))
+	hint := "  " + ompOwnershipLedgerTrackedHint + "\n"
+
+	var out bytes.Buffer
+	require.NoError(t, applyGitignoreUpdate(&out, dir))
+	assert.NotContains(t, out.String(), hint, "an untracked ledger needs no hint")
+	runLedgerGit(t, dir, "check-ignore", "-q", "--", ompOwnershipLedgerRel)
+
+	runLedgerGit(t, dir, "add", "-f", "--", ompOwnershipLedgerRel)
+	out.Reset()
+	require.NoError(t, applyGitignoreUpdate(&out, dir))
+	assert.Contains(t, out.String(), hint)
+	assert.Contains(t, ompOwnershipLedgerTrackedHint, "git rm --cached "+ompOwnershipLedgerRel)
+	assert.NotContains(t, ompOwnershipLedgerTrackedHint, "chmod 600", "a chmod would import another checkout's records")
+	assert.Contains(t, ompOwnershipLedgerTrackedHint, "auto update")
+}

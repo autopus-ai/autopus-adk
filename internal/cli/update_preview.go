@@ -10,6 +10,7 @@ import (
 
 	"github.com/insajin/autopus-adk/pkg/adapter"
 	"github.com/insajin/autopus-adk/pkg/adapter/claude"
+	"github.com/insajin/autopus-adk/pkg/adapter/omp"
 	"github.com/insajin/autopus-adk/pkg/config"
 )
 
@@ -105,6 +106,9 @@ func buildPlatformPreview(ctx context.Context, dir string, cfg *config.HarnessCo
 	manifest, err := adapter.LoadManifest(dir, platform)
 	if err != nil {
 		return nil, false, err
+	}
+	if platform == "omp" {
+		manifest = omp.PreviewManifest(dir, manifest)
 	}
 
 	items := make([]previewItem, 0, len(files)+1)

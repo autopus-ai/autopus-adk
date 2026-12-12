@@ -608,3 +608,10 @@ RC에 TUIUX 밖의 생성 내용 변경이 더 들어오면 golden은 다시 깨
   (update 흐름은 backup 사본까지)만 바뀐다. 더해지거나 사라진 경로는 없고 stdout golden은 그대로다.
 - 검증: 기록 전 CI의 `test-cli (1/5)`가 `TestInitReview_S6ShowsTheSettingsBeforeAnyWrite`의 이 checksum 차이로 실패했고,
   기록 뒤 두 테스트가 env 없이 통과한다.
+
+## 2026-12-12: OMP 소유권 ledger ignore (fix/omp-ownership-ledger-ignore)
+
+- 원인: 관리 `.gitignore` 패턴에 `.autopus/omp-model-project-ownership-v1.json`이 더해졌다.
+- 기록: `UPDATE_GOLDEN=1 go test ./internal/cli -run '^(TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput|TestInitReview_S6ShowsTheSettingsBeforeAnyWrite)$'`.
+- 차이: NPD 다섯 개에서 `.gitignore` checksum만 바뀐다. 더해지거나 사라진 경로는 없고 stdout golden은 그대로다.
+- 검증: 기록 전 두 테스트가 이 checksum 차이로 실패했고, 기록 뒤 env 없이 통과한다.

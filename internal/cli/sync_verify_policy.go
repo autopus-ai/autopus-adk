@@ -29,10 +29,11 @@ var rootTrackedPrefixes = []string{
 }
 
 var generatedRuntimeExact = map[string]bool{
-	".agents/plugins/marketplace.json":      true,
-	".autopus/context/signatures.md":        true,
-	".autopus/claude-code-permissions.json": true,
-	"config.toml":                           true,
+	".agents/plugins/marketplace.json":             true,
+	".autopus/context/signatures.md":               true,
+	".autopus/claude-code-permissions.json":        true,
+	".autopus/omp-model-project-ownership-v1.json": true,
+	"config.toml": true,
 }
 
 var generatedRuntimePrefixes = []string{
