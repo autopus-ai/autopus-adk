@@ -20,8 +20,12 @@ func writeReclaimText(w io.Writer, d diskReclaimData) {
 	}
 	for _, kind := range []diskReclaimKind{d.Worktrees, d.Regenerable, d.Scratchpads, d.LargeFiles} {
 		for _, c := range kind.Candidates {
-			fmt.Fprintln(w, terminalSafe(fmt.Sprintf("  %s %s reason=%s idle=%dm size=%s", c.Kind,
-				diskspace.DisplayPath(c.Path), c.Reason, c.IdleMinutes, diskspace.SizeString(c.Bytes))))
+			line := fmt.Sprintf("  %s %s reason=%s idle=%dm size=%s", c.Kind,
+				diskspace.DisplayPath(c.Path), c.Reason, c.IdleMinutes, diskspace.SizeString(c.Bytes))
+			if c.Merge != "" {
+				line += " merge=" + c.Merge
+			}
+			fmt.Fprintln(w, terminalSafe(line))
 		}
 	}
 	if len(d.LargeFiles.Candidates) > 0 {

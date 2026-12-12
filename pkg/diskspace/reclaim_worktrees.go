@@ -118,6 +118,12 @@ func ScanWorktreeReclaim(ctx context.Context, in WorktreeReclaimInput) WorktreeR
 				Unlock: unlock, LockReason: item.LockReason, cwds: in.Cwds, alive: in.Alive, guardIgnored: wide,
 			}
 			c.agentPID, c.agentStart, _ = parseAgentLock(item.LockReason)
+			if item.Merged == True {
+				c.Merge = MergeAncestor
+				if item.Squashed {
+					c.Merge = MergeSquash
+				}
+			}
 			if item.Merged != True && item.Pushed == True && !wide {
 				c.PushedRef = item.PushedRef
 			}
@@ -257,10 +263,7 @@ func recheckWorktree(ctx context.Context, run Runner, c ReclaimCandidate, state 
 		// own reflog is gone: still on a branch, or HEAD merged (review r2).
 		_, onBranch := git(ctx, run, c.Path, "symbolic-ref", "-q", "HEAD")
 		if onBranch != nil {
-			if c.BaseRef == "" {
-				return outcomeChanged
-			}
-			if _, err := git(ctx, run, c.Path, "merge-base", "--is-ancestor", "HEAD", c.BaseRef); err != nil {
+			if !inBase(ctx, run, c.Path, "HEAD", c.BaseRef, c.Merge) {
 				return outcomeChanged
 			}
 		}

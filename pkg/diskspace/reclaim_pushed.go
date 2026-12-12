@@ -57,13 +57,12 @@ func pushedState(ctx context.Context, run Runner, dir, branch, head string) (Tri
 }
 
 // stillReachable re-reads, right before removal, what keeps a candidate's
-// commits safe once its worktree is gone: HEAD is in the base, or, for a
-// candidate selected as pushed, its remote-tracking ref still points at HEAD.
+// commits safe once its worktree is gone: HEAD is in the base (squash-merged
+// only for a candidate selected so), or, for a candidate selected as pushed,
+// its remote-tracking ref still points at HEAD.
 func stillReachable(ctx context.Context, run Runner, c ReclaimCandidate) bool {
-	if c.BaseRef != "" {
-		if _, err := git(ctx, run, c.Path, "merge-base", "--is-ancestor", "HEAD", c.BaseRef); err == nil {
-			return true
-		}
+	if inBase(ctx, run, c.Path, "HEAD", c.BaseRef, c.Merge) {
+		return true
 	}
 	return c.PushedRef != "" && refCommit(ctx, run, c.Path, c.PushedRef) == c.Head
 }

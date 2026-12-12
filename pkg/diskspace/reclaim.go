@@ -41,6 +41,9 @@ type ReclaimCandidate struct {
 	Reason      string `json:"reason"`
 	Bytes       int64  `json:"bytes"`
 	IdleMinutes int64  `json:"idle_minutes"`
+	// Merge says how a worktree's HEAD is in the base: MergeAncestor or
+	// MergeSquash; empty when it was not selected as merged.
+	Merge string `json:"merge,omitempty"`
 	// MainPath is the main worktree a worktree candidate is removed from.
 	MainPath string `json:"main_worktree,omitempty"`
 	ID       FileID `json:"-"`

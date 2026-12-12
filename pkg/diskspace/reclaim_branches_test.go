@@ -78,7 +78,7 @@ func TestApplyBranches_DeletesSelectedKeepsTheRest(t *testing.T) {
 	repo, tips := branchRepo(t)
 	scan := ScanBranches(ctx, hermeticRunner, repo)
 
-	counters := ApplyBranches(ctx, hermeticRunner, scan)
+	counters := ApplyBranches(ctx, hermeticRunner, scan, nil)
 	assert.Equal(t, BranchCounters{Deleted: 2}, counters)
 	list := gitT(t, repo, "for-each-ref", "--format=%(refname:short) %(objectname)", "refs/heads")
 	for _, gone := range []string{"merged-1", "pushed-1"} {
@@ -103,7 +103,7 @@ func TestApplyBranches_RecheckKeepsChangedBranches(t *testing.T) {
 	gitT(t, repo, "update-ref", "-d", "refs/remotes/origin/pushed-1")
 	gitT(t, repo, "update-ref", "refs/heads/merged-1", tips["local-only-1"])
 
-	counters := ApplyBranches(ctx, hermeticRunner, scan)
+	counters := ApplyBranches(ctx, hermeticRunner, scan, nil)
 	assert.Equal(t, BranchCounters{SkippedChanged: 2}, counters)
 	assert.Equal(t, tips["pushed-1"], strings.TrimSpace(gitT(t, repo, "rev-parse", "refs/heads/pushed-1")))
 	assert.Equal(t, tips["local-only-1"], strings.TrimSpace(gitT(t, repo, "rev-parse", "refs/heads/merged-1")))
@@ -123,7 +123,7 @@ func TestScanBranches_SymbolicRefsKeepTheirTargets(t *testing.T) {
 	assert.Equal(t, map[string]string{"pushed-1": ReasonBranchPushed}, branchNames(scan.Candidates))
 	assert.Equal(t, 3, scan.Skipped[SkipBranchSymref])
 
-	assert.Equal(t, BranchCounters{Deleted: 1}, ApplyBranches(ctx, hermeticRunner, scan))
+	assert.Equal(t, BranchCounters{Deleted: 1}, ApplyBranches(ctx, hermeticRunner, scan, nil))
 	for _, kept := range []string{"cur", "main", "merged-1"} {
 		assert.Equal(t, tips[kept], strings.TrimSpace(gitT(t, repo, "rev-parse", "refs/heads/"+kept)), kept)
 	}
@@ -163,7 +163,7 @@ func TestScanBranches_RebaseAndBisectKeepTheirBranches(t *testing.T) {
 
 	scan := ScanBranches(ctx, hermeticRunner, repo)
 	assert.Equal(t, map[string]string{"done": ReasonBranchMerged}, branchNames(scan.Candidates))
-	assert.Equal(t, BranchCounters{Deleted: 1}, ApplyBranches(ctx, hermeticRunner, scan))
+	assert.Equal(t, BranchCounters{Deleted: 1}, ApplyBranches(ctx, hermeticRunner, scan, nil))
 	assert.Contains(t, gitT(t, repo, "branch", "--list", "feat", "topic"), "feat")
 	assert.Contains(t, gitT(t, repo, "branch", "--list", "feat", "topic"), "topic")
 }
@@ -173,5 +173,5 @@ func TestScanBranches_OutsideARepository(t *testing.T) {
 	scan := ScanBranches(context.Background(), hermeticRunner, canonicalTempDir(t))
 	assert.Equal(t, ReasonNotAGitRepository, scan.Root.Reason)
 	assert.Empty(t, scan.Candidates)
-	assert.Equal(t, BranchCounters{}, ApplyBranches(context.Background(), hermeticRunner, scan))
+	assert.Equal(t, BranchCounters{}, ApplyBranches(context.Background(), hermeticRunner, scan, nil))
 }

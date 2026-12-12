@@ -89,8 +89,11 @@ type Worktree struct {
 	Harness  bool
 	// Clean and Merged classify a linked worktree; the main worktree is
 	// listed but never classified or sized. Reason says why one is unknown.
-	Clean            Tristate
-	Merged           Tristate
+	Clean  Tristate
+	Merged Tristate
+	// Squashed marks a Merged worktree whose HEAD is not an ancestor of the
+	// base but squash-merged into it (squashMerged).
+	Squashed         bool
 	Reason           string
 	Base             string
 	Bytes            int64
@@ -242,6 +245,12 @@ func classifyWorktree(ctx context.Context, run Runner, mainPath, base, baseRef s
 			wt.Merged = True
 		case 1:
 			wt.Merged = False
+			// Only a clean worktree can be reclaimed, so only it pays for
+			// the squash test; a detached one's commits would be left
+			// unreachable, so only a branch, which removal keeps, counts.
+			if wt.Clean == True && wt.Branch != "" && squashMerged(ctx, run, wt.Path, "HEAD", baseRef) {
+				wt.Merged, wt.Squashed = True, true
+			}
 		default:
 			wt.setReason(ReasonMergeBaseFailed)
 		}
