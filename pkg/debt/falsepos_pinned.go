@@ -50,7 +50,7 @@ func pinnedTest(reason string) (ref pinnedRef, ok bool) {
 	case len(fields) == 0:
 		return pinnedRef{problem: "names no test"}, true
 	case !goIdent.MatchString(fields[0]):
-		return pinnedRef{name: fields[0], problem: "names no Go test function; quote a test title: pinned-by: \"<title>\""}, true
+		return pinnedRef{name: fields[0], problem: "names no Go test function or Rust test; quote a test title: pinned-by: \"<title>\""}, true
 	}
 	goFunc := `(?m)^func\s+(?:\([^)]*\)\s*)?` + regexp.QuoteMeta(fields[0]) + `\s*[\[(]`
 	return pinnedRef{name: fields[0], literal: []byte(fields[0]),
@@ -78,7 +78,7 @@ func titlePattern(title string) *regexp.Regexp {
 // judged where those are measured. files are the scanned files, relative to
 // root; only test files among them are read, and only while a named test is
 // still unfound.
-func (fp *falsePositives) checkPinned(root string, files []string) {
+func (fp *falsePositives) checkPinned(root string, files []string, entries map[string]*fileEntry) {
 	isMirror := func(r falsePositive) bool { return strings.HasPrefix(r.key, string(KindMirror)+"\x00") }
 	want := map[string]pinnedRef{}
 	found := map[string]bool{}
@@ -87,9 +87,23 @@ func (fp *falsePositives) checkPinned(root string, files []string) {
 			want[ref.name] = ref
 		}
 	}
+	var parents map[string]string
+	if len(want) > 0 {
+		parents = rustTestParents(files, entries)
+	}
 	for _, f := range files {
 		if len(found) == len(want) {
 			break
+		}
+		if strings.HasSuffix(f, ".rs") {
+			if c := entries[f].Circ; c != nil {
+				for _, test := range c.Tests {
+					if _, ok := want[test.Name]; ok && (test.RustInline || parents[f] != "") {
+						found[test.Name] = true
+					}
+				}
+			}
+			continue
 		}
 		if !verifygate.IsTest(f) {
 			continue
@@ -125,4 +139,28 @@ func (fp *falsePositives) checkPinned(root string, files []string) {
 		}
 	}
 	fp.rows = kept
+}
+
+// markCircularPins notes on each circular-test candidate the mirror rows it
+// pins: a parity test whose expected side is taken from the product pins
+// nothing, so the row's mirror is not really kept in step (#483). It only
+// adds to the report; the row stays valid.
+func (fp *falsePositives) markCircularPins(items []Item) {
+	pins := map[string][]string{}
+	for _, r := range fp.rows {
+		if ref, ok := pinnedTest(r.reason); ok && ref.problem == "" && strings.HasPrefix(r.key, string(KindMirror)+"\x00") {
+			name := strings.Trim(ref.name, `"`)
+			pins[name] = append(pins[name], fmt.Sprintf("%s:%d", FalsePositivesPath, r.line))
+		}
+	}
+	for i, it := range items {
+		if it.Kind != KindCircular {
+			continue
+		}
+		name := it.Key[strings.LastIndex(it.Key, "\x00")+1:]
+		if rows := pins[name]; len(rows) > 0 {
+			items[i].Text += "; it is the pinned-by test of " + strings.Join(rows, ", ") +
+				", check that it pins the contract with independent literals"
+		}
+	}
 }

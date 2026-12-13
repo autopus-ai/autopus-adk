@@ -84,7 +84,7 @@ func (i Item) String() string {
 		s += fmt.Sprintf(": %s, also at %s", i.Text, strings.Join(also, ", "))
 	case KindCapability:
 		s += fmt.Sprintf(" %s; %d other implementation(s)", i.Text, len(i.Also))
-	case KindTable, KindOrphan, KindChurnedPin, KindDeclaration, KindUnsafeWrite, KindVacuous, KindSafeHelper:
+	case KindTable, KindOrphan, KindChurnedPin, KindDeclaration, KindUnsafeWrite, KindVacuous, KindSafeHelper, KindCircular:
 		s += " " + i.Text
 	}
 	return s
@@ -247,6 +247,7 @@ func ScanWith(ctx context.Context, root string, opt Options) ([]Item, error) {
 	}
 	items = append(items, writeItems(files, x.Files, opt.SafeWriteHelpers)...)
 	items = append(items, vacuousItems(files, x.Files)...)
+	items = append(items, circularItems(files, x.Files)...)
 	items = append(items, duplicates(files, x.Files)...)
 	items = append(items, parallels(files, x.Files)...)
 	kn := knownFrom(opt.Baseline)
@@ -260,7 +261,8 @@ func ScanWith(ctx context.Context, root string, opt Options) ([]Item, error) {
 	// Declared false positives leave the report and the baseline; a row
 	// that matches nothing or cannot be read is reported.
 	fp := loadFalsePositives(root)
-	fp.checkPinned(root, files)
+	fp.checkPinned(root, files, x.Files)
+	fp.markCircularPins(items)
 	items = append(fp.apply(items, false), fp.bad...)
 	if regErr != nil {
 		// A broken registry must not switch the ratchet off: the other

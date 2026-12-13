@@ -1,0 +1,5 @@
+GitHub issue #483 proposal 3, chosen by the user: "Rust까지 포함해 구현" (implement it including Rust).
+
+Proposal 3 from the issue: (if possible) add a heuristic detector to `auto debt` that reports "circular-test" candidates: a test whose assertion's expected value is built from the same constant or function that the product code under test reads (for example `for x in PRODUCT_CONST { assert!(f(x)) }` where f reads PRODUCT_CONST, or a fixture built with `evidence_contract()` that the judged code also calls). Also check whether a false-positives.tsv `pinned-by:` reason points at a test that really holds its own independent literal.
+
+Context corrected during review. Rust unit tests can live inline or in a separate file linked by a `#[cfg(test)]` module declaration. The evidence contract example uses a separate file. Existing vacuous-test checks cover Go and TypeScript. The user was told a new detector would start as report-only (not blocking `auto debt check` or the Stop hook) because its false-positive rate is unmeasured, and chose to implement it for Go, TypeScript and Rust.

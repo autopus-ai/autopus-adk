@@ -7,6 +7,8 @@ import (
 
 // stopHookInput is the part of the Claude Code Stop hook payload the gate reads.
 type stopHookInput struct {
+	HookEventName        string `json:"hook_event_name"`
+	AgentTranscriptPath  string `json:"agent_transcript_path"`
 	SessionID            string `json:"session_id"`
 	Cwd                  string `json:"cwd"`
 	LastAssistantMessage string `json:"last_assistant_message"`

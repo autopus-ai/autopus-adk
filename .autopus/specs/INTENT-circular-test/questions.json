@@ -1,0 +1,50 @@
+[
+  {
+    "id": "Q1",
+    "criterion": "AC-1",
+    "question": "Should Rust integration tests in tests/ also be checked, or only #[cfg(test)] modules?",
+    "options": [
+      "Unit test modules, inline or linked",
+      "Unit test modules and integration tests"
+    ],
+    "details": [
+      "Check #[cfg(test)] modules, including external files declared with mod or #[path], without scanning independent integration crates.",
+      "Integration tests in tests/ are also checked, which finds more cases but gives more candidates to triage while the false-positive rate is still unknown."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "recommended"
+  },
+  {
+    "id": "Q2",
+    "criterion": "AC-5",
+    "question": "Should Rust test files also get the existing vacuous-test checks that Go and TypeScript already have, or only the new circular-test check?",
+    "options": [
+      "Only circular-test for Rust",
+      "Also add existing vacuous-test checks for Rust"
+    ],
+    "details": [
+      "Rust gets only the new circular-test report, as proposal 3 describes, so the change stays small and existing Rust results stay the same.",
+      "Rust also gets vacuous-test findings, which may fail `auto debt check` on Rust projects that pass today, so the change is bigger than the proposal."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "recommended"
+  },
+  {
+    "id": "Q3",
+    "criterion": "AC-9",
+    "question": "Should a pinned-by entry referring to an existing test flagged by the circular-test heuristic stay report-only or fail `auto debt check`?",
+    "options": [
+      "Report-only",
+      "Fail `auto debt check`"
+    ],
+    "details": [
+      "Report the suspected circularity. A missing test still fails the existing mirror declaration check.",
+      "`auto debt check` and the Stop hook block until the pin is fixed, which enforces honest pins but can break existing workflows if the heuristic is wrong."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "recommended"
+  }
+]

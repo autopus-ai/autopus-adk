@@ -34,3 +34,8 @@ churned-pin\u0000cb0455224fc6b4b5	pkg/adapter/omp/omp_model_routing_test.go:245	
 churned-pin\u0000cb0455224fc6b4b5	pkg/adapter/omp/omp_model_routing_test.go:246		fixture routes built by the test; served order is derived from OMPAutopusAgentNames, and the validator requires real agent names
 churned-pin\u00008b81e981205a94bf	pkg/adapter/omp/omp_model_routing_test.go:258		fixture routes built by the test; served order is derived from OMPAutopusAgentNames, and the validator requires real agent names
 churned-pin\u000048783d0f021e5086	pkg/config/defaults_test.go:81		documented default: the ultra preset description states Fable for review and QA, Opus for frontend and UX validation
+parallel\u0000list\u0000be32de65a6cd54f3	pkg/debt/circular_go.go:233	pkg/debt/lint_vacuous.go:27	Circular checks filter error-only assertions while vacuous checks recognize them as assertions.
+parallel\u0000list\u0000daaa703cf6933142	pkg/debt/circular_rust.go:20	pkg/debt/circular_ts.go:45	Rust lexical keywords include enum variants and macro names that TypeScript does not use.
+parallel\u0000list\u0000f7e11bc63261134f	pkg/debt/circular_ts.go:45	pkg/debt/circular_rust.go:20	TypeScript lexical keywords include callback and declaration syntax that Rust does not use.
+parallel\u0000list\u00005fa9e16e683486e6	pkg/debt/lint_vacuous.go:27	pkg/debt/circular_go.go:233	Vacuous-test recognizes the full assertion set while circular-test excludes error-only checks.
+parallel\u0000name\u00008ece6ca5600527f8	pkg/procguard/classify.go:12	pkg/diskgate/classify.go:15; pkg/qa/releasereadiness/types.go:85; 1 more	Process termination decisions and disk admission decisions use different predicates and fields (Deny vs Heavy).

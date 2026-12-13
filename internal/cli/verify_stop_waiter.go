@@ -142,13 +142,14 @@ func turnToolUsesIn(lines [][]byte, sidechain bool) []turnToolUse {
 // with nothing to wake the session, or ended on a promise nothing will keep
 // (see verify_stop_promise.go). A stop that answers an earlier block, a
 // session with a background task still running or a scheduled wakeup
-// (session_crons), or a transcript it cannot read passes. The promise check
-// runs only on a readable Claude Code transcript: other agents' payloads do
-// not say what is in flight.
+// (session_crons), or a transcript it cannot read passes. Codex uses its own synchronous check.
 func waiterGate(in stopHookInput) *stopHookOutput {
 	if strings.EqualFold(os.Getenv("AUTOPUS_WAITER_STOP"), "off") ||
 		in.StopHookActive || len(in.BackgroundTasks) > 0 || len(in.SessionCrons) > 0 {
 		return nil
+	}
+	if in.TurnID != "" && in.SessionID != "" && (in.HookEventName == "Stop" || in.HookEventName == "SubagentStop") {
+		return codexWaiter(in)
 	}
 	uses := turnToolUses(in.TranscriptPath)
 	cmd := pendingOutward(uses)

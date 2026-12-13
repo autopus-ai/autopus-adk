@@ -27,25 +27,29 @@ func newDebtCmd() *cobra.Command {
 		Long: "Measures debt the same way every time: TODO/FIXME/HACK/XXX comments without an issue reference, product " +
 			"files within a tenth of architecture.max_file_lines, runs of code lines repeated in several places, and parallel " +
 			"implementations (lists of the same values, types of the same fields or name in another place). Tests, " +
-			"docs, generated files and harness directories are not counted. `baseline` records the items in " + debt.BaselinePath +
+			"docs, generated files and harness directories are excluded from these product measures. `baseline` records the items in " + debt.BaselinePath +
 			" (commit it); the Stop hook then blocks once on items the baseline lacks (AUTOPUS_DEBT_STOP=off or " +
 			"hooks.debt_stop: false turns that off). `cleanup` prints the largest items to clean first. Capability items are " +
 			"one role (scheduler, approval queue, notification path, tables of one purpose, roles in " + debt.ConceptsPath +
 			") built more than once; `concepts` lists the roles and their owners. Half-wired code (uncalled functions, " +
 			"routes no client requests, unused tables) is reported here and by `orphans`, and never blocks. Churned pins are " +
 			"test lines git history shows edited again and again in a literal only (a version, a count, a wording pinned " +
-			"by hand); they are reported here and never block. A repeated " +
-			"block, parallel implementation, cross-language mirror, half-wired item or churned pin that is not debt is declared in " + debt.FalsePositivesPath +
+			"by hand); they are reported here and never block. Circular-test candidates are Go, TypeScript/JavaScript and Rust " +
+			"tests that may take their inputs or expectations from a table or contract function used by the code under test. " +
+			"Rust support covers #[cfg(test)] modules, including linked module files. Review these candidates for an " +
+			"independent expected value. They appear here and in `auto debt check` without blocking. The report also " +
+			"names mirror rows pinned by a candidate. A repeated " +
+			"block, parallel implementation, cross-language mirror, half-wired item, churned pin or circular test that is not debt is declared in " + debt.FalsePositivesPath +
 			": one row per item, `key<TAB>location<TAB>other_location<TAB>reason`, with NUL in the key written as \\u0000 " +
 			"and the reason required; a row stands for one item (the one in its location's file first, else any of its key), " +
 			"and the key holds no file, so a moved item keeps its row. " +
 			"`--keys` (here, on `check` and on `orphans`) prints the rows to copy. A declared item leaves the report and the " +
 			"baseline; a row without a reason, or one that matches nothing any more, is reported and blocks like new debt. " +
-			"Orphan and churned-pin rows are judged where those are measured and never block. A churned-pin key is the " +
+			"Stale circular-test rows only warn. Orphan and churned-pin rows are judged where those are measured and never block. A churned-pin key is the " +
 			"line's shape; the location binds the row to its file and line (a renamed file's row follows the line), and " +
 			"the row is stale once no line of that shape is left in the file. A mirror row's reason may be " +
 			"`pinned-by: <TestName>` or `pinned-by: \"<test title>\"`: the parity test must still be declared in a scanned " +
-			"test file, or the row is reported.",
+			"test file. A missing test remains a blocking bad declaration.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if churnDays < 1 || churnMin < 1 {
@@ -118,9 +122,9 @@ func printDebt(w io.Writer, root string, items []debt.Item) {
 		}
 	}
 	fmt.Fprintf(w, "technical-debt items: %d (repeated blocks %d, parallel implementations %d, same role built again %d, markers %d, "+
-		"near the size limit %d; mirrored in another language %d, not blocking; tables known %d)\n",
+		"near the size limit %d; mirrored in another language %d, circular tests %d, not blocking; tables known %d)\n",
 		len(items)-n[debt.KindTable]-n[debt.KindRoleUnit]-n[debt.KindOrphan]-n[debt.KindChurnedPin], n[debt.KindDuplicate], n[debt.KindParallel], n[debt.KindCapability],
-		n[debt.KindMarker], n[debt.KindNearLimit], n[debt.KindMirror], n[debt.KindTable])
+		n[debt.KindMarker], n[debt.KindNearLimit], n[debt.KindMirror], n[debt.KindCircular], n[debt.KindTable])
 	base, err := debt.LoadBaseline(root)
 	switch {
 	case errors.Is(err, debt.ErrNoBaseline):

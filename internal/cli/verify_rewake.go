@@ -64,7 +64,9 @@ func newVerifyRewakeCmd() *cobra.Command {
 			"of the same session takes the wait over, and a prompt, task notification or reply in the transcript after the stop " +
 			"ends it. At the deadline a session whose transcript changed in the last two " +
 			"minutes is working and the wait moves on; otherwise it exits 2 and names what the session waited on, which Claude " +
-			"Code turns into a wake. It wakes once per set of work until a stop with nothing in flight. It never waits where " +
+			"Code turns into a wake. While agent-team teammates are in flight it also checks them from AUTOPUS_REWAKE_TEAM_MINUTES " +
+			"(default 10) on, every two minutes, and wakes the idle session when one is stalled (a run it started ended and the " +
+			"result never reached it), so it can message that teammate; once per stall. It wakes once per set of work until a stop with nothing in flight. It never waits where " +
 			"Claude Code runs the hook in the foreground (`claude -p`: CLAUDE_CODE_SESSION_ATTENDED=0 or an SDK entrypoint). Every error exits 0. " +
 			"AUTOPUS_REWAKE=off turns it off.",
 		Args: cobra.NoArgs,
@@ -80,20 +82,38 @@ func newVerifyRewakeCmd() *cobra.Command {
 // runRewake reports whether the session is to be woken; the message is
 // already written to stderr when it is.
 func runRewake(stdin io.Reader, stderr io.Writer, clock rewakeClock) bool {
+	stopped := clock.now()
 	var in stopHookInput
 	if json.NewDecoder(stdin).Decode(&in) != nil || strings.EqualFold(os.Getenv("AUTOPUS_REWAKE"), "off") ||
 		rewakeRunsInline() || !inflightSessionID.MatchString(in.SessionID) || !readableClaudeTranscript(in) {
 		return false
 	}
 	labels, key := rewakeTargets(in)
-	if len(labels) == 0 || len(in.SessionCrons) > 0 {
+	team := rewakeTeammates(in)
+	if len(in.SessionCrons) > 0 || len(labels) == 0 && len(team) == 0 {
 		// Nothing to wait on: an older wait of this session ends, and the
 		// next set of work may wake it again.
-		_ = privatedir.Remove(inflightDir, in.SessionID+".rewake")
-		_ = privatedir.Remove(inflightDir, in.SessionID+".rewoke")
+		for _, name := range []string{".rewake", ".rewoke", ".rewoke-team"} {
+			_ = privatedir.Remove(inflightDir, in.SessionID+name)
+		}
 		return false
 	}
-	if woke, err := privatedir.ReadFile(inflightDir, in.SessionID+".rewoke"); err == nil && string(woke) == key {
+	if len(labels) == 0 {
+		_ = privatedir.Remove(inflightDir, in.SessionID+".rewoke")
+	}
+	if len(team) == 0 {
+		_ = privatedir.Remove(inflightDir, in.SessionID+".rewoke-team")
+	}
+	w := rewakeWait{after: rewakeAfter(), teamAfter: rewakeTeamAfter()}
+	if woke, err := privatedir.ReadFile(inflightDir, in.SessionID+".rewoke"); len(labels) > 0 && (err != nil || string(woke) != key) {
+		w.own = true
+	}
+	var watch *teamWatch
+	if len(team) > 0 {
+		watch = &teamWatch{session: in.SessionID, transcript: in.TranscriptPath, labels: team}
+		w.team = watch.due
+	}
+	if !w.own && w.team == nil {
 		_ = privatedir.Remove(inflightDir, in.SessionID+".rewake")
 		return false
 	}
@@ -102,12 +122,19 @@ func runRewake(stdin io.Reader, stderr io.Writer, clock rewakeClock) bool {
 		return false
 	}
 	start := clock.now()
-	if !waitRewake(in.SessionID, nonce, transcriptMark(in.TranscriptPath), rewakeAfter(), clock) {
+	byTeam, ok := waitRewake(in.SessionID, nonce, transcriptMark(in.TranscriptPath, stopped), w, clock)
+	if !ok {
 		return false
 	}
 	_ = privatedir.Remove(inflightDir, in.SessionID+".rewake")
+	ko := inflightKorean(in.Cwd)
+	if byTeam {
+		_ = privatedir.WriteFile(inflightDir, in.SessionID+".rewoke-team", []byte(watch.key))
+		fmt.Fprintln(stderr, rewakeTeamMessage(watch.stalled, ko))
+		return true
+	}
 	_ = privatedir.WriteFile(inflightDir, in.SessionID+".rewoke", []byte(key))
-	fmt.Fprintln(stderr, rewakeMessage(labels, clock.now().Sub(start), inflightKorean(in.Cwd)))
+	fmt.Fprintln(stderr, rewakeMessage(labels, clock.now().Sub(start), ko))
 	return true
 }
 
@@ -125,8 +152,9 @@ func rewakeRunsInline() bool {
 }
 
 // rewakeTaskTypes are the background tasks whose end is the agent's to act
-// on. Teammates report through their own messages and the TeammateIdle hook,
-// and Claude Code's own housekeeping tasks end without needing the agent.
+// on. Teammates report through their own messages and are watched only for
+// a lost result (verify_rewake_team.go); Claude Code's own housekeeping tasks
+// end without needing the agent.
 var rewakeTaskTypes = []string{"shell", "monitor", "subagent", "workflow"}
 
 // rewakeTargets returns the labels of what the turn left to wait on, and a
@@ -153,12 +181,7 @@ func rewakeTargets(in stopHookInput) (labels []string, key string) {
 }
 
 func rewakeMessage(labels []string, waited time.Duration, ko bool) string {
-	shown := labels[:min(len(labels), rewakeLabelCount)]
-	what := strings.Join(shown, ", ")
-	if extra := len(labels) - len(shown); extra > 0 {
-		what += fmt.Sprintf(" (+%d)", extra)
-	}
-	ago := rewakeAgo(waited, ko)
+	what, ago := shownLabels(labels), rewakeAgo(waited, ko)
 	if ko {
 		return fmt.Sprintf("auto verify rewake: 이 세션은 %s 전에 %s 을(를) 기다리며 턴을 끝냈고, 그 뒤로 아무것도 세션을 깨우지 않았습니다. "+
 			"끝났는지 지금 확인하세요. 끝났다면 결과대로 이어서 진행하고, 아직 돌고 있다면 실제로 깨워 줄 waiter(Monitor until-loop, "+

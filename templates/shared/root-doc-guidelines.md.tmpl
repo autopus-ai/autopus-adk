@@ -42,6 +42,14 @@ question necessary, and give each option a description of what gets built
 under it, its main trade-off, and whether it is easy to change later.
 Otherwise proceed and state the assumption.
 
+### Waiting on background work
+
+In Codex, wait in the current turn with the available agent wait tool or
+collect the running command's result by session ID. A timeout means check
+progress and follow up, not completion. Relay reviews to the requester
+and confirm receipt. Queue builds with `auto disk lease --cpu 2 --mem 4G -- cargo test`. Lease refusal (exit 3) ends the wait. Check stderr. Give polls
+a deadline and recheck ancestry on any branch advance.
+
 ### Worker Results
 
 Return `owned_paths`, `changed_files`, `verification`, `blockers`, and

@@ -628,3 +628,20 @@ RC에 TUIUX 밖의 생성 내용 변경이 더 들어오면 golden은 다시 깨
   기록 뒤 두 테스트가 env 없이 통과한다.
 - 다시 기록(리뷰 반영, 같은 날): 규칙 문구 그대로 실행하면 `--evidence`가 빠져 실패한다는 리뷰 지적에 따라 autonomy 항목에
   `--evidence "..."`를 되살리고 같은 상한 안으로 문장을 줄여, 같은 명령으로 다시 기록했다. 차이는 같은 경로의 checksum뿐이다.
+
+## 2026-12-13: 순환 테스트 구분 (fix/circular-test-checklist, #483)
+
+- 원인: 구현 체크리스트 4·5번(`pkg/harnessfb/implchecklist.go`), reviewer 지침(`content/agents/reviewer.md`와 codex 템플릿),
+  verification 스킬(`content/skills/verification.md`와 codex 템플릿)에 "매핑·판정·허용 목록의 기대값은 독립 리터럴로" 문장을 더했다.
+- 기록: `UPDATE_GOLDEN=1 go test ./internal/cli -run '^(TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput|TestInitReview_S6ShowsTheSettingsBeforeAnyWrite)$'`.
+- 차이: NPD 다섯 개에서 `.claude/agents/autopus/reviewer.md`, `.claude/rules/implementation-checklist.md`,
+  `.claude/skills/verification/SKILL.md`, `.codex/agents/reviewer.toml`, `.codex/skills/codex-verification/SKILL.md`, `AGENTS.md`의
+  checksum과 두 manifest, 두 journal만 바뀐다. 더해지거나 사라진 경로는 없고 stdout golden은 그대로다.
+- 검증: 기록 전 다섯 흐름과 S6이 이 checksum 차이로 실패했고(리뷰에서 재현), 기록 뒤 두 테스트가 env 없이 통과한다.
+
+## 2026-12-13: Codex와 Claude Code 대기 지침 (#482)
+
+- 원인: autonomy 규칙과 공유 루트 문서에 백그라운드 작업의 결과 확인 절차를 넣었다.
+- 기록: `UPDATE_GOLDEN=1 go test ./internal/cli -run '^TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput$'`.
+- 검증: NPD 다섯 개에서 규칙, AGENTS.md 및 관련 manifest와 journal의 checksum 변경을 확인했다.
+  기록 후 환경 변수 없이 TUIUX와 S6를 함께 실행해 통과했다.

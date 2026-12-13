@@ -2,6 +2,8 @@ package debt
 
 import (
 	"fmt"
+	"go/parser"
+	"go/token"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -189,20 +191,24 @@ func parenArg(s string) (arg, rest string) {
 	return s, ""
 }
 
-// vacuousTests reads a test file of a language the measure knows (Go,
-// TypeScript, JavaScript) for vacuous tests.
-func vacuousTests(root, f string) *vacFile {
+// testFacts shares input and syntax trees between the two test checks.
+func testFacts(root, f string) (*vacFile, *circFacts) {
 	lang := writeLang(f)
 	if lang != "go" && lang != "js" {
-		return nil
+		return nil, nil
 	}
 	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f)))
 	if err != nil || len(data) > maxScanBytes || strings.Contains(string(data[:min(len(data), 1024)]), "Code generated") {
-		return nil
+		return nil, nil
 	}
 	lines := strings.Split(string(data), "\n")
 	if lang == "go" {
-		return vacuousGo(f, data, lines)
+		fset := token.NewFileSet()
+		tree, err := parser.ParseFile(fset, f, data, parser.SkipObjectResolution)
+		if err != nil {
+			return nil, nil
+		}
+		return vacuousGo(fset, tree, lines), circularGoFile(f, fset, tree)
 	}
-	return &vacFile{Items: vacuousTS(f, lines)}
+	return &vacFile{Items: vacuousTS(f, lines)}, circularTSTest(f, string(data), lines)
 }

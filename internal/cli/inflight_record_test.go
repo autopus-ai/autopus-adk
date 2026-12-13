@@ -164,7 +164,7 @@ func TestInflightRecord_PrunesRewakeAndTeammateState(t *testing.T) {
 	now := time.Now()
 	require.NotNil(t, recordInflight(inflightInput("s1"), now))
 	old := now.Add(-8 * 24 * time.Hour)
-	stale := []string{"s0.rewake", "s0.rewoke", "s0.0123456789abcdef.teammate"}
+	stale := []string{"s0.rewake", "s0.rewoke", "s0.rewoke-team", "s0.0123456789abcdef.teammate"}
 	kept := []string{"s0.notes", "s0.0123.teammate", "s0.rewake.bak"}
 	for _, name := range append(append([]string{}, stale...), kept...) {
 		require.NoError(t, os.WriteFile(filepath.Join(dir, name), []byte("x"), 0o600))
