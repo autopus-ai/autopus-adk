@@ -1,6 +1,6 @@
 # Release v0.60.7 (A67)
 
-Status: prepared 2026-12-13, not published. A67 is `v0.60.7`. A66 is
+Status: published 2026-12-13 (release `479945630`, tag object `29f835c8`, source `ce5b2615`; Release run 49043378540 passed on attempt 1, Upgrade Canary 49045650511 passed, tap `921ebda5`; `--apply` committed on the first attempt). A67 is `v0.60.7`. A66 is
 `v0.60.6`, immutable release `479508114`; see
 [release-v0.60.6.md](release-v0.60.6.md).
 
