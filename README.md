@@ -144,12 +144,21 @@ once every `auto` that reads the config knows the key (an older binary refuses u
 
 **Promises nothing will keep.** In Claude Code, `auto verify stop` blocks a turn once, even with no changed file, when it ran `git push`, `gh pr create`/`ready`, `gh pr merge --auto`, `gh workflow run` or `gh run rerun` and nothing after it will wake the session: no background task, Monitor, `gh run watch` or `gh pr checks --watch`. The agent either starts a background waiter or says in one line that it is stopping. The reply to that block is not blocked again. It also blocks once when the last message promises to act on something outside the turn ("waiting for the worker", "I'll merge once CI passes", "빌드가 끝나면 확인하겠습니다") while no background task, subagent, monitor or scheduled wakeup is in flight: a worker that waits on the session would otherwise leave both idle until the user asks. A promise that waits on the user's answer passes. Turn it off with `AUTOPUS_WAITER_STOP=off`.
 
+**Codex waits.** Codex Stop and SubagentStop can return a one-time block before the agent finishes. A promise to
+follow up after outside work, or a direct `exec_command` push, PR or workflow launch without a subsequent watch
+in the current rollout turn, prompts the agent to collect the result now. A blocked child keeps its running marker.
+The hook cannot wake a stopped session later. Use the native wait tool or collect command output by session ID.
+`AUTOPUS_WAITER_STOP=off` disables this check.
+
 **Wake after a background run.** A second Claude Code Stop handler, `auto verify rewake` (`asyncRewake`, timeout
 3600 s), runs in the background when a turn ends with a background task (other than a teammate) or on such a
 promise, and no scheduled wakeup. If after 20 minutes (`AUTOPUS_REWAKE_MINUTES`, at most 50) the session has
 not stopped again, nothing new (a prompt, a task notification, a reply) is in its transcript and the transcript
 has been quiet for two minutes, it wakes the session with what it waited on and asks it to check whether that
-finished. It does nothing under `claude -p`, where Claude Code would run the hook in the foreground. It wakes once per set of work, and a later stop takes the wait over. For agent-team
+finished. While agent-team teammates are in flight, the same wait also checks them from 10 minutes on
+(`AUTOPUS_REWAKE_TEAM_MINUTES`), every two minutes until the hook ends at 58 minutes, and wakes the idle session
+when one sits idle on a run it started that ended without its result reaching it, so the session can tell it with
+`SendMessage`; once per such stall. It does nothing under `claude -p`, where Claude Code would run the hook in the foreground. It wakes once per set of work, and a later stop takes the wait over. For agent-team
 teammates, which never run the Stop hook, `auto verify teammate-idle` on `TeammateIdle` keeps a teammate working
 when it goes idle on such a promise with nothing to wake it (once per message, at most three times an hour).
 Turn them off with `AUTOPUS_REWAKE=off` and `AUTOPUS_WAITER_STOP=off` ([design](docs/design/rewake.md)).

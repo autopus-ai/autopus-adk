@@ -21,8 +21,8 @@ const subagentMarkerAge = 2 * time.Hour
 // subagentHookInput is the part of Codex's SubagentStart/SubagentStop
 // payload the gate reads: the parent's session and the sub-agent's id.
 type subagentHookInput struct {
-	SessionID string `json:"session_id"`
-	AgentID   string `json:"agent_id"`
+	stopHookInput
+	AgentID string `json:"agent_id"`
 }
 
 func subagentKind(agent string) string {
@@ -33,7 +33,7 @@ func subagentKind(agent string) string {
 }
 
 // recordSubagent marks a Codex sub-agent as running (start) or done
-// (stop) for its parent session, and prints the empty JSON Codex expects.
+// (stop) for its parent session, and returns the Codex hook decision.
 func recordSubagent(stdin io.Reader, stdout io.Writer, event string) error {
 	var in subagentHookInput
 	_ = json.NewDecoder(stdin).Decode(&in)
@@ -42,6 +42,12 @@ func recordSubagent(stdin io.Reader, stdout io.Writer, event string) error {
 		// The file holds one line per stop the marker deferred.
 		writeStopState(in.SessionID, subagentKind(in.AgentID), "")
 	case "stop":
+		if in.HookEventName == "SubagentStop" && in.TurnID != "" && in.AgentID != "" && !strings.EqualFold(os.Getenv("AUTOPUS_VERIFY_STOP"), "off") {
+			if block := waiterGate(in.stopHookInput); block != nil {
+				// The same child continues. Retain its marker until the final stop.
+				return json.NewEncoder(stdout).Encode(block)
+			}
+		}
 		_ = os.Remove(stopStateFile(in.SessionID, subagentKind(in.AgentID)))
 	default:
 		return fmt.Errorf("--subagent takes start or stop, not %q", event)

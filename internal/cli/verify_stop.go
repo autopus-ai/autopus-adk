@@ -41,7 +41,7 @@ func newVerifyStopCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "stop",
 		Short: "Stop hook: build and test the changed files before the session ends",
-		Long: "Reads the Claude Code Stop hook payload on stdin. When the work tree has changes, runs the " +
+		Long: "Reads the Claude Code or Codex Stop hook payload on stdin. When the work tree has changes, runs the " +
 			"build and tests that cover them and blocks the stop with the failure output. Go runs the tests the change " +
 			"edited first (with at most half the budget), then the changed packages whole; a suite that outlasts the " +
 			"budget with tests finishing and nothing failed does not block, and that tree is not run again (its note is repeated); " +
@@ -59,7 +59,7 @@ func newVerifyStopCmd() *cobra.Command {
 			"enforce: true, the changed tests must also fail against the code before the change (HEAD); a source change " +
 			"without a test change is blocked unless the reply has a `TDD-exempt: <reason>` line. Set " +
 			"AUTOPUS_VERIFY_STOP=off to disable. A turn that pushed, opened a pull request or started a CI run and left no background task, " +
-			"monitor or watch to wake the session is blocked once, even with nothing changed; so is a Claude Code turn whose last message promises to act when outside work finishes (\"I'll merge once CI passes\") while no background task, subagent, monitor or scheduled wakeup is in flight, unless the promise waits on the user (AUTOPUS_WAITER_STOP=off turns both off). Before the build, added lines that look like credentials block the stop " +
+			"monitor or watch to wake the session is blocked once, even with nothing changed; so is a Claude Code turn whose last message promises to act when outside work finishes (\"I'll merge once CI passes\") while no background task, subagent, monitor or scheduled wakeup is in flight, unless the promise waits on the user (AUTOPUS_WAITER_STOP=off turns both off). Codex Stop and SubagentStop ask once to collect pending results in the same turn, with no delayed wake. Before the build, added lines that look like credentials block the stop " +
 			"once, naming file:line and rule but never the value (AUTOPUS_SECRET_STOP=off or hooks.secret_stop: false " +
 			"turns that off). Dependency, toolchain and image pins this turn adds or bumps that are a full release line behind " +
 			"the latest stable block the stop once, unless the reply has a `version-pin: <name> <reason>` line " +

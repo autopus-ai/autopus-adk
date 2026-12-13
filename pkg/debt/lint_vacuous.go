@@ -3,7 +3,6 @@ package debt
 import (
 	"fmt"
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"path"
 	"regexp"
@@ -71,12 +70,7 @@ type vacFile struct {
 }
 
 // vacuousGo reads a Go test file's tests.
-func vacuousGo(file string, src []byte, lines []string) *vacFile {
-	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, file, src, parser.SkipObjectResolution)
-	if err != nil {
-		return nil
-	}
+func vacuousGo(fset *token.FileSet, f *ast.File, lines []string) *vacFile {
 	_, comments := maskSource("go", lines)
 	out := &vacFile{}
 	positive := map[string]bool{}

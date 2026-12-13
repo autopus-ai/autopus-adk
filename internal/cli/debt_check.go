@@ -61,7 +61,7 @@ func newDebtCheckCmd() *cobra.Command {
 		Long: "Exit 1 when the work tree has debt items the baseline lacks. With a baseline written before roles and tables " +
 			"were measured, new role implementations and tables are judged by the lines added since the branch the change " +
 			"started from: --base <ref>, or the merge base with origin/HEAD (origin/main, main ...); without one they are " +
-			"not checked, and a warning says so.",
+			"not checked, and a warning says so. Circular-test candidates are shown for review and never change the exit code.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			root, items, err := debtScan(cmd)
@@ -79,6 +79,11 @@ func newDebtCheckCmd() *cobra.Command {
 			out := cmd.OutOrStdout()
 			if warning != "" {
 				fmt.Fprintln(out, warning)
+			}
+			for _, it := range items {
+				if it.Kind == debt.KindCircular {
+					fmt.Fprintln(out, "report only: "+it.String())
+				}
 			}
 			blocking, warn := debt.Blocking(debt.Unknown(items, base, judge))
 			for _, it := range warn {
@@ -134,7 +139,11 @@ func newDebtBaselineCmd() *cobra.Command {
 			}
 			recorded := 0
 			for _, it := range items {
-				if it.Kind != debt.KindMirror && it.Kind != debt.KindOrphan && it.Kind != debt.KindDeclaration && !recordOnly(it) {
+				switch it.Kind {
+				case debt.KindMirror, debt.KindOrphan, debt.KindChurnedPin, debt.KindCircular, debt.KindDeclaration:
+					continue
+				}
+				if !recordOnly(it) {
 					recorded++
 				}
 			}

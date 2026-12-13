@@ -102,8 +102,7 @@ func TestWaiterGate_PromisePassesWhenSomethingWillWake(t *testing.T) {
 	assert.Nil(t, waiterGate(done), "no promise")
 }
 
-// Only a readable Claude Code transcript shows what is in flight: Codex
-// (turn_id), omp, OpenCode and agy (no transcript) and an unreadable path pass.
+// An incomplete Codex payload or an unreadable Claude transcript passes.
 func TestWaiterGate_PromiseOnlyOnAClaudeTranscript(t *testing.T) {
 	cases := map[string]stopHookInput{
 		"no transcript": {},

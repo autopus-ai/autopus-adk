@@ -68,8 +68,7 @@ func pendingPromiseClause(message string) (promise, clause string) {
 
 // readableClaudeTranscript reports whether the stop came with a Claude Code
 // transcript the gate can read. Codex (turn_id), omp, OpenCode and agy hand
-// over none: there the gate cannot see what is in flight, so it does not
-// judge a promise.
+// over no Claude transcript. Codex has a separate synchronous waiter.
 func readableClaudeTranscript(in stopHookInput) bool {
 	if in.TurnID != "" || in.TranscriptPath == "" {
 		return false

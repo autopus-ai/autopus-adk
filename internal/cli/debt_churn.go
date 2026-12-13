@@ -10,7 +10,7 @@ import (
 // churnHint is the fix for a churned pin: stop restating by hand what the
 // product already knows.
 const churnHint = "fix: derive the expected value from its source of truth (the version constant, the list the count " +
-	"comes from), assert the kind of error or behaviour instead of its wording, or move the whole output to a golden " +
+	"comes from; not the expected result of a mapping or allow-list, which stays an independent literal), assert the kind of error or behaviour instead of its wording, or move the whole output to a golden " +
 	"file updated by one command; a pin that must stay is declared in " + debt.FalsePositivesPath + " (`auto debt --keys`)"
 
 // printChurnedPins counts the churned pins and their files and lists up to

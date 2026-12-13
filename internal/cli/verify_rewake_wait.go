@@ -18,59 +18,94 @@ import (
 // one poll reads.
 const rewakeWokeTail = 8 << 20
 
-// rewakeTranscript is the session transcript and its size when the wait began.
+// rewakeTranscript is the session transcript, its size when the wait began,
+// and the time of the stop.
 type rewakeTranscript struct {
-	path string
-	size int64
+	path  string
+	size  int64
+	since time.Time
 }
 
-func transcriptMark(path string) rewakeTranscript {
-	at := rewakeTranscript{path: path, size: -1}
+func transcriptMark(path string, since time.Time) rewakeTranscript {
+	at := rewakeTranscript{path: path, size: -1, since: since}
 	if info, err := os.Stat(path); err == nil {
 		at.size = info.Size()
 	}
 	return at
 }
 
-// waitRewake waits until after has passed, the session is idle and this
-// wait still owns the session's marker. It reports false as soon as a newer
-// stop owns the marker or it is gone, when the session woke up (a prompt,
-// a task notification or a reply was written to the transcript after the
-// stop), and when the hard stop comes first.
-func waitRewake(session, nonce string, transcript rewakeTranscript, after time.Duration, clock rewakeClock) bool {
+// rewakeWait is what one wait watches: the session's own work (own, due
+// after the wait) and its stalled teammates (team, checked from teamAfter on).
+type rewakeWait struct {
+	own       bool
+	after     time.Duration
+	team      func(now time.Time) bool
+	teamAfter time.Duration
+}
+
+// waitRewake waits until the session's own work is due and the session is
+// idle, or a teammate is due while the session is idle, and reports which
+// one fired. It reports ok false as soon as a newer stop owns the marker or
+// it is gone, when the session woke up (a prompt, a task notification or a
+// reply was written to the transcript after the stop), and at the hard stop.
+func waitRewake(session, nonce string, transcript rewakeTranscript, w rewakeWait, clock rewakeClock) (byTeam, ok bool) {
 	start := clock.now()
-	deadline, hard := start.Add(after), start.Add(rewakeHardStop)
-	poll := min(max(after/10, time.Second), rewakePollMax)
+	hard := start.Add(rewakeHardStop)
+	ownDue, teamDue := start.Add(w.after), start.Add(w.teamAfter)
+	poll := rewakePollMax
+	if w.own {
+		poll = min(max(w.after/10, time.Second), rewakePollMax)
+	}
 	for {
 		if mark, err := privatedir.ReadFile(inflightDir, session+".rewake"); err != nil || string(mark) != nonce {
-			return false
+			return false, false
 		}
 		if transcriptWoke(transcript) {
-			return false
+			return false, false
 		}
 		now := clock.now()
-		if !now.Before(deadline) {
+		if w.own && !now.Before(ownDue) {
 			if !transcriptActive(transcript.path, now) {
-				return true
+				return false, true
 			}
-			if !now.Before(hard) {
-				return false
-			}
-			deadline = now.Add(rewakeActiveWindow)
-			if deadline.After(hard) {
-				deadline = hard
-			}
-			continue
+			ownDue = earlier(now.Add(rewakeActiveWindow), hard)
 		}
-		clock.sleep(min(poll, deadline.Sub(now)))
+		if w.team != nil && !now.Before(teamDue) {
+			if !transcriptActive(transcript.path, now) && w.team(now) {
+				return true, true
+			}
+			teamDue = now.Add(rewakeTeamPoll)
+		}
+		if !now.Before(hard) {
+			return false, false
+		}
+		next := hard
+		if w.own {
+			next = earlier(next, ownDue)
+		}
+		if w.team != nil {
+			next = earlier(next, teamDue)
+		}
+		clock.sleep(max(min(poll, next.Sub(now)), time.Millisecond))
 	}
+}
+
+func earlier(a, b time.Time) time.Time {
+	if b.Before(a) {
+		return b
+	}
+	return a
 }
 
 // transcriptWoke reports whether the main session wrote a user or assistant
 // entry after the stop: something woke it, and its next stop decides again.
 // A long foreground tool call writes nothing for many minutes, so the
 // modification time alone cannot tell that the session is working. Hook
-// attachments and system entries do not count. A transcript that shrank or
+// attachments and system entries do not count, nor does an entry stamped
+// before the stop: Claude Code writes its transcript in batches every 100
+// ms, so the turn's own last reply often lands after the hook measured the
+// file, and counting it ended such waits at their first poll (#482). An
+// entry without a readable timestamp counts. A transcript that shrank or
 // cannot be read counts as woken, which ends the wait without a wake.
 func transcriptWoke(at rewakeTranscript) bool {
 	if at.size < 0 {
@@ -94,10 +129,15 @@ func transcriptWoke(at rewakeTranscript) bool {
 		var entry struct {
 			Type        string `json:"type"`
 			IsSidechain bool   `json:"isSidechain"`
+			Timestamp   string `json:"timestamp"`
 		}
-		if json.Unmarshal(line, &entry) == nil && !entry.IsSidechain && (entry.Type == "user" || entry.Type == "assistant") {
-			return true
+		if json.Unmarshal(line, &entry) != nil || entry.IsSidechain || (entry.Type != "user" && entry.Type != "assistant") {
+			continue
 		}
+		if stamp, err := time.Parse(time.RFC3339Nano, entry.Timestamp); err == nil && stamp.Before(at.since) {
+			continue
+		}
+		return true
 	}
 	return false
 }

@@ -14,6 +14,9 @@ import (
 func printDeclRows(w io.Writer, items []debt.Item) int {
 	n := 0
 	for _, it := range items {
+		if it.Kind == debt.KindCircular && it.File == debt.FalsePositivesPath {
+			continue // stale rows need removal, never another declaration
+		}
 		key := debt.DeclKey(it)
 		if key == "" {
 			continue

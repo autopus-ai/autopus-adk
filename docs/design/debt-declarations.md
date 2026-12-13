@@ -45,7 +45,9 @@ stayed forever and a renamed key needed `--force`, which also hid real new debt.
   parallel row even though mirror items themselves never block. Two kinds of row are expected: "not a mirror" (two
   enums that share a few words, an SDK call beside an engine call), and a real mirror that a parity test keeps in step.
 - **`pinned-by: <test> [why]`** as a mirror row's reason says a parity test keeps a real mirror in step, so a reviewer
-  can tell "pinned" from "not a mirror". The test is a Go test function, found by its declaration
+  can tell "pinned" from "not a mirror". A product side and its test side are declared, never merged: the test keeps
+  its own literal copy, because a test that builds its expected side from the product constant passes when the
+  product is wrong (#483). The test is an indexed Rust unit test, a Go test function, found by its declaration
   (`func TestUserParity(`; not `TestUserParityLater`, not a comment naming it), or a quoted test title, found inside
   a matching pair of quotes in a test file (`pinned-by: "user parity"` for `it('user parity', …)`; an apostrophe in
   the title is kept). An unquoted name is a Go test function or a one-word title. A title counts only as the first argument of `it`, `test`, `describe` or a sibling (`it.each(…)`, `test.skip`), so `const role = 'user'` is not a test; a name found as neither is rejected with a hint to quote the title. It must appear in a
@@ -76,8 +78,7 @@ stayed forever and a renamed key needed `--force`, which also hid real new debt.
   shape, which reopens the hole the parallel ratchet closed ("one known list cannot excuse its own copy").
 - **Mirror rows that never block when stale.** Mirror items do not block, but a stale row would hide the next mirror
   of the same shape exactly as a stale parallel row would.
-- **Checking that a `pinned-by` test compares the two sides.** Only that the name exists is checked; what the test
-  asserts is left to review.
+- **Checking that a `pinned-by` test compares the two sides.** Existence is required. The [circular-test report](circular-test.md) flags possible shared sources. Reviewers verify the assertion.
 - **A substring match on the first word.** A longer test name or a title containing the words would keep a deleted
   parity test's row valid.
 - **Orphan rows by full key.** The key contains the file, so a moved function would lose its row.

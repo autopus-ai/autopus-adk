@@ -40,7 +40,9 @@ var DefectClasses = []DefectClass{
 		"shell, git output or another program's format, run the real program on your fixtures and compare; a fixture " +
 		"you did not run proves nothing.", ""},
 	{"vacuous-check", "Vacuous checks", "Every \"none / 0 / no error / passes\" assertion needs a positive control in the same setup " +
-		"showing the thing is reported when present; a check that re-runs the detector it checks always passes. " +
+		"showing the thing is reported when present; a check that re-runs the detector it checks always passes, and so " +
+		"does a test of a mapping, decision or allow-list whose expected result comes from the constant or function the " +
+		"code under test reads: it passes when the mapping is wrong. " +
 		"Break the implementation once and watch the test fail. A one-off shell check for \"nothing found\" or a zero count " +
 		"runs through `auto verify absent --detector '<cmd with {}>' --control <input that has it> --target <input>`: " +
 		"it runs the detector on the control first and exits 3 when the control is missed, 0 only for a proven absence.",
@@ -49,7 +51,11 @@ var DefectClasses = []DefectClass{
 	{"change-detector-test", "Tests that pin what is free to change", "Add tests only for the behavior this change makes, and one " +
 		"regression test per confirmed bug a user can hit. A test fails only when behavior a user relies on changes: do not pin " +
 		"the count of a registry, the exact wording of a message, a version or release coordinate, or a whole generated surface. " +
-		"Derive the expected value from its source of truth (the registry, the constant), compare an error's kind, code or one " +
+		"Derive a value that is free to change (a count, a version, a list that grows) from its source of truth (the registry, " +
+		"the constant), but never the expected result of a mapping, decision or allow-list the test checks: write that as " +
+		"an independent literal, compare an allow-list as an equal set in both directions (an entry is behavior users rely " +
+		"on, so adding or dropping one must fail the test), and break the mapping once to " +
+		"watch the test fail. Compare an error's kind, code or one " +
 		"key phrase, keep whole-output comparisons in golden files re-recorded by the project's one update command, and never " +
 		"mock what you can run.", ""},
 }

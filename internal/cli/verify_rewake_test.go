@@ -43,6 +43,7 @@ func rewakeFixture(t *testing.T) string {
 	t.Setenv("AUTOPUS_REWAKE", "")
 	t.Setenv("AUTOPUS_REWAKE_AFTER", "")
 	t.Setenv("AUTOPUS_REWAKE_MINUTES", "")
+	t.Setenv("AUTOPUS_REWAKE_TEAM_MINUTES", "")
 	t.Setenv("CLAUDE_CODE_ENTRYPOINT", "cli")
 	t.Setenv("CLAUDE_CODE_SESSION_ATTENDED", "1")
 	path := filepath.Join(t.TempDir(), "s.jsonl")
@@ -74,7 +75,6 @@ func TestRewake_ArmsOnlyWhenSomethingIsLeftToWaitFor(t *testing.T) {
 		{name: "nothing in flight"},
 		{name: "promise to the user", in: stopHookInput{LastAssistantMessage: "Let me know once you decide and I'll continue."}},
 		{name: "scheduled wakeup", in: stopHookInput{BackgroundTasks: []stopBackgroundTask{buildTask}, SessionCrons: []json.RawMessage{cron}}},
-		{name: "teammates only", in: stopHookInput{BackgroundTasks: []stopBackgroundTask{{ID: "t1", Type: "teammate", Description: "w1"}}}},
 		{name: "codex turn", in: stopHookInput{TurnID: "x", BackgroundTasks: []stopBackgroundTask{buildTask}}},
 		{name: "switched off", in: stopHookInput{BackgroundTasks: []stopBackgroundTask{buildTask}}, env: "off"},
 	}

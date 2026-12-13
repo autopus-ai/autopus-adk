@@ -4,6 +4,29 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Codex도 대기 약속을 남기고 종료하기 전에 한 번 더 확인한다** (#482). Stop과 SubagentStop에서 같은 턴에 결과를
+  확인하게 하며, 하위 에이전트가 이어서 작업하는 동안 실행 표시를 유지한다. 예약 깨우기는 Claude Code에서만 지원한다.
+
+- **rewake가 멈춘 세션을 실제로 깨우고, 결과를 못 받은 팀원을 리드에게 알린다** (#482, 2026-12-13): `auto verify rewake`는 훅
+  시작 때 transcript 크기를 잰 뒤 그 뒤에 쓰인 user/assistant 줄을 "세션이 깨어남"으로 읽었는데, Claude Code가
+  transcript를 100ms 배치로 기록해 멈춘 턴의 마지막 응답이 측정 직후에 써지면 첫 poll에서 조용히 종료했다(실제 세션에서
+  12-12 07:26 UTC 이후 깨움 0회, 리드와 팀원이 5시간 멈춤). 이제 멈춤 시각보다 앞선 timestamp의 줄은 깨어남으로 세지
+  않는다. 또 팀원(agent team)이 떠 있으면 같은 대기가 `AUTOPUS_REWAKE_TEAM_MINUTES`(기본 10분)부터 2분마다 팀원을
+  점검해, statusline과 같은 판정(#465)으로 "시작한 실행은 끝났는데 결과가 전달되지 않은 채 idle"인 팀원이 있고 리드가
+  idle이면 리드를 깨워 그 팀원에게 SendMessage하게 한다. 일하는 중이거나 끝난 팀원은 리드를 깨우지 않고, 같은 멈춤으로는
+  한 번만 깨운다(`<session>.rewoke-team`).
+
+- **순환 테스트 후보를 보고한다** (#483). `auto debt`와 `auto debt check`가 Go, TypeScript·JavaScript,
+  Rust에서 제품 매핑과 같은 원천을 쓰는 테스트를 `circular-test`로 표시한다. Rust는 인라인 및 분리된
+  테스트 모듈을 지원한다. 관련 mirror 선언의 `pinned-by`도 함께 표시한다. 후보는 baseline이나 Stop
+  차단에 포함되지 않는다. [검출 범위와 한계](docs/design/circular-test.md)를 참고한다.
+
+- **체크리스트가 매핑 테스트를 순환 테스트로 만들도록 읽히지 않게 한다** (#483, 2026-12-13): 구현 체크리스트 5번의
+  "기대값은 원천에서 읽으라"가 매핑·판정·허용 목록 테스트에도 적용되는 것처럼 읽혀, 테스트가 검증 대상과 같은 상수로
+  기대값을 만들고 매핑이 틀려도 통과했다. 5번은 자주 바뀌는 값(개수, 버전, 늘어나는 목록)에만 원천을 쓰고 매핑 결과는
+  독립 리터럴과 양방향 집합 비교로 쓰라고 좁혔고, 4번에 같은 순환 테스트를 넣었다. 리뷰어 지침, verification 스킬,
+  `auto debt` churned-pin 힌트, pinned-by 선언 문서에도 같은 구분을 적었다.
+
 - **Go toolchain을 1.27.5로, golang.org/x/net을 v0.64.0으로 올린다** (2026-12-11): 새로 공개된 GO-2026-7052(ReverseProxy trailer 전달의
   과도한 CPU), GO-2026-7051(IDNA 처리의 과도한 CPU), GO-2026-7049(HTTPS 프록시 HTTP/2 연결 풀 오분류),
   GO-2026-7038(encoding/json 오류의 과도한 메모리)이 go1.27.4와

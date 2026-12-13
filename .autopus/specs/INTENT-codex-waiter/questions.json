@@ -1,0 +1,39 @@
+[
+  {
+    "id": "Q1",
+    "criterion": "AC-1",
+    "question": "대기 조건이 충족된 후 어느 시점까지 서브에이전트가 작업을 재개해야 하나요?",
+    "options": [
+      "재개 가능한 첫 번째 Codex hook 실행 시점",
+      "추가 hook 실행 여부와 관계없이 조건 충족 즉시"
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "agent"
+  },
+  {
+    "id": "Q2",
+    "criterion": "AC-4",
+    "question": "Claude Code와 동등하게 지원할 기능의 범위는 어디까지인가요?",
+    "options": [
+      "Codex hook으로 지원 가능한 모든 기존 Claude Code 기능",
+      "백그라운드 서브에이전트 관련 기능만",
+      "대기 및 작업 재개 관련 기능만"
+    ],
+    "recommended": 0,
+    "answer": 2,
+    "answered_by": "agent"
+  },
+  {
+    "id": "Q3",
+    "criterion": "AC-5",
+    "question": "Codex에서 지원할 수 없는 Claude Code 기능은 사용자에게 어떻게 보여야 하나요?",
+    "options": [
+      "지원 기능 목록에서 제외",
+      "미지원 기능으로 명시"
+    ],
+    "recommended": 0,
+    "answer": 1,
+    "answered_by": "agent"
+  }
+]

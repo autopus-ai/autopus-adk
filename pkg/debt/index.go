@@ -43,6 +43,7 @@ type fileEntry struct {
 	Writes    []Item      // raw file writes (unsafe-write candidates)
 	Helper    *helperDecl // the file's safe write helper declaration
 	Vac       *vacFile    // a test file's vacuous-test facts
+	Circ      *circFacts  // definitions and tests for circular-test candidates
 }
 
 type index struct {
@@ -54,7 +55,7 @@ type index struct {
 }
 
 // indexVersion changes whenever what an entry holds changes.
-const indexVersion = 23
+const indexVersion = 25
 
 // minScanPerCall is how many changed files a scan reads past its deadline.
 var minScanPerCall = 64
@@ -191,7 +192,7 @@ func scanFile(root, f string, fi os.FileInfo, custom []customRole) *fileEntry {
 	product := verifygate.IsProductSource(root, f)
 	if !product && !verifygate.IsMaintainedCode(root, f) {
 		if verifygate.IsTest(f) && !strings.Contains("/"+f, "/testdata/") {
-			e.Vac = vacuousTests(root, f)
+			e.Vac, e.Circ = testFacts(root, f)
 		}
 		return e
 	}
@@ -208,6 +209,9 @@ func scanFile(root, f string, fi os.FileInfo, custom []customRole) *fileEntry {
 	}
 	e.Physical = len(lines)
 	e.Writes, e.Helper = unsafeWrites(f, lines)
+	if len(data) <= maxScanBytes {
+		e.Circ = circularProductFacts(f, data, lines)
+	}
 	for _, l := range lists(f, lines) {
 		if len(l.Members) <= maxListMembers {
 			e.Lists = append(e.Lists, l)

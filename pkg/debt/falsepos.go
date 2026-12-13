@@ -25,6 +25,7 @@ type falsePositive struct {
 	reason string
 	orphan bool // judged where orphans are measured, never by Scan
 	churn  bool // judged where churned pins are measured, never by Scan
+	circ   bool // a circular-test row: its key holds no file, and a stale one only reports
 }
 
 // falsePositives are the rows of FalsePositivesPath, and an item for each
@@ -43,7 +44,7 @@ type falsePositives struct {
 // either it is not a mirror (two enums sharing a few words), or a parity
 // test pins it and the reason names that test (see pinnedByPrefix).
 func declarable(k Kind) bool {
-	return k == KindDuplicate || k == KindParallel || k == KindMirror || k == KindOrphan || k == KindChurnedPin
+	return k == KindDuplicate || k == KindParallel || k == KindMirror || k == KindOrphan || k == KindChurnedPin || k == KindCircular
 }
 
 // DeclKey is the key a row of FalsePositivesPath names an item by, or ""
@@ -57,7 +58,19 @@ func DeclKey(it Item) string {
 	if it.Kind == KindOrphan || it.Kind == KindChurnedPin {
 		return dropFileKey(it.Key)
 	}
+	if it.Kind == KindCircular {
+		return circularDeclKey(it.Key)
+	}
 	return it.Key
+}
+
+// circularDeclKey turns `circular-test\x00<file>\x00<test>` into
+// `circular-test\x00<test>`, so a moved test file keeps its row.
+func circularDeclKey(key string) string {
+	if p := strings.Split(key, "\x00"); len(p) == 3 {
+		return p[0] + "\x00" + p[2]
+	}
+	return key
 }
 
 // dropFileKey drops the file part of an orphan or churned-pin key, so a
@@ -132,15 +145,19 @@ func parseRow(line string, n int) (falsePositive, string) {
 	cols := strings.SplitN(line, "\t", 4)
 	key := unescapeKey(strings.TrimSpace(cols[0]))
 	kind, _, _ := strings.Cut(key, "\x00")
-	row := falsePositive{key: key, line: n, orphan: Kind(kind) == KindOrphan, churn: Kind(kind) == KindChurnedPin}
+	row := falsePositive{key: key, line: n, orphan: Kind(kind) == KindOrphan, churn: Kind(kind) == KindChurnedPin,
+		circ: Kind(kind) == KindCircular}
 	if len(cols) < 4 {
 		return row, fmt.Sprintf("needs 4 tab-separated columns (%s), has %d", strings.ReplaceAll(FalsePositivesHeader, "\t", ", "), len(cols))
 	}
 	if !declarable(Kind(kind)) || !strings.Contains(key, "\x00") {
-		return row, fmt.Sprintf("key %q is not a duplicate, parallel, mirror, orphan or churned-pin item key (copy it from `auto debt check --keys`)", cols[0])
+		return row, fmt.Sprintf("key %q is not a duplicate, parallel, mirror, orphan, circular-test or churned-pin item key (copy it from `auto debt check --keys`)", cols[0])
 	}
 	if row.orphan || row.churn {
 		row.key = dropFileKey(key)
+	}
+	if row.circ {
+		row.key = circularDeclKey(key)
 	}
 	row.reason = strings.TrimSpace(cols[3])
 	if row.reason == "" {
@@ -215,6 +232,14 @@ func applyRows(items []Item, rows []falsePositive) []Item {
 	}
 	for j, r := range rows {
 		if used[j] {
+			continue
+		}
+		if r.circ {
+			// The heuristic that found the item never blocks, so neither
+			// does the row it outlived: it is reported for removal.
+			kept = append(kept, Item{Kind: KindCircular, Key: string(KindCircular) + "\x00" + FalsePositivesPath + "\x00" + digest(fmt.Sprint(r.line), r.key),
+				File: FalsePositivesPath, Line: r.line, Lines: 1,
+				Text: fmt.Sprintf("false positive %s matches no circular test any more; remove the row", EscapeKey(r.key))})
 			continue
 		}
 		kept = append(kept, Item{Kind: KindDeclaration, Key: string(KindDeclaration) + "\x00" + FalsePositivesPath + "\x00" + digest(fmt.Sprint(r.line), r.key),
