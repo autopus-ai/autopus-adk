@@ -44,6 +44,8 @@ type fileEntry struct {
 	Helper    *helperDecl // the file's safe write helper declaration
 	Vac       *vacFile    // a test file's vacuous-test facts
 	Circ      *circFacts  // definitions and tests for circular-test candidates
+
+	GeneratedExports map[string]bool // TypeScript bindings, excluded from product candidates
 }
 
 type index struct {
@@ -55,7 +57,7 @@ type index struct {
 }
 
 // indexVersion changes whenever what an entry holds changes.
-const indexVersion = 25
+const indexVersion = 26
 
 // minScanPerCall is how many changed files a scan reads past its deadline.
 var minScanPerCall = 64
@@ -191,6 +193,7 @@ func scanFile(root, f string, fi os.FileInfo, custom []customRole) *fileEntry {
 	e := &fileEntry{Size: fi.Size(), Mod: fi.ModTime().UnixNano(), Counted: -1}
 	product := verifygate.IsProductSource(root, f)
 	if !product && !verifygate.IsMaintainedCode(root, f) {
+		e.GeneratedExports = generatedTSExports(root, f)
 		if verifygate.IsTest(f) && !strings.Contains("/"+f, "/testdata/") {
 			e.Vac, e.Circ = testFacts(root, f)
 		}

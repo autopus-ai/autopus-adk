@@ -232,6 +232,7 @@ func types(file string, src []byte, lines []string) []shape {
 			out = append(out, shape{Name: m[1] + m[2], Line: i + 1, End: end + 1, Members: sortedKeys(names),
 				Exported: strings.HasPrefix(strings.TrimSpace(lines[i]), "export")})
 		}
+		linkGeneratedTS(file, lines, out)
 		return out
 	}
 	return langTypes(file, lines)

@@ -263,7 +263,7 @@ func ScanWith(ctx context.Context, root string, opt Options) ([]Item, error) {
 	fp := loadFalsePositives(root)
 	fp.checkPinned(root, files, x.Files)
 	fp.markCircularPins(items)
-	items = append(fp.apply(items, false), fp.bad...)
+	items = append(withoutGeneratedNames(fp.apply(items, false), files, x.Files), fp.bad...)
 	if regErr != nil {
 		// A broken registry must not switch the ratchet off: the other
 		// kinds run without it, and the registry itself blocks.
