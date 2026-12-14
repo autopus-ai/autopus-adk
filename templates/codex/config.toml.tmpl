@@ -30,3 +30,10 @@ enabled = true
 [mcp_servers.context7]
 command = "npx"
 args = ["-y", "--prefix=/", "@upstash/context7-mcp@4.5.1"]
+{{if .IsFullMode}}
+# Floo - build and run production web apps with your agent: hosting, Postgres,
+# auth, scheduled jobs and storage (set FLOO_KEY; https://getfloo.com/docs/guides/mcp)
+[mcp_servers.floo]
+url = "https://api.getfloo.com/mcp"
+bearer_token_env_var = "FLOO_KEY"
+{{end}}

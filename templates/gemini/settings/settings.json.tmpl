@@ -7,6 +7,12 @@
     "sequential-thinking": {
       "command": "/bin/bash",
       "args": ["-l", "-c", "exec npx -y --prefix=/ @modelcontextprotocol/server-sequential-thinking@2.1.1"]
+    },
+    "floo": {
+      "httpUrl": "https://api.getfloo.com/mcp",
+      "headers": {
+        "Authorization": "Bearer ${FLOO_KEY}"
+      }
     }{{end}}
   }
 }
