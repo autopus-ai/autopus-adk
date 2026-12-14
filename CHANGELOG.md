@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Codex 설정의 여러 줄 배열을 온전히 갱신한다**. Context7의 `args`가 여러 줄이면 첫 줄만 교체해
+  나머지 인수가 TOML에서 키로 읽히던 오류를 고쳤다. 미리보기와 워크스페이스 사전 검사에서도 실제 설정을
+  병합하고, 최종 TOML이 잘못되면 쓰기를 거부한다. 0.60.8이 기록한 체크섬과 일치하는 파일에서
+  기본 Context7 인수가 그대로 중복된 경우에만 갱신 중 중복을 복구한다.
+
 - **Codex도 대기 약속을 남기고 종료하기 전에 한 번 더 확인한다** (#482). Stop과 SubagentStop에서 같은 턴에 결과를
   확인하게 하며, 하위 에이전트가 이어서 작업하는 동안 실행 표시를 유지한다. 예약 깨우기는 Claude Code에서만 지원한다.
 

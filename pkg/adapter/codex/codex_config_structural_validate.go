@@ -101,7 +101,8 @@ func (state *codexTOMLValueState) open() bool {
 	return state.quote != 0 || state.square > 0 || state.curly > 0
 }
 
-func (state *codexTOMLValueState) observe(value string) {
+// observe returns the offset of a real TOML comment, or the length of the line.
+func (state *codexTOMLValueState) observe(value string) int {
 	for index := 0; index < len(value); index++ {
 		char := value[index]
 		if state.quote != 0 {
@@ -120,7 +121,7 @@ func (state *codexTOMLValueState) observe(value string) {
 			continue
 		}
 		if char == '#' {
-			return
+			return index
 		}
 		if char == '"' || char == '\'' {
 			state.quote = char
@@ -141,4 +142,43 @@ func (state *codexTOMLValueState) observe(value string) {
 			state.curly--
 		}
 	}
+	return len(value)
+}
+
+// codexStatements groups physical continuation lines with their assignment.
+// An array item or a line of string data must never become a key or table.
+func codexStatements(content string) []string {
+	lines := strings.Split(content, "\n")
+	out := lines[:0]
+	for i := 0; i < len(lines); i++ {
+		start := i
+		_, value, ok := parseCodexConfigAssignment(strings.TrimSpace(lines[i]))
+		if ok {
+			var state codexTOMLValueState
+			state.observe(value)
+			for state.open() && i+1 < len(lines) {
+				i++
+				state.observe(lines[i])
+			}
+		}
+		out = append(out, strings.Join(lines[start:i+1], "\n"))
+	}
+	return out
+}
+
+// Keep comments from a replaced composite as standalone lines. Quoted hashes
+// and apparent comments inside multiline strings are part of the old value.
+func codexAssignmentComments(statement string) []string {
+	_, value, ok := strings.Cut(statement, "=")
+	if !ok {
+		return nil
+	}
+	var state codexTOMLValueState
+	var comments []string
+	for line := range strings.SplitSeq(value, "\n") {
+		if pos := state.observe(line); pos < len(line) {
+			comments = append(comments, line[pos:])
+		}
+	}
+	return comments
 }
