@@ -86,3 +86,78 @@ func TestValidateCodexTOMLStructure_TableHeaderCommentsFailClosed(t *testing.T) 
 		assert.Error(t, validateCodexTOMLStructure(content))
 	}
 }
+
+func TestManagedMultilineArgsRoundTrip(t *testing.T) {
+	t.Parallel()
+	const other = "[mcp_servers.local]\nargs = [\n    \"-l\",\n    \"a=b#c\",\n]\n"
+	const existing = `[mcp_servers.context7]
+command = "npx"
+args = [ # opening note
+    "-y",
+    # prefix note
+    '@upstash/context7-mcp@latest',
+    # operator note
+] # closing note
+enabled = true
+` + other
+	const rendered = `[mcp_servers.context7]
+command = "npx"
+args = ["-y", "--prefix=/", "new"]
+`
+	merged, err := mergeCodexConfig(existing, rendered)
+	require.NoError(t, err)
+	require.NoError(t, validateCodexTOMLStructure(merged))
+	assert.Contains(t, merged, rendered)
+	again, err := mergeCodexConfig(merged, rendered)
+	require.NoError(t, err)
+	assert.Equal(t, merged, again)
+	cleaned := removeAutopusCodexConfig(existing)
+	require.NoError(t, validateCodexTOMLStructure(cleaned))
+	for _, got := range []string{merged, cleaned} {
+		assert.Contains(t, got, other)
+		assert.Contains(t, got, "enabled = true")
+		assert.NotContains(t, got, "@upstash/context7-mcp@latest")
+		for _, comment := range []string{"# opening note", "# prefix note", "# operator note", "# closing note"} {
+			assert.Equal(t, 1, strings.Count(got, comment))
+		}
+	}
+}
+
+func TestCodexConfigMultilineRenderAndUserValues(t *testing.T) {
+	t.Parallel()
+	const user = "notes = \"\"\"\n[mcp_servers.context7]\nargs = ['untouched']\n\"\"\"\n"
+	const rendered = "[mcp_servers.context7]\ncommand = \"npx\"\nargs = [\n    \"-y\",\n    \"--prefix=/\",\n    \"@upstash/context7-mcp@4.5.1\",\n]\n"
+	got, err := mergeCodexConfig(user, rendered)
+	require.NoError(t, err)
+	assert.Contains(t, got, user)
+	assert.Contains(t, got, rendered)
+	require.NoError(t, validateCodexTOMLStructure(got))
+	assert.Equal(t, user, removeAutopusCodexConfig(got))
+}
+
+func TestCodexMergeRefusesBrokenRender(t *testing.T) {
+	t.Parallel()
+	for _, current := range []string{"", "[features]\nhooks = true\n"} {
+		_, err := mergeCodexConfig(current, "[mcp_servers.context7]\nargs = [\n")
+		require.Error(t, err)
+	}
+}
+
+func TestContext7UserLaunchSurvivesUpdateAndClean(t *testing.T) {
+	t.Parallel()
+	const stock = `[mcp_servers.context7]
+command = "npx"
+args = ["-y", "--prefix=/", "@upstash/context7-mcp@4.5.1"]
+`
+	for _, opts := range []string{
+		"command = \"npx\"\nargs = [\n  \"-y\",\n  \"@upstash/context7-mcp@4.5.1\",\n  \"--transport\", \"stdio\", # keep\n]\n",
+		"url = \"https://context.example.invalid/mcp\"\n",
+		"command = \"custom\"\nargs = [\"a#]b\"]\n",
+	} {
+		input := "[mcp_servers.context7]\n" + opts
+		got, err := mergeCodexConfig(input, stock)
+		require.NoError(t, err)
+		assert.Equal(t, input, got)
+		assert.Equal(t, input, removeAutopusCodexConfig(got))
+	}
+}

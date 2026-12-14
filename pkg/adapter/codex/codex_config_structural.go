@@ -46,6 +46,9 @@ type codexConfigEntry struct {
 // @AX:WARN [AUTO]: structural Codex config merge contains more than eight conditional branches.
 // @AX:REASON [AUTO]: multiline TOML state, obsolete-key removal, managed-key replacement, duplicate suppression, comment preservation, and missing-section insertion converge here.
 func mergeCodexConfig(existing, rendered string) (string, error) {
+	if err := validateCodexTOMLStructure(rendered); err != nil {
+		return "", fmt.Errorf("invalid rendered Codex config: %w", err)
+	}
 	if strings.TrimSpace(existing) == "" {
 		return rendered, nil
 	}
@@ -53,11 +56,14 @@ func mergeCodexConfig(existing, rendered string) (string, error) {
 		return "", fmt.Errorf("existing Codex config TOML 파싱 실패: %w", err)
 	}
 	managed := collectManagedCodexConfig(rendered)
+	keepContext := customContext7(existing)
+	if keepContext {
+		delete(managed, "mcp_servers.context7")
+	}
 	seen := make(map[string]map[string]bool)
-	lines := strings.Split(strings.TrimSuffix(existing, "\n"), "\n")
+	lines := codexStatements(strings.TrimSuffix(existing, "\n"))
 	result := make([]string, 0, len(lines)+24)
 	section := ""
-	var scan codexTOMLScanState
 
 	appendMissing := func(name string) {
 		entries := managed[name]
@@ -70,10 +76,6 @@ func mergeCodexConfig(existing, rendered string) (string, error) {
 	}
 
 	for _, line := range lines {
-		if scan.skipSyntaxLine(line) {
-			result = append(result, line)
-			continue
-		}
 		trimmed := strings.TrimSpace(line)
 		if next, ok := parseStructuralCodexSection(trimmed); ok {
 			appendMissing(section)
@@ -81,16 +83,15 @@ func mergeCodexConfig(existing, rendered string) (string, error) {
 			result = append(result, line)
 			continue
 		}
-		key, value, assignment := parseCodexConfigAssignment(trimmed)
-		if assignment {
-			scan.observeValue(value)
-		}
+		key, _, assignment := parseCodexConfigAssignment(trimmed)
 		if assignment && codexObsoleteConfigKeys[section][key] {
+			result = append(result, codexAssignmentComments(line)...)
 			continue
 		}
-		if assignment && codexManagedConfigKeys[section][key] {
+		if assignment && codexManagedConfigKeys[section][key] && !(keepContext && section == "mcp_servers.context7") {
 			entry, ok := findManagedCodexEntry(managed[section], key)
 			if !ok {
+				result = append(result, codexAssignmentComments(line)...)
 				continue
 			}
 			if seen[section] == nil {
@@ -100,7 +101,12 @@ func mergeCodexConfig(existing, rendered string) (string, error) {
 				continue
 			}
 			seen[section][key] = true
-			result = append(result, replaceCodexConfigValuePreservingComment(line, entry.value))
+			if strings.Contains(line, "\n") {
+				result = append(result, replaceCodexConfigAssignmentValue(line, entry.value))
+				result = append(result, codexAssignmentComments(line)...)
+			} else {
+				result = append(result, replaceCodexConfigValuePreservingComment(line, entry.value))
+			}
 			continue
 		}
 		result = append(result, line)
@@ -129,7 +135,7 @@ func mergeCodexConfig(existing, rendered string) (string, error) {
 func collectManagedCodexConfig(content string) map[string][]codexConfigEntry {
 	result := make(map[string][]codexConfigEntry)
 	section := ""
-	for _, line := range strings.Split(content, "\n") {
+	for _, line := range codexStatements(content) {
 		trimmed := strings.TrimSpace(line)
 		if next, ok := parseStructuralCodexSection(trimmed); ok {
 			section = next
@@ -153,7 +159,7 @@ func managedCodexSectionOrder() []string {
 
 func collectCodexSections(content string) map[string]bool {
 	sections := map[string]bool{"": true}
-	for _, line := range strings.Split(content, "\n") {
+	for _, line := range codexStatements(content) {
 		if section, ok := parseStructuralCodexSection(strings.TrimSpace(line)); ok {
 			sections[section] = true
 		}

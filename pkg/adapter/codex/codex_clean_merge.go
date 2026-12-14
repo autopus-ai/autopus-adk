@@ -157,12 +157,22 @@ func cleanCodexConfigFile(path string) error {
 	if err != nil {
 		return err
 	}
+	if err := validateCodexSyntax(data); err != nil {
+		return err
+	}
 	cleaned := removeAutopusCodexConfig(text)
+	if err := validateCodexSyntax([]byte(cleaned)); err != nil {
+		return err
+	}
+	if err := validateCodexTOMLStructure(cleaned); err != nil {
+		return fmt.Errorf("invalid cleaned Codex config: %w", err)
+	}
 	return os.WriteFile(path, []byte(cleaned), 0o644)
 }
 
 func removeAutopusCodexConfig(content string) string {
-	lines := strings.Split(strings.TrimSuffix(content, "\n"), "\n")
+	keepContext := customContext7(content)
+	lines := codexStatements(strings.TrimSuffix(content, "\n"))
 	result := make([]string, 0, len(lines))
 	section := ""
 	chunkStart := 0
@@ -194,8 +204,9 @@ func removeAutopusCodexConfig(content string) string {
 			continue
 		}
 		key, _, assignment := parseCodexConfigAssignment(trimmed)
-		if assignment &&
+		if assignment && !(keepContext && section == "mcp_servers.context7") &&
 			(codexManagedConfigKeys[section][key] || codexObsoleteConfigKeys[section][key]) {
+			result = append(result, codexAssignmentComments(line)...)
 			continue
 		}
 		if section == "" && (trimmed == codexGeneratedConfigHeader || strings.HasPrefix(trimmed, "# Project:")) {

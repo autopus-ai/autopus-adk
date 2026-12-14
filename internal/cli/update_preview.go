@@ -10,6 +10,7 @@ import (
 
 	"github.com/insajin/autopus-adk/pkg/adapter"
 	"github.com/insajin/autopus-adk/pkg/adapter/claude"
+	"github.com/insajin/autopus-adk/pkg/adapter/codex"
 	"github.com/insajin/autopus-adk/pkg/adapter/omp"
 	"github.com/insajin/autopus-adk/pkg/config"
 )
@@ -106,6 +107,11 @@ func buildPlatformPreview(ctx context.Context, dir string, cfg *config.HarnessCo
 	manifest, err := adapter.LoadManifest(dir, platform)
 	if err != nil {
 		return nil, false, err
+	}
+	if platform == "codex" {
+		if err := codex.PreviewConfig(dir, cfg, manifest, files); err != nil {
+			return nil, false, fmt.Errorf("Codex .codex/config.toml preview: %w", err)
+		}
 	}
 	if platform == "omp" {
 		manifest = omp.PreviewManifest(dir, manifest)
