@@ -16,10 +16,11 @@ import (
 
 // shape is a list of values or a type's fields, with where it is.
 type shape struct {
-	Name      string   // a type's name; empty for a list
-	Line, End int      // 1-based lines
-	Members   []string // sorted, distinct
-	Exported  bool     // a TypeScript type the file exports
+	Name       string   // a type's name; empty for a list
+	BaseModule string   // potential imported TS base, resolved against the current index
+	Line, End  int      // 1-based lines
+	Members    []string // sorted, distinct
+	Exported   bool     // a TypeScript type the file exports
 }
 
 const (
