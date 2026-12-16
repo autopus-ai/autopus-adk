@@ -157,7 +157,7 @@ func TestReaPluginMCP_DoctorWarnsOnANotStrictPluginFile(t *testing.T) {
 	_, checks, status := reaDoctorJSON(t, dir)
 	row := checks["doctor.rea.platform.antigravity-cli"]
 	assert.Equal(t, jsonCheck{ID: row.ID, Severity: "warning", Status: "warn", Detail: "user_owned"}, row)
-	assert.Equal(t, "warn", status)
+	assert.Equal(t, "error", status, "the empty PATH also lacks required dependencies")
 	raw, _ := runReaCLI(t, "", "doctor", "--dir", dir, "--json")
 	assert.Contains(t, raw, `"rea_target_not_strict_json"`)
 	text, _ := runReaCLI(t, "", "doctor", "--dir", dir)

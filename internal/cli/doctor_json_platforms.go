@@ -83,7 +83,12 @@ func (r *doctorJSONReport) appendPlatformValidationFinding(
 		checkStatus = "warn"
 		r.status = jsonStatusWarn
 	}
+	var fields map[string]string
+	if file != "" {
+		fields = map[string]string{"file": file}
+	}
 	r.checks = append(r.checks, jsonCheck{
+		Fields:   fields,
 		ID:       "doctor.platform." + platformName,
 		Severity: level,
 		Status:   checkStatus,

@@ -72,7 +72,7 @@ Journey Pack declares it.`,
 	flags.StringVar(&opts.Agent, "agent", "", "Agent: claude, codex, gemini (agy), or opencode (default: first installed)")
 	flags.StringVar(&opts.Lane, "lane", "", "QA lane (default: browser-staging if a pack declares it, else the first declared lane)")
 	flags.IntVar(&opts.MaxIterations, "max-iterations", qaloop.DefaultMaxIterations, "Maximum fix iterations")
-	flags.DurationVar(&opts.AgentTimeout, "agent-timeout", qaloop.DefaultAgentTimeout, "Timeout for one agent run")
+	flags.DurationVar(&opts.AgentTimeout, "agent-timeout", qaloop.DefaultAgentTimeout, "Timeout per agent run, including generation, retries and fixes")
 	flags.BoolVar(&opts.Resume, "resume", false, "Start from the latest loop branch with scenarios, keeping its fixes (no SPEC-ID)")
 	flags.BoolVar(&opts.NoLoop, "no-loop", false, "Stop after compile, for uncommitted changes; then run auto qa exec --all on the working tree")
 	addJSONFlags(cmd, &opts.JSONOut, &opts.Format)

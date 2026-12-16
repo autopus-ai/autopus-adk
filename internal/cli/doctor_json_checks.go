@@ -29,8 +29,8 @@ func (r *doctorJSONReport) collectDependencyChecks(cmd *cobra.Command, opts doct
 				})
 				r.checks = append(r.checks, jsonCheck{
 					ID:       "doctor.dependencies.fix",
-					Severity: "warning",
-					Status:   "warn",
+					Severity: "error",
+					Status:   "fail",
 					Detail:   fmt.Sprintf("Auto-install failed: %v", err),
 				})
 			}

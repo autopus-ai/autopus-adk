@@ -17,6 +17,7 @@ import (
 // @AX:REASON: [AUTO] Freshness re-exec, self-update, workspace detection, preview, platform updates, and rollback paths converge in its RunE handler.
 func newUpdateCmd() *cobra.Command {
 	var dir string
+	var compareDoctor bool
 	var selfFlag, checkOnly, force, yesFlag, previewMode, workspaceFlag, localFlag, reaOn, reaOff, configureModels bool
 	var targetVersion, statusLine, workspaceOnly string
 	var freshnessReexec updateFreshnessNonceFlag
@@ -57,25 +58,10 @@ func newUpdateCmd() *cobra.Command {
 				}
 				dir = cwd
 			}
-			if len(args) > 0 {
-				switch target := strings.TrimSpace(args[0]); target {
-				case "", ".", "local":
-					localFlag = true
-				case "all", "workspace":
-					workspaceFlag = true
-				default:
-					workspaceFlag = true
-					workspaceOnly = target
-				}
-			}
-			if localFlag && (workspaceFlag || workspaceOnly != "") {
-				return fmt.Errorf("--local은 workspace 대상 지정과 함께 사용할 수 없습니다")
-			}
-			if workspaceOnly != "" {
-				workspaceFlag = true
-			}
-			if !localFlag && !workspaceFlag && shouldAutoWorkspaceUpdate(dir) {
-				workspaceFlag = true
+			var targetErr error
+			workspaceFlag, workspaceOnly, targetErr = resolveUpdateTargets(dir, args, localFlag, workspaceFlag, workspaceOnly)
+			if targetErr != nil {
+				return targetErr
 			}
 			if reaErr := checkReaFlags(reaOn, reaOff, workspaceFlag); reaErr != nil {
 				return reaErr
@@ -91,6 +77,10 @@ func newUpdateCmd() *cobra.Command {
 				return projectErr
 			}
 
+			var before []jsonCheck
+			if compareDoctor && !previewMode {
+				before = updateDoctorChecks(cmd, dir)
+			}
 			var (
 				cfg                   *config.HarnessConfig
 				err                   error
@@ -285,6 +275,9 @@ func newUpdateCmd() *cobra.Command {
 				fmt.Fprintf(cmd.OutOrStdout(), "  경고: %s\n", w)
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Update complete: %d platform(s) updated\n", updated)
+			if compareDoctor && updated > 0 {
+				printDoctorComparison(cmd.OutOrStdout(), before, updateDoctorChecks(cmd, dir))
+			}
 			if len(platformErrors) > 0 {
 				return fmt.Errorf("플랫폼 업데이트 실패: %s", strings.Join(platformErrors, "; "))
 			}
@@ -292,6 +285,7 @@ func newUpdateCmd() *cobra.Command {
 		},
 	}
 
+	cmd.Flags().BoolVar(&compareDoctor, "doctor", false, "적용 전후 진단 결과 비교 (미리보기 제외)")
 	cmd.Flags().StringVar(&dir, "dir", "", "프로젝트 루트 디렉터리 (기본값: 현재 디렉터리)")
 	cmd.Flags().BoolVar(&selfFlag, "self", false, "CLI 바이너리 자체 업데이트")
 	cmd.Flags().BoolVar(&checkOnly, "check", false, "업데이트 가능 여부만 확인 (다운로드하지 않음)")

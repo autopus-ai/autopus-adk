@@ -37,7 +37,8 @@ func (e effectiveHarnessConfig) designRoot() string {
 }
 
 func loadAndMigrateHarnessConfig(dir string) (*config.HarnessConfig, error) {
-	cfg, err := config.Load(dir)
+	// Reading effective wiring must not rewrite the target or its ancestors.
+	cfg, err := config.LoadPreview(dir)
 	if err != nil {
 		return nil, err
 	}

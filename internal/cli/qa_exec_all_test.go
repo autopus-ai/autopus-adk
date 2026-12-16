@@ -2,7 +2,9 @@ package cli
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -87,4 +89,58 @@ cases:
 	out, err = runQAExecCLI(t, t.TempDir(), "--all")
 	require.NoError(t, err, out)
 	assert.NotContains(t, out, "nothing was checked")
+}
+
+// Record the actual compiler invocations. A fixture is allowed to modify its
+// own executable and work directory without affecting the next case.
+func TestQAExecAllBuildReuse(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("compiler tracing uses a POSIX launcher")
+	}
+	goPath, err := exec.LookPath("go")
+	require.NoError(t, err)
+	bin := t.TempDir()
+	log := filepath.Join(bin, "builds")
+	t.Setenv("REAL_GO", goPath)
+	t.Setenv("BUILD_LOG", log)
+	require.NoError(t, os.WriteFile(filepath.Join(bin, "go"), []byte(`#!/bin/sh
+echo "$*" >> "$BUILD_LOG"
+exec "$REAL_GO" "$@"
+`), 0755))
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+
+	cases := strings.ReplaceAll(qaExecCases, "hi you", "hello you")
+	cases = strings.Replace(cases, "argv: [$BIN/hello, world]", `argv: [python3, run.py, $BIN/hello]
+        files:
+          run.py: |
+            import subprocess, sys
+            from pathlib import Path
+            subprocess.run([sys.argv[1], "world"], check=True)
+            Path(sys.argv[1]).write_bytes(b"modified")`, 1)
+	dir := qaExecProject(t, cases)
+	variant := strings.NewReplacer("go, build,", "go, build, -buildvcs=false,", "greets", "alternate").Replace(cases)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, ".autopus", "qa", "test-scenarios", "variant.yaml"), []byte(variant), 0644))
+	for i := 1; i <= 2; i++ {
+		out, err := runQAExecCLI(t, dir, "--all", "--verbose")
+		require.NoError(t, err, out)
+		require.Contains(t, out, "4 passed")
+		require.Contains(t, out, "2 Go builds, 2 reused")
+		require.Contains(t, out, "exec case greets (AC-1): passed")
+		entries, err := os.ReadFile(log)
+		require.NoError(t, err)
+		require.Equal(t, i, strings.Count(string(entries), "build -o "), string(entries))
+		require.Equal(t, i, strings.Count(string(entries), "build -buildvcs=false -o "), string(entries))
+	}
+}
+
+func TestQAExecAllFailedBuildReportsEveryDependentCase(t *testing.T) {
+	dir := qaExecProject(t, qaExecCases)
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "main.go"), []byte("package main\nfunc main(){undefinedName()}\n"), 0644))
+	out, err := runQAExecCLI(t, dir, "--all")
+	require.Error(t, err)
+	require.Equal(t, qaExecExitMismatch, exitCodeForError(err))
+	require.Contains(t, out, "exec case greets (AC-1): build")
+	require.Contains(t, out, "exec case greets-wrongly (AC-2): build")
+	require.Contains(t, out, "undefinedName")
+	require.Contains(t, out, "2 failed")
 }

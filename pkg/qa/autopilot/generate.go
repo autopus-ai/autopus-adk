@@ -22,7 +22,10 @@ func generateOnce(ctx context.Context, opts Options, deps Deps, spec string, pro
 			progress(StageGenerate, fmt.Sprintf("the agent's answer held nothing usable (%s); asking once more", nothingReason(gen)))
 		}
 		var err error
-		gen, err = deps.Generate(ctx, generate.Options{ProjectDir: opts.ProjectDir, SpecID: spec, Target: opts.Agent, Feedback: feedback})
+		gen, err = deps.Generate(ctx, generate.Options{
+			ProjectDir: opts.ProjectDir, SpecID: spec, Target: opts.Agent,
+			Timeout: opts.AgentTimeout, Feedback: feedback,
+		})
 		if err != nil {
 			return gen, &Error{Stage: StageGenerate, Code: generate.ErrorCode(err), Err: err}
 		}

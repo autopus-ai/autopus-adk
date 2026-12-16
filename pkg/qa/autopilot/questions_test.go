@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -106,16 +107,22 @@ func TestRun_RetryCarriesTheRejection(t *testing.T) {
 	c := &calls{}
 	deps := fakeDeps(c, nil)
 	var feedback []string
+	var timeouts []time.Duration
 	deps.Generate = func(_ context.Context, o generate.Options) (generate.Report, error) {
 		feedback = append(feedback, o.Feedback)
+		timeouts = append(timeouts, o.Timeout)
 		return generate.Report{Documents: 1, ReplyPath: "/p/rejected-reply.txt", Rejected: []generate.Rejection{
 			{Code: generate.CodeYAMLInvalid, Message: "document is not a YAML mapping with a schema_version: yaml: line 5: mapping values are not allowed in this context"},
 		}}, nil
 	}
-	_, err := Run(context.Background(), Options{ProjectDir: project(t), SpecID: "SPEC-X", Agent: agentexec.TargetGemini, Lane: "fast", Auto: true}, deps)
+	_, err := Run(context.Background(), Options{
+		ProjectDir: project(t), SpecID: "SPEC-X", Agent: agentexec.TargetGemini,
+		AgentTimeout: 7 * time.Second, Lane: "fast", Auto: true,
+	}, deps)
 	var stop *Error
 	require.ErrorAs(t, err, &stop)
 	require.Len(t, feedback, 2)
+	assert.Equal(t, []time.Duration{7 * time.Second, 7 * time.Second}, timeouts)
 	assert.Empty(t, feedback[0])
 	assert.Contains(t, feedback[1], "- qa_generate_yaml_invalid: document is not a YAML mapping with a schema_version: yaml: line 5")
 	assert.Contains(t, stop.Error(), "the last answer is in /p/rejected-reply.txt")

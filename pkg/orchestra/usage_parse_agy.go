@@ -52,3 +52,38 @@ func agyThinkingRelation(counts *agyUsageCounts) string {
 	}
 	return ""
 }
+
+// ReadAgyTurn consumes one stream-json print invocation. A terminal refusal
+// can accompany SUCCESS. Text deltas cannot establish a completed turn.
+func ReadAgyTurn(raw string, u *telemetry.UsageInput) (answer, diagnostic string, denied bool) {
+	var terminal *agyResult
+	forEachJSONLine(raw, func(line []byte) {
+		if r, _, ok := terminalEnvelopeLine(envelopeAgyStream, line); ok {
+			if terminal != nil || len(r.Denied) > 0 {
+				denied = true
+			}
+			terminal = &r
+		}
+	})
+	if terminal == nil {
+		return "", "missing agy terminal result", false
+	}
+	if counts := terminal.Usage; counts != nil {
+		u.SourceSchema = "agy.result.v1"
+		u.InputTokensTotal = counts.InputTokens
+		u.OutputTokensTotal = counts.OutputTokens
+		u.CacheReadInputTokens = counts.CacheReadTokens
+		u.ReasoningTokens = counts.ThinkingTokens
+		u.ReasoningRelation = agyThinkingRelation(counts)
+	}
+	if denied {
+		return "", "permission denied", true
+	}
+	if terminal.Status == nil || *terminal.Status != "SUCCESS" {
+		return "", "agy failed " + terminal.Error, false
+	}
+	if terminal.Response == nil {
+		return "", "missing agy response", false
+	}
+	return *terminal.Response, "", false
+}

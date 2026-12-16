@@ -24,9 +24,10 @@ const (
 func newQAExecCmd() *cobra.Command {
 	var file, caseID, projectDir string
 	var jsonOut, all bool
+	var opts qaExecOptions
 	cmd := &cobra.Command{
 		Use:   "exec",
-		Short: "Run one exec test case against the product and check what a user observes",
+		Short: "Run QA cases and export JSON or JUnit results",
 		Long: "Loads a qamesh.test-scenarios.v1 file, builds the product if the case asks, runs it in a fresh " +
 			"directory holding only the case's files, and checks the exit code, stdout, stderr, and files the " +
 			"case expects. A failed expectation, or a build whose errors name a product source file, prints " +
@@ -38,11 +39,12 @@ func newQAExecCmd() *cobra.Command {
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			var code int
 			var err error
-			if all {
-				if file != "" || caseID != "" || jsonOut {
-					code, err = qaExecExitError, fmt.Errorf("--all runs every case; it takes no --file, --case, or --json")
+			if all || opts.failed || opts.resume || opts.junit != "" {
+				if file != "" || caseID != "" || (opts.failed && opts.resume) {
+					code, err = qaExecExitError, fmt.Errorf("choose --all, --failed or --resume without --file/--case; --failed and --resume are mutually exclusive")
 				} else {
-					code, err = runQAExecAll(cmd, projectDir)
+					opts.json = jsonOut
+					code, err = runQAExecAll(cmd, projectDir, opts)
 				}
 			} else {
 				code, err = runQAExec(cmd, projectDir, file, caseID, jsonOut)
@@ -61,6 +63,9 @@ func newQAExecCmd() *cobra.Command {
 	cmd.Flags().StringVar(&projectDir, "project-dir", ".", "Project directory")
 	cmd.Flags().BoolVar(&jsonOut, "json", false, "Print the observed result as JSON")
 	cmd.Flags().BoolVar(&all, "all", false, "Run every exec case in the project's test-scenarios files")
+	cmd.Flags().StringVar(&opts.junit, "junit", "", "Write a project-relative JUnit XML report for the suite")
+	cmd.Flags().BoolVar(&opts.failed, "failed", false, "Rerun only previously failed or broken cases")
+	cmd.Flags().BoolVar(&opts.resume, "resume", false, "Continue the previous suite, including completed results")
 	return cmd
 }
 
@@ -89,7 +94,7 @@ func runQAExec(cmd *cobra.Command, projectDir, file, caseID string, jsonOut bool
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	res, err := execcheck.Run(ctx, projectDir, *found.Automation.Exec)
+	res, err := runQAActiveCase(ctx, projectDir, path, doc.Spec, *found)
 	if err != nil {
 		return qaExecExitError, err
 	}
@@ -104,7 +109,9 @@ func runQAExec(cmd *cobra.Command, projectDir, file, caseID string, jsonOut bool
 		}
 		return 0, nil
 	}
-	execcheck.WriteReport(out, caseID, found.Ac, res)
+	if !jsonOut {
+		execcheck.WriteReport(out, caseID, found.Ac, res)
+	}
 	return qaExecExitMismatch, nil
 }
 

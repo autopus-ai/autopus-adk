@@ -40,6 +40,7 @@ func checkProviderTransportSmokeText(w io.Writer, cfg *config.HarnessConfig, opt
 		case "pass":
 			tui.OK(w, fmt.Sprintf("%s transport: %s", result.Provider, result.Detail))
 		case "warn":
+			allOK = false
 			tui.SKIP(w, fmt.Sprintf("%s transport: %s", result.Provider, result.Detail))
 		default:
 			tui.FAIL(w, fmt.Sprintf("%s transport: %s", result.Provider, result.Detail))

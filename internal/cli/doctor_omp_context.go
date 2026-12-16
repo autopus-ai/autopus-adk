@@ -17,6 +17,8 @@ type ompContextCurrentProbe struct {
 }
 
 type ompContextDoctorReceiptState struct {
+	Installed []WorkflowContextRuntimeReceipt
+	Count     int
 	Status    string
 	Freshness string
 	Receipt   WorkflowContextRuntimeReceipt
@@ -51,6 +53,7 @@ type ompContextDoctorReport struct {
 	EffectiveMemoryMode   string
 	FallbackMode          string
 	FallbackReason        string
+	Expiry                string
 	ReceiptStatus         string
 	ReceiptFreshness      string
 	CurrentVersion        string
@@ -82,6 +85,9 @@ func checkOMPContextDoctor(input ompContextDoctorInput) ompContextDoctorReport {
 		CurrentVersion:       ompContextDoctorSafeVersion(input.Current.Version),
 		IdentityCurrent:      input.Current.IdentityVerified && receipt.Capabilities.Version == input.Current.Version,
 		ArtifactCleanupCount: receipt.ArtifactCounts.AfterCleanup, RootClass: receipt.RootClass,
+	}
+	if receipt.TaskID == installedCanaryTask && !receipt.Capabilities.CheckedAt.IsZero() {
+		report.Expiry = receipt.Capabilities.CheckedAt.Add(ompContextDoctorFreshness).UTC().Format("2006-01-02T15:04:05Z")
 	}
 	if report.FallbackReason == "redacted" && receipt.Fallback.Reason == "" {
 		report.FallbackReason = "not_applicable"

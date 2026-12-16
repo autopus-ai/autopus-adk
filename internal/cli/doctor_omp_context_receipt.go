@@ -83,6 +83,11 @@ func readOMPContextDoctorReceipt(root string, now time.Time) ompContextDoctorRec
 		if err != nil {
 			return err
 		}
+		if receipt.TaskID == installedCanaryTask || strings.HasPrefix(filepath.ToSlash(rel), relRoot+"/"+installedCanaryTask+"/") {
+			if receipt.TaskID != installedCanaryTask || receipt.CanaryDigest != installedCanaryDigest(receipt) || filepath.ToSlash(rel) != WorkflowContextReceiptRelativePath(receipt.TaskID, receipt.SessionID) {
+				return errors.New("invalid installed-canary binding")
+			}
+		}
 		receipts = append(receipts, ompContextDoctorReceiptCandidate{rel: filepath.ToSlash(rel), receipt: receipt})
 		return nil
 	})
@@ -110,7 +115,13 @@ func readOMPContextDoctorReceipt(root string, now time.Time) ompContextDoctorRec
 	if now.Sub(receipt.Capabilities.CheckedAt) > ompContextDoctorFreshness {
 		freshness = "stale"
 	}
-	return ompContextDoctorReceiptState{Status: "valid", Freshness: freshness, Receipt: receipt}
+	state := ompContextDoctorReceiptState{Status: "valid", Freshness: freshness, Receipt: receipt, Count: len(receipts)}
+	for _, candidate := range receipts {
+		if candidate.receipt.TaskID == installedCanaryTask {
+			state.Installed = append(state.Installed, candidate.receipt)
+		}
+	}
+	return state
 }
 
 func safeOMPContextDoctorDir(info os.FileInfo) bool {

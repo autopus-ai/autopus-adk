@@ -27,7 +27,8 @@ func runDoctorText(cmd *cobra.Command, opts doctorOptions) error {
 		tui.BannerWithInfo(out, harnessProjectLabel(opts.dir, nil), "doctor")
 		tui.FAIL(out, fmt.Sprintf("autopus.yaml 로드 실패: %v", err))
 		renderHygieneText(out, collectStatusHygiene(opts.dir))
-		return nil
+		tui.ResultBox(out, false, "Invalid autopus.yaml")
+		return doctorExit(opts.strict, true)
 	}
 	tui.BannerWithInfo(out, harnessProjectLabel(opts.dir, cfg), "doctor")
 	tui.OK(out, fmt.Sprintf("autopus.yaml (mode: %s)", cfg.Mode))
@@ -63,11 +64,11 @@ func runDoctorText(cmd *cobra.Command, opts doctorOptions) error {
 		if p == "omp" {
 			// Degraded OMP readiness is a warning: `auto update` cannot repair
 			// model routing, so only a failed check names the managed surface.
-			healthy, failed := renderOMPDoctorReadinessText(ctx, out, opts.dir, validationErrs)
+			healthy, updateNeeded := renderOMPDoctorReadinessText(ctx, out, opts.dir, validationErrs)
 			if !healthy {
 				markUnhealthy(p)
 			}
-			if failed {
+			if updateNeeded {
 				platformFailed = true
 			}
 			continue
@@ -84,6 +85,7 @@ func runDoctorText(cmd *cobra.Command, opts doctorOptions) error {
 					markUnhealthy(p)
 					platformFailed = true
 				case "WARN":
+					markUnhealthy(p)
 					tui.SKIP(out, detail)
 				default:
 					tui.Info(out, detail)
@@ -93,30 +95,16 @@ func runDoctorText(cmd *cobra.Command, opts doctorOptions) error {
 	}
 
 	tui.SectionHeader(out, "Dependencies")
-	statuses := detect.CheckDependencies(detect.FullModeDeps)
-	for _, s := range statuses {
-		if s.Installed {
-			tui.OK(out, s.Name)
-		} else if s.Required {
-			tui.FAIL(out, fmt.Sprintf("%s not installed (install: %s)", s.Name, s.InstallCmd))
-			markUnhealthy("Dependencies")
+	dependencies := doctorJSONReport{status: jsonStatusOK}
+	dependencies.collectDependencyChecks(cmd, opts)
+	for _, check := range dependencies.checks {
+		renderDoctorCheck(out, check)
+		if check.Status == "fail" && strings.HasPrefix(check.ID, "doctor.dependency.") {
 			depsMissing = true
-		} else {
-			tui.SKIP(out, fmt.Sprintf("%s not installed (optional, install: %s)", s.Name, s.InstallCmd))
 		}
 	}
-
-	if opts.fix {
-		missingDeps := filterMissing(statuses)
-		if opts.requiredOnly {
-			missingDeps = filterRequired(missingDeps)
-		}
-		if len(missingDeps) > 0 {
-			if err := runDoctorFix(out, missingDeps, opts.yes); err != nil {
-				tui.FAIL(out, fmt.Sprintf("Auto-install failed: %v", err))
-				markUnhealthy("Dependencies")
-			}
-		}
+	if dependencies.status != jsonStatusOK {
+		markUnhealthy("Dependencies")
 	}
 
 	if !checkRuntimeProcessesText(out, opts) {
@@ -146,6 +134,7 @@ func runDoctorText(cmd *cobra.Command, opts doctorOptions) error {
 	tui.SectionHeader(out, "Installed CLIs")
 	detected := detect.DetectPlatforms()
 	if len(detected) == 0 {
+		markUnhealthy("Installed CLIs")
 		tui.SKIP(out, "No coding CLIs detected in PATH")
 	} else {
 		for _, p := range detected {
@@ -153,23 +142,25 @@ func runDoctorText(cmd *cobra.Command, opts doctorOptions) error {
 		}
 	}
 
-	// The Desktop launcher check is advisory: a managed installation is valid,
-	// so it never touches allOK.
-	checkDesktopShimText(out, diagnoseDesktopShim())
+	shim := diagnoseDesktopShim()
+	checkDesktopShimText(out, shim)
+	if shim.ShimPath != "" && shim.Found {
+		markUnhealthy("Auto Launcher")
+	}
 	if !checkHomebrewTrustText(out, diagnoseHomebrewTrust(ctx)) {
 		markUnhealthy("Homebrew Tap Trust")
 	}
 
 	tui.SectionHeader(out, "Quality Gate")
-	if !checkQualityGate(out, cfg) {
+	if !checkQualityGate(out, cfg) || cfg.Quality.Default == "" || !cfg.Spec.ReviewGate.Enabled || len(cfg.Spec.ReviewGate.Providers) < 2 {
 		markUnhealthy("Quality Gate")
 	}
 	if !checkCodexModelOwnershipText(out, opts.dir, cfg) {
 		markUnhealthy("Codex Model Ownership")
 	}
-	// Codex agent concurrency is advisory: a drifted worker ceiling is worth
-	// reporting but never marks the harness unhealthy.
-	checkCodexAgentConcurrencyText(out, opts.dir, cfg)
+	if !checkCodexAgentConcurrencyText(out, opts.dir, cfg) {
+		markUnhealthy("Codex Agent Concurrency")
+	}
 
 	if !checkProviderTransportSmokeText(out, cfg, opts) {
 		markUnhealthy("Provider Transport")
@@ -184,9 +175,12 @@ func runDoctorText(cmd *cobra.Command, opts doctorOptions) error {
 			markUnhealthy("Hooks & Permissions")
 		}
 	}
-	// The edit-guard registration report is advisory and never touches allOK.
-	checkEditGuardText(out, opts.dir, cfg)
-	checkReaText(ctx, out, opts.dir, cfg)
+	if !checkEditGuardText(out, opts.dir, cfg) {
+		markUnhealthy("Edit Guard")
+	}
+	if !checkReaText(ctx, out, opts.dir, cfg) {
+		markUnhealthy("REA")
+	}
 
 	// Legacy orchestra keys and stale completion hooks are what `auto update`
 	// removes, so the result box names it unless every remaining member is one
@@ -231,5 +225,5 @@ func runDoctorText(cmd *cobra.Command, opts doctorOptions) error {
 		tui.WarnResultBox(out, verdict.message)
 	}
 
-	return nil
+	return doctorExit(opts.strict, verdict.kind == doctorVerdictFail)
 }

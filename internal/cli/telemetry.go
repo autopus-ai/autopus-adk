@@ -20,7 +20,7 @@ func newTelemetryCmd() *cobra.Command {
 
 	cmd.AddCommand(newTelemetryRecordCmd())
 	cmd.AddCommand(newTelemetrySummaryCmd())
-	cmd.AddCommand(newTelemetryCostCmd())
+	cmd.AddCommand(newTelemetryCostCmd(), newTelemetryTasksCmd())
 	cmd.AddCommand(newTelemetryCompareCmd())
 	cmd.AddCommand(newTelemetryEfficiencyCmd())
 	cmd.AddCommand(newTelemetryHarnessCmd())

@@ -21,7 +21,11 @@ func TestBuildPlan_TargetModeTable_MatchesREQ8(t *testing.T) {
 		stdin  string
 		output string
 	}{
-		{TargetClaude, ModeGenerate, []string{"claude", "-p", "--output-format", "text", "--max-budget-usd", DefaultBudgetUSD}, prompt, ""},
+		{TargetClaude, ModeGenerate, []string{
+			"claude", "-p", "--output-format", "text", "--max-budget-usd", DefaultBudgetUSD,
+			"--strict-mcp-config", "--tools=Read,Grep,Glob",
+			"--settings", `{"env":{"AUTOPUS_VERIFY_STOP":"off"}}`,
+		}, prompt, ""},
 		{TargetClaude, ModeEdit, []string{"claude", "-p", "--permission-mode", "acceptEdits", "--max-budget-usd", DefaultBudgetUSD}, prompt, ""},
 		{TargetCodex, ModeGenerate, []string{"codex", "exec", "--skip-git-repo-check", "--sandbox", "read-only", "-o", out, "-"}, prompt, out},
 		{TargetCodex, ModeEdit, []string{"codex", "exec", "--skip-git-repo-check", "--sandbox", "workspace-write", "-o", out, "-"}, prompt, out},

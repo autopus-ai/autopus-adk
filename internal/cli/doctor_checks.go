@@ -2,11 +2,8 @@
 package cli
 
 import (
-	"encoding/json"
 	"fmt"
 	"io"
-	"os"
-	"path/filepath"
 
 	"github.com/insajin/autopus-adk/internal/cli/tui"
 	"github.com/insajin/autopus-adk/pkg/config"
@@ -83,44 +80,23 @@ func configuresClaudeCode(cfg *config.HarnessConfig) bool {
 // checkHooksPermissions parses .claude/settings.json and validates hooks and permissions config.
 // Returns true if all checks passed, false if any issue was found.
 func checkHooksPermissions(out io.Writer, dir string) bool {
-	allOK := true
-
-	settingsPath := filepath.Join(dir, ".claude", "settings.json")
-	settingsData, err := os.ReadFile(settingsPath)
-	if err != nil {
-		tui.SKIP(out, ".claude/settings.json not found (run 'auto init' to generate)")
-		return allOK
+	r := doctorJSONReport{status: jsonStatusOK}
+	r.collectHookChecks(dir)
+	for _, check := range r.checks {
+		renderDoctorCheck(out, check)
 	}
+	return r.status == jsonStatusOK
+}
 
-	var settings map[string]interface{}
-	if err := json.Unmarshal(settingsData, &settings); err != nil {
-		tui.FAIL(out, "settings.json 파싱 실패")
-		return false
+func renderDoctorCheck(out io.Writer, check jsonCheck) {
+	switch check.Status {
+	case "fail":
+		tui.FAIL(out, check.Detail)
+	case "warn":
+		tui.SKIP(out, check.Detail)
+	case "pass":
+		tui.OK(out, check.Detail)
+	default:
+		tui.Info(out, check.Detail)
 	}
-
-	// Check hooks
-	if hooksVal, ok := settings["hooks"]; ok {
-		if hooksMap, ok := hooksVal.(map[string]interface{}); ok && len(hooksMap) > 0 {
-			tui.OK(out, fmt.Sprintf("hooks: %d event(s) configured", len(hooksMap)))
-		} else {
-			tui.SKIP(out, "hooks: empty or invalid format")
-		}
-	} else {
-		tui.SKIP(out, "hooks: not configured (run 'auto update' to install)")
-	}
-
-	// Check permissions
-	if permsVal, ok := settings["permissions"]; ok {
-		if permsMap, ok := permsVal.(map[string]interface{}); ok {
-			if allowList, ok := permsMap["allow"].([]interface{}); ok && len(allowList) > 0 {
-				tui.OK(out, fmt.Sprintf("permissions: %d allow rule(s)", len(allowList)))
-			} else {
-				tui.SKIP(out, "permissions.allow: empty")
-			}
-		}
-	} else {
-		tui.SKIP(out, "permissions: not configured (run 'auto update' to install)")
-	}
-
-	return allOK
 }

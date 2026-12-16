@@ -118,7 +118,8 @@ func (r *doctorJSONReport) collectReaChecks(ctx context.Context, dir string, cfg
 
 // checkReaText prints the REA section of `auto doctor`. It is advisory and
 // never fails the run.
-func checkReaText(ctx context.Context, out io.Writer, dir string, cfg *config.HarnessConfig) {
+func checkReaText(ctx context.Context, out io.Writer, dir string, cfg *config.HarnessConfig) bool {
+	healthy := true
 	payload := diagnoseRea(ctx, dir, cfg)
 	text := reaCurrentText()
 	tui.SectionHeader(out, "REA")
@@ -133,6 +134,7 @@ func checkReaText(ctx context.Context, out io.Writer, dir string, cfg *config.Ha
 		switch {
 		case strings.HasPrefix(check.id, "doctor.rea.guidance."):
 		case check.warning:
+			healthy = false
 			tui.SKIP(out, label+": "+check.detail)
 		default:
 			tui.OK(out, label+": "+check.detail)
@@ -144,6 +146,7 @@ func checkReaText(ctx context.Context, out io.Writer, dir string, cfg *config.Ha
 	if len(payload.Guidance) > 0 {
 		tui.Info(out, text.Guidance)
 	}
+	return healthy
 }
 
 // reaDoctorDecisionLine is the Form Text decision line for payload.

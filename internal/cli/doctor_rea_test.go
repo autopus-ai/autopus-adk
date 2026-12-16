@@ -105,7 +105,7 @@ func TestDoctorRea_OnWithUnsupportedNode(t *testing.T) {
 	assert.Equal(t, jsonCheck{ID: "doctor.rea.decision", Severity: "info", Status: "pass", Detail: "on (features.rea)"}, checks["doctor.rea.decision"])
 	assert.Equal(t, "info", checks["doctor.rea.platform.antigravity-cli"].Severity, "the gate did not pass, so absent is no warning")
 	assert.Equal(t, "npx -y rea-agents@6.5.0 setup", checks["doctor.rea.guidance.omp"].Detail)
-	assert.Equal(t, "warn", status)
+	assert.Equal(t, "error", status, "the empty PATH also lacks required dependencies")
 
 	text, _ := runReaCLI(t, "", "doctor", "--dir", dir)
 	assert.Contains(t, text, "REA: 켜짐 (autopus.yaml)")

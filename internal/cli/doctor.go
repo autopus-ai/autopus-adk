@@ -11,6 +11,7 @@ import (
 )
 
 type doctorOptions struct {
+	strict               bool
 	dir                  string
 	fix                  bool
 	requiredOnly         bool
@@ -21,6 +22,8 @@ type doctorOptions struct {
 
 func newDoctorCmd() *cobra.Command {
 	var (
+		strict, workspace    bool
+		only                 string
 		dir                  string
 		fix                  bool
 		requiredOnly         bool
@@ -68,6 +71,18 @@ func newDoctorCmd() *cobra.Command {
 					return fmt.Errorf("현재 디렉터리를 가져올 수 없음: %w", err)
 				}
 			}
+			opts := doctorOptions{
+				dir:                  dir,
+				strict:               strict,
+				fix:                  fix,
+				requiredOnly:         requiredOnly,
+				yes:                  yes,
+				providerSmoke:        providerSmoke,
+				providerSmokeTimeout: providerSmokeTimeout,
+			}
+			if workspace || cmd.Flags().Changed("only") {
+				return runWorkspaceDoctor(cmd, opts, only, jsonMode)
+			}
 			if projectErr := requireHarnessProject(dir); projectErr != nil {
 				if jsonMode {
 					return writeJSONResultAndExit(
@@ -83,14 +98,6 @@ func newDoctorCmd() *cobra.Command {
 				return projectErr
 			}
 
-			opts := doctorOptions{
-				dir:                  dir,
-				fix:                  fix,
-				requiredOnly:         requiredOnly,
-				yes:                  yes,
-				providerSmoke:        providerSmoke,
-				providerSmokeTimeout: providerSmokeTimeout,
-			}
 			if jsonMode {
 				return runDoctorJSON(cmd, opts)
 			}
@@ -104,8 +111,11 @@ func newDoctorCmd() *cobra.Command {
 	cmd.Flags().BoolVar(&yes, "yes", false, "Skip interactive prompts (use with --fix)")
 	cmd.Flags().BoolVar(&providerSmoke, "provider-smoke", false, "Run live provider subprocess transport smoke checks")
 	cmd.Flags().DurationVar(&providerSmokeTimeout, "provider-smoke-timeout", 30*time.Second, "Timeout per provider smoke check")
+	cmd.Flags().BoolVar(&strict, "strict", false, "진단 실패 시에만 비정상 종료 (경고는 성공)")
+	cmd.Flags().BoolVar(&workspace, "workspace", false, "루트와 직계 Git 저장소를 진단하고 결과 집계")
+	cmd.Flags().StringVar(&only, "only", "", "워크스페이스 저장소 선택 (쉼표 구분)")
 	addJSONFlags(cmd, &jsonOutput, &format)
-	cmd.AddCommand(newDoctorAgentsCmd())
+	cmd.AddCommand(newDoctorAgentsCmd(), newDoctorOMPCanaryCmd())
 	return cmd
 }
 

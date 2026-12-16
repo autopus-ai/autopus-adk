@@ -15,6 +15,7 @@ import (
 
 func newHarnessReportCmd() *cobra.Command {
 	var since time.Duration
+	var platform string
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "report",
@@ -29,6 +30,7 @@ func newHarnessReportCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			sessions = filterHarnessPlatform(sessions, platform)
 			patterns := harnessfb.Detect(sessions)
 			effects, err := harnessEffects(root)
 			if err != nil {
@@ -42,6 +44,7 @@ func newHarnessReportCmd() *cobra.Command {
 			return nil
 		},
 	}
+	cmd.Flags().StringVar(&platform, "platform", "", "Only display sessions from this platform")
 	cmd.Flags().DurationVar(&since, "since", harnessWindow, "Only sessions active within this long")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Print JSON")
 	return cmd
@@ -49,7 +52,7 @@ func newHarnessReportCmd() *cobra.Command {
 
 func printHarnessReport(w io.Writer, sessions []harnessfb.Metrics, patterns []harnessfb.Pattern) {
 	if len(sessions) == 0 {
-		fmt.Fprintln(w, "분석할 세션 기록이 없습니다. Claude Code 세션이 끝날 때마다 Stop hook이 기록을 남깁니다.")
+		fmt.Fprintln(w, "분석할 세션 기록이 없습니다. auto harness observe --help로 플랫폼별 수집 방법을 확인하세요.")
 		return
 	}
 	// Spans can overlap (reviews side by side, a background test during a

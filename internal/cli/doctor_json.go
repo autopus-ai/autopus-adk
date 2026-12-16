@@ -76,12 +76,15 @@ type doctorMessagePayload struct {
 
 func runDoctorJSON(cmd *cobra.Command, opts doctorOptions) error {
 	report := collectDoctorJSONReport(cmd, opts)
-	report.data.OverallOK = report.status == jsonStatusOK
-	return writeJSONResult(cmd, report.status, report.data, report.warnings, report.checks)
+	if err := writeJSONResult(cmd, report.status, report.data, report.warnings, report.checks); err != nil {
+		return err
+	}
+	return doctorExit(opts.strict, report.status == jsonStatusError)
 }
 
-func collectDoctorJSONReport(cmd *cobra.Command, opts doctorOptions) doctorJSONReport {
-	report := doctorJSONReport{status: jsonStatusOK}
+func collectDoctorJSONReport(cmd *cobra.Command, opts doctorOptions) (report doctorJSONReport) {
+	report.status = jsonStatusOK
+	defer report.finalize()
 	ctx := doctorCommandContext(cmd)
 
 	cfg, err := loadHarnessConfigForDir(opts.dir, globalFlags{})
@@ -145,4 +148,26 @@ func collectDoctorJSONReport(cmd *cobra.Command, opts doctorOptions) doctorJSONR
 	report.collectReviewerModelChecks(opts.dir, cfg)
 
 	return report
+}
+
+// Finalize after all collectors so a later warning cannot mask a failure.
+func (r *doctorJSONReport) finalize() {
+	for _, check := range r.checks {
+		if check.Status == "fail" {
+			r.status = jsonStatusError
+			break
+		}
+	}
+	r.data.OverallOK = r.status == jsonStatusOK
+}
+
+type doctorFailure struct{}
+
+func (doctorFailure) Error() string    { return "doctor checks failed" }
+func (doctorFailure) alreadyReported() {}
+func doctorExit(strict, failed bool) error {
+	if strict && failed {
+		return doctorFailure{}
+	}
+	return nil
 }

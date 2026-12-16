@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 )
 
 func appendOMPContextDoctorChecks(checks []jsonCheck, report ompContextDoctorReport) []jsonCheck {
@@ -20,15 +21,16 @@ func projectOMPContextDoctorChecks(report ompContextDoctorReport) []jsonCheck {
 		return nil
 	}
 	severity, status := ompContextDoctorLevel(report.Status)
+	mode := fmt.Sprintf("context status=%s reason=%s profile=%s requested_history=%s effective_history=%s requested_memory=%s effective_memory=%s",
+		ompContextDoctorSafeToken(report.Status), ompContextDoctorSafeReason(report.Reason),
+		ompContextDoctorSafeToken(report.Profile), ompContextDoctorSafeToken(report.RequestedHistoryMode),
+		ompContextDoctorSafeToken(report.EffectiveHistoryMode), ompContextDoctorSafeToken(report.RequestedMemoryMode),
+		ompContextDoctorSafeToken(report.EffectiveMemoryMode))
+	if hint := ompContextRecovery(report.Reason); hint != "" {
+		mode += " — " + hint + ", then run 'auto doctor'"
+	}
 	checks := []jsonCheck{
-		{
-			ID: "doctor.platform.omp.context.mode", Severity: severity, Status: status,
-			Detail: fmt.Sprintf("context status=%s reason=%s profile=%s requested_history=%s effective_history=%s requested_memory=%s effective_memory=%s",
-				ompContextDoctorSafeToken(report.Status), ompContextDoctorSafeReason(report.Reason),
-				ompContextDoctorSafeToken(report.Profile), ompContextDoctorSafeToken(report.RequestedHistoryMode),
-				ompContextDoctorSafeToken(report.EffectiveHistoryMode), ompContextDoctorSafeToken(report.RequestedMemoryMode),
-				ompContextDoctorSafeToken(report.EffectiveMemoryMode)),
-		},
+		{ID: "doctor.platform.omp.context.mode", Severity: severity, Status: status, Detail: mode},
 		{
 			ID: "doctor.platform.omp.context.receipt", Severity: severity, Status: status,
 			Detail: fmt.Sprintf("receipt=%s freshness=%s identity_current=%t version=%s",
@@ -56,6 +58,16 @@ func projectOMPContextDoctorChecks(report ompContextDoctorReport) []jsonCheck {
 				report.MemoryInterception, report.MemoryProvenance, report.MemoryActiveInjection),
 		},
 	}
+	if report.Expiry != "" {
+		expiry, _ := time.Parse(time.RFC3339, report.Expiry)
+		state := canaryAge(expiry, time.Now(), canaryWindow)
+		check := jsonCheck{ID: "doctor.platform.omp.context.expiry", Status: "pass", Severity: "info", Detail: "expires_at=" + report.Expiry + " state=" + state}
+		if state != "fresh" {
+			check.Status, check.Severity = "warn", "warning"
+			check.Detail += "; run 'auto doctor omp-canary refresh --if-needed'"
+		}
+		checks = append(checks, check)
+	}
 	for _, capability := range report.Capabilities {
 		capSeverity, capStatus := "info", "pass"
 		if capability.Required && !capability.Supported {
@@ -71,6 +83,29 @@ func projectOMPContextDoctorChecks(report ompContextDoctorReport) []jsonCheck {
 	}
 	sort.SliceStable(checks, func(i, j int) bool { return checks[i].ID < checks[j].ID })
 	return checks
+}
+
+// Only fixed text may enter diagnostics. A release canary or a model
+// catalog refresh cannot replace the local installed-runtime receipt.
+func ompContextRecovery(reason string) string {
+	switch reason {
+	case "identity_unverified":
+		return "check PATH and verify 'omp --version'"
+	case "config_readback_unproved", "config_schema_unproved":
+		return "check 'omp config list --json' for readable compaction and memory settings"
+	case "overlay_readback_unproved", "mode_readback_mismatch":
+		return "compare the session overlay and selected omp_context_policy profile with 'omp config list --json'"
+	case "receipt_invalid":
+		return "check .autopus/runtime/omp-context for symlinks, private directories and valid 0600 receipt.json files"
+	case "receipt_missing", "receipt_stale", "version_stale", "installed_lifecycle_unproved":
+		return "run 'auto doctor omp-canary' for a fresh installed-canary receipt or select an omp_context_policy profile with history_mode and memory_mode off in autopus.yaml"
+	case "persistence_control_unproved", "cleanup_unproved":
+		return "verify runtime_root_policy isolation and cleanup in a fresh installed-canary run"
+	case "memory_interception_unproved", "memory_provenance_unproved":
+		return "verify memory interception and provenance or select a profile with memory_mode off in autopus.yaml"
+	default:
+		return ""
+	}
 }
 
 func ompContextDoctorLevel(value string) (string, string) {

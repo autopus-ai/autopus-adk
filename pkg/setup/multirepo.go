@@ -104,8 +104,8 @@ func collectRepoComponents(rootDir string) []RepoComponent {
 }
 
 func isGitRepo(dir string) bool {
-	info, err := os.Stat(filepath.Join(dir, ".git"))
-	return err == nil && (info.IsDir() || !info.IsDir())
+	info, err := os.Lstat(filepath.Join(dir, ".git"))
+	return err == nil && (info.IsDir() || info.Mode().IsRegular())
 }
 
 func readGitRemote(dir string) string {
@@ -223,3 +223,6 @@ func inferRepoRole(component RepoComponent) string {
 		return "repository"
 	}
 }
+
+// WorkspaceRepositories includes single-repository workspaces for diagnostics.
+func WorkspaceRepositories(root string) []RepoComponent { return collectRepoComponents(root) }
