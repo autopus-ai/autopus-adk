@@ -66,6 +66,7 @@ func lastOutputFormat(args []string) string {
 
 // agyResult is the terminal payload of agy json and stream-json output.
 type agyResult struct {
+	Error    string          `json:"error"`
 	Status   *string         `json:"status"`
 	Response *string         `json:"response"`
 	Usage    *agyUsageCounts `json:"usage"`

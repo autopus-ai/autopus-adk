@@ -119,10 +119,20 @@ func renderOMPDoctorReadinessText(
 	out io.Writer,
 	root string,
 	findings []adapter.ValidationError,
-) (healthy, failed bool) {
+) (healthy, updateNeeded bool) {
 	checks := probeAndProjectOMPDoctorChecks(ctx, root, findings)
 	renderOMPDoctorChecksText(out, checks)
-	return ompDoctorChecksHealthy(checks), ompDoctorChecksFailed(checks)
+	return ompDoctorChecksHealthy(checks), ompDoctorNeedsUpdate(checks)
+}
+
+// Runtime errors still fail doctor but regenerating managed files cannot fix them.
+func ompDoctorNeedsUpdate(checks []jsonCheck) bool {
+	for _, check := range checks {
+		if check.Status == "fail" && strings.HasPrefix(check.ID, "doctor.platform.omp.validation.") {
+			return true
+		}
+	}
+	return false
 }
 
 func (r *doctorJSONReport) collectOMPReadinessChecks(

@@ -26,18 +26,21 @@ const harnessFeedbackEnv = "AUTOPUS_HARNESS_FEEDBACK"
 const harnessWindow = 30 * 24 * time.Hour
 
 var (
-	harnessNow       = time.Now
-	harnessProviders = func() ([]string, error) { return checklistProviders() }
-	harnessAsker     = defaultHarnessAsker
-	harnessSpawn     = spawnHarnessObserve
+	harnessNow        = time.Now
+	harnessProviders  = func() ([]string, error) { return checklistProviders() }
+	harnessAsker      = defaultHarnessAsker
+	harnessSpawn      = spawnHarnessObserve
+	harnessSpawnCodex = func(session, transcript, dir string) error {
+		return spawnPlatformObserve(session, transcript, dir, "codex")
+	}
 )
 
 func newHarnessCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "harness",
 		Short: "Measure where session time goes and turn repeated waste into rules a person approves",
-		Long: "The harness feedback loop. The Claude Code Stop hook records each session's test waits, reviews, repeat reviews, " +
-			"hook blocks and timeouts under .autopus/runtime/harness (no model call). When a waste pattern shows up in " +
+		Long: "The harness feedback loop. Claude Code and Codex Stop hooks record each session's test waits, reviews, repeat reviews, " +
+			"hook blocks and timeouts under .autopus/runtime/harness (no model call). Import agy, OMP and OpenCode transcripts with observe. When a waste pattern shows up in " +
 			fmt.Sprintf("%d or more sessions, the same background run drafts a rule for it with one review provider and asks ", harnessfb.MinSessions) +
 			"another to refute it. approve writes a surviving rule into " + harnessfb.RuleFile + "; that is a person's decision. " +
 			"encode then proves a check in the repository that enforces the lesson, and the text rule leaves the file. " +
@@ -60,22 +63,26 @@ func harnessRoot(ctx context.Context) (string, error) {
 // maybeStartHarnessObserve starts the observation of a stopping session in
 // the background. The Stop hook's own result never depends on it.
 func maybeStartHarnessObserve(in stopHookInput, dir string) {
-	// A Codex stop (turn_id set) hands over a Codex rollout, not a Claude
-	// Code transcript: recorded, it would be an empty session that only
-	// grows the denominators.
-	if strings.EqualFold(os.Getenv(harnessFeedbackEnv), "off") || in.SessionID == "" || in.TranscriptPath == "" || dir == "" ||
-		in.TurnID != "" {
+	if strings.EqualFold(os.Getenv(harnessFeedbackEnv), "off") || in.SessionID == "" || in.TranscriptPath == "" || dir == "" {
+		return
+	}
+	if in.TurnID != "" {
+		_ = harnessSpawnCodex(in.SessionID, in.TranscriptPath, dir)
 		return
 	}
 	_ = harnessSpawn(in.SessionID, in.TranscriptPath, dir)
 }
 
 func spawnHarnessObserve(session, transcript, dir string) error {
+	return spawnPlatformObserve(session, transcript, dir, "claude-code")
+}
+
+func spawnPlatformObserve(session, transcript, dir, platform string) error {
 	exe, err := os.Executable()
 	if err != nil {
 		return err
 	}
-	cmd := exec.Command(exe, "harness", "observe", "--session-id", session, "--transcript", transcript)
+	cmd := exec.Command(exe, "harness", "observe", "--session-id", session, "--transcript", transcript, "--platform", platform)
 	cmd.Dir = dir
 	cmd.SysProcAttr = detachedProcAttr()
 	if err := cmd.Start(); err != nil {
@@ -85,12 +92,12 @@ func spawnHarnessObserve(session, transcript, dir string) error {
 }
 
 func newHarnessObserveCmd() *cobra.Command {
-	var session, transcript string
+	var session, transcript, platform string
 	var noPropose bool
 	cmd := &cobra.Command{
 		Use:    "observe",
 		Short:  "Record a session's time from its transcript (the Stop hook runs this in the background)",
-		Hidden: true,
+		Hidden: false,
 		Args:   cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			ctx := cmd.Context()
@@ -98,12 +105,16 @@ func newHarnessObserveCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			observed, err := harnessfb.Observe(ctx, root, session, transcript)
+			observed, err := harnessfb.ObservePlatform(ctx, root, session, transcript, platform)
 			if err != nil {
 				if errors.Is(err, harnessfb.ErrBusy) {
 					return nil
 				}
 				return err
+			}
+			// Imported non-Claude observations never spawn providers or modify rules.
+			if platform != "claude-code" {
+				return nil
 			}
 			// A worktree made after the last approval gets the rules too.
 			if cwd, err := os.Getwd(); err == nil {
@@ -125,8 +136,9 @@ func newHarnessObserveCmd() *cobra.Command {
 			return proposeAndRefute(ctx, root, say, true)
 		},
 	}
+	cmd.Flags().StringVar(&platform, "platform", "claude-code", "claude-code, codex, agy (gemini or antigravity-cli), omp or opencode")
 	cmd.Flags().StringVar(&session, "session-id", "", "Session id")
-	cmd.Flags().StringVar(&transcript, "transcript", "", "Path of the session's Claude Code transcript")
+	cmd.Flags().StringVar(&transcript, "transcript", "", "Transcript JSONL, agy result JSON/stream-json or OpenCode export JSON")
 	cmd.Flags().BoolVar(&noPropose, "no-propose", false, "Only record; do not draft candidates")
 	return cmd
 }
@@ -272,4 +284,17 @@ func usageTokens(resp *orchestra.ProviderResponse) int64 {
 		}
 	}
 	return total
+}
+
+func filterHarnessPlatform(sessions []harnessfb.Metrics, platform string) []harnessfb.Metrics {
+	if platform != "" {
+		filtered := sessions[:0]
+		for _, s := range sessions {
+			if s.Platform == harnessfb.FeedbackPlatform(platform) {
+				filtered = append(filtered, s)
+			}
+		}
+		sessions = filtered
+	}
+	return sessions
 }

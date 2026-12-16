@@ -16,6 +16,7 @@ import (
 
 // newVerifyCmd creates the "verify" subcommand for frontend UX verification.
 func newVerifyCmd() *cobra.Command {
+	var changed changedOptions
 	var (
 		fix              bool
 		reportOnly       bool
@@ -27,9 +28,12 @@ func newVerifyCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "verify",
-		Short: "Run frontend UX verification via Playwright screenshots",
-		Long:  "Analyze git diff for changed frontend files and run Playwright-based screenshot verification.",
+		Short: "Run frontend UX verification or dependency-aware checks with --changed",
+		Long:  "Run frontend screenshots by default. With --changed, run the impact plan. --explain previews it and --force always executes it.",
 		RunE: func(cmd *cobra.Command, args []string) error {
+			if changed.requested(cmd) {
+				return changed.run(cmd, args)
+			}
 			return runVerifyWithOptions(cmd, fix, reportOnly, viewport, verifyVisualOptions{
 				Enabled:    visualGate,
 				Strict:     strictVisualGate,
@@ -38,6 +42,7 @@ func newVerifyCmd() *cobra.Command {
 		},
 	}
 
+	changed.register(cmd)
 	cmd.Flags().BoolVar(&fix, "fix", true, "Enable auto-fix mode")
 	cmd.Flags().BoolVar(&reportOnly, "report-only", false, "Skip auto-fix and report only")
 	cmd.Flags().StringVar(&viewport, "viewport", "desktop", "Viewport size (desktop, mobile, tablet)")

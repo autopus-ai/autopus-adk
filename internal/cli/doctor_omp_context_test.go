@@ -174,3 +174,40 @@ func assertOMPContextDoctorBodyFree(t *testing.T, value any) {
 		assert.NotContains(t, lower, forbidden)
 	}
 }
+
+func TestOMPContextDoctorRecovery(t *testing.T) {
+	t.Parallel()
+	for _, tc := range []struct{ currentFailure, reason, hint string }{
+		{"", "receipt_missing", "installed-canary"},
+		{"config_readback_unproved", "config_readback_unproved", "omp config list --json"},
+	} {
+		t.Run(tc.reason, func(t *testing.T) {
+			input := validOMPContextDoctorInput(time.Now())
+			input.Current.Reason = tc.currentFailure
+			input.Receipt = ompContextDoctorReceiptState{Status: "missing", Freshness: "missing"}
+			checks := projectOMPContextDoctorChecks(checkOMPContextDoctor(input))
+			data, err := json.Marshal(sanitizeJSONChecks(checks))
+			require.NoError(t, err)
+			var terminal bytes.Buffer
+			renderOMPDoctorChecksText(&terminal, checks)
+			for _, output := range []string{terminal.String(), string(data)} {
+				assert.Contains(t, output, "reason="+tc.reason)
+				assert.Contains(t, output, tc.hint)
+				if tc.reason == "receipt_missing" {
+					assert.Contains(t, output, "history_mode")
+				}
+			}
+		})
+	}
+}
+
+func TestOMPDoctorRuntimeFailureDoesNotRecommendRegeneration(t *testing.T) {
+	t.Parallel()
+	input := validOMPContextDoctorInput(time.Now())
+	input.Receipt = ompContextDoctorReceiptState{Status: "missing"}
+	checks := projectOMPContextDoctorChecks(checkOMPContextDoctor(input))
+	require.True(t, ompDoctorChecksFailed(checks))
+	assert.False(t, ompDoctorNeedsUpdate(checks))
+	checks = append(checks, jsonCheck{ID: "doctor.platform.omp.validation.checksum", Status: "fail"})
+	assert.True(t, ompDoctorNeedsUpdate(checks))
+}

@@ -8,10 +8,12 @@ import "time"
 
 // Metrics is what one session spent, as read from its transcript so far.
 type Metrics struct {
-	SessionID string    `json:"session_id"`
-	Platform  string    `json:"platform"`
-	Start     time.Time `json:"start"`
-	End       time.Time `json:"end"`
+	Tokens          *int64    `json:"tokens,omitempty"`
+	ReportedCostUSD *float64  `json:"reported_cost_usd,omitempty"`
+	SessionID       string    `json:"session_id"`
+	Platform        string    `json:"platform"`
+	Start           time.Time `json:"start"`
+	End             time.Time `json:"end"`
 	// ActiveSeconds is the session's wall time without idle gaps longer
 	// than idleGap (a user away, a session left open overnight).
 	ActiveSeconds float64 `json:"active_seconds"`

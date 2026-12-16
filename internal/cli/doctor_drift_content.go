@@ -33,6 +33,7 @@ const driftCodexCatalogTimeout = 5 * time.Second
 // seeded roots. In particular, Codex must use one catalog response for both
 // roots or an external catalog change could be mistaken for root-state drift.
 type driftGenerationSnapshot struct {
+	runtimeVersion    *string
 	codexCatalog      []byte
 	codexCatalogFixed bool
 }
@@ -82,7 +83,7 @@ func driftAdapterFor(platform, root string, snapshot driftGenerationSnapshot) ad
 	if !ok {
 		return nil
 	}
-	return descriptor.driftAdapter(root, snapshot.codexCatalog, snapshot.codexCatalogFixed)
+	return descriptor.driftAdapter(root, snapshot)
 }
 
 // collectContentDrift compares each configured platform's installed deterministic
@@ -122,6 +123,10 @@ func collectContentDriftWithDeps(
 		snapshot, exists := snapshots[platform]
 		if !exists {
 			snapshot = captureDriftGenerationSnapshot(ctx, platform, deps.probeCatalog)
+			if d, ok := lookupPlatformDescriptor(platform); ok && d.driftVersion != nil {
+				version := d.driftVersion(ctx, dir)
+				snapshot.runtimeVersion = &version
+			}
 			snapshots[platform] = snapshot
 		}
 		res, ok := computeContentDrift(ctx, dir, platform, cfg, snapshot, deps.generateBaseline)

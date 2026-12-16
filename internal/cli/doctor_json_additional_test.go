@@ -28,7 +28,7 @@ func TestRunDoctorJSON_ConfigLoadFailure(t *testing.T) {
 	require.NoError(t, err)
 
 	payload := decodeJSONMap(t, stdout.Bytes())
-	assert.Equal(t, string(jsonStatusWarn), payload["status"])
+	assert.Equal(t, string(jsonStatusError), payload["status"])
 
 	data, ok := payload["data"].(map[string]any)
 	require.True(t, ok)
@@ -139,5 +139,5 @@ func TestCollectDoctorJSONReport_LoadedConfigAggregatesChecks(t *testing.T) {
 	assert.Equal(t, string(cfg.Mode), report.data.Config.Mode)
 	assert.NotEmpty(t, report.data.Dependencies)
 	assert.NotEmpty(t, report.checks)
-	assert.Equal(t, jsonStatusWarn, report.status)
+	assert.Equal(t, jsonStatusError, report.status)
 }

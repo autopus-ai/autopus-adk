@@ -211,7 +211,14 @@ func BuildPlan(target Target, mode Mode, prompt, outputFile, override string) (P
 		if edit {
 			return Plan{Argv: []string{"claude", "-p", "--permission-mode", "acceptEdits", "--max-budget-usd", BudgetUSD()}, Stdin: prompt}, nil
 		}
-		return Plan{Argv: []string{"claude", "-p", "--output-format", "text", "--max-budget-usd", BudgetUSD()}, Stdin: prompt}, nil
+		// A read-only generator must not verify the caller's dirty tree. An
+		// Autopus Stop retry would replace its answer with a build summary.
+		// Scope the opt-out to this Claude invocation and leave other hooks on.
+		return Plan{Argv: []string{
+			"claude", "-p", "--output-format", "text", "--max-budget-usd", BudgetUSD(),
+			"--strict-mcp-config", "--tools=Read,Grep,Glob",
+			"--settings", `{"env":{"AUTOPUS_VERIFY_STOP":"off"}}`,
+		}, Stdin: prompt}, nil
 	case TargetCodex:
 		if outputFile == "" {
 			return Plan{}, requestErr(CodeRequestInvalid, "codex needs an output file for its last message")

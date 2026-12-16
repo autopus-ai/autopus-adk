@@ -25,18 +25,47 @@ func WithCLIVersion(version string) Option {
 
 var openCodeVersionPattern = regexp.MustCompile(`\bv?([0-9]+)\.[0-9]+\.[0-9]+\b`)
 
+func probeVersion(ctx context.Context) string {
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	output, err := processprobe.OutputLimited(exec.CommandContext(ctx, cliBinary, "--version"), 8192)
+	if err != nil {
+		return ""
+	}
+	return string(output)
+}
+
+// DriftVersion freezes the CLI input for both isolated doctor roots. If the
+// probe fails, only the read-only comparison may infer the installed contract
+// from the managed plugin. Updates still refuse to overwrite an unprobed V2.
+func DriftVersion(ctx context.Context, dir string) string {
+	version := probeVersion(ctx)
+	if openCodeVersionPattern.MatchString(version) {
+		return version
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return ""
+	}
+	defer func() { _ = root.Close() }()
+	body, err := root.ReadFile(filepath.Join(".opencode", "plugins", "autopus-hooks.js"))
+	if err == nil && isV2Plugin(string(body)) {
+		return "2.0.0" // Select the V2 rendering contract, not an installed version.
+	}
+	return ""
+}
+
+func isV2Plugin(body string) bool {
+	return strings.Contains(body, "Plugin.define") || strings.Contains(body, "// Autopus OpenCode V2 native plugin")
+}
+
 func (a *Adapter) runtimeMajor() int {
 	a.versionOnce.Do(func() {
 		version := ""
 		if a.pinnedVersion != nil {
 			version = *a.pinnedVersion
 		} else {
-			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-			defer cancel()
-			output, err := processprobe.OutputLimited(exec.CommandContext(ctx, cliBinary, "--version"), 8192)
-			if err == nil {
-				version = string(output)
-			}
+			version = probeVersion(context.Background())
 		}
 		a.major = 1
 		if match := openCodeVersionPattern.FindStringSubmatch(version); len(match) == 2 {
@@ -58,7 +87,7 @@ func (a *Adapter) validateRuntime() error {
 		if err != nil && !os.IsNotExist(err) {
 			return fmt.Errorf("existing OpenCode plugin unreadable: %w", err)
 		}
-		if strings.Contains(string(body), "Plugin.define") || strings.Contains(string(body), "// Autopus OpenCode V2 native plugin") {
+		if isV2Plugin(string(body)) {
 			return fmt.Errorf("unknown OpenCode runtime: cannot replace existing V2 plugin")
 		}
 	}

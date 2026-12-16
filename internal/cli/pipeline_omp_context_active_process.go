@@ -33,6 +33,7 @@ type pipelineOMPActiveProcessConfig struct {
 	// probeMethodOrder writes the probe overlay body, whose compaction
 	// methodOrder is [remote, snapcompact]. Production keeps [snapcompact].
 	probeMethodOrder bool
+	localCanary      bool
 }
 
 func preparePipelineOMPActiveProcessConfig(
@@ -268,6 +269,13 @@ func writePipelineOMPActiveModels(runtimeRoot string, active pipelineOMPActivePr
 	var body strings.Builder
 	body.WriteString("providers:\n")
 	for _, provider := range providers {
+		if active.localCanary {
+			if _, err := validatePipelineOMPActiveEndpoint(active.endpoint); err != nil || provider != "canary" || active.credential != "" {
+				return errors.New("invalid local canary endpoint")
+			}
+			fmt.Fprintf(&body, "  canary:\n    baseUrl: %s/v1\n    auth: none\n    api: openai-completions\n    models:\n      - id: local-probe\n        name: Local probe\n        reasoning: false\n        input: [text, image]\n        contextWindow: %d\n        maxTokens: 4096\n", active.endpoint, active.backend.ModelContextWindow)
+			continue
+		}
 		fmt.Fprintf(&body, "  %s:\n    baseUrl: %s/v1\n    apiKey: %s\n    authHeader: true\n    api: openai-completions\n    models:\n",
 			provider, active.endpoint, pipelineOMPActiveCredentialKey)
 		ids := make([]string, 0, len(models[provider]))

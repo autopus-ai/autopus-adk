@@ -127,11 +127,15 @@ func buildOMPContextDoctorInput(
 		return ompContextDoctorInput{}
 	}
 	now := time.Now().UTC()
+	state := readOMPContextDoctorReceipt(root, now)
+	if state.Status == "valid" && state.Receipt.Capabilities.ProbeSource == installedCanaryTask && !matchesInstalledCanary(root, policy, state.Receipt) {
+		state = ompContextDoctorReceiptState{Status: "invalid", Freshness: "invalid"}
+	}
 	return ompContextDoctorInput{
 		Enabled: true, Profile: policy.Profile, RequestedHistoryMode: policy.HistoryMode,
 		RequestedMemoryMode: policy.MemoryMode, FallbackMode: policy.Fallback,
 		RuntimeRootPolicy: policy.RuntimeRootPolicy, Current: probeOMPContextCurrentRuntime(ctx, runner),
-		Receipt: readOMPContextDoctorReceipt(root, now),
+		Receipt: state,
 	}
 }
 

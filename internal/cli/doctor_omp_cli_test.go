@@ -47,8 +47,8 @@ func TestOMP002_S10_DoctorCLIProjectsStableOMPChecksInTextAndJSON(t *testing.T) 
 	assert.Empty(t, failingOMPDoctorChecks(healthyChecks),
 		"healthy behavioral fixture must produce a complete provider-free OMP readiness receipt; fixture invocations:\n"+
 			ompDoctorFixtureLog(t, logPath))
-	assert.Equal(t, jsonStatusWarn, healthyEnvelope.Status,
-		"missing non-OMP dependencies may warn without changing OMP check outcomes")
+	assert.Equal(t, jsonStatusError, healthyEnvelope.Status,
+		"missing required non-OMP dependencies fail the report without changing OMP check outcomes")
 	assert.NotEmpty(t, failingNonOMPDoctorChecks(healthyEnvelope.Checks),
 		"the fixture deliberately keeps unrelated dependency warnings separate")
 	assertOMPDoctorProjectionIsRedacted(t, root, healthyText, healthyChecks)

@@ -43,6 +43,11 @@ func (r Result) Passed() bool { return len(r.Mismatches) == 0 }
 // Run executes x for a project. An error means the case could not run at
 // all (bad case, failed build, timeout), which is not a product verdict.
 func Run(ctx context.Context, projectDir string, x testscenario.Exec) (Result, error) {
+	return (*Suite)(nil).Run(ctx, projectDir, x)
+}
+
+// Run validates and executes a case in fresh work and binary directories.
+func (s *Suite) Run(ctx context.Context, projectDir string, x testscenario.Exec) (Result, error) {
 	if err := testscenario.ValidateExec(&x); err != nil {
 		return Result{}, err
 	}
@@ -67,7 +72,7 @@ func Run(ctx context.Context, projectDir string, x testscenario.Exec) (Result, e
 	expand := strings.NewReplacer(testscenario.PlaceholderBin, bin, testscenario.PlaceholderProject, project)
 
 	if len(x.Build) > 0 {
-		res, err := run(ctx, timeout, project, expandAll(expand, x.Build), "")
+		res, err := s.build(ctx, timeout, project, bin, x.Build, expandAll(expand, x.Build))
 		if err != nil {
 			return Result{}, fmt.Errorf("build %s: %w", strings.Join(x.Build, " "), err)
 		}

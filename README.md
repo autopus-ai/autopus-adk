@@ -634,6 +634,52 @@ rules, agent definitions; not skills) and, once, when those files have changed s
 files are wired up. Antigravity also keeps the `rea-mcp-guard` rule for the optional REA
 reverse-engineering MCP, which `auto init` registers only with `--rea` (or a Yes in the wizard) when Node fits.
 
+Use `auto session run <id> --agent agy` to inspect a checkpoint with Antigravity.
+`auto work run` accepts the same provider and an explicit `--fallback agy`.
+Run `auto telemetry tasks --json` to inspect recorded usage.
+
+See [local harness workflows](docs/harness-workflows.md) for session recovery, path claims, impact analysis, QA evidence, telemetry and OMP maintenance.
+
+### Checking harness health
+
+`auto doctor --json` reports `ok`, `warn`, or `error`. A failed check sets the report to
+`error`. By default, a completed diagnosis still exits 0. Use `auto doctor --strict`
+in CI to exit 1 on failed checks. Warnings alone keep exit 0. Invalid command
+arguments and missing projects remain command errors.
+
+`auto doctor --workspace` checks the root Git repository, if present, and immediate
+child repositories. It lists repositories without `autopus.yaml` as skipped.
+Use `--only api,web` to select repositories or `--only .` for the root. A failed
+repository makes the aggregate fail. JSON lists results in `data.repositories`
+and skips in `data.skipped`. Run repairs and live provider smoke checks per project.
+
+`auto update --doctor` compares checks before and after each applied project update.
+It groups findings by check ID and reports new, resolved, improved, unchanged and
+unverified findings. A missing check requires verification. The comparison leaves
+the update exit code unchanged and does not run during previews.
+
+On macOS, run `auto doctor omp-canary --dir .` for an active OMP history
+profile with memory off. The command pins the installed executable and runs
+synthetic turns in a temporary project against a local, unauthenticated HTTP
+server. It checks compaction, prompt readmission and cleanup before writing a
+private `receipt.json` under `.autopus/runtime/omp-context/installed-canary/`.
+The local diagnostic expires after 24 hours. Rerun it after an OMP or policy
+change. A missing network sandbox, rejected turn, incomplete compaction or
+unverified cleanup prevents issuance. This check grants no promotion authority.
+
+### Running generated QA
+
+`auto qa go <id> --auto --no-loop --agent-timeout 2m` gives each generation
+attempt two minutes. A timeout stops generation. An unusable answer gets one
+retry. The read-only Claude generator runs with Read, Glob and Grep and skips
+the parent project's Autopus Stop verification for that child only.
+Editing sessions retain their usual verification.
+
+`auto qa exec --all --verbose` shows case outcomes and Go build reuse.
+Simple `go build [-buildvcs=false] -o $BIN/name package` commands share a
+successful build within one run, up to 256 MiB of binary snapshots. Each case
+gets a separate executable copy and working directory. A new run builds again.
+
 ## Install
 
 Paste the one-liner from the top of this page into your agent's chat, or run it in a terminal. The

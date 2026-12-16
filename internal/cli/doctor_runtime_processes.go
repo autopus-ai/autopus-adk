@@ -111,8 +111,8 @@ func (r *doctorJSONReport) collectRuntimeProcessChecks(opts doctorOptions) {
 		r.status = jsonStatusWarn
 		r.checks = append(r.checks, jsonCheck{
 			ID:       "doctor.runtime.legacy_worker_mcp.cleanup",
-			Severity: "warning",
-			Status:   "warn",
+			Severity: "error",
+			Status:   "fail",
 			Detail:   fmt.Sprintf("%d stale legacy worker MCP process(es) could not be terminated", len(failed)),
 		})
 		return

@@ -37,11 +37,13 @@ type codexAgentConcurrencyDiagnosis struct {
 // checkCodexAgentConcurrencyText renders the advisory concurrency report. It
 // never fails harness health: a drifted ceiling is worth naming, but it does
 // not make the harness unusable.
-func checkCodexAgentConcurrencyText(w io.Writer, dir string, cfg *config.HarnessConfig) {
+func checkCodexAgentConcurrencyText(w io.Writer, dir string, cfg *config.HarnessConfig) bool {
+	healthy := true
 	tui.SectionHeader(w, "Codex Agent Concurrency")
 	diagnosis := diagnoseCodexAgentConcurrency(dir, cfg)
 	switch diagnosis.status {
 	case "warn":
+		healthy = false
 		tui.SKIP(w, diagnosis.detail)
 	case "skip":
 		tui.Info(w, diagnosis.detail)
@@ -52,6 +54,7 @@ func checkCodexAgentConcurrencyText(w io.Writer, dir string, cfg *config.Harness
 		tui.Bullet(w, codexruntime.LoadedAgentConcurrencyUnknownReason)
 		tui.Bullet(w, codexruntime.EffectiveAgentConcurrencyUnknownReason)
 	}
+	return healthy
 }
 
 func (r *doctorJSONReport) collectCodexAgentConcurrencyCheck(dir string, cfg *config.HarnessConfig) {

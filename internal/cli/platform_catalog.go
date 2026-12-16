@@ -13,6 +13,7 @@ import (
 )
 
 type platformAdapterOptions struct {
+	runtimeVersion         *string
 	codexModelCatalog      []byte
 	codexModelCatalogFixed bool
 }
@@ -35,6 +36,7 @@ type platformDescriptor struct {
 	pruneRoots        platformPruneRoots
 	driftOptions      platformDriftOptions
 	probeDriftCatalog bool
+	driftVersion      func(context.Context, string) string
 	repairDetail      bool
 	rollbackPlatforms []string
 }
@@ -80,8 +82,12 @@ var lifecyclePlatformCatalog = [...]platformDescriptor{
 		pruneRoots: func(*config.HarnessConfig) []string { return antigravity.PruneRoots() },
 	},
 	{
-		name: "opencode",
-		newAdapter: func(root string, _ platformAdapterOptions) adapter.PlatformAdapter {
+		name:         "opencode",
+		driftVersion: opencode.DriftVersion,
+		newAdapter: func(root string, options platformAdapterOptions) adapter.PlatformAdapter {
+			if options.runtimeVersion != nil {
+				return opencode.NewWithRoot(root, opencode.WithCLIVersion(*options.runtimeVersion))
+			}
 			return opencode.NewWithRoot(root)
 		},
 		pruneRoots: func(*config.HarnessConfig) []string {
@@ -125,11 +131,12 @@ func platformCatalogNames() []string {
 	return names
 }
 
-func (d platformDescriptor) driftAdapter(root string, catalog []byte, fixed bool) adapter.PlatformAdapter {
+func (d platformDescriptor) driftAdapter(root string, snapshot driftGenerationSnapshot) adapter.PlatformAdapter {
 	options := platformAdapterOptions{}
 	if d.driftOptions != nil {
-		options = d.driftOptions(catalog, fixed)
+		options = d.driftOptions(snapshot.codexCatalog, snapshot.codexCatalogFixed)
 	}
+	options.runtimeVersion = snapshot.runtimeVersion
 	return d.newAdapter(root, options)
 }
 

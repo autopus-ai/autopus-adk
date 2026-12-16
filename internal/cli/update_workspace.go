@@ -3,14 +3,10 @@ package cli
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
-	"strings"
 
 	"github.com/spf13/cobra"
 
 	"github.com/insajin/autopus-adk/pkg/config"
-	"github.com/insajin/autopus-adk/pkg/setup"
 )
 
 type workspaceUpdateTarget struct {
@@ -122,25 +118,17 @@ func collectWorkspaceUpdateTargets(dir, only string) ([]workspaceUpdateTarget, [
 	if err != nil {
 		return nil, nil, err
 	}
-	filters := parseWorkspaceOnly(only)
-	matched := make(map[string]bool, len(filters))
+	return selectWorkspaceTargets(components, only)
+}
 
+func selectWorkspaceTargets(components []workspaceUpdateTarget, only string) ([]workspaceUpdateTarget, []workspaceUpdateSkip, error) {
+	filtered, err := filterWorkspaceTargets(components, only)
+	if err != nil {
+		return nil, nil, err
+	}
 	var targets []workspaceUpdateTarget
 	var skips []workspaceUpdateSkip
-	for _, component := range components {
-		if len(filters) > 0 {
-			ok, matchedFilter := workspaceComponentMatches(component, filters)
-			if !ok {
-				continue
-			}
-			matched[matchedFilter] = true
-		}
-
-		target := workspaceUpdateTarget{
-			Name:    component.Name,
-			Path:    component.Path,
-			AbsPath: component.AbsPath,
-		}
+	for _, target := range filtered {
 		if !hasAutopusConfig(target.AbsPath) {
 			skips = append(skips, workspaceUpdateSkip{
 				Path:   target.Path,
@@ -151,11 +139,6 @@ func collectWorkspaceUpdateTargets(dir, only string) ([]workspaceUpdateTarget, [
 		targets = append(targets, target)
 	}
 
-	for _, filter := range filters {
-		if !matched[filter] {
-			return nil, nil, fmt.Errorf("--only 대상 %q을 찾을 수 없습니다", filter)
-		}
-	}
 	return targets, skips, nil
 }
 
@@ -200,82 +183,11 @@ func preflightWorkspaceUpdateTarget(ctx context.Context, cmd *cobra.Command, tar
 	return nil
 }
 
-func detectWorkspaceComponents(dir string) ([]workspaceUpdateTarget, error) {
-	absDir, err := filepath.Abs(dir)
-	if err != nil {
-		return nil, err
-	}
-
-	if info := setup.DetectMultiRepo(absDir); info != nil && len(info.Components) > 0 {
-		targets := make([]workspaceUpdateTarget, 0, len(info.Components))
-		for _, component := range info.Components {
-			targets = append(targets, workspaceUpdateTarget{
-				Name:    component.Name,
-				Path:    component.Path,
-				AbsPath: component.AbsPath,
-			})
-		}
-		return targets, nil
-	}
-
-	return []workspaceUpdateTarget{{
-		Name:    filepath.Base(absDir),
-		Path:    ".",
-		AbsPath: absDir,
-	}}, nil
-}
-
-func shouldAutoWorkspaceUpdate(dir string) bool {
-	absDir, err := filepath.Abs(dir)
-	if err != nil {
-		return false
-	}
-	if !hasWorkspacePolicy(absDir) {
-		return false
-	}
-	if info := setup.DetectMultiRepo(absDir); info == nil || len(info.Components) < 2 {
-		return false
-	}
-	return true
-}
-
-func hasWorkspacePolicy(dir string) bool {
-	_, err := os.Stat(filepath.Join(dir, ".autopus", "project", "workspace.md"))
-	return err == nil
-}
-
-func parseWorkspaceOnly(only string) []string {
-	var filters []string
-	for _, raw := range strings.Split(only, ",") {
-		filter := filepath.ToSlash(strings.TrimSpace(raw))
-		if filter == "" {
-			continue
-		}
-		filters = append(filters, filter)
-	}
-	return filters
-}
-
-func workspaceComponentMatches(component workspaceUpdateTarget, filters []string) (bool, string) {
-	for _, filter := range filters {
-		switch filter {
-		case component.Path, component.Name:
-			return true, filter
-		}
-		if strings.TrimPrefix(filter, "./") == component.Path {
-			return true, filter
-		}
-	}
-	return false, ""
-}
-
-func hasAutopusConfig(dir string) bool {
-	_, err := os.Stat(filepath.Join(dir, "autopus.yaml"))
-	return err == nil
-}
-
 func runNestedUpdateCommand(parent *cobra.Command, target workspaceUpdateTarget, yes, preview bool, statusLine string) error {
 	args := appendAllowBehind(parent, []string{"update", "--dir", target.AbsPath, "--local"})
+	if enabled, _ := parent.Flags().GetBool("doctor"); enabled {
+		args = append(args, "--doctor")
+	}
 	if preview {
 		args = append(args, "--plan")
 	}

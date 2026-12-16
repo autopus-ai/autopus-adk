@@ -82,10 +82,11 @@ func (d editGuardDiagnosis) fields() map[string]string {
 // is registered and the platform's enforcement matrix state
 // (SPEC-EDITGUARD-001 REQ-EG-23). It is advisory: a missing registration is
 // worth naming, but it never fails harness health.
-func checkEditGuardText(w io.Writer, dir string, cfg *config.HarnessConfig) {
+func checkEditGuardText(w io.Writer, dir string, cfg *config.HarnessConfig) bool {
+	healthy := true
 	diagnoses := diagnoseEditGuard(dir, cfg)
 	if len(diagnoses) == 0 {
-		return
+		return true
 	}
 	tui.SectionHeader(w, "Edit Guard")
 	for _, d := range diagnoses {
@@ -93,11 +94,13 @@ func checkEditGuardText(w io.Writer, dir string, cfg *config.HarnessConfig) {
 		case "pass":
 			tui.OK(w, d.detail)
 		case "warn":
+			healthy = false
 			tui.SKIP(w, d.detail)
 		default:
 			tui.Info(w, d.detail)
 		}
 	}
+	return healthy
 }
 
 func (r *doctorJSONReport) collectEditGuardChecks(dir string, cfg *config.HarnessConfig) {

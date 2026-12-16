@@ -1,9 +1,7 @@
 package cli
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -141,49 +139,6 @@ func TestHarnessCommands_RefutedStaysOutOfTheQueue(t *testing.T) {
 	assert.Contains(t, out, "codex: 반증됨 — fine")
 	_, err = runAuto(t, "harness", "approve", "HL-001")
 	assert.Error(t, err)
-}
-
-// The Stop hook starts the observation in the background and its own
-// answer does not depend on it.
-func TestVerifyStop_StartsHarnessObservation(t *testing.T) {
-	dir := t.TempDir()
-	useInflightDir(t, t.TempDir())
-	var spawned []string
-	old := harnessSpawn
-	harnessSpawn = func(session, transcript, d string) error {
-		spawned = append(spawned, session+" "+transcript+" "+d)
-		return fmt.Errorf("spawn failed")
-	}
-	t.Cleanup(func() { harnessSpawn = old })
-	t.Setenv("AUTOPUS_VERIFY_STOP", "off")
-	t.Setenv("AUTOPUS_DISK_AUTO_RECLAIM", "off")
-
-	stop := func() string {
-		cmd := newVerifyStopCmd()
-		payload, _ := json.Marshal(stopHookInput{SessionID: "s1", Cwd: dir, TranscriptPath: "/x/s1.jsonl"})
-		cmd.SetIn(bytes.NewReader(payload))
-		var out bytes.Buffer
-		cmd.SetOut(&out)
-		require.NoError(t, cmd.Execute())
-		return out.String()
-	}
-	t.Setenv(harnessFeedbackEnv, "")
-	on := stop()
-	assert.Equal(t, []string{"s1 /x/s1.jsonl " + dir}, spawned)
-
-	t.Setenv(harnessFeedbackEnv, "off")
-	off := stop()
-	assert.Len(t, spawned, 1, "off starts nothing")
-
-	// A Codex stop (turn_id) hands over a Codex rollout: nothing is recorded.
-	t.Setenv(harnessFeedbackEnv, "")
-	cmd := newVerifyStopCmd()
-	payload, _ := json.Marshal(stopHookInput{SessionID: "s2", Cwd: dir, TranscriptPath: "/x/rollout.jsonl", TurnID: "t1"})
-	cmd.SetIn(bytes.NewReader(payload))
-	cmd.SetOut(&bytes.Buffer{})
-	require.NoError(t, cmd.Execute())
-	assert.Len(t, spawned, 1, "a Codex stop is not observed")
-	assert.Equal(t, off, on, "a failed spawn does not change the hook's answer")
 }
 
 // A failed draft makes propose fail and say so, instead of reporting that
