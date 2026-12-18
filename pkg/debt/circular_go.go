@@ -2,7 +2,6 @@ package debt
 
 import (
 	"go/ast"
-	"go/parser"
 	"go/token"
 	"sort"
 	"strings"
@@ -11,15 +10,6 @@ import (
 // circularGo reads a Go file: a product file's functions (with the names
 // their bodies use) and package-level constants and variables, or a test
 // file's tests and their assertions.
-func circularGo(file string, src []byte) *circFacts {
-	fset := token.NewFileSet()
-	f, err := parser.ParseFile(fset, file, src, parser.SkipObjectResolution)
-	if err != nil {
-		return nil
-	}
-	return circularGoFile(file, fset, f)
-}
-
 func circularGoFile(file string, fset *token.FileSet, f *ast.File) *circFacts {
 	out := &circFacts{}
 	imports := goImportNames(f)

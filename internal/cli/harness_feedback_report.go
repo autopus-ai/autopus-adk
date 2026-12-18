@@ -130,33 +130,6 @@ func shortID(id string) string {
 	return id
 }
 
-func newHarnessProposeCmd() *cobra.Command {
-	return &cobra.Command{
-		Use:   "propose",
-		Short: "Draft a rule for each repeated pattern without a candidate, then ask other providers to refute it",
-		Args:  cobra.NoArgs,
-		RunE: func(cmd *cobra.Command, _ []string) error {
-			root, err := harnessRoot(cmd.Context())
-			if err != nil {
-				return err
-			}
-			before, err := harnessfb.LoadCandidates(root)
-			if err != nil {
-				return err
-			}
-			out := cmd.OutOrStdout()
-			if err := proposeAndRefute(cmd.Context(), root, func(s string) { fmt.Fprintln(out, s) }, false); err != nil {
-				return err
-			}
-			after, err := harnessfb.LoadCandidates(root)
-			if err == nil && len(after) == len(before) {
-				fmt.Fprintln(out, "새로 후보로 만들 반복 패턴이 없습니다")
-			}
-			return err
-		},
-	}
-}
-
 func newHarnessRefuteCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "refute HL-NNN",

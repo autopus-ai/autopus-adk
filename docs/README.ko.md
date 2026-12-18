@@ -927,11 +927,14 @@ FTS5 trigram). 그래서 새 세션도 따로 갱신하지 않아도 찾습니�
 ```bash
 auto ux start checkout --flow "장바구니에서 결제 완료까지 비회원 결제" --screen "app/checkout/**"
 auto ux refs checkout --url https://example.com/checkout --pattern "결제 수단을 한 화면에" --why "단계를 줄인다"
-auto ux serve checkout     # http://127.0.0.1:<임의 포트>/ 에 주석 오버레이
+auto ux start checkout --choice "A 레이아웃 + B 목록"
+auto ux serve checkout --wait     # http://127.0.0.1:<임의 포트>/ 에 주석 오버레이
 auto ux notes checkout     # 에이전트가 읽는 열린 메모: 내용, 요소 selector, 요소의 글자
 auto ux status             # 기록마다 상태, 레퍼런스(≤8), 변형(≤2), 열린 메모
 auto ux waive admin --reason "내부 운영자 화면" --screen "app/admin/**"
 ```
+
+채팅에서 고른 조합은 `--choice`로 전달하고, 채팅 내 웹뷰 또는 브라우저의 로컬 링크에서 직접 승인합니다. 정적 미리보기에서는 검토 오버레이만 스크립트를 실행할 수 있습니다. `--wait`는 첫 의견이나 승인을 세션에 전달하고 유효한 기존 결정이 있으면 바로 반환합니다. 화면 범위·선택·시안이 바뀌면 다시 확인합니다. 채팅 문구만으로는 승인되지 않습니다.
 
 브라우저에서 **Annotate**로 요소를 클릭해 메모를 남기고, **Approve**를 누르면 `.autopus/ux/<id>/proto/`의 모든 파일
 sha256이 기록됩니다. 그 뒤 프로토타입이 바뀌면 다시 승인해야 합니다. 오버레이는 응답에만 넣고 파일에는 쓰지

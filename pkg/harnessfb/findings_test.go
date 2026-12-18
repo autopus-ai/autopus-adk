@@ -119,3 +119,14 @@ func TestPropose_ReviewAreaNoneMakesNoCandidate(t *testing.T) {
 	created, _ = Propose(context.Background(), root, []Pattern{p}, []string{"claude"}, ask, time.Now(), Options{Auto: true})
 	assert.Empty(t, created, fmt.Sprintf("backoff holds the pattern: %v", created))
 }
+
+func TestRootCauseAcrossAreas(t *testing.T) {
+	var sessions []Metrics
+	for _, id := range []string{"one", "two", "three"} {
+		sessions = append(sessions, Metrics{SessionID: id, Findings: []Finding{{File: id + "/api.go", Line: 4, Class: "symptom-fix", Summary: "caller only"}}})
+	}
+	patterns := Detect(sessions)
+	require.True(t, patterns[0].Repeated)
+	require.Equal(t, "review-area:shared-contract", patterns[0].ID)
+	require.Len(t, patterns[0].Hits, 3)
+}

@@ -9,6 +9,7 @@ import (
 
 	"github.com/spf13/cobra"
 
+	"github.com/insajin/autopus-adk/pkg/harnessfb"
 	"github.com/insajin/autopus-adk/pkg/verifygate"
 )
 
@@ -60,6 +61,14 @@ const followupAsk = `
 
 If a fix needs a decision only the user can make (product behavior, scope, a policy conflict), ask it as a multiple-choice question (in Claude Code with AskUserQuestion; elsewhere as numbered options, then end the turn): say what you found, give each option a description of what it changes and what it costs, and put your recommendation first. Do not ask an open question. Otherwise do not ask; proceed and state your assumption.`
 
+func reviewClassTags() string {
+	var tags []string
+	for _, c := range harnessfb.DefectClasses {
+		tags = append(tags, "`class: "+c.ID+"`")
+	}
+	return strings.Join(tags, ", ") + ", or `class: other(<short label>)`"
+}
+
 // followupReview is the step every round starts with. Pilot C measured the
 // independent review as the only step that changed results, and found most
 // of its misses in code that models an external program; the reviewer found
@@ -72,17 +81,17 @@ If a fix needs a decision only the user can make (product behavior, scope, a pol
 // Pilot C v6, measured again on a quiet machine (2026-11-30), found a
 // second review of the fixes (#390) left the score where v5 had it (31 of
 // 56) and took 18% longer, so a change still gets one review.
-const followupReview = `1. If an independent review of this same change already ran in this session and the diff changed since only by its fixes, do not start another review: state its result and go on. Otherwise run the reviewer agent on ` + reviewHowText
+var followupReview = `1. If an independent review of this same change already ran in this session and the diff changed since only by its fixes, do not start another review: state its result and go on. Otherwise run the reviewer agent on ` + reviewHowText
 
 // reviewHowText is how the review runs, shared by the prose policy and the
 // steps the Stop hook chooses from the transcript.
-const reviewHowText = `` + "`git diff HEAD`" + ` (and new files) against what the user asked for, in the foreground: wait for its result in this turn, and do not end the turn while it runs. (Where sub-agents run only in the background, as in Antigravity, end the turn instead and act on the review when its result arrives.) Require differential checking: where the changed code models or parses an external program or format (shell grammar, CLI flags, git, file formats, protocols), the reviewer runs the real program on the same inputs and compares it with the new code. Where it classifies or parses inputs that users or sessions produce (shell commands, log lines, requests), the reviewer also writes a small driver that calls the changed code on each input and never runs the input itself (one JSON string per line in, one decision per line out) and runs ` + "`auto qa replay --driver '<driver>'`" + ` over this repository's recorded Bash commands (or ` + "`--input <file>`" + ` for other inputs), then reads the decisions that changed against the base and the examples under each. It reports only blockers reproduced by execution (wrong behavior, missing cases, security or data-loss risk), each with file, line and the command that shows it, and with its implementation-checklist class on the same line: ` + "`class: symlink-write`, `class: tracked-overwrite`, `class: external-format`, `class: vacuous-check`, `class: change-detector-test`, or `class: other(<short label>)`" + ` (` + "`auto harness metrics`" + ` counts findings per class; an untagged finding is counted as unclassified). You and the reviewer run only the narrowest tests that cover the change (` + "`auto verify plan`" + ` prints them); never start a whole package or suite run with a long timeout and poll it: the Stop hook already ran the changed packages, and ` + "`auto verify stop --last`" + ` prints that result. When that result lists surviving mutants or files no changed test proves (` + "`auto verify mutate`" + `), give them to the reviewer: each is a changed line the changed tests do not check, so it gets the reviewer's closest reading.`
+var reviewHowText = `` + "`git diff HEAD`" + ` (and new files) against what the user asked for, in the foreground: wait for its result in this turn, and do not end the turn while it runs. (Where sub-agents run only in the background, as in Antigravity, end the turn instead and act on the review when its result arrives.) Replay the failing case across affected entry points and check that distinct contracts survive consolidation. On a separate line report Structure: PASS only after verifying the shared implementation and executing related paths, Structure: FAIL for a confirmed violation, or Structure: N/A otherwise. Give evidence below it. Require differential checking: where the changed code models or parses an external program or format (shell grammar, CLI flags, git, file formats, protocols), the reviewer runs the real program on the same inputs and compares it with the new code. Where it classifies or parses inputs that users or sessions produce (shell commands, log lines, requests), the reviewer also writes a small driver that calls the changed code on each input and never runs the input itself (one JSON string per line in, one decision per line out) and runs ` + "`auto qa replay --driver '<driver>'`" + ` over this repository's recorded Bash commands (or ` + "`--input <file>`" + ` for other inputs), then reads the decisions that changed against the base and the examples under each. It reports only blockers reproduced by execution (wrong behavior, missing cases, security or data-loss risk), each with file, line and the command that shows it, and with its implementation-checklist class on the same line: ` + reviewClassTags() + ` (` + "`auto harness metrics`" + ` counts findings per class; an untagged finding is counted as unclassified). You and the reviewer run only the narrowest tests that cover the change (` + "`auto verify plan`" + ` prints them); never start a whole package or suite run with a long timeout and poll it: the Stop hook already ran the changed packages, and ` + "`auto verify stop --last`" + ` prints that result. When that result lists surviving mutants or files no changed test proves (` + "`auto verify mutate`" + `), give them to the reviewer: each is a changed line the changed tests do not check, so it gets the reviewer's closest reading.`
 
 const followupFix = ` Apply every confirmed finding, rerun the narrowest tests that cover the fixes (the next stop runs the packages whole), and finish with a short summary of what was checked and fixed. The fixes do not get another review.`
 
 // followupFullReason is the round for a large change: the review, and
 // scenario QA plus the hunt only when the change has something a user runs.
-const followupFullReason = `This is a large change. Before finishing, verify it without asking the user to start it:
+var followupFullReason = `This is a large change. Before finishing, verify it without asking the user to start it:
 
 ` + followupReview + `
 2. Only if the change touches something a user can run (a command, UI or API), a security or data-loss path, or the user asked for QA: check it against the user's request too. Use the SPEC id that covers it, or save the user's original request verbatim, run ` + "`auto qa intent --request-file <file> --format json`" + `, ask its questions, and record the answers with ` + "`auto qa intent answer`" + `. The change is uncommitted, so run ` + "`auto qa go <id> --auto --no-loop`" + ` and then ` + "`auto qa exec --all`" + ` (plus ` + "`auto qa run --lane <lane>`" + ` when GUI scenarios were compiled) on the working tree; the loop without --no-loop refuses uncommitted changes. Then run the qa-explorer agent in hunt mode on the changed behavior and ` + "`auto qa hunt verify`" + ` (bugs, policy_mismatch with a quoted policy, measured inefficiency). Otherwise skip this step.
@@ -90,7 +99,7 @@ const followupFullReason = `This is a large change. Before finishing, verify it 
 
 // followupLightReason is the round for a small behavior change: the review
 // alone.
-const followupLightReason = `This is a small behavior change; before finishing, review it without asking the user to start it:
+var followupLightReason = `This is a small behavior change; before finishing, review it without asking the user to start it:
 
 ` + followupReview + `
 2.` + followupFix + followupChecklist + followupAsk

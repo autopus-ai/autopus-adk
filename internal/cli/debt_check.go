@@ -45,7 +45,7 @@ func changeJudge(ctx context.Context, root, ref string, base debt.Baseline) (deb
 		if ref != "" {
 			return nil, "", err
 		}
-		return nil, "warning: " + debt.BaselinePath + " predates some measured kinds (roles, tables, raw writes, vacuous tests, safe write helpers), and " + err.Error() +
+		return nil, "warning: " + debt.BaselinePath + " predates some measured kinds (roles, tables, raw writes, vacuous tests, safe write helpers, duplicate rules), and " + err.Error() +
 			": new items of those kinds are not checked (exit 0); pass --base <ref> for the commit the change started from, or record a current baseline with `auto debt baseline --base <ref>`", nil
 	}
 	added := verifygate.AddedLinesSince(ctx, root, commit)
@@ -58,8 +58,8 @@ func newDebtCheckCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "check",
 		Short: "Exit 1 when the work tree has debt items the baseline lacks (for CI)",
-		Long: "Exit 1 when the work tree has debt items the baseline lacks. With a baseline written before roles and tables " +
-			"were measured, new role implementations and tables are judged by the lines added since the branch the change " +
+		Long: "Exit 1 when the work tree has debt items the baseline lacks. For older baselines, previously unmeasured " +
+			"kinds such as duplicate-rule are judged by the lines added since the branch the change " +
 			"started from: --base <ref>, or the merge base with origin/HEAD (origin/main, main ...); without one they are " +
 			"not checked, and a warning says so. Circular-test candidates are shown for review and never change the exit code.",
 		Args: cobra.NoArgs,
@@ -152,7 +152,7 @@ func newDebtBaselineCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().BoolVar(&force, "force", false, "Record new items too (say why in the commit)")
-	cmd.Flags().StringVar(&baseRef, "base", "", "Over an older baseline: the branch the change started from, so roles and tables it added are refused")
+	cmd.Flags().StringVar(&baseRef, "base", "", "Over an older baseline: the branch the change started from, so newly added debt is refused")
 	return cmd
 }
 

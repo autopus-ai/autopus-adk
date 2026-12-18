@@ -86,12 +86,13 @@ func normalizeLabel(s string) string {
 // findings. Key names the report, so the same report read again (another
 // observation of a rewritten transcript) is not counted twice.
 type ReviewTally struct {
-	Key      string         `json:"key"`
-	At       time.Time      `json:"at"`
-	Verdict  string         `json:"verdict"`
-	Findings int            `json:"findings"`
-	Classes  map[string]int `json:"classes,omitempty"`
-	Other    []string       `json:"other,omitempty"`
+	Key       string         `json:"key"`
+	At        time.Time      `json:"at"`
+	Verdict   string         `json:"verdict"`
+	Findings  int            `json:"findings"`
+	Classes   map[string]int `json:"classes,omitempty"`
+	Structure string         `json:"structure,omitempty"`
+	Other     []string       `json:"other,omitempty"`
 }
 
 // noteResult keeps a finished review report with its findings. A report
@@ -103,7 +104,13 @@ func (s *Session) noteResult(report string, found []Finding, at time.Time) {
 	if v == "" {
 		return
 	}
-	sum := sha256.Sum256([]byte(report))
+	// Distinct tasks may produce identical short verdicts. Preserve the
+	// legacy key for reports without a structured assessment.
+	identity := report
+	if strings.Contains(report, "Structure:") {
+		identity = at.UTC().Format(time.RFC3339Nano) + "\x00" + report
+	}
+	sum := sha256.Sum256([]byte(identity))
 	r := ReviewTally{Key: s.SessionID + ":" + hex.EncodeToString(sum[:8]), At: at.UTC(), Verdict: v, Findings: len(found)}
 	for _, f := range found {
 		class := f.Class
@@ -118,5 +125,6 @@ func (s *Session) noteResult(report string, found []Finding, at time.Time) {
 			r.Other = append(r.Other, f.Label)
 		}
 	}
+	r.Structure = structureVerdict(report, r.Classes)
 	s.Reviewed = append(s.Reviewed, r)
 }

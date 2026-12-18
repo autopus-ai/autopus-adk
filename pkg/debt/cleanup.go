@@ -57,7 +57,7 @@ func shapeBrief(items []Item, top int) string {
 
 func action(k Kind) string {
 	switch k {
-	case KindDuplicate:
+	case KindDuplicate, KindRule:
 		return "Extract the repeated block into one shared function (or delete the copy no caller needs) and call it from every place."
 	case KindNearLimit:
 		return "Split the file along its responsibilities before the next change pushes it over the limit."

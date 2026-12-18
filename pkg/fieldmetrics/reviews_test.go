@@ -97,3 +97,18 @@ func TestSummarizeReviews_Baseline(t *testing.T) {
 	recent := SummarizeReviews(evs, t0.Add(time.Duration(MinReviews-2)*time.Hour))
 	assert.Equal(t, 2, recent.Reviews, "--since counts only recent reviews")
 }
+
+func TestStructureCompliance(t *testing.T) {
+	events := []Event{
+		{Kind: ReviewFindings, Key: "a", At: t0, Subject: "approve"},
+		{Kind: ReviewFindings, Key: "b", At: t0, Detail: "pass"},
+		{Kind: ReviewFindings, Key: "b", At: t0, Detail: "pass"},
+		{Kind: ReviewFindings, Key: "c", At: t0, Detail: "pass", Classes: map[string]int{"symptom-fix": 2}},
+	}
+	s := SummarizeReviews(events, time.Time{})
+	require.Equal(t, 2, s.Structure.Checked)
+	require.Equal(t, 1, s.Structure.Passed)
+	require.Equal(t, 1, s.Structure.Unknown)
+	require.Equal(t, 50., *s.Structure.Percent)
+	require.Nil(t, SummarizeReviews(events[:1], time.Time{}).Structure.Percent)
+}

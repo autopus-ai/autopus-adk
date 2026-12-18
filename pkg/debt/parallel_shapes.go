@@ -175,32 +175,7 @@ func types(file string, src []byte, lines []string) []shape {
 		if err != nil {
 			return nil
 		}
-		var out []shape
-		ast.Inspect(f, func(n ast.Node) bool {
-			ts, ok := n.(*ast.TypeSpec)
-			if !ok {
-				return true
-			}
-			var fields *ast.FieldList
-			switch t := ts.Type.(type) {
-			case *ast.StructType:
-				fields = t.Fields
-			case *ast.InterfaceType:
-				fields = t.Methods
-			}
-			if fields == nil {
-				return true
-			}
-			names := map[string]bool{}
-			for _, fld := range fields.List {
-				for _, nm := range fld.Names {
-					names[strings.ToLower(nm.Name)] = true
-				}
-			}
-			out = append(out, shape{Name: ts.Name.Name, Line: fset.Position(ts.Pos()).Line, End: fset.Position(ts.End()).Line, Members: sortedKeys(names)})
-			return true
-		})
-		return out
+		return goTypes(fset, f)
 	case ".ts", ".tsx":
 		var out []shape
 		for i := 0; i < len(lines); i++ {
@@ -250,4 +225,33 @@ func valueKind(v string) byte {
 		return 'c'
 	}
 	return 'n'
+}
+
+func goTypes(fset *token.FileSet, f *ast.File) []shape {
+	var out []shape
+	ast.Inspect(f, func(n ast.Node) bool {
+		ts, ok := n.(*ast.TypeSpec)
+		if !ok {
+			return true
+		}
+		var fields *ast.FieldList
+		switch t := ts.Type.(type) {
+		case *ast.StructType:
+			fields = t.Fields
+		case *ast.InterfaceType:
+			fields = t.Methods
+		}
+		if fields == nil {
+			return true
+		}
+		names := map[string]bool{}
+		for _, fld := range fields.List {
+			for _, nm := range fld.Names {
+				names[strings.ToLower(nm.Name)] = true
+			}
+		}
+		out = append(out, shape{Name: ts.Name.Name, Line: fset.Position(ts.Pos()).Line, End: fset.Position(ts.End()).Line, Members: sortedKeys(names)})
+		return true
+	})
+	return out
 }

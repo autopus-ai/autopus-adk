@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -130,6 +131,7 @@ func TestServer_WritesNeedTokenOriginAndJSON(t *testing.T) {
 
 	code, _ := do(t, "POST", base+"__ux/notes", good, note)
 	assert.Equal(t, http.StatusCreated, code)
+	assert.Equal(t, "note", reviewEvent(t, srv))
 	open, _ = OpenNotes(root, "checkout")
 	require.Len(t, open, 1)
 	assert.Equal(t, "#pay", open[0].Selector)
@@ -143,12 +145,99 @@ func TestServer_WritesNeedTokenOriginAndJSON(t *testing.T) {
 	assert.Equal(t, http.StatusForbidden, code)
 	_, ok := LoadApproval(root, "checkout")
 	assert.False(t, ok)
-	code, _ = do(t, "POST", base+"__ux/approve", good, "{}")
+	code, _ = do(t, "POST", base+"__ux/approve", good, reviewBody(t, html))
 	assert.Equal(t, http.StatusOK, code)
 	a, ok := LoadApproval(root, "checkout")
 	require.True(t, ok)
 	assert.Equal(t, "browser", a.Via)
+	assert.Equal(t, "approved", reviewEvent(t, srv))
 	assert.Len(t, a.Files, 2)
 }
 
 func itoa(n int) string { return strconv.Itoa(n) }
+
+func TestReviewBindsChoiceScopeAndDisplayedContent(t *testing.T) {
+	root, base, _ := serve(t)
+	_, html := do(t, "GET", base, nil, "")
+	headers := map[string]string{"Origin": strings.TrimSuffix(base, "/"), "Content-Type": "application/json", "X-UX-Token": tokenOf(t, html)}
+	post := func(body string) int {
+		code, _ := do(t, "POST", base+"__ux/approve", headers, body)
+		return code
+	}
+	require.NotEqual(t, http.StatusOK, post("{}"), "an unspecified target cannot approve")
+	require.NotEqual(t, http.StatusOK, post(`{"review":"yes"}`))
+	choice := "A header + B table"
+	rec, _, err := StartWithChoice(root, "checkout", "", nil, t0, &choice)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusConflict, post(reviewBody(t, html)))
+	_, html = do(t, "GET", base, nil, "")
+	assert.Contains(t, html, choice)
+	assert.Contains(t, html, "app/checkout/**")
+	writeRel(t, root, ".autopus/ux/checkout/proto/styles.css", "body{color:red}")
+	require.Equal(t, http.StatusConflict, post(reviewBody(t, html)))
+	_, ok := LoadApproval(root, "checkout")
+	require.False(t, ok)
+	_, html = do(t, "GET", base, nil, "")
+	require.Equal(t, http.StatusOK, post(reviewBody(t, html)))
+	a, ok := LoadApproval(root, "checkout")
+	require.True(t, ok)
+	assert.Equal(t, choice, a.Choice)
+	assert.Equal(t, StateApproved, StatusOf(root, rec, t0).State)
+	_, current := do(t, "GET", base+"__ux/status", nil, "")
+	assert.Contains(t, current, `"state":"approved"`)
+	assert.Contains(t, current, choice)
+	require.Equal(t, http.StatusOK, post(reviewBody(t, html)))
+	again, ok := LoadApproval(root, "checkout")
+	require.True(t, ok)
+	assert.Equal(t, a.At, again.At)
+	changed := []string{"app/checkout/page.tsx"}
+	assert.Empty(t, Evaluate(root, changed, nil, nil, t0).Missing)
+	for _, field := range []string{"choice", "screens"} {
+		update := rec
+		if field == "choice" {
+			update.Choice = "B only"
+		} else {
+			update.Screens = []string{"app/**"}
+		}
+		require.NoError(t, writeJSON(root, rel(rec.ID, recordFile), update))
+		assert.Equal(t, StateStale, StatusOf(root, update, t0).State)
+		assert.Len(t, Evaluate(root, changed, nil, nil, t0).Missing, 1)
+		assert.Equal(t, http.StatusConflict, post(reviewBody(t, html)))
+	}
+}
+
+func reviewEvent(t *testing.T, srv *Server) string {
+	t.Helper()
+	select {
+	case event := <-srv.Events():
+		return event
+	case <-time.After(2 * time.Second):
+		t.Fatal("missing review event")
+		return ""
+	}
+}
+
+func reviewBody(t *testing.T, html string) string {
+	t.Helper()
+	m := regexp.MustCompile(`data-ux-review="([0-9a-f]+)"`).FindStringSubmatch(html)
+	require.NotNil(t, m)
+	return `{"review":"` + m[1] + `"}`
+}
+
+func TestStaticReviewOnlyPermitsTheOverlayScript(t *testing.T) {
+	root, base, _ := serve(t)
+	writeRel(t, root, ".autopus/ux/checkout/proto/index.html", `<body><script nonce="agent">alert(1)</script></body>`)
+	for _, target := range []string{base, base + "index.html"} {
+		resp, err := http.Get(target)
+		require.NoError(t, err)
+		body, err := io.ReadAll(resp.Body)
+		_ = resp.Body.Close()
+		require.NoError(t, err)
+		nonce := regexp.MustCompile(`data-ux-state="[^"]+" nonce="([^"]+)"`).FindSubmatch(body)
+		require.Len(t, nonce, 2)
+		policy := resp.Header.Get("Content-Security-Policy")
+		assert.Contains(t, policy, "script-src 'nonce-"+string(nonce[1])+"'")
+		assert.NotContains(t, policy, "'unsafe-inline'")
+		assert.NotEqual(t, "agent", string(nonce[1]))
+	}
+}

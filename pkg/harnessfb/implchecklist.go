@@ -58,6 +58,11 @@ var DefectClasses = []DefectClass{
 		"watch the test fail. Compare an error's kind, code or one " +
 		"key phrase, keep whole-output comparisons in golden files re-recorded by the project's one update command, and never " +
 		"mock what you can run.", ""},
+	{"symptom-fix", "Fixing only one caller", "For bugs, reproduce the failure and trace the input to the first violated rule to confirm the root cause. " +
+		"Before editing, find all affected entry points and the code that owns the rule. Route callers with the same contract through one implementation. " +
+		"Reuse the existing owner, remove redundant workarounds, and keep distinct contracts separate. Explain any necessary differences. " +
+		"Run the same case through each affected path and check that intentional differences still hold. " +
+		"Report the cause, shared fix and evidence. If a path still fails, revisit the cause before adding an exception.", ""},
 }
 
 // ChecklistText is the implementation checklist: the built-in classes, then
@@ -68,7 +73,7 @@ func ChecklistText(cands []Candidate) string {
 	var b strings.Builder
 	b.WriteString("# Implementation checklist\n\n")
 	b.WriteString("Read before writing code. Independent reviews keep finding these after the tests pass; check each " +
-		"one before calling the work done.\n\n")
+		"one before calling the work done. Apply approved lessons in `" + RuleFile + "` when present. When a user points out a missed defect, give the reviewer its reproduction and the affected paths. After CI passes, run `auto review check` before merge to surface recurring issues.\n\n")
 	for i, c := range DefectClasses {
 		fmt.Fprintf(&b, "%d. **%s.** %s", i+1, c.Name, c.Check)
 		if c.Lint != "" {
@@ -119,6 +124,16 @@ var checklistDocs = []string{"AGENTS.md", "GEMINI.md"}
 // lessons leave the built-in classes; they are never an error.
 func SyncChecklist(root, worktree string) error {
 	cands, _ := LoadCandidates(root)
+	// Never publish lesson text based solely on an editable candidate file.
+	approved := map[string]bool{}
+	for _, c := range Approved(root, cands) {
+		approved[c.ID] = true
+	}
+	for i, c := range cands {
+		if c.State == StateApproved && !approved[c.ID] {
+			cands[i].Lesson = ""
+		}
+	}
 	content := ChecklistText(cands)
 	var errs []error
 	if err := WriteOwned(worktree, ChecklistFiles[0], content); err != nil {

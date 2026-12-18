@@ -167,3 +167,14 @@ verification creates a fresh receipt and preserves history. Schedule
 `refresh --if-needed` explicitly for unattended refresh. Prune is a preview
 unless `--apply` is supplied. Use `--id` to narrow cleanup. Only expired
 installed-canary receipts belonging to the checkout are eligible.
+
+
+## 공통 경로 검증과 반복 결함 예방
+
+구현자는 실패 입력이 처음 잘못 처리되는 곳을 찾고 같은 계약을 쓰는 진입점을 공통 구현으로 연결한다. 리뷰어는 각 진입점에 같은 입력을 넣어 보고 의도적으로 달라야 하는 동작도 검사한다. 사용자가 지적한 결함도 재현되면 위치·원인·방지 방법을 리뷰에 남긴다. 채팅 원문은 학습 데이터로 복사하지 않는다.
+
+- `auto debt check`와 Stop 훅의 [duplicate-rule 검사](design/debt.md)는 제한된 Go 구문에서 새로 늘어난 복제를 찾는다. 다른 언어와 의미가 같은 다른 알고리즘은 실행 검증이 필요하다.
+- `auto harness metrics --json`의 `reviews.structure`은 완료된 독립 리뷰 중 별도 줄에 `Structure: PASS` 또는 `Structure: FAIL`로 판정한 건을 센다. `class: symptom-fix` 지적이 있으면 위반으로 센다. 준수율은 통과 건수 / 판정 건수 × 100이며 분모가 0이면 null이다. 종합 승인만 있거나 증거가 부족한 경우는 미판정으로 남는다. 같은 보고서를 다시 관찰해도 중복 집계하지 않는다.
+- Claude Code와 Codex는 Stop 시 관찰한다. Codex는 리뷰어의 최종 메시지를 기다린다. OMP·OpenCode는 `auto harness observe`로 지원 형식의 완료 보고서를 가져올 수 있다. 보고서 형식이 없는 세션은 측정할 수 없다.
+- 최근 30일간 서로 다른 세 세션에서 같은 영역의 리뷰 지적이 반복되거나 여러 영역에서 `symptom-fix`가 반복되면 `auto harness report`에 표시된다. GitHub PR의 CI가 끝나면 병합 전에 `auto review check`를 실행한다. 로컬 리뷰가 통과하고 현재 HEAD와 PR이 일치하며 성공한 검사가 있고 실패·진행 중인 검사가 없을 때 미처리 패턴에 대해 기존 후보 생성·반증 절차를 백그라운드로 실행한다. 검사 목록이 100개 이상이거나 조회가 실패하면 자동 제안을 보류한다. 이미 병합 검사를 마친 뒤 도착한 Codex 리뷰는 Stop 시 다시 확인한다. Claude의 기존 세션 종료 시 제안도 유지한다.
+- `auto harness status`에서 후보와 반증 결과를 확인한다. 사용자 승인 후에만 `auto harness approve HL-NNN`으로 적용한다. 이후 `auto harness encode`로 재발 방지 검사를 입증한다. 자동 제안은 설정된 리뷰 제공자를 사용하며 `AUTOPUS_HARNESS_FEEDBACK=off`로 끌 수 있다.

@@ -240,6 +240,9 @@ func findingHits(m Metrics) []namedHit {
 	byArea := map[string][]Finding{}
 	for _, f := range m.Findings {
 		a := findingArea(f.File)
+		if f.Class == "symptom-fix" {
+			a = "shared-contract"
+		}
 		byArea[a] = append(byArea[a], f)
 	}
 	areas := make([]string, 0, len(byArea))

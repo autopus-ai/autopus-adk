@@ -26,7 +26,8 @@ func newDebtCmd() *cobra.Command {
 		Short: "List technical-debt items: debt markers, files near the size limit, repeated code blocks, parallel implementations",
 		Long: "Measures debt the same way every time: TODO/FIXME/HACK/XXX comments without an issue reference, product " +
 			"files within a tenth of architecture.max_file_lines, runs of code lines repeated in several places, and parallel " +
-			"implementations (lists of the same values, types of the same fields or name in another place). Tests, " +
+			"implementations (lists of the same values, types of the same fields or name in another place). A duplicate-rule is " +
+			"a repeated Go predicate in one package with at least two comparisons over parameters and literals. Tests, " +
 			"docs, generated files and harness directories are excluded from these product measures. `baseline` records the items in " + debt.BaselinePath +
 			" (commit it); the Stop hook then blocks once on items the baseline lacks (AUTOPUS_DEBT_STOP=off or " +
 			"hooks.debt_stop: false turns that off). `cleanup` prints the largest items to clean first. Capability items are " +
@@ -121,9 +122,9 @@ func printDebt(w io.Writer, root string, items []debt.Item) {
 			shown = append(shown, it)
 		}
 	}
-	fmt.Fprintf(w, "technical-debt items: %d (repeated blocks %d, parallel implementations %d, same role built again %d, markers %d, "+
+	fmt.Fprintf(w, "technical-debt items: %d (repeated blocks %d, duplicate rules %d, parallel implementations %d, same role built again %d, markers %d, "+
 		"near the size limit %d; mirrored in another language %d, circular tests %d, not blocking; tables known %d)\n",
-		len(items)-n[debt.KindTable]-n[debt.KindRoleUnit]-n[debt.KindOrphan]-n[debt.KindChurnedPin], n[debt.KindDuplicate], n[debt.KindParallel], n[debt.KindCapability],
+		len(items)-n[debt.KindTable]-n[debt.KindRoleUnit]-n[debt.KindOrphan]-n[debt.KindChurnedPin], n[debt.KindDuplicate], n[debt.KindRule], n[debt.KindParallel], n[debt.KindCapability],
 		n[debt.KindMarker], n[debt.KindNearLimit], n[debt.KindMirror], n[debt.KindCircular], n[debt.KindTable])
 	base, err := debt.LoadBaseline(root)
 	switch {

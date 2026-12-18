@@ -76,7 +76,7 @@ func (i Item) String() string {
 		s += fmt.Sprintf(" (%s)", i.Text)
 	case KindDuplicate:
 		s += fmt.Sprintf(" (%d lines, also at %s)", i.Lines, strings.Join(i.Also, ", "))
-	case KindParallel, KindMirror:
+	case KindParallel, KindMirror, KindRule:
 		also := i.Also
 		if len(also) > 3 {
 			also = append(also[:3:3], fmt.Sprintf("%d more", len(i.Also)-3))
@@ -249,6 +249,7 @@ func ScanWith(ctx context.Context, root string, opt Options) ([]Item, error) {
 	items = append(items, vacuousItems(files, x.Files)...)
 	items = append(items, circularItems(files, x.Files)...)
 	items = append(items, duplicates(files, x.Files)...)
+	items = append(items, duplicateRules(files, x.Files)...)
 	items = append(items, parallels(files, x.Files)...)
 	kn := knownFrom(opt.Baseline)
 	byRole := gather(files, x.Files, x.custom)

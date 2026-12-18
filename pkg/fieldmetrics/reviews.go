@@ -30,7 +30,7 @@ func ReviewEvents(results []harnessfb.ReviewTally) []Event {
 	out := make([]Event, 0, len(results))
 	for _, r := range results {
 		out = append(out, Event{At: r.At, Kind: ReviewFindings, Subject: r.Verdict, Key: r.Key,
-			Count: r.Findings, Classes: r.Classes, Labels: r.Other})
+			Detail: r.Structure, Count: r.Findings, Classes: r.Classes, Labels: r.Other})
 	}
 	return out
 }
@@ -61,21 +61,31 @@ type LabelCount struct {
 	Candidate bool   `json:"candidate"`
 }
 
+// StructureCompliance excludes reviews without an explicit assessment.
+type StructureCompliance struct {
+	Checked int      `json:"checked"`
+	Passed  int      `json:"passed"`
+	Failed  int      `json:"failed"`
+	Unknown int      `json:"unknown"`
+	Percent *float64 `json:"percent"`
+}
+
 // ReviewSummary is what recorded reviews found. Baseline is true while
 // fewer than MinReviews reviews exist: the counts are real, a trend is not.
 // Earlier and Later are the findings per review of the older and newer half
 // of the reviews, set only past the baseline.
 type ReviewSummary struct {
-	Reviews    int          `json:"reviews"`
-	Findings   int          `json:"findings"`
-	PerReview  *float64     `json:"findings_per_review"`
-	MinReviews int          `json:"min_reviews"`
-	Baseline   bool         `json:"baseline"`
-	Earlier    *float64     `json:"earlier_half_per_review,omitempty"`
-	Later      *float64     `json:"later_half_per_review,omitempty"`
-	Rows       []ReviewRow  `json:"recent"`
-	Classes    []ClassCount `json:"classes"`
-	Other      []LabelCount `json:"other_labels"`
+	Structure  StructureCompliance `json:"structure"`
+	Reviews    int                 `json:"reviews"`
+	Findings   int                 `json:"findings"`
+	PerReview  *float64            `json:"findings_per_review"`
+	MinReviews int                 `json:"min_reviews"`
+	Baseline   bool                `json:"baseline"`
+	Earlier    *float64            `json:"earlier_half_per_review,omitempty"`
+	Later      *float64            `json:"later_half_per_review,omitempty"`
+	Rows       []ReviewRow         `json:"recent"`
+	Classes    []ClassCount        `json:"classes"`
+	Other      []LabelCount        `json:"other_labels"`
 }
 
 // SummarizeReviews counts the review events at or after since.
@@ -90,6 +100,14 @@ func SummarizeReviews(events []Event, since time.Time) ReviewSummary {
 	}
 	labels := map[string]int{}
 	for _, e := range evs {
+		switch {
+		case e.Classes["symptom-fix"] > 0 || e.Detail == "fail":
+			s.Structure.Failed++
+		case e.Detail == "pass":
+			s.Structure.Passed++
+		default:
+			s.Structure.Unknown++
+		}
 		s.Findings += e.Count
 		s.Rows = append(s.Rows, ReviewRow{At: e.At, Verdict: e.Subject, Findings: e.Count, Classes: e.Classes})
 		for class, n := range e.Classes {
@@ -107,6 +125,12 @@ func SummarizeReviews(events []Event, since time.Time) ReviewSummary {
 				labels[l]++
 			}
 		}
+	}
+	c := &s.Structure
+	c.Checked = c.Passed + c.Failed
+	if c.Checked > 0 {
+		rate := 100 * float64(c.Passed) / float64(c.Checked)
+		c.Percent = &rate
 	}
 	if s.Reviews > 0 {
 		v := perReview(evs)

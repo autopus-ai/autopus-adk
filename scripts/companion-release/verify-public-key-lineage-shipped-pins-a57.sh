@@ -4,7 +4,7 @@
 # 300-line source limit and verify-public-key-lineage-shipped-pins.sh (A31
 # through A56) had no room left for another block. The lineage verifier
 # sources this helper right after that one and before the coordinates helper.
-# The A<n>_REPOSITORY/TAG/VERSION lines stay in the coordinates file.
+# The active phase chain stays in the coordinates file.
 # Published pins are never rewritten; later carries append here.
 # A57 shipped the same fifteen-asset set as A56 under the same owner, all
 # measured from the immutable release 473034595. The two manifest digests come
@@ -90,8 +90,8 @@ readonly A62_LINUX_AMD64_ARCHIVE_SHA256='38797e8b0cac98168a826bed2854e79a5e04b8e
 readonly A62_LINUX_ARM64_ARCHIVE_SHA256='ca443c770fb7a1793f5115d776d73574571cc65bc1e02419f215e809e9413047'
 readonly A62_AMD64_MANIFEST_SHA256='f88f3b8aff2fd8f259557469ffb19106c7bde69632b39516c7a759ac3894c93a'
 readonly A62_ARM64_MANIFEST_SHA256='77b8d402681133839d97d76b3879ae29cb847134e527cff2c25c2d63f8f305af'
-# The A0 through A23 phase chain (repository, tag, version) moved here unchanged
-# from verify-public-key-lineage-coordinates.sh when the A65 move would have
+# The A0 through A40 phase chain (repository, tag, version) moved here unchanged
+# from verify-public-key-lineage-coordinates.sh when the A65 and A71 moves would have
 # passed its 300-line source limit.
 readonly A0_REPOSITORY='Insajin/autopus-adk' A0_TAG='v0.50.69' A0_VERSION='0.50.69'
 readonly A1_REPOSITORY='Insajin/autopus-adk' A1_TAG='v0.50.70' A1_VERSION='0.50.70'
@@ -118,6 +118,23 @@ readonly A20_REPOSITORY='Insajin/autopus-adk' A21_TAG='v0.50.92' A21_VERSION='0.
 readonly A21_REPOSITORY='Insajin/autopus-adk' A22_TAG='v0.50.109' A22_VERSION='0.50.109'
 readonly A22_REPOSITORY='Insajin/autopus-adk' A23_TAG='v0.50.111' A23_VERSION='0.50.111'
 readonly A23_REPOSITORY='Insajin/autopus-adk' A24_TAG='v0.50.113' A24_VERSION='0.50.113'
+readonly A24_REPOSITORY='Insajin/autopus-adk' A25_TAG='v0.50.114' A25_VERSION='0.50.114'
+readonly A25_REPOSITORY='Insajin/autopus-adk' A26_TAG='v0.50.115' A26_VERSION='0.50.115'
+readonly A26_REPOSITORY='Insajin/autopus-adk' A27_TAG='v0.50.116' A27_VERSION='0.50.116'
+readonly A27_REPOSITORY='Insajin/autopus-adk' A28_TAG='v0.50.117' A28_VERSION='0.50.117'
+readonly A28_REPOSITORY='Insajin/autopus-adk' A29_TAG='v0.50.118' A29_VERSION='0.50.118'
+readonly A29_REPOSITORY='autopus-ai/autopus-adk' A30_TAG='v0.50.119' A30_VERSION='0.50.119'
+readonly A30_REPOSITORY='autopus-ai/autopus-adk' A31_TAG='v0.50.120' A31_VERSION='0.50.120'
+readonly A31_REPOSITORY='autopus-ai/autopus-adk' A32_TAG='v0.50.121' A32_VERSION='0.50.121'
+readonly A32_REPOSITORY='autopus-ai/autopus-adk' A33_TAG='v0.50.122' A33_VERSION='0.50.122'
+readonly A33_REPOSITORY='autopus-ai/autopus-adk' A34_TAG='v0.50.123' A34_VERSION='0.50.123'
+readonly A34_REPOSITORY='autopus-ai/autopus-adk' A35_TAG='v0.50.125' A35_VERSION='0.50.125'
+readonly A35_REPOSITORY='autopus-ai/autopus-adk' A36_TAG='v0.50.127' A36_VERSION='0.50.127'
+readonly A36_REPOSITORY='autopus-ai/autopus-adk' A37_TAG='v0.50.128' A37_VERSION='0.50.128'
+readonly A37_REPOSITORY='autopus-ai/autopus-adk' A38_TAG='v0.50.131' A38_VERSION='0.50.131'
+readonly A38_REPOSITORY='autopus-ai/autopus-adk' A39_TAG='v0.50.132' A39_VERSION='0.50.132'
+readonly A39_REPOSITORY='autopus-ai/autopus-adk' A40_TAG='v0.50.133' A40_VERSION='0.50.133'
+readonly A40_REPOSITORY='autopus-ai/autopus-adk' A41_TAG='v0.51.0' A41_VERSION='0.51.0'
 # A63 shipped the same fifteen-asset set as A62 under the same owner, all
 # measured from the immutable release 477573984. The two manifest digests come
 # from inside the darwin archives, where the companion manifest travels.
@@ -188,3 +205,31 @@ readonly A67_LINUX_AMD64_ARCHIVE_SHA256='2a485f81206864db9e143cea9ff8d2f2bfe1a1f
 readonly A67_LINUX_ARM64_ARCHIVE_SHA256='8920da7f25483b8d6dc1774658dc2d84be077833fa18e42f0034e812d643bd65'
 readonly A67_AMD64_MANIFEST_SHA256='7b7f9e6027376e7301634ccfecf6fa451f611f921dae8ef803f240b6933a79cc'
 readonly A67_ARM64_MANIFEST_SHA256='36a4cec1018e036ecabc956fa9a38d08c6302573e4ad2f7428f0f6529bc77546'
+# A68 shipped the same fifteen-asset set as A67 under the same owner, all
+# measured from the immutable release 480862671. The two manifest digests come
+# from inside the darwin archives, where the companion manifest travels.
+readonly A68_RELEASE_ID='480862671'
+readonly A68_COMMIT_SHA='35db41d307840f77562902f41719e412c092210c'
+readonly A68_TREE_SHA='16cb996f61aa0cad75461a8c9fd592987ae9cf7b'
+readonly A68_TAG_OBJECT_SHA='9a26491e3dc3375297b4373e9665961bd434c38f'
+readonly A68_CHECKSUMS_SHA256='01ccc5d95ff8ebe42e683d9e3fcc687a970ceac4a930f2b0c7d34ec873f71440'
+readonly A68_AMD64_ARCHIVE_SHA256='cbf5b7a5dbe628c9a751713af371f92fe37c57b13e6ec6b870b8f1b693e88bfe'
+readonly A68_ARM64_ARCHIVE_SHA256='a978483dab815cb846772f146c96fc7e682372eb8f2c2472e7244daf742023c8'
+readonly A68_LINUX_AMD64_ARCHIVE_SHA256='2ba2cb67132f475127090749eb2a1963c0ad5ed2e489d58ffb4e926534f3ed57'
+readonly A68_LINUX_ARM64_ARCHIVE_SHA256='9492cecea8416ed0617d9ca06e5bf0108ffaac09973443208e4c40e69564c594'
+readonly A68_AMD64_MANIFEST_SHA256='58dcedfb299b4a9e3f169819457b21e10c8d38448156a6f9822219ea21455214'
+readonly A68_ARM64_MANIFEST_SHA256='73d230be978057842fd7a6dc15e2b962a867e1c7c2e517bd69aa8cc21a18289c'
+# A69 shipped the same fifteen-asset set as A68 under the same owner, all
+# measured from the immutable release 481053918. The two manifest digests come
+# from inside the darwin archives, where the companion manifest travels.
+readonly A69_RELEASE_ID='481053918'
+readonly A69_COMMIT_SHA='bfbca9318b3fdd144245aa40e142fc7391c0f560'
+readonly A69_TREE_SHA='87f3653eb779a044244177f5e00df69c91aeffc7'
+readonly A69_TAG_OBJECT_SHA='d580539a0d0b6a6db5263247acc7ebece45fe734'
+readonly A69_CHECKSUMS_SHA256='fcd587a40d00bff672fcf6275e72e3480a5fe8ce60ce81949d74df3b74d148e3'
+readonly A69_AMD64_ARCHIVE_SHA256='33faea4fbf02450987143aea18f6d08b44cd56f1b801b47cd0b327689c70b6ba'
+readonly A69_ARM64_ARCHIVE_SHA256='13efa21579c670f9220836c2b2581933ab8c409eba4f3c9b3d1c6eb271646fc0'
+readonly A69_LINUX_AMD64_ARCHIVE_SHA256='b2e57b3edb7a624a590cda1c0e2d6ebc8d3f1e89fb16f3f904fb07b54382cbc6'
+readonly A69_LINUX_ARM64_ARCHIVE_SHA256='47cbefb5e19ddd15426beecbbe8f05fa11f542086c4c7c2c9b2a069781d477a9'
+readonly A69_AMD64_MANIFEST_SHA256='22905e8e894d66a0b1869e5e2d83ae71e7bdde46e05c7707550f6659b33a53c9'
+readonly A69_ARM64_MANIFEST_SHA256='28ae3c2d4bae16260477b46d26588b40bf19746a955227e8436e93e0445a74b7'

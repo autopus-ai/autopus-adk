@@ -83,9 +83,10 @@ func ObservePlatform(ctx context.Context, root, id, transcript, platform string)
 }
 
 type toolArgs struct {
-	Cmd       string
-	Command   string
-	AgentType string `json:"agent_type"`
+	Cmd          string
+	Command      string
+	AgentType    string `json:"agent_type"`
+	SubagentType string `json:"subagent_type"`
 }
 
 func (s *Session) beginTool(id, name string, args toolArgs, at time.Time) {
@@ -103,7 +104,7 @@ func (s *Session) beginTool(id, name string, args toolArgs, at time.Time) {
 			kind = "test"
 		}
 	case "spawn_agent", "collaboration.spawn_agent", "task":
-		if reviewAgent.MatchString(args.AgentType) {
+		if reviewAgent.MatchString(args.AgentType) || reviewAgent.MatchString(args.SubagentType) {
 			kind = "review"
 		}
 	}
@@ -118,6 +119,8 @@ type rolloutEvent struct {
 	Payload   struct {
 		Type, Role, Name, Arguments string
 		ID                          string `json:"call_id"`
+		Author                      string
+		Content                     json.RawMessage
 		Output                      json.RawMessage
 		Info                        struct {
 			Total struct {
@@ -181,7 +184,11 @@ func (s *Session) codexItem(r rolloutEvent) {
 		_ = json.Unmarshal([]byte(p.Arguments), &args)
 		s.beginTool(p.ID, p.Name, args, r.Timestamp)
 	case "function_call_output", "custom_tool_call_output":
-		s.result(block{ToolUseID: p.ID, Content: p.Output}, r.Timestamp)
+		if !s.codexDispatch(p.ID, p.Output) {
+			s.result(block{ToolUseID: p.ID, Content: p.Output}, r.Timestamp)
+		}
+	case "agent_message":
+		s.codexReport(p.Author, p.Content, r.Timestamp)
 	default:
 		return
 	}
@@ -238,6 +245,7 @@ type exportedMessage struct {
 		State      struct {
 			Status string
 			Input  toolArgs
+			Output json.RawMessage
 			Time   struct{ Start, End int64 }
 		}
 	}
@@ -275,7 +283,11 @@ func (s *Session) openCodeExport(f *os.File) error {
 			s.fold(record{Timestamp: start})
 			s.beginTool("current", strings.ToLower(part.Tool), state.Input, start)
 			s.fold(record{Timestamp: end})
-			s.closeAs("current", end, state.Status == "completed")
+			if s.Open["current"].Kind == "review" {
+				s.result(block{ToolUseID: "current", Content: state.Output, IsError: state.Status != "completed"}, end)
+			} else {
+				s.closeAs("current", end, state.Status == "completed")
+			}
 		}
 		if m.Info.Time.Completed > 0 {
 			s.fold(record{Timestamp: time.UnixMilli(m.Info.Time.Completed)})

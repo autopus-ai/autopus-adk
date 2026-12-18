@@ -17,6 +17,7 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
 
 	"github.com/insajin/autopus-adk/pkg/checklist"
 	"github.com/insajin/autopus-adk/pkg/harnessfb"
@@ -56,6 +57,7 @@ var ErrNoRecord = errors.New("no UX record with this id")
 type Record struct {
 	ID      string    `json:"id"`
 	Flow    string    `json:"flow"`
+	Choice  string    `json:"choice,omitempty"`
 	Screens []string  `json:"screens,omitempty"`
 	Created time.Time `json:"created_at"`
 }
@@ -94,6 +96,12 @@ func rel(id string, parts ...string) string {
 // brief.md is written only when absent: once written it is a document people
 // edit. refs/ gets its own .gitignore and proto/ is created empty.
 func Start(root, id, flow string, screens []string, now time.Time) (Record, bool, error) {
+	return StartWithChoice(root, id, flow, screens, now, nil)
+}
+
+// StartWithChoice updates the proposed selection without granting approval.
+// A nil choice preserves it. An empty string restores page-by-page selection.
+func StartWithChoice(root, id, flow string, screens []string, now time.Time, choice *string) (Record, bool, error) {
 	if err := ValidID(id); err != nil {
 		return Record{}, false, err
 	}
@@ -108,6 +116,12 @@ func Start(root, id, flow string, screens []string, now time.Time) (Record, bool
 	}
 	if created {
 		rec = Record{ID: id, Created: now.UTC()}
+	}
+	if choice != nil {
+		rec.Choice = strings.TrimSpace(*choice)
+		if len(rec.Choice) > 1000 || strings.IndexFunc(rec.Choice, unicode.IsControl) >= 0 {
+			return Record{}, false, errors.New("choice must be a single line of at most 1000 bytes")
+		}
 	}
 	if flow != "" {
 		rec.Flow = flow

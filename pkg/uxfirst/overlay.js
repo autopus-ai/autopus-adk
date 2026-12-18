@@ -6,6 +6,9 @@
   var me = document.currentScript;
   var token = me.getAttribute("data-ux-token");
   var page = me.getAttribute("data-ux-page") || "index.html";
+  var review = me.getAttribute("data-ux-review");
+  var choice = me.getAttribute("data-ux-choice") || page;
+  var screens = me.getAttribute("data-ux-screens");
   var host = document.createElement("div");
   host.setAttribute("data-ux-overlay", "");
   host.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:2147483647";
@@ -13,10 +16,10 @@
   var root = host.attachShadow({ mode: "open" });
   root.innerHTML =
     "<style>" +
-    ".bar{position:fixed;right:16px;bottom:16px;display:flex;gap:8px;align-items:center;pointer-events:auto;" +
+    ".bar{position:fixed;right:12px;bottom:12px;max-width:calc(100vw - 48px);max-height:50vh;overflow:auto;display:flex;flex-wrap:wrap;overflow-wrap:anywhere;gap:8px;align-items:center;pointer-events:auto;" +
     "font:13px/1.4 system-ui,sans-serif;background:#111;color:#fff;padding:8px 10px;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.3)}" +
     "button{font:inherit;border:0;border-radius:6px;padding:6px 10px;cursor:pointer;background:#333;color:#fff}" +
-    "button.on{background:#2563eb}button.ok{background:#16a34a}" +
+    "button:disabled{cursor:default;opacity:.65}.summary{flex-basis:100%;max-width:560px;white-space:pre-wrap}button.on{background:#2563eb}button.ok{background:#16a34a}" +
     ".hl{position:fixed;border:2px solid #2563eb;background:rgba(37,99,235,.08);pointer-events:none;display:none}" +
     ".pin{position:fixed;width:22px;height:22px;border-radius:11px;background:#dc2626;color:#fff;font:12px/22px system-ui;" +
     "text-align:center;pointer-events:auto;cursor:default}" +
@@ -28,7 +31,7 @@
     "<div class='hl'></div><div class='pins'></div>" +
     "<div class='panel'><div class='target'></div><textarea placeholder='What should change here?'></textarea>" +
     "<div class='row'><button class='cancel'>Cancel</button><button class='save on'>Save note</button></div></div>" +
-    "<div class='bar'><span class='msg'>UX review</span><button class='annotate'>Annotate</button>" +
+    "<div class='bar'><strong class='summary'></strong><span class='msg' role='status'>UX review</span><button class='annotate'>Annotate</button>" +
     "<button class='approve ok'>Approve</button></div>";
   var $ = function (sel) { return root.querySelector(sel); };
   var hl = $(".hl"), pins = $(".pins"), panel = $(".panel"), msg = $(".msg");
@@ -148,7 +151,7 @@
     var text = $("textarea").value.trim();
     if (!text || !target) { return; }
     api("POST", "/__ux/notes", { page: page, selector: selectorOf(target), snippet: snippetOf(target), text: text })
-      .then(function () { panel.style.display = "none"; return load(); })
+      .then(function (saved) { panel.style.display = "none"; notes.push(saved); drawPins(); say("Note saved"); })
       .catch(function (e) { say("Not saved: " + e.message); });
   });
 
@@ -159,12 +162,29 @@
     say(annotating ? "Click an element to leave a note" : notes.length + " open note(s)");
   });
 
-  $(".approve").addEventListener("click", function () {
-    if (!window.confirm("Approve this prototype as it is now? Any later change to it needs a new approval.")) { return; }
-    api("POST", "/__ux/approve", {})
-      .then(function () { say("Approved. Implementation can start."); })
-      .catch(function (e) { say("Not approved: " + e.message); });
+  var approve = $(".approve");
+  function show(state, selected) {
+    $(".summary").textContent = (screens || "No screens in scope") + " · " + (selected || choice) + " · " + state;
+    approve.disabled = !screens || !review || state === "approved" || state === "waived" || state === "Reload required";
+    approve.textContent = state === "approved" ? "Approved" : state === "waived" ? "Waived" : "Approve";
+  }
+  function refreshStatus() {
+    if (document.hidden) { return; }
+    api("GET", "/__ux/status").then(function (s) {
+      if (s.review !== review) { show("Reload required"); return; }
+      show(s.state, s.choice);
+    }).catch(function () { if (!approve.disabled) { say("Review server unavailable"); } });
+  }
+  show(me.getAttribute("data-ux-state"));
+  approve.addEventListener("click", function (event) {
+    if (!event.isTrusted || approve.disabled) { return; }
+    approve.disabled = true;
+    api("POST", "/__ux/approve", { review: review, page: page })
+      .then(function (data) { show("approved", data.choice); say("Approval recorded"); })
+      .catch(function (e) { say("Not approved: " + e.message); refreshStatus(); });
   });
+  window.addEventListener("focus", refreshStatus);
+  window.setInterval(refreshStatus, 5000);
 
   window.addEventListener("scroll", drawPins, true);
   window.addEventListener("resize", drawPins);

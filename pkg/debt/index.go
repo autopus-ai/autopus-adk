@@ -5,6 +5,8 @@ import (
 	"encoding/gob"
 	"errors"
 	"fmt"
+	"go/parser"
+	"go/token"
 	"hash/fnv"
 	"os"
 	"os/exec"
@@ -33,7 +35,8 @@ type fileEntry struct {
 	Markers   []Item
 	Wins      []win // one per code-line position; H is 0 for a window too small to count
 	Physical  int
-	Counted   int         // the size-limit line count, -1 until measured
+	Counted   int // the size-limit line count, -1 until measured
+	Rules     []ruleFact
 	Lists     []shape     // value lists, for parallel implementations
 	Types     []shape     // record types and their fields
 	Caps      []capHit    // role evidence in code (capability items)
@@ -57,7 +60,7 @@ type index struct {
 }
 
 // indexVersion changes whenever what an entry holds changes.
-const indexVersion = 26
+const indexVersion = 27
 
 // minScanPerCall is how many changed files a scan reads past its deadline.
 var minScanPerCall = 64
@@ -206,23 +209,20 @@ func scanFile(root, f string, fi os.FileInfo, custom []customRole) *fileEntry {
 	e.Product = true
 	lines := strings.Split(string(data), "\n")
 	e.Markers = markers(f, lines)
+	if product {
+		e.productSyntax(f, data, lines)
+	}
 	capabilityEvidence(e, f, data, lines, product, custom)
 	if !product {
 		return e // markers only: no size limit or duplicate measure for this language
 	}
 	e.Physical = len(lines)
 	e.Writes, e.Helper = unsafeWrites(f, lines)
-	if len(data) <= maxScanBytes {
-		e.Circ = circularProductFacts(f, data, lines)
-	}
 	for _, l := range lists(f, lines) {
 		if len(l.Members) <= maxListMembers {
 			e.Lists = append(e.Lists, l)
 		}
 	}
-	// Every named type: the name signal covers small ones (an adapter or
-	// queue holding two dependencies); the shape signal filters by size.
-	e.Types = types(f, data, lines)
 	text, at := codeLines(lines)
 	for i := 0; i+dupWindow <= len(text); i++ {
 		w := win{Start: at[i] + 1, End: at[i+dupWindow-1] + 1}
@@ -235,4 +235,21 @@ func scanFile(root, f string, fi os.FileInfo, custom []customRole) *fileEntry {
 		e.Wins = append(e.Wins, w)
 	}
 	return e
+}
+
+func (e *fileEntry) productSyntax(f string, data []byte, lines []string) {
+	if strings.HasSuffix(f, ".go") {
+		// Parse each product file once for all Go syntax checks.
+		set := token.NewFileSet()
+		if tree, err := parser.ParseFile(set, f, data, parser.SkipObjectResolution|parser.ParseComments); err == nil {
+			e.Circ = circularGoFile(f, set, tree)
+			e.Types = goTypes(set, tree)
+			e.Rules = goRules(f, set, tree)
+		}
+	} else {
+		if len(data) <= maxScanBytes {
+			e.Circ = circularProductFacts(f, lines)
+		}
+		e.Types = types(f, data, lines)
+	}
 }

@@ -37,8 +37,12 @@ git log --oneline -5
 
 ### 3단계: 구조 검사
 
+- 구현 체크리스트의 공통 경로 검사를 독립적으로 반복합니다. 같은 규칙을 쓰는 다른 진입점에도 재현 입력을 넣고, 우회 분기 때문에 오류가 남거나 통합으로 계약 차이가 사라지면 경로와 재현 명령을 적습니다(`class: symptom-fix`). 동작 차이 없이 중복만 있으면 Complexity Findings에 기록합니다.
+
 - 프로젝트가 명시한 소스 파일 줄 수 한도(`file-size-limit` 규칙) 초과 여부. SPEC/agent Markdown 문서는 대상이 아니며, 줄 수만으로 REQUEST_CHANGES 하지 않습니다.
 - 위임 판단은 파일 수가 아니라 독립 작업 분리 가능성, 컨텍스트 격리 필요, 위험도 기준으로 확인합니다.
+
+결과에 독립된 한 줄로 `Structure: PASS`(공통 구현과 관련 진입점 실행을 모두 확인), `Structure: FAIL`(위반 확인), `Structure: N/A`(무관하거나 증거 부족) 중 하나를 적고 다음 줄에 근거를 씁니다. 요청자가 지적한 재발 사례도 직접 재현한 경우 위치와 원인, 방지 방법을 finding에 남깁니다.
 
 ### 3.5단계: SPEC 완료 범위 수렴 검사
 
@@ -124,7 +128,7 @@ When the change carries a compact change contract, review it against the referen
 - Findings: [palette-role drift, typography hierarchy, component guardrail, layout/responsive, source-of-truth mismatch, invented component props/imports]
 
 ### Correctness/Security Findings
-1. [파일:라인] behavior/build/test/contract/validation/accessibility/data-safety/security issue and required fix — class: symlink-write|tracked-overwrite|external-format|vacuous-check|change-detector-test|other(<짧은 라벨>)
+1. [파일:라인] behavior/build/test/contract/validation/accessibility/data-safety/security issue and required fix — class: symlink-write|tracked-overwrite|external-format|vacuous-check|change-detector-test|symptom-fix|other(<짧은 라벨>)
 
 각 finding 줄에 구현 체크리스트 분류를 `class:` 태그로 하나 적습니다. `auto harness metrics`가 분류별로 세며, 태그가 없으면 unclassified로 셉니다.
 

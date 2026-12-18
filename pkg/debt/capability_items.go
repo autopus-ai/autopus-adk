@@ -31,7 +31,7 @@ func capabilityEvidence(e *fileEntry, f string, data []byte, lines []string, pro
 	}
 	e.Caps = codeHits(f, lines, custom)
 	if (strings.Contains(text, "ending") || strings.Contains(text, "ENDING")) && pendingRe.MatchString(text) && decidedRe.MatchString(text) {
-		for _, t := range types(f, data, lines) {
+		for _, t := range e.Types {
 			if approvalFields(t.Members) {
 				e.Caps = append(e.Caps, capHit{Role: RoleApproval, Line: t.Line, End: t.End, Unit: "table:" + typeTable(t.Name),
 					What: "type " + t.Name + " (states pending/decided, a decision field)"})
