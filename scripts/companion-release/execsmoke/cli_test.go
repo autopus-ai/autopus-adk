@@ -58,7 +58,7 @@ func TestValidatePinnedOMPExecutable_WrongDigestFails(t *testing.T) {
 	if runtime.GOOS != "darwin" || runtime.GOARCH != "arm64" {
 		t.Skip("pinned arm64 OMP digest validation is Darwin arm64 only")
 	}
-	executable := linkTestArtifact(t, "omp")
+	executable := copyTestArtifact(t, "omp")
 	_, err := validatePinnedOMPExecutable(executable, ompCanaryPolicy{
 		version: pinnedOMPVersion,
 		sha256:  "sha256:" + strings.Repeat("0", 64),
@@ -72,7 +72,7 @@ func TestRunCLI_ValidMachOAndExactVersion_Succeeds(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("execution smoke CLI is Darwin-only")
 	}
-	artifact := linkTestArtifact(t, "auto")
+	artifact := copyTestArtifact(t, "auto")
 	isolation, ompExecutable := testCanaryUIDIsolation(t)
 	info, err := os.Lstat(ompExecutable)
 	if err != nil {
@@ -104,7 +104,7 @@ func TestRunCLI_PreStagedCanonicalArtifact_SucceedsAndRemains(t *testing.T) {
 	}
 	isolation, ompExecutable := testCanaryUIDIsolation(t)
 	artifact := filepath.Join(isolation.root, "auto")
-	if err := copySignedArtifact(linkTestArtifact(t, "auto"), artifact); err != nil {
+	if err := copySignedArtifact(copyTestArtifact(t, "auto"), artifact); err != nil {
 		t.Fatalf("copySignedArtifact() error = %v", err)
 	}
 	info, err := os.Lstat(ompExecutable)
@@ -134,12 +134,12 @@ func TestRunCLI_InvalidInputs_FailClosed(t *testing.T) {
 	if runtime.GOOS != "darwin" {
 		t.Skip("execution smoke CLI is Darwin-only")
 	}
-	validArtifact := linkTestArtifact(t, "auto")
+	validArtifact := copyTestArtifact(t, "auto")
 	notExecutable := filepath.Join(t.TempDir(), "auto")
 	if err := os.WriteFile(notExecutable, []byte("fixture"), 0o600); err != nil {
 		t.Fatalf("os.WriteFile() error = %v", err)
 	}
-	wrongName := linkTestArtifact(t, "not-auto")
+	wrongName := copyTestArtifact(t, "not-auto")
 	symlink := filepath.Join(t.TempDir(), "auto")
 	if err := os.Symlink(validArtifact, symlink); err != nil {
 		t.Fatalf("os.Symlink() error = %v", err)
@@ -202,11 +202,11 @@ func TestStderrDiagnostic_MultilineAndLong_IsSingleLineAndBounded(t *testing.T) 
 	}
 }
 
-func linkTestArtifact(t *testing.T, name string) string {
+func copyTestArtifact(t *testing.T, name string) string {
 	t.Helper()
 	target := filepath.Join(t.TempDir(), name)
-	if err := os.Link(testArtifact(t), target); err != nil {
-		t.Fatalf("os.Link() error = %v", err)
+	if err := copySignedArtifact(testArtifact(t), target); err != nil {
+		t.Fatalf("copySignedArtifact() error = %v", err)
 	}
 	return target
 }
