@@ -55,7 +55,7 @@ func testCanaryUIDIsolation(t *testing.T) (*canaryUIDIsolation, string) {
 
 func TestValidateCanaryUIDIsolationRejectsUnsafeInputs(t *testing.T) {
 	isolation, omp := testCanaryUIDIsolation(t)
-	artifact := linkTestArtifact(t, "auto")
+	artifact := copyTestArtifact(t, "auto")
 	if _, err := validateCanaryUIDIsolation(isolation.root, omp, artifact, isolation.policy); err != nil {
 		t.Fatalf("validateCanaryUIDIsolation() error = %v", err)
 	}
@@ -212,7 +212,7 @@ func TestValidateArtifactAncestorUIDAccessRejectsTargetOwnedReadOnlyDirectory(t 
 
 func TestStageSignedArtifactCopiesIntoCanaryRootAndRemoves(t *testing.T) {
 	isolation, _ := testCanaryUIDIsolation(t)
-	source := linkTestArtifact(t, "auto")
+	source := copyTestArtifact(t, "auto")
 	staged, err := stageSignedArtifact(source, isolation)
 	if err != nil {
 		t.Fatalf("stageSignedArtifact() error = %v", err)
@@ -233,7 +233,7 @@ func TestStageSignedArtifactCopiesIntoCanaryRootAndRemoves(t *testing.T) {
 
 func TestStagedSignedArtifactMutationFailsAndCleans(t *testing.T) {
 	isolation, _ := testCanaryUIDIsolation(t)
-	staged, err := stageSignedArtifact(linkTestArtifact(t, "auto"), isolation)
+	staged, err := stageSignedArtifact(copyTestArtifact(t, "auto"), isolation)
 	if err != nil {
 		t.Fatalf("stageSignedArtifact() error = %v", err)
 	}

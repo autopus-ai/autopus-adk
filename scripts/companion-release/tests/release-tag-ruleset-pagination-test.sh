@@ -39,6 +39,17 @@ jq -e 'length == 2 and ([.[][]] | length) == 150' <<<"$pages" >/dev/null ||
 out=$(bash "$script_dir/verify-release-tag-ruleset.sh" --armed 2>&1) ||
   fail "ruleset gate misses a ruleset past the first page: $out"
 
+# The operator preflight must use the same paginated authority gate.
+preflight="$script_dir/../release-tools/preflight-release.sh"
+grep -Fq 'scripts/companion-release/verify-release-tag-ruleset.sh --armed' "$preflight" ||
+  fail 'preflight must use the armed release authority check'
+printf 'sealed\n' >"$state/ruleset-state"
+if bash "$script_dir/verify-release-tag-ruleset.sh" --armed >"$temp/sealed" 2>&1; then
+  fail 'armed check accepted a sealed ruleset'
+fi
+grep -q 'differs from exact armed authority policy' "$temp/sealed" ||
+  fail 'sealed ruleset was not rejected by the authority check'
+
 # No ruleset reader may go back to a single page.
 for reader in verify-release-tag-ruleset.sh publish-release-coordinates.sh verify-rotation-ref-ruleset.sh; do
   if grep -E 'gh api "repos/\$\{repository\}/rulesets\?' "$script_dir/$reader" >/dev/null; then

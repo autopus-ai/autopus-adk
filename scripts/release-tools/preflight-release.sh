@@ -97,20 +97,10 @@ else
 fi
 
 section "tag authority"
-ruleset=$(gh api "repos/${repository}/rulesets" --jq \
-  ".[] | select(.name == \"autopus-${release_tag}-release-authority\") | .id" 2>/dev/null || printf '')
-if [[ -n "$ruleset" ]]; then
-  pass "ruleset autopus-${release_tag}-release-authority exists (id $ruleset)"
-  bypass=$(gh api "repos/${repository}/rulesets/${ruleset}" --jq '[.bypass_actors[].actor_id] | join(",")' 2>/dev/null || printf '')
-  if [[ "$bypass" == '204883817' ]]; then
-    pass 'ruleset is open for the release actor; seal it right after the tag exists'
-  elif [[ -z "$bypass" ]]; then
-    bad 'ruleset is already sealed; the tag push would be blocked'
-  else
-    bad "ruleset bypass actors are unexpected: $bypass"
-  fi
+if bash scripts/companion-release/verify-release-tag-ruleset.sh --armed; then
+  pass "tag authority and deployment policy verified for $release_tag"
 else
-  bad "ruleset autopus-${release_tag}-release-authority is missing"
+  bad "release authority is not armed for $release_tag"
 fi
 
 section "companion validity window"
