@@ -83,6 +83,7 @@ func spawnPlatformObserve(session, transcript, dir, platform string) error {
 		return err
 	}
 	cmd := exec.Command(exe, "harness", "observe", "--session-id", session, "--transcript", transcript, "--platform", platform)
+	cmd.Env = append(os.Environ(), "AUTOPUS_FEEDBACK_STOP=1")
 	cmd.Dir = dir
 	cmd.SysProcAttr = detachedProcAttr()
 	if err := cmd.Start(); err != nil {
@@ -112,8 +113,12 @@ func newHarnessObserveCmd() *cobra.Command {
 				}
 				return err
 			}
-			// Imported non-Claude observations never spawn providers or modify rules.
+			recordReviews(root, observed)
+			// Imports only update local metrics. The merge checkpoint handles CI feedback.
 			if platform != "claude-code" {
+				if !noPropose && os.Getenv("AUTOPUS_FEEDBACK_STOP") == "1" {
+					observeReviewedHead(cmd, observed)
+				}
 				return nil
 			}
 			// A worktree made after the last approval gets the rules too.
@@ -122,18 +127,13 @@ func newHarnessObserveCmd() *cobra.Command {
 				_ = harnessfb.SyncChecklist(root, worktreeTop(ctx, cwd)) // before the next session writes code
 				syncContextRule(ctx, cwd)
 				harvestSession(ctx, cwd, observed)
-				recordReviews(cwd, observed)
 				observeConcepts(ctx, cwd)
 				_ = debt.SyncRules(ctx, worktreeTop(ctx, cwd)) // the role owners a session sees first
 			}
 			if noPropose {
 				return nil
 			}
-			// The providers below run sessions of their own; they must not
-			// feed this loop.
-			_ = os.Setenv(harnessFeedbackEnv, "off")
-			say := func(msg string) { _ = harnessfb.AppendLog(root, harnessNow(), msg) }
-			return proposeAndRefute(ctx, root, say, true)
+			return automaticProposals(ctx, root)
 		},
 	}
 	cmd.Flags().StringVar(&platform, "platform", "claude-code", "claude-code, codex, agy (gemini or antigravity-cli), omp or opencode")

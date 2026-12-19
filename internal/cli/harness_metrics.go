@@ -63,7 +63,7 @@ func newHarnessMetricsCmd() *cobra.Command {
 		Short: "Field metrics: suggestions approved and rejected, false-positive blocks, facts retired, across sessions",
 		Long: "Counts what the harness's suggestions and blocks came to in real sessions of this repository: auto context " +
 			"proposals and capability-debt role suggestions a person approved or rejected (with rates), capability-debt blocks " +
-			"and how many a declaration lifted (counted as false positives), facts retired by moving up, the findings of each " +
+			"and how many a declaration lifted (counted as false positives), facts retired by moving up, shared-path compliance from explicit Structure verdicts and symptom-fix findings, the findings of each " +
 			"independent review per implementation-checklist class (from the reviewer's class tags; untagged findings are " +
 			"unclassified), tests recorded as flaky at least twice (see auto verify flakes), and the UX-first counts " +
 			"(prototypes served, revision rounds after notes, approvals, waivers and exemption comments, UX gate blocks). Events are kept in " +

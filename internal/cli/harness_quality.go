@@ -62,6 +62,12 @@ func printReviewSummary(w io.Writer, r fieldmetrics.ReviewSummary) {
 		per = fmt.Sprintf("%.1f", *r.PerReview)
 	}
 	fmt.Fprintf(w, "\n리뷰 지적 (구현 체크리스트 효과): 리뷰 %d개, 지적 %d개, 리뷰당 %s\n", r.Reviews, r.Findings, per)
+	c := r.Structure
+	rate := "N/A"
+	if c.Percent != nil {
+		rate = fmt.Sprintf("%.1f%%", *c.Percent)
+	}
+	fmt.Fprintf(w, "  공통 경로 준수율 (독립 리뷰 기준) %s · 준수 %d/%d · 위반 %d · 미판정 %d\n", rate, c.Passed, c.Checked, c.Failed, c.Unknown)
 	if r.Baseline {
 		fmt.Fprintf(w, "  기준선: 기록된 리뷰가 %d개라 추세를 읽기엔 적습니다 (%d개부터 앞뒤 절반을 비교합니다). "+
 			"이 기록을 쌓기 전의 리뷰는 세지 않았으므로 체크리스트 이전과의 비교 기준은 없습니다.\n", r.Reviews, r.MinReviews)

@@ -13,6 +13,7 @@ import (
 
 func TestFindingClass_OnlyTheTagDecides(t *testing.T) {
 	cases := []struct{ line, class, label string }{
+		{"[class: symptom-fix] pkg/api.go:8 batch still fails", "symptom-fix", ""},
 		{"1. [class: vacuous-check] pkg/a_test.go:3 asserts nothing", "vacuous-check", ""},
 		{"- pkg/a.go:9 writes through a link (Class: SYMLINK-WRITE)", "symlink-write", ""},
 		{"2. [class: other(Race in  temp cleanup)] pkg/a.go:5 x", ClassOther, "race in temp cleanup"},
@@ -32,7 +33,7 @@ func TestFindingClass_OnlyTheTagDecides(t *testing.T) {
 		assert.Equal(t, c.class, class, c.line)
 		assert.Equal(t, c.label, label, c.line)
 	}
-	assert.Equal(t, []string{"symlink-write", "tracked-overwrite", "external-format", "vacuous-check", "change-detector-test", "other", "unclassified"}, ClassIDs())
+	assert.Equal(t, []string{"symlink-write", "tracked-overwrite", "external-format", "vacuous-check", "change-detector-test", "symptom-fix", "other", "unclassified"}, ClassIDs())
 	assert.Equal(t, "Vacuous checks", ClassName("vacuous-check"))
 }
 
@@ -94,4 +95,16 @@ func TestReviewerPrompts_OfferEveryClass(t *testing.T) {
 			assert.Contains(t, string(data), id+"|", "%s does not offer class %s", p, id)
 		}
 	}
+}
+
+func TestReviewStructureEvidence(t *testing.T) {
+	var s Session
+	for _, report := range []string{"Structure: PASS", "Structure: FAIL", "Structure: N/A", "quoted Structure: PASS", "```\nStructure: PASS\n```"} {
+		s.noteResult("Verdict: APPROVE\n"+report, nil, time.Now())
+	}
+	var got []string
+	for _, r := range s.Reviewed {
+		got = append(got, r.Structure)
+	}
+	require.Equal(t, []string{"pass", "fail", "", "", ""}, got)
 }

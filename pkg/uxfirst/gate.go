@@ -42,7 +42,7 @@ func loadStates(root string, now time.Time) []recordState {
 		if w, ok := LoadWaiver(root, rec.ID); ok {
 			st.resolved, st.covers = true, w.Screens
 		} else if a, ok := LoadApproval(root, rec.ID); ok {
-			if stale := a.Stale(ReadProto(root, rec.ID)); stale != "" {
+			if stale := a.staleFor(rec, ReadProto(root, rec.ID)); stale != "" {
 				st.why = stale
 			} else {
 				st.resolved, st.covers = true, a.Screens

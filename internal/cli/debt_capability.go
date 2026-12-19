@@ -242,6 +242,9 @@ func kindHint(k debt.Kind) string {
 			"place: remove it in the same change or next), `autopus:capability <role> extends=<owner>` (the confirmed owner), " +
 			"or `autopus:capability <name> new` for something that is not an existing role (a person confirms it in " +
 			debt.ConceptsPath + "). A declaration that does not hold is reported with the valid choices."
+	case debt.KindRule:
+		return "Route callers through one decision function and exercise each entry point. If contracts must stay separate, " +
+			"record the reason in " + debt.FalsePositivesPath + " using `auto debt check --keys`."
 	case debt.KindUnsafeWrite:
 		return "Write, rename and remove files through the project's safe write helper (named above): it refuses a symbolic " +
 			"link on the path and a file git tracks or a person wrote. Where a raw call is right (a temporary directory the code " +

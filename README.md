@@ -1025,11 +1025,14 @@ prototype with the project's design tokens, and let you review it in the browser
 ```bash
 auto ux start checkout --flow "guest checkout from cart to confirmation" --screen "app/checkout/**"
 auto ux refs checkout --url https://example.com/checkout --pattern "all payment methods on one page" --why "fewer steps"
-auto ux serve checkout     # http://127.0.0.1:<random port>/ with an annotation overlay
+auto ux start checkout --choice "A layout + B list"
+auto ux serve checkout --wait     # http://127.0.0.1:<random port>/ with an annotation overlay
 auto ux notes checkout     # open notes for the agent: text, element selector, element text
 auto ux status             # every record: state, references (≤8), variants (≤2), open notes
 auto ux waive admin --reason "internal operator screen" --screen "app/admin/**"
 ```
+
+Use `--choice` for a proposed combination. Open the local link in the chat webview or browser. Only the review overlay can run JavaScript in the static preview. `--wait` returns the first approval or note to the session and reuses an existing valid decision. Changing the scope, choice or prototype invalidates approval. Chat text cannot authorize it.
 
 In the browser, **Annotate** lets you click an element and leave a note; **Approve** records the sha256 of every
 file under `.autopus/ux/<id>/proto/`, so any later change to the prototype needs a new approval. The overlay is

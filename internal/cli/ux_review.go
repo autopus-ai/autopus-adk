@@ -21,6 +21,7 @@ var uxStdinIsTerminal = isStdinTTY
 
 func newUXServeCmd() *cobra.Command {
 	var port int
+	var wait bool
 	var timeout time.Duration
 	cmd := &cobra.Command{
 		Use:   "serve <id>",
@@ -31,9 +32,12 @@ func newUXServeCmd() *cobra.Command {
 			"origin are refused, and writes need the page's per-run token.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
-			root, err := uxRoot(cmd)
+			root, st, err := uxReviewStatus(cmd, args[0])
 			if err != nil {
 				return err
+			}
+			if wait && uxSettled(st) {
+				return nil
 			}
 			srv, ln, err := uxfirst.Listen(root, args[0], port)
 			if err != nil {
@@ -47,20 +51,50 @@ func newUXServeCmd() *cobra.Command {
 				defer cancel()
 			}
 			hs := &http.Server{Handler: srv, ReadHeaderTimeout: 10 * time.Second}
-			go func() {
-				<-ctx.Done()
+			done := make(chan error, 1)
+			go func() { done <- hs.Serve(ln) }()
+			defer func() {
 				shut, cancel := context.WithTimeout(context.Background(), 2*time.Second)
 				defer cancel()
 				_ = hs.Shutdown(shut)
 			}()
-			fmt.Fprintf(cmd.OutOrStdout(), "serving %s at %s\nopen it, leave notes with Annotate, and press Approve when it is right; Ctrl-C stops\n",
-				args[0], srv.URL())
-			if err := hs.Serve(ln); err != nil && !errors.Is(err, http.ErrServerClosed) {
-				return err
+			w := cmd.OutOrStdout()
+			fmt.Fprintf(w, "serving %s at %s\n", args[0], srv.URL())
+			for {
+				select {
+				case <-ctx.Done():
+					if wait {
+						return fmt.Errorf("no review response: %w", ctx.Err())
+					}
+					return nil
+				case err := <-done:
+					if errors.Is(err, http.ErrServerClosed) {
+						return nil
+					}
+					return err
+				case event := <-srv.Events():
+					rec, err := uxfirst.Load(root, args[0])
+					if err != nil {
+						return err
+					}
+					printUXStatus(w, []uxfirst.Status{uxfirst.StatusOf(root, rec, uxNow())})
+					if event == "note" {
+						notes, err := uxfirst.OpenNotes(root, rec.ID)
+						if err != nil {
+							return err
+						}
+						for _, n := range notes {
+							fmt.Fprintf(w, "note %s on %q: %q\n", n.ID, n.Selector, n.Text)
+						}
+					}
+					if wait {
+						return nil
+					}
+				}
 			}
-			return nil
 		},
 	}
+	cmd.Flags().BoolVar(&wait, "wait", false, "Return the current approval or waiver immediately, otherwise stop after the first new note or approval")
 	cmd.Flags().IntVar(&port, "port", 0, "Port on 127.0.0.1 (0 picks a free one)")
 	cmd.Flags().DurationVar(&timeout, "timeout", 0, "Stop serving after this long (0 runs until Ctrl-C)")
 	return cmd
@@ -128,6 +162,24 @@ func newUXNotesCmd() *cobra.Command {
 	return cmd
 }
 
+func uxReviewStatus(cmd *cobra.Command, id string) (string, uxfirst.Status, error) {
+	root, err := uxRoot(cmd)
+	if err != nil {
+		return "", uxfirst.Status{}, err
+	}
+	rec, err := uxfirst.Load(root, id)
+	if err != nil {
+		return "", uxfirst.Status{}, err
+	}
+	st := uxfirst.StatusOf(root, rec, uxNow())
+	printUXStatus(cmd.OutOrStdout(), []uxfirst.Status{st})
+	return root, st, nil
+}
+
+func uxSettled(s uxfirst.Status) bool {
+	return s.State == uxfirst.StateApproved || s.State == uxfirst.StateWaived
+}
+
 func newUXApproveCmd() *cobra.Command {
 	return &cobra.Command{
 		Use:   "approve <id>",
@@ -140,21 +192,22 @@ func newUXApproveCmd() *cobra.Command {
 			if !uxStdinIsTerminal() {
 				return errors.New("approval needs a person: run `auto ux approve` in an interactive terminal, or press Approve in `auto ux serve`")
 			}
-			root, err := uxRoot(cmd)
+			root, st, err := uxReviewStatus(cmd, args[0])
 			if err != nil {
 				return err
 			}
-			rec, err := uxfirst.Load(root, args[0])
-			if err != nil {
-				return err
+			if uxSettled(st) {
+				return nil
 			}
-			st := uxfirst.StatusOf(root, rec, uxNow())
+			if st.Choice == "" {
+				fmt.Fprintln(cmd.OutOrStdout(), "  choice: index.html")
+			}
 			fmt.Fprintf(cmd.OutOrStdout(), "approve %s as it is now (%d open note(s))? [y/N] ", args[0], st.OpenNotes)
 			answer, _ := bufio.NewReader(cmd.InOrStdin()).ReadString('\n')
 			if a := strings.ToLower(strings.TrimSpace(answer)); a != "y" && a != "yes" {
 				return errors.New("not approved")
 			}
-			a, err := uxfirst.Approve(root, args[0], "terminal", uxNow())
+			a, err := uxfirst.ApproveReview(root, args[0], "terminal", uxNow(), st.Review, "index.html")
 			if err != nil {
 				return err
 			}

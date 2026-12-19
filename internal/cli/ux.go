@@ -41,7 +41,7 @@ func uxRoot(cmd *cobra.Command) (string, error) {
 }
 
 func newUXStartCmd() *cobra.Command {
-	var flow string
+	var flow, choice string
 	var screens []string
 	cmd := &cobra.Command{
 		Use:   "start <id>",
@@ -52,7 +52,11 @@ func newUXStartCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			rec, created, err := uxfirst.Start(root, args[0], flow, screens, uxNow())
+			var proposed *string
+			if cmd.Flags().Changed("choice") {
+				proposed = &choice
+			}
+			rec, created, err := uxfirst.StartWithChoice(root, args[0], flow, screens, uxNow(), proposed)
 			if err != nil {
 				return err
 			}
@@ -62,6 +66,10 @@ func newUXStartCmd() *cobra.Command {
 				verb = "started"
 			}
 			fmt.Fprintf(w, "UX record %s %s in %s/%s\n", rec.ID, verb, uxfirst.Dir, rec.ID)
+			if proposed != nil && !created {
+				printUXStatus(w, []uxfirst.Status{uxfirst.StatusOf(root, rec, uxNow())})
+				return nil
+			}
 			if len(rec.Screens) == 0 {
 				fmt.Fprintln(w, "  no --screen globs yet: the record puts every changed UI file in scope until it names its screens")
 			}
@@ -71,6 +79,7 @@ func newUXStartCmd() *cobra.Command {
 			return nil
 		},
 	}
+	cmd.Flags().StringVar(&choice, "choice", "", "Propose a variant or combination for review (empty restores the viewed page). Never grants approval")
 	cmd.Flags().StringVar(&flow, "flow", "", "The user flow this record designs (required for a new record)")
 	cmd.Flags().StringArrayVar(&screens, "screen", nil, "Screen file glob the approval will cover (repeatable; ** matches directories)")
 	return cmd
@@ -196,6 +205,9 @@ func printUXStatus(w io.Writer, all []uxfirst.Status) {
 			s.Refs, uxfirst.MaxRefs, s.Variants, uxfirst.MaxVariants, s.OpenNotes)
 		if len(s.Screens) > 0 {
 			fmt.Fprintf(w, "  screens: %s\n", strings.Join(s.Screens, ", "))
+		}
+		if s.Choice != "" {
+			fmt.Fprintf(w, "  choice: %q\n", s.Choice)
 		}
 		if s.Problem != "" {
 			fmt.Fprintf(w, "  %s\n", s.Problem)

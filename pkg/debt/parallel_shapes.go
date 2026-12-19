@@ -111,13 +111,14 @@ func listsMin(file string, lines []string, least int) []shape {
 				stack[n-1].valLines[i] = true
 			case c == '[' || c == '{' || c == '(':
 				prev := strings.TrimRight(l[:j], " \t")
+				enumTail := prev[max(0, len(prev)-64):]
 				fr := &open{line: i + 1, // its maps are made at its first value: most brackets hold none
 					record:  c == '{' && (strings.HasSuffix(prev, "]any") || strings.HasSuffix(prev, "]interface{}")),
-					mapType: c == '{' && mapOpen.MatchString(prev[max(0, len(prev)-80):])}
+					mapType: goFile && c == '{' && mapOpen.MatchString(prev[max(0, len(prev)-80):])}
 				switch {
 				case c == '(' && (strings.HasSuffix(prev, "const") || strings.HasSuffix(prev, "var")):
 					fr.decl = true
-				case c == '{' && enumDecl.MatchString(prev[max(0, len(prev)-64):]): // a short tail: a long line stays linear
+				case c == '{' && strings.Contains(enumTail, "enum") && enumDecl.MatchString(enumTail): // a short tail: a long line stays linear
 					fr.decl = true
 				case c == '(' && !tupleOpen(prev):
 					fr.skip = true
@@ -175,32 +176,7 @@ func types(file string, src []byte, lines []string) []shape {
 		if err != nil {
 			return nil
 		}
-		var out []shape
-		ast.Inspect(f, func(n ast.Node) bool {
-			ts, ok := n.(*ast.TypeSpec)
-			if !ok {
-				return true
-			}
-			var fields *ast.FieldList
-			switch t := ts.Type.(type) {
-			case *ast.StructType:
-				fields = t.Fields
-			case *ast.InterfaceType:
-				fields = t.Methods
-			}
-			if fields == nil {
-				return true
-			}
-			names := map[string]bool{}
-			for _, fld := range fields.List {
-				for _, nm := range fld.Names {
-					names[strings.ToLower(nm.Name)] = true
-				}
-			}
-			out = append(out, shape{Name: ts.Name.Name, Line: fset.Position(ts.Pos()).Line, End: fset.Position(ts.End()).Line, Members: sortedKeys(names)})
-			return true
-		})
-		return out
+		return goTypes(fset, f)
 	case ".ts", ".tsx":
 		var out []shape
 		for i := 0; i < len(lines); i++ {
@@ -250,4 +226,33 @@ func valueKind(v string) byte {
 		return 'c'
 	}
 	return 'n'
+}
+
+func goTypes(fset *token.FileSet, f *ast.File) []shape {
+	var out []shape
+	ast.Inspect(f, func(n ast.Node) bool {
+		ts, ok := n.(*ast.TypeSpec)
+		if !ok {
+			return true
+		}
+		var fields *ast.FieldList
+		switch t := ts.Type.(type) {
+		case *ast.StructType:
+			fields = t.Fields
+		case *ast.InterfaceType:
+			fields = t.Methods
+		}
+		if fields == nil {
+			return true
+		}
+		names := map[string]bool{}
+		for _, fld := range fields.List {
+			for _, nm := range fld.Names {
+				names[strings.ToLower(nm.Name)] = true
+			}
+		}
+		out = append(out, shape{Name: ts.Name.Name, Line: fset.Position(ts.Pos()).Line, End: fset.Position(ts.End()).Line, Members: sortedKeys(names)})
+		return true
+	})
+	return out
 }

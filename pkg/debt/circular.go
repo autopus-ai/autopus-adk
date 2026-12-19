@@ -226,10 +226,8 @@ func expandIdents(ids []string, taint map[string][]string) []string {
 
 // circularProductFacts reads a product file's definitions (and a Rust
 // file's inline tests).
-func circularProductFacts(f string, data []byte, lines []string) *circFacts {
+func circularProductFacts(f string, lines []string) *circFacts {
 	switch {
-	case path.Ext(f) == ".go":
-		return circularGo(f, data)
 	case path.Ext(f) == ".rs":
 		return circularRust(lines)
 	case writeLang(f) == "js":

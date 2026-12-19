@@ -78,6 +78,7 @@ type InChange func(Item) bool
 func Unknown(items []Item, base Baseline, inChange InChange) []Item {
 	known := map[string]bool{}
 	markerCount := map[string]int{}
+	ruleCopies := map[string]int{}
 	baseWins := map[string]bool{}
 	setCount := map[string]int{}
 	setLines := map[string]int{}
@@ -85,6 +86,8 @@ func Unknown(items []Item, base Baseline, inChange InChange) []Item {
 		switch b.Kind {
 		case KindMarker, KindUnsafeWrite, KindVacuous:
 			markerCount[b.Key]++
+		case KindRule:
+			ruleCopies[b.Key] = len(b.Members)
 		case KindDuplicate:
 			for _, w := range b.Wins {
 				baseWins[w] = true
@@ -107,6 +110,11 @@ func Unknown(items []Item, base Baseline, inChange InChange) []Item {
 		switch it.Kind {
 		case KindMarker, KindUnsafeWrite, KindVacuous:
 			byText[it.Key] = append(byText[it.Key], it)
+		case KindRule:
+			// A known pair never excuses an additional copy.
+			if len(it.Members) > ruleCopies[it.Key] && (base.measures(it.Kind) || inChange != nil && inChange(it)) {
+				out = append(out, it)
+			}
 		case KindDuplicate:
 			dups = append(dups, it)
 		case KindParallel:
@@ -221,7 +229,7 @@ func WriteBaselineIn(root string, items []Item, force bool, inChange InChange) (
 	case err != nil:
 		return 0, 0, fmt.Errorf("%w; fix the file, or rewrite it from the tree with --force", err)
 	default:
-		if !old.Current() && inChange == nil && !force && rolesOrTables(items) {
+		if !old.Current() && inChange == nil && !force && old.hasUnmeasured(items) {
 			return 0, 0, ErrUnjudged
 		}
 		blockNew, _ := Blocking(Unknown(items, old, inChange))

@@ -181,7 +181,7 @@ func inChange(it debt.Item, added verifygate.Added) (debt.Item, bool) {
 	if (it.Kind == debt.KindParallel || it.Kind == debt.KindMirror || it.Kind == debt.KindCapability || it.Kind == debt.KindVacuous) && len(it.Ends) > 0 {
 		return it, added.Touches(it.File, it.Line, it.Ends[0]) // any line of the list or type
 	}
-	if it.Kind != debt.KindDuplicate {
+	if it.Kind != debt.KindDuplicate && it.Kind != debt.KindRule {
 		return it, added.Has(it.File, it.Line)
 	}
 	span := it.Lines / max(len(it.Places()), 1)

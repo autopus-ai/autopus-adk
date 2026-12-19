@@ -1,10 +1,6 @@
 package uxfirst
 
-import (
-	"slices"
-	"strings"
-	"time"
-)
+import "time"
 
 // Record states, most settled first.
 const (
@@ -21,6 +17,8 @@ const (
 type Status struct {
 	ID        string   `json:"id"`
 	Flow      string   `json:"flow"`
+	Choice    string   `json:"choice,omitempty"`
+	Review    string   `json:"review,omitempty"`
 	Screens   []string `json:"screens,omitempty"`
 	State     string   `json:"state"`
 	Refs      int      `json:"references"`
@@ -36,10 +34,16 @@ type Status struct {
 // prototype made since its notes were read.
 func StatusOf(root string, rec Record, now time.Time) Status {
 	ObserveRevision(root, rec.ID, now)
-	s := Status{ID: rec.ID, Flow: rec.Flow, Screens: rec.Screens}
+	return statusOf(root, rec, ReadProto(root, rec.ID))
+}
+
+func statusOf(root string, rec Record, p Proto) Status {
+	s := Status{ID: rec.ID, Flow: rec.Flow, Screens: rec.Screens, Choice: rec.Choice}
 	refs, _ := Refs(root, rec.ID)
 	open, _ := OpenNotes(root, rec.ID)
-	p := ReadProto(root, rec.ID)
+	if p.Approvable() == "" {
+		s.Review = reviewID(rec, p)
+	}
 	s.Refs, s.OpenNotes, s.Variants = len(refs), len(open), len(p.Variants)
 	if len(p.Files) > 0 || p.Problem != "" {
 		s.Problem = p.Approvable()
@@ -49,15 +53,12 @@ func StatusOf(root string, rec Record, now time.Time) Status {
 	switch {
 	case waived:
 		s.State, s.Waiver = StateWaived, w.Reason
-	case approved && a.Stale(p) == "" && len(a.Screens) == 0:
-		s.State, s.Problem = StateStale, "the approval covers no screens; name them with --screen and approve again"
-	case approved && a.Stale(p) == "":
-		s.State = StateApproved
-		if !slices.Equal(a.Screens, rec.Screens) {
-			s.Problem = "the approval covers " + strings.Join(a.Screens, ", ") + "; the record's screens changed since, approve again to cover them"
-		}
 	case approved:
-		s.State, s.Problem = StateStale, a.Stale(p)
+		if why := a.staleFor(rec, p); why != "" {
+			s.State, s.Problem = StateStale, why
+		} else {
+			s.State, s.Choice = StateApproved, a.Choice
+		}
 	case len(open) > 0:
 		s.State = StateNotesOpen
 	case len(p.Files) > 0:

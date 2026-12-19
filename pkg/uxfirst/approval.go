@@ -3,11 +3,13 @@ package uxfirst
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
 	"path"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -25,6 +27,9 @@ type Approval struct {
 	ID       string            `json:"id"`
 	At       time.Time         `json:"approved_at"`
 	Via      string            `json:"via"`
+	Choice   string            `json:"choice,omitempty"`
+	Page     string            `json:"page,omitempty"`
+	Review   string            `json:"review,omitempty"`
 	Files    map[string]string `json:"files"`
 	Screens  []string          `json:"screens,omitempty"`
 	Variants int               `json:"variants"`
@@ -123,6 +128,25 @@ func (p Proto) Approvable() string {
 
 // Approve records approval of the prototype as it is now.
 func Approve(root, id, via string, now time.Time) (Approval, error) {
+	return approve(root, id, via, now, "", "index.html")
+}
+
+// reviewID binds the proposal, scope and all prototype bytes to the version shown.
+func reviewID(rec Record, p Proto) string {
+	data, _ := json.Marshal([]any{rec.ID, rec.Flow, rec.Screens, rec.Choice, p.Files})
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:])
+}
+
+// ApproveReview rejects an answer to a different (or missing) review.
+func ApproveReview(root, id, via string, now time.Time, review, page string) (Approval, error) {
+	if review == "" {
+		return Approval{}, errors.New("missing review, reload the prototype")
+	}
+	return approve(root, id, via, now, review, page)
+}
+
+func approve(root, id, via string, now time.Time, review, page string) (Approval, error) {
 	rec, err := Load(root, id)
 	if err != nil {
 		return Approval{}, err
@@ -136,11 +160,28 @@ func Approve(root, id, via string, now time.Time) (Approval, error) {
 	if why := p.Approvable(); why != "" {
 		return Approval{}, errors.New("cannot approve: " + why)
 	}
-	a := Approval{ID: id, At: now.UTC(), Via: via, Files: p.Files, Screens: rec.Screens, Variants: len(p.Variants)}
+	current := reviewID(rec, p)
+	if review != "" && current != review {
+		return Approval{}, errors.New("review changed, reload the prototype")
+	}
+	if page == "" {
+		page = "index.html"
+	}
+	if !isHTML(page) || p.Files[page] == "" {
+		return Approval{}, errors.New("invalid prototype page")
+	}
+	if a, ok := LoadApproval(root, id); ok && a.staleFor(rec, p) == "" {
+		return a, nil
+	}
+	choice := rec.Choice
+	if choice == "" {
+		choice = page
+	}
+	a := Approval{ID: id, Review: current, Page: page, Choice: choice, At: now.UTC(), Via: via, Files: p.Files, Screens: rec.Screens, Variants: len(p.Variants)}
 	if err := writeJSON(root, rel(id, approvalFile), a); err != nil {
 		return Approval{}, err
 	}
-	record(root, event(KindApproved, id, id+":"+digest(p.Files), now))
+	record(root, event(KindApproved, id, id+":"+current, now))
 	return a, nil
 }
 
@@ -151,6 +192,21 @@ func LoadApproval(root, id string) (Approval, bool) {
 		return Approval{}, false
 	}
 	return a, true
+}
+
+// staleFor is shared by status, browser, terminal and the Stop gate.
+// Legacy approvals predate choice and review IDs and still bind files and scope.
+func (a Approval) staleFor(rec Record, p Proto) string {
+	if why := a.Stale(p); why != "" {
+		return why
+	}
+	if len(a.Screens) == 0 || !slices.Equal(a.Screens, rec.Screens) {
+		return "the record's screens changed, approve again"
+	}
+	if a.ID != rec.ID || (a.Review == "" && rec.Choice != "") || (a.Review != "" && a.Review != reviewID(rec, p)) {
+		return "the flow or selection changed, approve again"
+	}
+	return ""
 }
 
 // Stale says why an approval no longer covers the prototype, or "".

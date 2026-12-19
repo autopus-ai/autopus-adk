@@ -25,6 +25,25 @@ against `HEAD`, so debt committed within the turn is caught only by `auto debt c
 only where `architecture.max_file_lines` is declared (an undeclared ceiling is advisory). The diff walk shared with the
 credential gate reads lines of any length; a scanner stopped at a 1 MiB line used to drop every later file.
 
+## Repeated decisions in Go (kind `duplicate-rule`)
+
+A shared Go syntax tree feeds the record, circular-test and predicate checks. The predicate check catches short
+copies such as `return qty >= 5 && qty < 20` in two functions of the same package directory. It preserves
+parameter types, operand order, literal values and grouping, and ignores whitespace, comments and parameter
+names. It requires two or more comparisons in a function returning a single unnamed `bool`. It accepts simple
+`if` and `return` statements over named parameters and literals. Methods, generics, calls, local assignments,
+package variables, dot imports and files with explicit build constraints are outside this check. It does not
+infer whether different code implements equivalent business rules.
+
+With the debt gate enabled and indexed, a new group or an additional copy blocks `auto debt check` and the
+Stop hook for the touched change. Baseline version 5 records group size. Older baselines use added lines
+relative to the merge base or `--base <ref>` in CI and relative to HEAD in the Stop hook. Without a usable
+base, CI warns and skips unmeasured kinds. Run `auto debt baseline --base <ref>` to migrate after review.
+
+Move the decision to one owner and run the same case through every caller. If separate contracts intentionally
+agree today, copy the row from `auto debt check --keys` into `.autopus/debt/false-positives.tsv` and explain
+the distinction in the last column. The exception covers only that predicate and set of function names.
+
 ## Parallel implementations (kind `parallel`)
 
 Acceptance criteria: `.autopus/specs/INTENT-debt-parallel/`. The user found agents building a feature's own path instead of

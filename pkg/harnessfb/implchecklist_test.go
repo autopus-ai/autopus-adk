@@ -24,6 +24,9 @@ func gitTree(t *testing.T) string {
 // classes; a project's repeated review area is added with its lesson.
 func TestChecklistText_BuiltinsAndProjectLessons(t *testing.T) {
 	text := ChecklistText(nil)
+	for _, concept := range []string{"root cause", "same contract", "entry points", "distinct contracts"} {
+		assert.Contains(t, text, concept)
+	}
 	for i, c := range DefectClasses {
 		assert.Contains(t, text, fmt.Sprintf("%d. **%s.** ", i+1, c.Name))
 	}

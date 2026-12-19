@@ -149,7 +149,7 @@ func langEnums(file string, lines []string) []shape {
 // (a Kotlin data class, a Rust newtype, a C# positional record) ends where a
 // ';' or another declaration comes before any '{': the next block is not its.
 func braceBody(lines []string, i int, f func(string)) int {
-	depth, opened, oneLine := 0, false, false
+	depth, opened, start := 0, false, -1
 	for j := i; j < len(lines) && j < i+300; j++ {
 		l := lines[j]
 		if !opened {
@@ -168,19 +168,22 @@ func braceBody(lines []string, i int, f func(string)) int {
 			switch l[k] {
 			case '{':
 				depth++
-				if !opened && j == i && !oneLine {
-					if c := strings.LastIndex(l, "}"); c > k {
-						oneLine = true
-						f(l[k+1 : c]) // a one-line block, read once
-					}
+				if !opened {
+					start = k + 1
+					opened = true
 				}
-				opened = true
 			case '}':
+				if !opened {
+					continue
+				}
 				depth--
+				if depth == 0 {
+					if j == i {
+						f(l[start:k])
+					}
+					return j
+				}
 			}
-		}
-		if opened && depth <= 0 {
-			return j
 		}
 	}
 	return i

@@ -108,3 +108,11 @@ func TestLangEnums_LongOneLineBlockIsLinear(t *testing.T) {
 		t.Fatalf("4x the line took %v vs %v: not linear", large, small)
 	}
 }
+
+func TestLangEnums_StopAtMatchingBrace(t *testing.T) {
+	lines := []string{"enum class Role { A, B, C } // sample { X, Y, Z }"}
+	got := langEnums("role.kt", lines)
+	if len(got) != 1 || strings.Join(got[0].Members, ",") != "a,b,c" {
+		t.Fatalf("only declared members belong to Role: %+v", got)
+	}
+}

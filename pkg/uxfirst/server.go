@@ -3,6 +3,7 @@ package uxfirst
 import (
 	"bytes"
 	"crypto/rand"
+	"crypto/sha256"
 	"crypto/subtle"
 	_ "embed"
 	"encoding/hex"
@@ -35,6 +36,7 @@ type Server struct {
 	token    string
 	port     int
 	now      func() time.Time
+	events   chan string
 }
 
 // Listen binds 127.0.0.1 on the given port (0 picks a random one).
@@ -51,7 +53,7 @@ func Listen(root, id string, port int) (*Server, net.Listener, error) {
 		_ = ln.Close()
 		return nil, nil, err
 	}
-	s := &Server{root: root, id: id, token: hex.EncodeToString(tok[:]), port: ln.Addr().(*net.TCPAddr).Port, now: time.Now}
+	s := &Server{events: make(chan string, 1), root: root, id: id, token: hex.EncodeToString(tok[:]), port: ln.Addr().(*net.TCPAddr).Port, now: time.Now}
 	record(root, event(KindPrototype, id, id, s.now()))
 	return s, ln, nil
 }
@@ -72,7 +74,10 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	// Another site must not frame the page and trick a click on Approve.
 	w.Header().Set("X-Frame-Options", "DENY")
-	w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'")
+	// The prototype is agent-authored. Only the review overlay may run
+	// scripts in this origin or it could submit its own approval.
+	nonce := rand.Text()
+	w.Header().Set("Content-Security-Policy", "frame-ancestors 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; script-src 'nonce-"+nonce+"'")
 	if !s.localHost(r.Host) {
 		http.Error(w, "forbidden host", http.StatusForbidden)
 		return
@@ -93,11 +98,18 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.URL.Path == overlayBase+"notes":
 		s.notes(w, r)
 	case r.URL.Path == overlayBase+"approve" && r.Method == http.MethodPost:
-		s.approve(w)
+		s.approve(w, r)
+	case r.URL.Path == overlayBase+"status" && r.Method == http.MethodGet:
+		rec, err := Load(s.root, s.id)
+		if err != nil {
+			http.Error(w, "record unavailable", http.StatusConflict)
+			return
+		}
+		writeJSONResponse(w, http.StatusOK, statusOf(s.root, rec, ReadProto(s.root, s.id)))
 	case strings.HasPrefix(r.URL.Path, overlayBase) || r.Method == http.MethodPost:
 		http.NotFound(w, r)
 	default:
-		s.static(w, r)
+		s.static(w, r, nonce)
 	}
 }
 
@@ -136,20 +148,40 @@ func (s *Server) notes(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSONResponse(w, http.StatusCreated, saved)
+	s.notify("note")
 }
 
-func (s *Server) approve(w http.ResponseWriter) {
-	a, err := Approve(s.root, s.id, "browser", s.now())
+// Events signals a saved note or approval. The durable record is authoritative.
+func (s *Server) Events() <-chan string { return s.events }
+
+func (s *Server) notify(event string) {
+	select {
+	case s.events <- event:
+	default:
+	}
+}
+
+func (s *Server) approve(w http.ResponseWriter, r *http.Request) {
+	var target struct {
+		Review string `json:"review"`
+		Page   string `json:"page"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody)).Decode(&target); err != nil {
+		http.Error(w, "bad review", http.StatusBadRequest)
+		return
+	}
+	a, err := ApproveReview(s.root, s.id, "browser", s.now(), target.Review, target.Page)
 	if err != nil {
 		writeJSONResponse(w, http.StatusConflict, map[string]string{"error": err.Error()})
 		return
 	}
-	writeJSONResponse(w, http.StatusOK, map[string]any{"approved": true, "files": len(a.Files)})
+	writeJSONResponse(w, http.StatusOK, map[string]any{"approved": true, "files": len(a.Files), "choice": a.Choice})
+	s.notify("approved")
 }
 
 // static serves regular files under proto/ through an os.Root, so neither
 // ".." nor a symlink reaches outside it; HTML gets the overlay injected.
-func (s *Server) static(w http.ResponseWriter, r *http.Request) {
+func (s *Server) static(w http.ResponseWriter, r *http.Request, nonce string) {
 	name := strings.TrimPrefix(path.Clean("/"+r.URL.Path), "/")
 	if name == "" {
 		name = "index.html"
@@ -200,7 +232,7 @@ func (s *Server) static(w http.ResponseWriter, r *http.Request) {
 	}
 	if isHTML(name) {
 		ctype = "text/html; charset=utf-8"
-		data = s.inject(data, name)
+		data = s.inject(data, name, nonce)
 	}
 	w.Header().Set("Content-Type", ctype)
 	_, _ = w.Write(data)
@@ -208,9 +240,16 @@ func (s *Server) static(w http.ResponseWriter, r *http.Request) {
 
 // inject adds the overlay script to an HTML response, before the last
 // </body> or at the end; the file on disk is never changed.
-func (s *Server) inject(page []byte, name string) []byte {
-	tag := fmt.Sprintf(`<script src="%soverlay.js" data-ux-token="%s" data-ux-page="%s" defer></script>`,
-		overlayBase, s.token, htmlAttr(name))
+func (s *Server) inject(page []byte, name, nonce string) []byte {
+	rec, err := Load(s.root, s.id)
+	p := ReadProto(s.root, s.id)
+	st := statusOf(s.root, rec, p)
+	// Refuse approval if the HTML changed between the read and hashing the bundle.
+	if err != nil || p.Files[name] != fmt.Sprintf("%x", sha256.Sum256(page)) {
+		st.Review = ""
+	}
+	tag := fmt.Sprintf(`<script src="%soverlay.js" data-ux-token="%s" data-ux-page="%s" data-ux-review="%s" data-ux-choice="%s" data-ux-screens="%s" data-ux-state="%s" nonce="%s" defer></script>`,
+		overlayBase, s.token, htmlAttr(name), st.Review, htmlAttr(st.Choice), htmlAttr(strings.Join(st.Screens, ", ")), st.State, nonce)
 	lower := bytes.ToLower(page)
 	if i := bytes.LastIndex(lower, []byte("</body>")); i >= 0 {
 		return append(append(append([]byte{}, page[:i]...), tag...), page[i:]...)
