@@ -3,6 +3,7 @@ package verifygate
 import (
 	"bytes"
 	"context"
+	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -80,12 +81,27 @@ func ContentTree(ctx context.Context, root string) string {
 // copyIndex copies the repository's index into the private directory; false
 // when there is none yet (a repository with no staged file).
 func copyIndex(from, to string) bool {
-	data, err := os.ReadFile(from)
+	// Git uses the index timestamp to decide which same-size entries
+	// might be racily clean. A newer copy timestamp hides those edits.
+	// Read bytes and timestamp from the same inode across index renames.
+	f, err := os.Open(from)
+	if err != nil {
+		return false
+	}
+	defer f.Close()
+	info, err := f.Stat()
+	if err != nil || !info.Mode().IsRegular() {
+		return false
+	}
+	data, err := io.ReadAll(f)
 	if err != nil {
 		return false
 	}
 	// autopus:allow unsafe-write writes into the private temporary directory ContentTree just created with MkdirTemp
-	return os.WriteFile(to, data, 0o600) == nil
+	if os.WriteFile(to, data, 0600) != nil {
+		return false
+	}
+	return os.Chtimes(to, info.ModTime(), info.ModTime()) == nil
 }
 
 func gitEnv(ctx context.Context, dir string, env []string, stdin *bytes.Buffer, args ...string) ([]byte, error) {

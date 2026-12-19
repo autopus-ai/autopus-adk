@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -67,4 +68,27 @@ func TestBehaviorBetween_ATestMovedIntoProductIsNewBehavior(t *testing.T) {
 	got := BehaviorBetween(ctx, root, base, "HEAD")
 	assert.Positive(t, got.Lines)
 	assert.Equal(t, []string{"helper.go"}, got.NewFiles)
+}
+
+// Simulate a filesystem where the index and both versions of a file
+// share a timestamp tick. Git must rehash this same-size edit.
+func TestContentTree_RacyIndex(t *testing.T) {
+	root := redRepo(t, map[string]string{"go.mod": redModule}, nil)
+	gitRun(t, root, "config", "core.trustctime", "false")
+	gitRun(t, root, "config", "core.checkStat", "minimal")
+	tick := time.Now().Add(-time.Hour).Truncate(time.Second)
+	write := func(body string) {
+		writeFiles(t, root, map[string]string{"add.go": body})
+		require.NoError(t, os.Chtimes(filepath.Join(root, "add.go"), tick, tick))
+	}
+	write(redAddBase)
+	gitRun(t, root, "add", "add.go")
+	before := strings.TrimSpace(gitRun(t, root, "write-tree"))
+	require.NoError(t, os.Chtimes(filepath.Join(root, ".git", "index"), tick, tick))
+	write(redAddFix)
+	got := ContentTree(t.Context(), root)
+	gitRun(t, root, "add", "add.go")
+	want := strings.TrimSpace(gitRun(t, root, "write-tree"))
+	require.NotEqual(t, before, want)
+	require.Equal(t, want, got)
 }
