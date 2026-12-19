@@ -60,7 +60,7 @@ type index struct {
 }
 
 // indexVersion changes whenever what an entry holds changes.
-const indexVersion = 28
+const indexVersion = 29
 
 // minScanPerCall is how many changed files a scan reads past its deadline.
 var minScanPerCall = 64
@@ -248,7 +248,7 @@ func (e *fileEntry) productSyntax(f string, data []byte, lines []string) {
 		}
 	} else {
 		if len(data) <= maxScanBytes {
-			e.Circ = circularProductFacts(f, lines)
+			e.textFacts(f, lines)
 		}
 		e.Types = types(f, data, lines)
 	}

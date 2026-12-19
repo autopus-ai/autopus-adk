@@ -59,10 +59,10 @@ var DefectClasses = []DefectClass{
 		"key phrase, keep whole-output comparisons in golden files re-recorded by the project's one update command, and never " +
 		"mock what you can run.", ""},
 	{"symptom-fix", "Fixing only one caller", "For bugs, reproduce the failure and trace the input to the first violated rule to confirm the root cause. " +
-		"Before editing, find all affected entry points and the code that owns the rule. Route callers with the same contract through one implementation. " +
+		"Before editing, run `auto impact --find <symbol-or-role>` and inspect the owners and callers. Find all affected entry points and the code that owns the rule. Route callers with the same contract through one implementation. " +
 		"Reuse the existing owner, remove redundant workarounds, and keep distinct contracts separate. Explain any necessary differences. " +
 		"Run the same case through each affected path and check that intentional differences still hold. " +
-		"Report the cause, shared fix and evidence. If a path still fails, revisit the cause before adding an exception.", ""},
+		"Before review, simplify redundant branches within scope, preserve intentional boundaries and rerun affected tests on the final diff. Report the cause, shared fix and evidence. If a path still fails, revisit the cause before adding an exception.", ""},
 }
 
 // ChecklistText is the implementation checklist: the built-in classes, then
@@ -73,7 +73,7 @@ func ChecklistText(cands []Candidate) string {
 	var b strings.Builder
 	b.WriteString("# Implementation checklist\n\n")
 	b.WriteString("Read before writing code. Independent reviews keep finding these after the tests pass; check each " +
-		"one before calling the work done. Apply approved lessons in `" + RuleFile + "` when present. When a user points out a missed defect, give the reviewer its reproduction and the affected paths. After CI passes, run `auto review check` before merge to surface recurring issues.\n\n")
+		"one before calling the work done. Apply approved lessons in `" + RuleFile + "` when present. When a user points out a missed defect, give the reviewer its reproduction and affected paths. Once a user correction or review finding is fixed, record its sanitized summary with `auto checklist record --source user --cause <stable-id> --pattern <defect> --resolution <verified-fix> --missed-by <check> --when-path <glob>`. For review findings use `--source review`. Never copy conversation text or credentials. After CI passes, run `auto review check` before merge to surface recurring issues.\n\n")
 	for i, c := range DefectClasses {
 		fmt.Fprintf(&b, "%d. **%s.** %s", i+1, c.Name, c.Check)
 		if c.Lint != "" {

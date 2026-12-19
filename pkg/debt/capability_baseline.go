@@ -2,6 +2,7 @@ package debt
 
 import (
 	"errors"
+	"path"
 	"sort"
 	"strings"
 )
@@ -13,8 +14,9 @@ import (
 const KindRoleUnit Kind = "role-unit"
 
 // baselineVersion 3 records capability items, role units and the known
-// tables; 4 raw writes and vacuous tests; 5 duplicate Go rules.
-const baselineVersion = 5
+// tables; 4 raw writes and vacuous tests; 5 duplicate Go rules;
+// 6 duplicate Python, Rust and TypeScript rules.
+const baselineVersion = 6
 
 // Current reports a baseline that measured every kind. One written before
 // a kind existed knows none of its items: a check against it judges that
@@ -22,9 +24,12 @@ const baselineVersion = 5
 func (b Baseline) Current() bool { return b.Version >= baselineVersion }
 
 // sinceVersion is the baseline version that first recorded a kind.
-func sinceVersion(k Kind) int {
-	switch k {
+func sinceVersion(it Item) int {
+	switch it.Kind {
 	case KindRule:
+		if path.Ext(it.File) != ".go" {
+			return 6
+		}
 		return 5
 	case KindCapability, KindTable, KindDeclaration:
 		return 3
@@ -34,8 +39,8 @@ func sinceVersion(k Kind) int {
 	return 0
 }
 
-// measures reports whether the baseline recorded items of kind k.
-func (b Baseline) measures(k Kind) bool { return b.Version >= sinceVersion(k) }
+// measures reports whether the baseline recorded this kind for this language.
+func (b Baseline) measures(it Item) bool { return b.Version >= sinceVersion(it) }
 
 // withTables expands the baseline's table names and role units into items.
 func (b Baseline) withTables() Baseline {
@@ -82,7 +87,7 @@ var ErrUnjudged = errors.New("the baseline predates some measured kinds (roles, 
 
 func (b Baseline) hasUnmeasured(items []Item) bool {
 	for _, it := range items {
-		if !b.measures(it.Kind) {
+		if !b.measures(it) {
 			return true
 		}
 	}

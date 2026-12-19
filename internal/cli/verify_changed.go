@@ -97,6 +97,11 @@ func (o changedOptions) run(cmd *cobra.Command, args []string) error {
 	writable := keyErr == nil && cache.write(identity) == nil
 	failure, skipped := verifygate.Run(ctx, steps, o.budget)
 	if failure != nil {
+		if writable {
+			identity.Result = "fail"
+			identity.FailureStep = failure.Step.Name
+			_ = cache.write(identity)
+		}
 		if o.json {
 			_ = emit("FAIL", failure.Step.Name+": "+failure.Reason)
 		}

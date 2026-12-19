@@ -36,6 +36,9 @@ type lessonGroup struct {
 // with case and spacing folded, and the sorted diff conditions.
 func fingerprintOf(e learn.LearningEntry) string {
 	pattern := strings.Join(strings.Fields(strings.ToLower(e.Pattern)), " ")
+	if learn.ValidCause(e.Escape.Cause) {
+		pattern = "cause:" + e.Escape.Cause
+	}
 	paths := append([]string(nil), e.Escape.WhenPaths...)
 	keys := append([]string(nil), e.Escape.WhenKeywords...)
 	sort.Strings(paths)

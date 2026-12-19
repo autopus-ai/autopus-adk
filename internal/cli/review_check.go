@@ -35,7 +35,7 @@ func newReviewCheckCmd() *cobra.Command {
 		Long: "Exit 0 when the newest review record on base..head (head itself or its nearest reviewed ancestor) is a pass " +
 			"and the product code changed since that commit, counted as the Stop hook counts it, is below the size of a " +
 			"full verification round. Exit 3 names why not: no review recorded, a changes verdict, or grown since the " +
-			"reviewed commit. Exit 1 on a usage or git failure. Run it after CI and before `gh pr merge`. On success with repeated patterns and green GitHub checks for this HEAD, starts a background lesson proposal unless AUTOPUS_HARNESS_FEEDBACK=off.",
+			"reviewed commit. Exit 1 on a usage or git failure. Run it after CI and before `gh pr merge`. On a reviewed GitHub HEAD, starts background CI observation and only proposes lessons after checks pass unless AUTOPUS_HARNESS_FEEDBACK=off.",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {

@@ -32,7 +32,7 @@ func newHarnessReportCmd() *cobra.Command {
 			}
 			sessions = filterHarnessPlatform(sessions, platform)
 			patterns := harnessfb.Detect(sessions)
-			effects, err := harnessEffects(root)
+			effects, err := harnessEffects(root, platform)
 			if err != nil {
 				return err
 			}
@@ -45,7 +45,7 @@ func newHarnessReportCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&platform, "platform", "", "Only display sessions from this platform")
-	cmd.Flags().DurationVar(&since, "since", harnessWindow, "Only sessions active within this long")
+	cmd.Flags().DurationVar(&since, "since", harnessWindow, "Limit session and pattern lists to this period. Rule effects compare 30 days before each approval with all sessions after it")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Print JSON")
 	return cmd
 }

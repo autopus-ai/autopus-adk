@@ -48,7 +48,7 @@ func newHarnessCmd() *cobra.Command {
 	}
 	cmd.AddCommand(newHarnessObserveCmd(), newHarnessReportCmd(), newHarnessProposeCmd(), newHarnessRefuteCmd(),
 		newHarnessStatusCmd(), newHarnessDecideCmd("approve"), newHarnessDecideCmd("reject"), newHarnessDecideCmd("retire"), newHarnessEncodeCmd(),
-		newHarnessMetricsCmd())
+		newHarnessMetricsCmd(), newHarnessAssessCmd(), newFeedbackCmd("harness"))
 	return cmd
 }
 
@@ -171,41 +171,7 @@ func proposeAndRefute(ctx context.Context, root string, say func(string), auto b
 	if err != nil {
 		return err
 	}
-	patterns := harnessfb.Detect(sessions)
-	if len(harnessfb.Unproposed(patterns, cands)) == 0 {
-		return nil
-	}
-	providers, err := harnessProviders()
-	if err != nil {
-		if auto {
-			say("review provider 설정을 읽지 못해 후보를 쓰지 않았습니다: " + err.Error())
-			return nil
-		}
-		return err
-	}
-	if len(providers) == 0 && auto {
-		return nil // no provider on this machine: the patterns wait, as for a refuter
-	}
-	created, errs := harnessfb.Propose(ctx, root, patterns, providers, harnessAsker(root), harnessNow(), harnessfb.Options{Auto: auto})
-	for _, e := range errs {
-		say("후보 작성 실패: " + e.Error())
-	}
-	for _, c := range created {
-		say(fmt.Sprintf("%s 후보 작성 (%s, 세션 %d개)", c.ID, c.Pattern, len(c.Evidence)))
-		got, err := harnessfb.Refute(ctx, root, c, providers, harnessAsker(root), harnessNow())
-		if err != nil {
-			say(fmt.Sprintf("%s 반증 대기: %v", c.ID, err))
-			continue
-		}
-		say(fmt.Sprintf("%s %s", got.ID, got.State.Label()))
-	}
-	// The background run logged each failure (a failed draft also backs off)
-	// and nothing reads its exit status; only a person's own propose ends in
-	// an error.
-	if len(errs) > 0 && !auto {
-		return fmt.Errorf("후보 %d개를 만들지 못했습니다", len(errs))
-	}
-	return nil
+	return processPatterns(ctx, root, harnessfb.Detect(sessions), cands, say, auto, false)
 }
 
 func defaultHarnessAsker(root string) harnessfb.Asker {

@@ -1,14 +1,10 @@
 package cli
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
-	"runtime"
 	"testing"
-	"time"
-
-	"github.com/insajin/autopus-adk/pkg/harnessfb"
 
 	"github.com/stretchr/testify/require"
 )
@@ -26,40 +22,74 @@ func TestPostCIChecks(t *testing.T) {
 		{"abc", "", false},
 	} {
 		data := fmt.Sprintf(`{"headRefOid":%q,"statusCheckRollup":[%s]}`, tc.head, tc.checks)
-		require.Equal(t, tc.want, greenChecks([]byte(data), "abc"), data)
+		var pr feedbackPR
+		require.NoError(t, json.Unmarshal([]byte(data), &pr))
+		require.Equal(t, tc.want, pr.green("abc"), data)
 	}
 }
 
 func TestPostCIReviewDelivery(t *testing.T) {
-	if runtime.GOOS == "windows" {
-		t.Skip("POSIX gh fixture")
-	}
 	dir := newStopRepo(t, "")
+	reviewGitT(t, dir, "remote", "add", "origin", "https://github.com/example/repo.git")
+	reviewGitT(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
+	head := writeAndCommit(t, dir, "x.go", "package stopgate\n")
+	t.Chdir(dir)
+	t.Setenv(harnessFeedbackEnv, "")
+	old := launchFeedback
+	t.Cleanup(func() { launchFeedback = old })
+	var launched string
+	launchFeedback = func(dir, sha string) error { launched = sha; return nil }
+	_, code := checkReview(t, dir)
+	require.Equal(t, 3, code)
+	require.Empty(t, launched)
+	putReview(t, dir, head, verdictPass)
+	_, code = checkReview(t, dir)
+	require.Equal(t, 0, code)
+	require.Equal(t, head, launched)
+}
+
+func TestPostCIResume(t *testing.T) {
+	dir := newStopRepo(t, "")
+	t.Chdir(dir)
+	t.Setenv(harnessFeedbackEnv, "")
 	reviewGitT(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
 	head := writeAndCommit(t, dir, "x.go", "package stopgate\n")
 	putReview(t, dir, head, verdictPass)
-	t.Chdir(dir)
-	bin := t.TempDir()
-	require.NoError(t, os.WriteFile(filepath.Join(bin, "gh"), []byte("#!/bin/sh\necho \"$CHECKS\"\n"), 0755))
-	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
-	t.Setenv(harnessFeedbackEnv, "")
-	t.Setenv("CHECKS", fmt.Sprintf(`{"headRefOid":"%s","statusCheckRollup":[{"state":"SUCCESS"}]}`, head))
-	old := launchProposals
-	t.Cleanup(func() { launchProposals = old })
-	runs := 0
-	launchProposals = func(string) { runs++ }
-	for _, id := range []string{"one", "two", "three"} {
-		_, code := checkReview(t, dir)
-		require.Equal(t, 0, code)
-		require.Zero(t, runs)
-		data := fmt.Sprintf(`{"session_id":"%s","end":"%s","review_findings":[{"file":"x.go","line":2,"class":"symptom-fix"}]}`, id, time.Now().UTC().Format(time.RFC3339))
-		require.NoError(t, harnessfb.WritePrivateFile(dir, harnessfb.SessionsDir+"/"+id+".json", []byte(data)))
+	saved := contextGH
+	t.Cleanup(func() { contextGH = saved })
+	checks := "PENDING"
+	offline := true
+	lists := 0
+	contextGH = func(_ context.Context, args ...string) ([]byte, error) {
+		switch args[0] + " " + args[1] {
+		case "pr view":
+			return []byte(fmt.Sprintf(`{"headRefOid":"%s","headRefName":"b","number":7,"commits":[{"oid":"%s"}],"statusCheckRollup":[{"state":"%s"}]}`, head, head, checks)), nil
+		case "run list":
+			lists++
+			if offline {
+				return nil, fmt.Errorf("network failure")
+			}
+			return []byte("[]"), nil
+		}
+		return nil, fmt.Errorf("unexpected command %v", args)
 	}
-	_, code := checkReview(t, dir)
-	require.Equal(t, 0, code)
-	require.Equal(t, 1, runs)
-	t.Setenv("CHECKS", fmt.Sprintf(`{"headRefOid":"%s","statusCheckRollup":[{"state":"PENDING"}]}`, head))
-	_, code = checkReview(t, dir)
-	require.Equal(t, 0, code)
-	require.Equal(t, 1, runs)
+	run := func() (string, error) { return runAuto(t, "harness", "feedback", "--resume", "--json") }
+	_, err := run()
+	require.Error(t, err)
+	out, err := runAuto(t, "harness", "feedback", "--json")
+	require.NoError(t, err)
+	require.Contains(t, out, "waiting")
+	require.NotContains(t, out, "\"complete\"")
+	checks = "SUCCESS"
+	_, err = run()
+	require.Error(t, err)
+	offline = false
+	out, err = run()
+	require.NoError(t, err)
+	require.Contains(t, out, "\"complete\"")
+	n := lists
+	require.Positive(t, n)
+	_, err = run()
+	require.NoError(t, err)
+	require.Equal(t, n, lists)
 }

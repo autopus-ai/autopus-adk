@@ -21,7 +21,14 @@ const harvestBudget = 20 * time.Second
 
 // contextGH runs the GitHub CLI; tests replace it.
 var contextGH projctx.GH = func(ctx context.Context, args ...string) ([]byte, error) {
-	return exec.CommandContext(ctx, "gh", args...).Output()
+	cmd := exec.CommandContext(ctx, "gh", args...)
+	if len(args) > 0 && args[len(args)-1] == "--log-failed" {
+		var out projctx.FailureLog
+		cmd.Stdout = &out
+		err := cmd.Run()
+		return out.Bytes(), err
+	}
+	return cmd.Output()
 }
 
 // harvestSession turns the incidents of a session read by the Stop hook into

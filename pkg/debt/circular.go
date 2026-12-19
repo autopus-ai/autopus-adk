@@ -101,9 +101,8 @@ func circScopeOf(q string) string { s, _, _ := strings.Cut(q, "\x00"); return s 
 // circularItems joins the files' facts: a Go package's product files with
 // its test files, Rust tests with their parent module, a TypeScript test with the
 // modules it imports.
-func circularItems(files []string, entries map[string]*fileEntry) []Item {
+func circularItems(files []string, entries map[string]*fileEntry, rustParents map[string]string) []Item {
 	known := map[string]bool{}
-	rustParents := rustTestParents(files, entries)
 	goDefs := map[string]map[string]circDef{}
 	for _, f := range files {
 		known[f] = true
@@ -222,16 +221,4 @@ func expandIdents(ids []string, taint map[string][]string) []string {
 	}
 	sort.Strings(out)
 	return out
-}
-
-// circularProductFacts reads a product file's definitions (and a Rust
-// file's inline tests).
-func circularProductFacts(f string, lines []string) *circFacts {
-	switch {
-	case path.Ext(f) == ".rs":
-		return circularRust(lines)
-	case writeLang(f) == "js":
-		return circularTSModule(lines)
-	}
-	return nil
 }

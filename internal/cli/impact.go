@@ -37,8 +37,12 @@ type impactReport struct {
 
 func newImpactCmd() *cobra.Command {
 	var o impactOptions
+	var query string
 	cmd := &cobra.Command{Use: "impact", Short: "Trace changed files to dependent packages, contracts and checks", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if cmd.Flags().Changed("find") {
+				return o.find(cmd.Context(), cmd.OutOrStdout(), query)
+			}
 			report, _, err := o.collect(cmd.Context())
 			if err != nil {
 				return err
@@ -51,12 +55,18 @@ func newImpactCmd() *cobra.Command {
 			return nil
 		}}
 	o.flags(cmd)
+	cmd.Flags().StringVar(&query, "find", "", "Before editing, find role owners and candidate definitions, references and tests in indexed sources (case-insensitive literal, 24 per group and 4 MiB of Git output per repository)")
+	cmd.MarkFlagsMutuallyExclusive("find", "base")
 	return cmd
 }
 
 func (o impactOptions) repositories(ctx context.Context) ([]setup.RepoComponent, error) {
 	if o.workspace {
-		return setup.ConfiguredWorkspaceRepositories(o.dir)
+		repos, err := setup.ConfiguredWorkspaceRepositories(o.dir)
+		if err == nil && len(repos) == 0 {
+			return nil, errors.New("workspace contains no Git repositories")
+		}
+		return repos, err
 	}
 	cmd := exec.CommandContext(ctx, "git", "rev-parse", "--show-toplevel")
 	cmd.Dir = o.dir
@@ -77,9 +87,6 @@ func (o impactOptions) collect(ctx context.Context) (impactReport, []verifygate.
 	repos, err := o.repositories(ctx)
 	if err != nil {
 		return r, nil, err
-	}
-	if len(repos) == 0 {
-		return r, nil, errors.New("workspace contains no Git repositories")
 	}
 	r.Projects, err = impact.Analyze(ctx, repos, o.base)
 	if err != nil {

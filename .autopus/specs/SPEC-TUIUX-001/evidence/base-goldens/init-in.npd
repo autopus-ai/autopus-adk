@@ -2,9 +2,9 @@
 .agents/plugins/
 .agents/plugins/marketplace.json 7bac9f0f7c15eecf46023308f334e2122d112d03aa7b498f9e01adabd48ac03c
 .autopus/
-.autopus/claude-code-manifest.json 4bf3934b0170d11eef3941e6d019ac551bd2c4ad6da60421d436eb118547c8b6
+.autopus/claude-code-manifest.json 06a2e0e6f28fcd15ff4741991ff0edf2e6cf891056a73ab78d7d3eabc73dce2d
 .autopus/claude-code-permissions.json 1f67bb93d7f5d12c791be89828931e8f7ef57710c2ead761fe38e38f7361a296
-.autopus/codex-manifest.json 1fd3de3fc0da942f1c7818f541e881e02cbcacecca888d96e642708f16835a4f
+.autopus/codex-manifest.json 96985a8eb4206e17e94dc4627b52575d3d980ffc0a13340412eb8a271dd42a20
 .autopus/context/
 .autopus/context/constraints.yaml d8b3a0714389a30b7aca1986fbb71235900e14c9dddfe50fdbbb758698d0b26e
 .autopus/plugins/
@@ -16,15 +16,15 @@
 .autopus/plugins/auto/skills/auto/SKILL.md 6f29e4b9baa300865f114e0affa5872691e3136d50f9bea40d84c70e40e9d311
 .autopus/txns/
 .autopus/txns/<TX>-claude-code/
-.autopus/txns/<TX>-claude-code/journal.json 4ed418ad2bb133cbdc89a65ea2ac3ff4735e29a351d62f31afb280e633ef618e
+.autopus/txns/<TX>-claude-code/journal.json 13e5516178c685a1486fe49e6f6cb8e32516b3a5a45b4e20cd1a9750b2929aaf
 .autopus/txns/<TX>-codex/
-.autopus/txns/<TX>-codex/journal.json 969e98b951913fa9921b0ecc4aa910eef5917d9448e5e0749431002a8f3db31c
+.autopus/txns/<TX>-codex/journal.json 4fe6ed0e6bb5fcb423693b83ea42f191a39115b06754cbdb0cde715282ced5d0
 .claude/
 .claude/agents/
 .claude/agents/autopus/
 .claude/agents/autopus/frontend-specialist.md ff3b875b029a032268bfcf3fd33878141f7aecb233d5f0d5e5d70fd54c5028b8
 .claude/agents/autopus/qa-explorer.md cd700db3afc6b5e729a8b9ad105466fd99c70f1c191d0e6f9dca7a82bf84d6ac
-.claude/agents/autopus/reviewer.md 03b38f7125f6b8234be0d07809a4a99cd0d226a30c1701d6ab7856055897f2f3
+.claude/agents/autopus/reviewer.md c9dacbfa3338a066aead93337a90335d1f9cd0586a21d74953cd00bb3431416f
 .claude/agents/autopus/ux-validator.md 29b5088a7dfda07995d1b00eb8904a9df9d52a099fde3b370f5750d601694a2e
 .claude/hooks/
 .claude/hooks/README.md ece7b5b6b999a3cbbc8e194b2d3c02694026b30782cfd937334815b8aad1214c
@@ -42,7 +42,7 @@
 .claude/rules/autopus/autonomy.md 99189b079865769d577076dea4b9221b0e8025a21796c7b75a64fdeaea011157
 .claude/rules/autopus/file-size-limit.md c4250d144ef919d17b6edb7ee3f28b9bfa4902bfb5e5fdf0c0e13f0c9a29751c
 .claude/rules/autopus/language-policy.md 7da1d2d97e862b6250d06bbbdba503cccb2faa38b6fc59585a25ea91c5e593c3
-.claude/rules/implementation-checklist.md 651ffb17f173df662407fdb8c14dd90a89737e61df1799ca6855e23b4088dceb
+.claude/rules/implementation-checklist.md ceef0c97d4e6efde98a9fc7acd58bbd10080dd2c9d636f0bd7360ec7505fb120
 .claude/settings.json 7848aad17b9d7569379b69b3ed96033cc94a52b89ea9f23920c5d49bcefd12ab
 .claude/skills/
 .claude/skills/auto-doctor/
@@ -94,7 +94,7 @@
 .codex/agents/
 .codex/agents/frontend-specialist.toml cc98f072924693a70b9a200e11e63d0dd6f7bebc63f5682a0759c3427fb1afd0
 .codex/agents/qa-explorer.toml 1be1c94275614abfeeebee00541b4538d7ffc8ac1466ffbcddb46d0030556e7a
-.codex/agents/reviewer.toml 66d0e7f52f0131bbe3b7ec72b2595ecbefe126922704821c11a2c45c9c559599
+.codex/agents/reviewer.toml 72f70b63ba103bb162e4c19148fdd7ac694d3c1c6f0838ff81192d4b9b1aa336
 .codex/agents/ux-validator.toml 63287213bbabcab30a4fa186bd8eb97b9db4faf430beae52e6bd3c187b0e6be3
 .codex/config.toml 0879138f199dc7492f0d479ec0506de116679faa266992d52266eea006f9b57e
 .codex/hooks.json a7f721b1a8fbaede8675b9f0a70b6e3b7e4eba9ae7f990daa76880d16eedb574
@@ -143,7 +143,7 @@
 .codex/skills/codex-verification/SKILL.md e7e53eff1eebcd2687428180a538ef2b981596cb5f5a83d879e46219c0f8143a
 .gitignore 4f7d43026edc6b93fb6f86432bd468546190d54b16e52fce7a62493e29f61af2
 .mcp.json 8bf68a364a9f18063f8ea3538c81ba49fffbaa1d00af69bc670a44acaf548fdb
-AGENTS.md c4377e57d2802212b228b858f24b83d3b2a0a44f5b4f8476a5d8e3df9780352d
+AGENTS.md b5551ba21ae96cf35c72b16829d8bb002335d8fedd504d60a40260ca0e5c8f40
 CLAUDE.md c545ddc92863f8c297a39249698361a128cb1699921531c583adca7813478dc8
 DESIGN.md b3b2dd95d090a98d487007abf90ecefafe0db03d32d455ce35037707a563b54f
 autopus.yaml 23131563c93595e808434f551312f3c32c3e6ccd6effbe89063436b536a4d33d

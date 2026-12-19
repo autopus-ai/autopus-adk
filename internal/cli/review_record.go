@@ -73,6 +73,9 @@ func runReviewRecord(cmd *cobra.Command, opts reviewRecordOptions) error {
 	if err := repo.write(rec); err != nil {
 		return fmt.Errorf("write review record: %w", err)
 	}
+	if rec.Verdict == verdictPass {
+		postCIFeedback(ctx, dir, head)
+	}
 	fmt.Fprintf(cmd.OutOrStdout(), "auto review record: %s recorded for %s\n", rec.Verdict, shortSHA(head))
 	return nil
 }

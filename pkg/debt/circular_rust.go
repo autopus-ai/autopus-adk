@@ -25,10 +25,8 @@ var rustKeywords = map[string]bool{"let": true, "mut": true, "fn": true, "for": 
 
 // Record test functions even when #[cfg(test)] lives in the parent file.
 // The module join selects just the inline and linked tests.
-func circularRust(lines []string) *circFacts {
-	t := newCircText(lines, "rs")
+func circularRust(t circText, lines []string, depth []int) *circFacts {
 	out := &circFacts{Defs: map[string]circDef{}}
-	depth := braceDepths(t.s)
 	var mods [][2]int
 	var raw string
 	for _, m := range rustTestMod.FindAllStringSubmatchIndex(t.s, -1) {

@@ -2,12 +2,8 @@ package cli
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"os"
-	"os/exec"
-	"strings"
-	"time"
 
 	"github.com/spf13/cobra"
 
@@ -16,12 +12,8 @@ import (
 
 // A successful review alone does not establish that CI finished. Require
 // an exact head and an affirmative result, and fail closed on unknown states.
-func greenChecks(data []byte, head string) bool {
-	var pr struct {
-		HeadRefOid        string
-		StatusCheckRollup []struct{ Status, Conclusion, State string }
-	}
-	if head == "" || json.Unmarshal(data, &pr) != nil || pr.HeadRefOid != head || len(pr.StatusCheckRollup) >= 100 {
+func (pr feedbackPR) green(head string) bool {
+	if head == "" || pr.HeadRefOid != head || len(pr.StatusCheckRollup) >= 100 {
 		return false
 	}
 	passed := false
@@ -35,49 +27,6 @@ func greenChecks(data []byte, head string) bool {
 		}
 	}
 	return passed
-}
-
-// Trigger the existing proposal pipeline at the pre-merge review checkpoint.
-// Nothing here approves lessons or changes the merge decision.
-func postCIFeedback(ctx context.Context, dir, head string) {
-	if strings.EqualFold(os.Getenv(harnessFeedbackEnv), "off") {
-		return
-	}
-	root := harnessfb.ProjectRoot(ctx, dir)
-	sessions, err := harnessfb.LoadSessions(root, harnessNow().Add(-harnessWindow))
-	if err != nil || len(sessions) < harnessfb.MinSessions {
-		return
-	}
-	cands, err := harnessfb.LoadCandidates(root)
-	if err != nil || len(harnessfb.Unproposed(harnessfb.Detect(sessions), cands)) == 0 {
-		return
-	}
-	check, cancel := context.WithTimeout(ctx, 15*time.Second)
-	defer cancel()
-	cmd := exec.CommandContext(check, "gh", "pr", "view", "--json", "headRefOid,statusCheckRollup")
-	cmd.Dir = dir
-	data, err := cmd.Output()
-	if err != nil || !greenChecks(data, head) {
-		return
-	}
-	current, err := reviewGit(check, dir, "rev-parse", "HEAD")
-	if err != nil || strings.TrimSpace(current) != head {
-		return
-	}
-	launchProposals(dir)
-}
-
-var launchProposals = func(dir string) {
-	exe, err := os.Executable()
-	if err != nil {
-		return
-	}
-	child := exec.Command(exe, "harness", "propose", "--background")
-	child.Dir = dir
-	child.SysProcAttr = detachedProcAttr()
-	if child.Start() == nil {
-		_ = child.Process.Release()
-	}
 }
 
 func newHarnessProposeCmd() *cobra.Command {

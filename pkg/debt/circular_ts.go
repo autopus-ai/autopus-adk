@@ -48,8 +48,7 @@ var tsKeywords = map[string]bool{"const": true, "let": true, "var": true, "funct
 
 // circularTSModule reads a module's top-level functions (declared or
 // assigned an arrow or function expression) and its other constants.
-func circularTSModule(lines []string) *circFacts {
-	t := newCircText(lines, "ts")
+func circularTSModule(t circText) *circFacts {
 	out := &circFacts{Defs: map[string]circDef{}}
 	for _, m := range circTSFunc.FindAllStringSubmatchIndex(t.s, -1) {
 		if open := t.next(m[1]-1, "{"); open > 0 {

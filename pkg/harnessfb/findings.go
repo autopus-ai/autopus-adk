@@ -26,6 +26,7 @@ type Finding struct {
 	// Class is the checklist class the reviewer tagged the finding with, or
 	// other or unclassified; Label names an "other" finding.
 	Class string `json:"class,omitempty"`
+	Cause string `json:"cause,omitempty"`
 	Label string `json:"label,omitempty"`
 }
 
@@ -86,7 +87,7 @@ func reviewFindings(text, cwd string, idx *PathIndex) []Finding {
 		// The summary names the file as recorded, not by a home path.
 		cited := line[:loc[2]] + file + line[loc[3]:]
 		class, label := findingClass(line)
-		out = append(out, Finding{File: file, Line: n, Summary: summarize(cited), Class: class, Label: label})
+		out = append(out, Finding{File: file, Line: n, Summary: summarize(cited), Class: class, Cause: findingCause(line), Label: label})
 		if len(out) == maxReportFindings {
 			break
 		}
@@ -138,7 +139,7 @@ func (s *Session) addFindings(found []Finding) {
 		areas := map[string]bool{}
 		dup := false
 		for i, g := range s.Findings {
-			dup = dup || (g.File == f.File && g.Line == f.Line)
+			dup = dup || (g.File == f.File && g.Line == f.Line && g.Cause == f.Cause)
 			ga := findingArea(g.File)
 			areas[ga] = true
 			if ga == area {
@@ -240,7 +241,9 @@ func findingHits(m Metrics) []namedHit {
 	byArea := map[string][]Finding{}
 	for _, f := range m.Findings {
 		a := findingArea(f.File)
-		if f.Class == "symptom-fix" {
+		if f.Cause != "" {
+			a = causeAreaPrefix + f.Cause
+		} else if f.Class == "symptom-fix" {
 			a = "shared-contract"
 		}
 		byArea[a] = append(byArea[a], f)

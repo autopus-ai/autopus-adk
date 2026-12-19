@@ -34,6 +34,9 @@ func TestRuleSamePackageAndContract(t *testing.T) {
 	got := scan()
 	require.Len(t, got, 1)
 	assert.Equal(t, []string{"a.go", "b.go"}, got[0].Places())
+	// A v5 baseline already measured Go. Adding other languages must not
+	// switch this check to added-line-only migration behavior.
+	assert.Len(t, New(got, Baseline{Version: 5}), 1)
 	old := Baseline{Version: 4}
 	// Items already measured by v4 must not require an unrelated migration.
 	assert.False(t, old.hasUnmeasured([]Item{{Kind: KindVacuous}, {Kind: KindTable}}))

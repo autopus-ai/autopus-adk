@@ -30,6 +30,8 @@ type changedEvidence struct {
 	Source      string
 	Environment string
 	PassedAt    time.Time
+	Result      string `json:",omitempty"`
+	FailureStep string `json:",omitempty"`
 }
 
 func changedDigest(value any) string {
@@ -143,6 +145,10 @@ func cacheFor(report impactReport) changedCache {
 	for _, p := range report.Projects {
 		roots = append(roots, p.Root)
 	}
+	return changedCacheForRoots(roots)
+}
+
+func changedCacheForRoots(roots []string) changedCache {
 	return changedCache{dir: privatedir.Path("verification"), name: changedDigest(roots) + ".json"}
 }
 

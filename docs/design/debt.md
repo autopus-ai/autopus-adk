@@ -25,7 +25,7 @@ against `HEAD`, so debt committed within the turn is caught only by `auto debt c
 only where `architecture.max_file_lines` is declared (an undeclared ceiling is advisory). The diff walk shared with the
 credential gate reads lines of any length; a scanner stopped at a 1 MiB line used to drop every later file.
 
-## Repeated decisions in Go (kind `duplicate-rule`)
+## Repeated decisions (kind `duplicate-rule`)
 
 A shared Go syntax tree feeds the record, circular-test and predicate checks. The predicate check catches short
 copies such as `return qty >= 5 && qty < 20` in two functions of the same package directory. It preserves
@@ -35,8 +35,23 @@ names. It requires two or more comparisons in a function returning a single unna
 package variables, dot imports and files with explicit build constraints are outside this check. It does not
 infer whether different code implements equivalent business rules.
 
+Python, TypeScript and Rust share a narrower expression check. It groups top-level functions with different
+names in one directory and one language. A function must have at least two comparisons, use a parameter and
+contain a single return expression on one line. Parameter names are replaced by their positions. Types, operators,
+literal spellings and parentheses must agree. Code inside comments, strings and nested blocks is excluded.
+
+| Source | Supported forms |
+| --- | --- |
+| `.py` | Plain `def`, with untyped or scalar parameters and an optional `-> bool`. Both `2 <= n < 15` and `n >= 2 and n < 15` are recognized, as separate expressions. |
+| `.ts` | Named functions and `const` arrow functions with primitive parameter annotations and optional `: boolean`. A newline immediately after `return` is never joined to the following expression. |
+| `.rs` | Free `fn` returning `bool` with primitive parameters, using an expression or explicit return. Attributed functions and detected test modules are skipped. |
+
+This check does not execute the source. Calls, field access, assignments, complex signatures, JSX and
+multi-line expressions fall outside its grammar. It does not compare implementations across languages.
+
 With the debt gate enabled and indexed, a new group or an additional copy blocks `auto debt check` and the
-Stop hook for the touched change. Baseline version 5 records group size. Older baselines use added lines
+Stop hook for the touched change. Baseline version 5 records Go group sizes and version 6 adds the other
+languages. Existing Go keys and exception rows keep their meaning. Older baselines use added lines
 relative to the merge base or `--base <ref>` in CI and relative to HEAD in the Stop hook. Without a usable
 base, CI warns and skips unmeasured kinds. Run `auto debt baseline --base <ref>` to migrate after review.
 
