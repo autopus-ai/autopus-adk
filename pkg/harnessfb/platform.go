@@ -83,6 +83,7 @@ func ObservePlatform(ctx context.Context, root, id, transcript, platform string)
 }
 
 type toolArgs struct {
+	Target       string
 	Cmd          string
 	Command      string
 	AgentType    string `json:"agent_type"`
@@ -169,30 +170,6 @@ func (s *Session) rollout(ctx context.Context, f *os.File) error {
 			s.ompMessage(r)
 		}
 	}
-}
-
-func (s *Session) codexItem(r rolloutEvent) {
-	p := r.Payload
-	s.fold(record{Timestamp: r.Timestamp})
-	switch p.Type {
-	case "message":
-		if p.Role == "user" {
-			s.newTurn()
-		}
-	case "function_call", "custom_tool_call":
-		var args toolArgs
-		_ = json.Unmarshal([]byte(p.Arguments), &args)
-		s.beginTool(p.ID, p.Name, args, r.Timestamp)
-	case "function_call_output", "custom_tool_call_output":
-		if !s.codexDispatch(p.ID, p.Output) {
-			s.result(block{ToolUseID: p.ID, Content: p.Output}, r.Timestamp)
-		}
-	case "agent_message":
-		s.codexReport(p.Author, p.Content, r.Timestamp)
-	default:
-		return
-	}
-	s.Records++
 }
 
 func (s *Session) ompMessage(r rolloutEvent) {

@@ -31,6 +31,10 @@ func (s *Session) codexDispatch(id string, raw json.RawMessage) bool {
 	if key == "" || len(key) > 180 {
 		return false
 	}
+	if s.Reviewers == nil {
+		s.Reviewers = map[string]bool{}
+	}
+	s.Reviewers[key] = true
 	delete(s.Open, id)
 	s.Open["codex:"+key] = sp
 	return true
@@ -93,4 +97,64 @@ func structureVerdict(report string, classes map[string]int) string {
 		return ""
 	}
 	return result
+}
+
+// Follow-ups address an existing agent by canonical path or relative name.
+// Only a previous reviewer dispatch establishes the role.
+func (s *Session) codexFollowup(target string, at time.Time) {
+	if target == "" {
+		return
+	}
+	key := ""
+	for name := range s.Reviewers {
+		if name == target {
+			key = name
+			break
+		}
+		if !strings.HasPrefix(target, "/") && strings.HasSuffix(name, "/"+target) {
+			if key != "" {
+				return
+			}
+			key = name
+		}
+	}
+	if key == "" {
+		return
+	}
+	id := "codex:" + key
+	if s.Open[id].Kind != "" {
+		return
+	}
+	if s.Open == nil {
+		s.Open = map[string]span{}
+	}
+	s.Open[id] = span{Start: at, Gen: s.Gen, Kind: "review"}
+}
+
+func (s *Session) codexItem(r rolloutEvent) {
+	p := r.Payload
+	s.fold(record{Timestamp: r.Timestamp})
+	switch p.Type {
+	case "message":
+		if p.Role == "user" {
+			s.newTurn()
+		}
+	case "function_call", "custom_tool_call":
+		var args toolArgs
+		_ = json.Unmarshal([]byte(p.Arguments), &args)
+		if p.Name == "followup_task" || p.Name == "collaboration.followup_task" {
+			s.codexFollowup(args.Target, r.Timestamp)
+		} else {
+			s.beginTool(p.ID, p.Name, args, r.Timestamp)
+		}
+	case "function_call_output", "custom_tool_call_output":
+		if !s.codexDispatch(p.ID, p.Output) {
+			s.result(block{ToolUseID: p.ID, Content: p.Output}, r.Timestamp)
+		}
+	case "agent_message":
+		s.codexReport(p.Author, p.Content, r.Timestamp)
+	default:
+		return
+	}
+	s.Records++
 }
