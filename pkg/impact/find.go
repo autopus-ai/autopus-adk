@@ -22,12 +22,12 @@ import (
 // Discovery describes possible reuse sites in one project. Text matches
 // are leads for the implementer, not proof that two contracts coincide.
 type Discovery struct {
-	Path        string     `json:"path"`
-	Owners      []Owner    `json:"owners"`
+	Path        string              `json:"path"`
+	Owners      []Owner             `json:"owners"`
 	Definitions []DiscoveryLocation `json:"definitions"`
 	References  []DiscoveryLocation `json:"references"`
 	Tests       []DiscoveryLocation `json:"tests"`
-	Truncated   bool       `json:"truncated"`
+	Truncated   bool                `json:"truncated"`
 }
 
 // Owner is a match from the project's existing role registry.
