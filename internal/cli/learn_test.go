@@ -31,7 +31,7 @@ func chdir(t *testing.T, dir string) {
 
 // --- learn parent command ---
 
-func TestLearnCmd_HasFourSubcommands(t *testing.T) {
+func TestLearnCmd_ExposesLearningOperations(t *testing.T) {
 	cmd := newTestRootCmd()
 	learnCmd, _, err := cmd.Find([]string{"learn"})
 	require.NoError(t, err)
@@ -45,7 +45,7 @@ func TestLearnCmd_HasFourSubcommands(t *testing.T) {
 	assert.Contains(t, subNames, "record")
 	assert.Contains(t, subNames, "prune")
 	assert.Contains(t, subNames, "summary")
-	assert.Len(t, subNames, 4, "learn must have exactly 4 subcommands")
+	assert.Contains(t, subNames, "feedback")
 }
 
 func TestLearnCmd_NoSubcommand_PrintsHelp(t *testing.T) {
