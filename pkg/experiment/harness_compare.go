@@ -131,7 +131,6 @@ func validateHarness(e HarnessEvidence) error {
 	rows := map[string]bool{}
 	calls := map[string]bool{}
 	configs := map[string]string{}
-	totalCalls := 0
 	for _, t := range e.ExpectedTaskIDs {
 		if !validHarnessIdentity(t) || tasks[t] {
 			return fmt.Errorf("empty or duplicate task")
@@ -155,50 +154,58 @@ func validateHarness(e HarnessEvidence) error {
 			return fmt.Errorf("inconsistent arm configuration")
 		}
 		configs[o.Arm] = config
-		id := o.Identity
-		for _, v := range []string{id.Provider, id.ProviderVersion, id.Model, id.ModelVersion, id.Effort, id.CacheStratum, id.TaskHash, id.OracleHash, id.EnvironmentHash, id.BudgetHash, id.Revision} {
-			if !validHarnessIdentity(v) {
-				return fmt.Errorf("incomplete comparison identity")
-			}
+		if err := validateObservation(o, calls); err != nil {
+			return err
 		}
-		for _, v := range []*int64{o.ElapsedMS, o.HumanCorrections} {
-			if v != nil && (*v < 0 || *v > 1e12) {
-				return fmt.Errorf("invalid observation count")
-			}
+	}
+	return nil
+}
+
+// validateObservation enforces the same identity, usage and retry bounds
+// for harness comparisons and multi-model experiments.
+func validateObservation(o HarnessObservation, calls map[string]bool) error {
+	id := o.Identity
+	for _, v := range []string{id.Provider, id.ProviderVersion, id.Model, id.ModelVersion, id.Effort, id.CacheStratum, id.TaskHash, id.OracleHash, id.EnvironmentHash, id.BudgetHash, id.Revision} {
+		if !validHarnessIdentity(v) {
+			return fmt.Errorf("incomplete comparison identity")
 		}
-		if len(o.Runs) > 1000 {
-			return fmt.Errorf("too many runs")
+	}
+	for _, v := range []*int64{o.ElapsedMS, o.HumanCorrections} {
+		if v != nil && (*v < 0 || *v > 1e12) {
+			return fmt.Errorf("invalid observation count")
 		}
-		for _, run := range o.Runs {
-			if run.TaskID != o.TaskID || (run.Status != telemetry.StatusPass && run.Status != telemetry.StatusFail) || len(run.Usage) > 1000 {
-				return fmt.Errorf("invalid run")
+	}
+	if len(o.Runs) > 1000 {
+		return fmt.Errorf("too many runs")
+	}
+	for _, run := range o.Runs {
+		if run.TaskID != o.TaskID || (run.Status != telemetry.StatusPass && run.Status != telemetry.StatusFail) || len(run.Usage) > 1000 {
+			return fmt.Errorf("invalid run")
+		}
+		for _, u := range run.Usage {
+			if !validHarnessIdentity(u.RunID) || !validHarnessIdentity(u.CallID) {
+				return fmt.Errorf("invalid usage identity")
 			}
-			for _, u := range run.Usage {
-				if !validHarnessIdentity(u.RunID) || !validHarnessIdentity(u.CallID) {
-					return fmt.Errorf("invalid usage identity")
-				}
-				totalCalls++
-				if totalCalls > 10000 {
-					return fmt.Errorf("too many model calls")
-				}
-				if err := telemetry.ValidateUsageEnvelope(u); err != nil {
-					return fmt.Errorf("invalid usage envelope")
-				}
-				if u.TaskID != o.TaskID || u.Provider != id.Provider || u.ProviderVersion != id.ProviderVersion || u.Model != id.Model || u.ModelVersion != id.ModelVersion || u.Effort != id.Effort || u.CacheStratum != id.CacheStratum {
-					return fmt.Errorf("usage identity mismatch")
-				}
-				if u.UsageStatus == telemetry.UsageStatusActual && u.UsageSource != telemetry.UsageSourceProvider {
-					return fmt.Errorf("actual usage requires provider source")
-				}
-				if u.RawTotalTokens != nil && *u.RawTotalTokens > 1e12 {
-					return fmt.Errorf("usage exceeds limit")
-				}
-				key := u.RunID + "\x00" + u.CallID
-				if calls[key] {
-					return fmt.Errorf("duplicate model call")
-				}
-				calls[key] = true
+			if len(calls) >= 10000 {
+				return fmt.Errorf("too many model calls")
 			}
+			if err := telemetry.ValidateUsageEnvelope(u); err != nil {
+				return fmt.Errorf("invalid usage envelope")
+			}
+			if u.TaskID != o.TaskID || u.Provider != id.Provider || u.ProviderVersion != id.ProviderVersion || u.Model != id.Model || u.ModelVersion != id.ModelVersion || u.Effort != id.Effort || u.CacheStratum != id.CacheStratum {
+				return fmt.Errorf("usage identity mismatch")
+			}
+			if u.UsageStatus == telemetry.UsageStatusActual && u.UsageSource != telemetry.UsageSourceProvider {
+				return fmt.Errorf("actual usage requires provider source")
+			}
+			if u.RawTotalTokens != nil && *u.RawTotalTokens > 1e12 {
+				return fmt.Errorf("usage exceeds limit")
+			}
+			key := u.RunID + "\x00" + u.CallID
+			if calls[key] {
+				return fmt.Errorf("duplicate model call")
+			}
+			calls[key] = true
 		}
 	}
 	return nil

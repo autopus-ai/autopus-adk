@@ -66,3 +66,17 @@ func unredactedText(redactor Redactor, c Candidate) error {
 	}
 	return nil
 }
+
+// ReadCandidate reads quarantined evidence for an explicit comparison.
+// Its repro field is data and must never be interpreted as a command.
+func ReadCandidate(root, id string) (Candidate, error) {
+	if !ValidCandidateID(id) {
+		return Candidate{}, &RunError{Reason: ReasonCandidateIDInvalid}
+	}
+	a, err := openArea(root)
+	if err != nil {
+		return Candidate{}, err
+	}
+	defer func() { _ = a.close() }()
+	return a.readCandidate(id)
+}

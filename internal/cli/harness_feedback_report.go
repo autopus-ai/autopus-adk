@@ -15,13 +15,20 @@ import (
 
 func newHarnessReportCmd() *cobra.Command {
 	var since time.Duration
-	var platform string
+	var platform, matrix string
+	var without []string
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "report",
 		Short: "Show where recorded sessions spent their time and which waste repeats",
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
+			if matrix != "" || len(without) > 0 {
+				if matrix == "" || platform != "" || cmd.Flags().Changed("since") {
+					return errors.New("use --rule-evidence without --platform or --since")
+				}
+				return reportRuleCoverage(cmd, matrix, without, asJSON)
+			}
 			root, err := harnessRoot(cmd.Context())
 			if err != nil {
 				return err
@@ -44,6 +51,8 @@ func newHarnessReportCmd() *cobra.Command {
 			return nil
 		},
 	}
+	cmd.Flags().StringVar(&matrix, "rule-evidence", "", "Labelled rule detection matrix for a read-only coverage simulation")
+	cmd.Flags().StringSliceVar(&without, "without", nil, "Simulate excluding these rules together")
 	cmd.Flags().StringVar(&platform, "platform", "", "Only display sessions from this platform")
 	cmd.Flags().DurationVar(&since, "since", harnessWindow, "Limit session and pattern lists to this period. Rule effects compare 30 days before each approval with all sessions after it")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Print JSON")

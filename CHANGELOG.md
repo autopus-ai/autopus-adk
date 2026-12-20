@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- 검증된 수정 기록에 기대값과 실제값이 있으면 리뷰와 CI가 통과한 뒤 격리된 Eval 후보로 연결한다. 승격은 별도 검토를 거친다.
+- `auto experiment compare`로 기준 커밋, 실험 대안, 별도 최종 구현을 같은 실행 조건에서 비교하고 관련 사례의 재발과 정량 목표를 확인한다.
+- `auto verify mutate --test-value`, `auto harness report --rule-evidence`, `auto telemetry models`로 테스트별 변이 탐지, 규칙 축소 시 손실, 기록된 모델별 품질과 자원 사용량을 분석한다.
+- CI 로그의 줄 버퍼를 재사용하고 진단 문자열 변환을 줄여 긴 로그의 메모리 할당을 줄였다.
+
 - 구현 전 `auto impact --find`로 공통 구현과 호출 경로를 찾고, Go·Python·TypeScript·Rust의 짧은 판정식 복제를 검사한다.
 - `auto harness feedback`에서 GitHub CI의 실패·수정 후 통과·동일 커밋 재시도와 사용자·리뷰 지적을 원인별로 확인한다. 승인된 변경의 CI가 통과하면 개선 후보를 만들며 중단 시 `--resume`으로 재개한다.
 - 규칙별 재발 건수와 사람이 판정한 오탐률을 측정하고, 검토가 필요한 규칙을 제안한다. 적용과 폐기에는 사용자 승인이 필요하다.

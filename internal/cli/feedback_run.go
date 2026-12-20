@@ -16,12 +16,14 @@ import (
 	"github.com/insajin/autopus-adk/pkg/cireport"
 	"github.com/insajin/autopus-adk/pkg/filelock"
 	"github.com/insajin/autopus-adk/pkg/harnessfb"
+	"github.com/insajin/autopus-adk/pkg/harneval/intake"
 	"github.com/insajin/autopus-adk/pkg/projctx"
 )
 
 const feedbackDir = "autopus/feedback"
 
 type feedbackRun struct {
+	Eval      []intake.Row           `json:"eval,omitempty"`
 	Head      string                 `json:"head"`
 	PR        int                    `json:"pr,omitempty"`
 	Updated   time.Time              `json:"updated"`
@@ -159,6 +161,7 @@ func resumeFeedback(cmd *cobra.Command, dir, git, head string, watch, refresh bo
 	if refresh {
 		r.Collected = false
 		r.Checklist = false
+		r.Eval = nil
 	} else if r.State == "complete" {
 		return nil
 	}
@@ -207,7 +210,7 @@ func resumeFeedback(cmd *cobra.Command, dir, git, head string, watch, refresh bo
 	if err != nil || !ok || latest.Number != r.PR {
 		return r.save(git, "checks", errors.New("PR checks changed during collection"))
 	}
-	return r.finish(ctx, dir, git, watch)
+	return r.finish(ctx, dir, git, watch, latest)
 }
 
 func (p feedbackPR) failed() bool {

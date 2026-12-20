@@ -15,7 +15,7 @@ import (
 	"github.com/insajin/autopus-adk/pkg/learn"
 )
 
-func (r *feedbackRun) finish(ctx context.Context, dir, git string, watch bool) error {
+func (r *feedbackRun) finish(ctx context.Context, dir, git string, watch bool, pr feedbackPR) error {
 	// Serialize candidate allocation across concurrent PRs in linked worktrees.
 	lock, err := filelock.Acquire(ctx, filepath.Join(git, "autopus-feedback-candidates.lock"), 0)
 	if err != nil {
@@ -26,6 +26,9 @@ func (r *feedbackRun) finish(ctx context.Context, dir, git string, watch bool) e
 	entries, err := feedbackLessons(dir)
 	if err != nil {
 		return r.save(git, "lessons", err)
+	}
+	if err = r.intakeFeedback(ctx, dir, pr, entries); err != nil {
+		return r.save(git, "eval-intake", err)
 	}
 	if !r.Checklist {
 		if err = r.recordReruns(git); err != nil {

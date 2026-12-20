@@ -1,0 +1,6 @@
+[
+  {"id":"reported","kind":"original","input":"checkout","expected":"deny"},
+  {"id":"same-contract","kind":"related","input":"import","expected":"deny"},
+  {"id":"valid","kind":"control","input":"valid","expected":"allow"},
+  {"id":"wire-size","kind":"benchmark","input":"payload","expected":"ok"}
+]

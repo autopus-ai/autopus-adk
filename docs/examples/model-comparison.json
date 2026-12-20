@@ -1,0 +1,212 @@
+{
+  "version": 1,
+  "baseline": {
+    "arm": "current",
+    "model": "example-a"
+  },
+  "arms": [
+    "current",
+    "rewrite"
+  ],
+  "models": [
+    "example-a",
+    "example-b"
+  ],
+  "expected_task_ids": [
+    "example-task"
+  ],
+  "observations": [
+    {
+      "task_id": "example-task",
+      "arm": "current",
+      "harness_revision": "example-v1",
+      "harness_config_hash": "current-config",
+      "identity": {
+        "provider": "example",
+        "provider_version": "1",
+        "model": "example-a",
+        "model_version": "1",
+        "effort": "high",
+        "cache_stratum": "cold",
+        "task_hash": "sample-input",
+        "oracle_hash": "sample-scoring",
+        "environment_hash": "sample-environment",
+        "budget_hash": "sample-limit",
+        "revision": "example-base"
+      },
+      "accepted": true,
+      "quality": 80,
+      "elapsed_ms": 2000,
+      "runs": [
+        {
+          "task_id": "example-task",
+          "status": "PASS",
+          "usage": [
+            {
+              "version": 1,
+              "run_id": "example-0",
+              "call_id": "call",
+              "task_id": "example-task",
+              "provider": "example",
+              "provider_version": "1",
+              "model": "example-a",
+              "model_version": "1",
+              "effort": "high",
+              "cache_stratum": "cold",
+              "usage_status": "actual",
+              "usage_source": "provider",
+              "input_tokens_total": 750,
+              "output_tokens_total": 250,
+              "raw_total_tokens": 1000,
+              "actual_cost_usd": 0.5
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "example-task",
+      "arm": "current",
+      "harness_revision": "example-v1",
+      "harness_config_hash": "current-config",
+      "identity": {
+        "provider": "example",
+        "provider_version": "1",
+        "model": "example-b",
+        "model_version": "1",
+        "effort": "high",
+        "cache_stratum": "cold",
+        "task_hash": "sample-input",
+        "oracle_hash": "sample-scoring",
+        "environment_hash": "sample-environment",
+        "budget_hash": "sample-limit",
+        "revision": "example-base"
+      },
+      "accepted": true,
+      "quality": 82,
+      "elapsed_ms": 2400,
+      "runs": [
+        {
+          "task_id": "example-task",
+          "status": "PASS",
+          "usage": [
+            {
+              "version": 1,
+              "run_id": "example-1",
+              "call_id": "call",
+              "task_id": "example-task",
+              "provider": "example",
+              "provider_version": "1",
+              "model": "example-b",
+              "model_version": "1",
+              "effort": "high",
+              "cache_stratum": "cold",
+              "usage_status": "actual",
+              "usage_source": "provider",
+              "input_tokens_total": 850,
+              "output_tokens_total": 250,
+              "raw_total_tokens": 1100,
+              "actual_cost_usd": 0.65
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "example-task",
+      "arm": "rewrite",
+      "harness_revision": "example-v1",
+      "harness_config_hash": "rewrite-config",
+      "identity": {
+        "provider": "example",
+        "provider_version": "1",
+        "model": "example-a",
+        "model_version": "1",
+        "effort": "high",
+        "cache_stratum": "cold",
+        "task_hash": "sample-input",
+        "oracle_hash": "sample-scoring",
+        "environment_hash": "sample-environment",
+        "budget_hash": "sample-limit",
+        "revision": "example-base"
+      },
+      "accepted": true,
+      "quality": 88,
+      "elapsed_ms": 1850,
+      "runs": [
+        {
+          "task_id": "example-task",
+          "status": "PASS",
+          "usage": [
+            {
+              "version": 1,
+              "run_id": "example-2",
+              "call_id": "call",
+              "task_id": "example-task",
+              "provider": "example",
+              "provider_version": "1",
+              "model": "example-a",
+              "model_version": "1",
+              "effort": "high",
+              "cache_stratum": "cold",
+              "usage_status": "actual",
+              "usage_source": "provider",
+              "input_tokens_total": 650,
+              "output_tokens_total": 250,
+              "raw_total_tokens": 900,
+              "actual_cost_usd": 0.45
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "task_id": "example-task",
+      "arm": "rewrite",
+      "harness_revision": "example-v1",
+      "harness_config_hash": "rewrite-config",
+      "identity": {
+        "provider": "example",
+        "provider_version": "1",
+        "model": "example-b",
+        "model_version": "1",
+        "effort": "high",
+        "cache_stratum": "cold",
+        "task_hash": "sample-input",
+        "oracle_hash": "sample-scoring",
+        "environment_hash": "sample-environment",
+        "budget_hash": "sample-limit",
+        "revision": "example-base"
+      },
+      "accepted": true,
+      "quality": 90,
+      "elapsed_ms": 1500,
+      "runs": [
+        {
+          "task_id": "example-task",
+          "status": "PASS",
+          "usage": [
+            {
+              "version": 1,
+              "run_id": "example-3",
+              "call_id": "call",
+              "task_id": "example-task",
+              "provider": "example",
+              "provider_version": "1",
+              "model": "example-b",
+              "model_version": "1",
+              "effort": "high",
+              "cache_stratum": "cold",
+              "usage_status": "actual",
+              "usage_source": "provider",
+              "input_tokens_total": 550,
+              "output_tokens_total": 250,
+              "raw_total_tokens": 800,
+              "actual_cost_usd": 0.4
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
