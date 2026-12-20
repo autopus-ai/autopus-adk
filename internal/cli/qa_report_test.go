@@ -8,7 +8,9 @@ import (
 	"image/color"
 	"image/png"
 	"os"
+	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 
@@ -135,6 +137,19 @@ func TestQARunCmd_HintsReportOnlyWhenEvidenceExists(t *testing.T) {
 
 	dir := t.TempDir()
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "go.mod"), []byte("module example.test\n"), 0o644))
+
+	// The Go telemetry sidecar can outlive the failing test command and
+	// recreate its cache during TempDir cleanup. Scope the setting to the
+	// fixture's private HOME. Never inherit user configuration directories.
+	if runtime.GOOS == "darwin" || runtime.GOOS == "linux" {
+		home := filepath.Join(dir, ".autopus", "qa", "cache", "sandbox-home")
+		require.NoError(t, os.MkdirAll(home, 0700))
+		setup := exec.Command("go", "telemetry", "off")
+		setup.Dir = dir
+		setup.Env = []string{"HOME=" + home, "PATH=" + os.Getenv("PATH"), "GOTOOLCHAIN=local", "GOENV=off"}
+		output, err := setup.CombinedOutput()
+		require.NoError(t, err, string(output))
+	}
 
 	dryRun := newQACmd()
 	var dryOut bytes.Buffer
