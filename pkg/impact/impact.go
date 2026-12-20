@@ -175,9 +175,11 @@ func gitOutput(ctx context.Context, root string, args ...string) (string, error)
 	return string(data), err
 }
 
+var ignoredRoots = []string{".autopus", ".claude", ".codex", ".agents", ".omp", ".opencode", ".gemini", "node_modules", "vendor"}
+
 func productFile(file string) bool {
 	first, _, _ := strings.Cut(file, "/")
-	return file != "" && !slices.Contains([]string{".autopus", ".claude", ".codex", ".agents", ".omp", ".opencode", ".gemini", "node_modules", "vendor"}, first)
+	return file != "" && !slices.Contains(ignoredRoots, first)
 }
 
 func unique(list []string) []string {

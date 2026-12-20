@@ -56,13 +56,7 @@ func ScanCIFlakes(ctx context.Context, gh GH, limit int) CIFlakeScan {
 			return
 		}
 		res.Checked++
-		args := []string{"run", "view", strconv.FormatInt(run.ID, 10)}
-		if attempt > 0 {
-			args = append(args, "--attempt", strconv.Itoa(attempt))
-		}
-		vctx, cancel := context.WithTimeout(ctx, ciLogTimeout)
-		log, err := gh(vctx, append(args, "--log-failed")...)
-		cancel()
+		log, err := failedLog(ctx, gh, run, attempt)
 		if err != nil {
 			return
 		}
@@ -73,7 +67,7 @@ func ScanCIFlakes(ctx context.Context, gh GH, limit int) CIFlakeScan {
 		}
 		key := fmt.Sprintf("%d/%d", run.ID, n)
 		ref := fmt.Sprintf("ci run %d attempt %d (%s, %s) failed; %s", run.ID, n, run.WorkflowName, run.HeadBranch, passed)
-		for _, t := range failedGoTests(string(log[:min(len(log), ciLogBytes)])) {
+		for _, t := range failedGoTests(log) {
 			res.Flakes = append(res.Flakes, CIFlake{Test: t.id(), Seconds: t.seconds, Commit: run.HeadSha, At: at, Key: key, Ref: ref})
 		}
 	}
@@ -85,7 +79,7 @@ func ScanCIFlakes(ctx context.Context, gh GH, limit int) CIFlakeScan {
 			}
 		case run.Conclusion == "failure":
 			for _, r := range runs {
-				if r.Conclusion == "success" && r.WorkflowName == run.WorkflowName && r.HeadSha == run.HeadSha && r.ID != run.ID {
+				if r.Conclusion == "success" && r.sameWorkflow(run) && r.HeadSha == run.HeadSha && r.ID != run.ID {
 					read(run, 0, fmt.Sprintf("ci run %d passed", r.ID))
 					break
 				}

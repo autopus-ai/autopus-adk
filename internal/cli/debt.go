@@ -27,7 +27,7 @@ func newDebtCmd() *cobra.Command {
 		Long: "Measures debt the same way every time: TODO/FIXME/HACK/XXX comments without an issue reference, product " +
 			"files within a tenth of architecture.max_file_lines, runs of code lines repeated in several places, and parallel " +
 			"implementations (lists of the same values, types of the same fields or name in another place). A duplicate-rule is " +
-			"a repeated Go predicate in one package with at least two comparisons over parameters and literals. Tests, " +
+			"a repeated Go, Python, TypeScript or Rust predicate in one package or directory with at least two comparisons over parameters and literals. Tests, " +
 			"docs, generated files and harness directories are excluded from these product measures. `baseline` records the items in " + debt.BaselinePath +
 			" (commit it); the Stop hook then blocks once on items the baseline lacks (AUTOPUS_DEBT_STOP=off or " +
 			"hooks.debt_stop: false turns that off). `cleanup` prints the largest items to clean first. Capability items are " +
@@ -95,7 +95,7 @@ func newDebtCmd() *cobra.Command {
 	cmd.Flags().IntVar(&churnDays, "churn-days", debt.ChurnDays, "Days of git history the churned-pin measure reads")
 	cmd.Flags().IntVar(&churnMin, "churn-min", debt.ChurnMinEdits, "Literal-only edits that make a test line a churned pin")
 	cmd.Flags().StringSliceVar(&callers, "callers", nil, "More directories whose code calls this project's routes (another repository)")
-	cmd.AddCommand(newDebtBaselineCmd(), newDebtCheckCmd(), newDebtCleanupCmd(), newDebtConceptsCmd(), newDebtOrphansCmd())
+	cmd.AddCommand(newFeedbackCmd("debt"), newDebtBaselineCmd(), newDebtCheckCmd(), newDebtCleanupCmd(), newDebtConceptsCmd(), newDebtOrphansCmd())
 	return cmd
 }
 

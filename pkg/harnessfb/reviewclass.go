@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/insajin/autopus-adk/pkg/learn"
 	"github.com/insajin/autopus-adk/pkg/secretscan"
 )
 
@@ -127,4 +128,14 @@ func (s *Session) noteResult(report string, found []Finding, at time.Time) {
 	}
 	r.Structure = structureVerdict(report, r.Classes)
 	s.Reviewed = append(s.Reviewed, r)
+}
+
+var causeTag = regexp.MustCompile(`(?:^|[[:space:]\[])cause:[[:space:]]*([[:alnum:]_:/.-]+)`)
+
+func findingCause(line string) string {
+	m := causeTag.FindStringSubmatch(line)
+	if len(m) == 2 && learn.ValidCause(m[1]) {
+		return m[1]
+	}
+	return ""
 }

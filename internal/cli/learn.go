@@ -12,7 +12,7 @@ func newLearnCmd() *cobra.Command {
 		Short: "Manage pipeline learning entries",
 	}
 
-	cmd.AddCommand(newLearnQueryCmd())
+	cmd.AddCommand(newLearnQueryCmd(), newFeedbackCmd("learn"))
 	cmd.AddCommand(newLearnRecordCmd())
 	cmd.AddCommand(newLearnPruneCmd())
 	cmd.AddCommand(newLearnSummaryCmd())

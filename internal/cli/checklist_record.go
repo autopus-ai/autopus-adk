@@ -3,6 +3,7 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/spf13/cobra"
 
@@ -15,10 +16,10 @@ import (
 // command slated for removal.
 func newChecklistRecordCmd() *cobra.Command {
 	var (
-		pattern, specID, evidCmd string
-		files                    []string
-		beforeExit, afterExit    int
-		escape                   escapeFlags
+		pattern, specID, evidCmd, source, cause, resolution string
+		files                                               []string
+		beforeExit, afterExit                               int
+		escape                                              escapeFlags
 	)
 	cmd := &cobra.Command{
 		Use:   "record",
@@ -27,6 +28,11 @@ func newChecklistRecordCmd() *cobra.Command {
 			opts := learn.RecordOpts{
 				Phase: "checklist", SpecID: specID, Files: files, Pattern: pattern,
 				EvidenceCommand: evidCmd, Escape: escape.toEscape(string(learn.EntryTypeEscape)),
+			}
+			opts.Escape.Source, opts.Escape.Cause = source, cause
+			opts.Resolution = resolution
+			if source != "" && strings.TrimSpace(resolution) == "" {
+				return fmt.Errorf("a corrected case requires --resolution")
 			}
 			if cmd.Flags().Changed("evidence-before-exit") {
 				opts.EvidenceBeforeExit = &beforeExit
@@ -62,6 +68,9 @@ func newChecklistRecordCmd() *cobra.Command {
 	cmd.Flags().StringVar(&evidCmd, "evidence-command", "", "Repro command; with a failing before and passing after exit it becomes the check's verify command once approved")
 	cmd.Flags().IntVar(&beforeExit, "evidence-before-exit", 0, "Exit code of the repro before the fix")
 	cmd.Flags().IntVar(&afterExit, "evidence-after-exit", 0, "Exit code of the repro after the fix")
+	cmd.Flags().StringVar(&source, "source", "", "Correction source: user, review or ci")
+	cmd.Flags().StringVar(&cause, "cause", "", "Shared cause ID, for example test:TestShared")
+	cmd.Flags().StringVar(&resolution, "resolution", "", "Verified fix, without raw conversation text")
 	escape.register(cmd)
 	_ = cmd.MarkFlagRequired("pattern")
 	_ = cmd.MarkFlagRequired("missed-by")

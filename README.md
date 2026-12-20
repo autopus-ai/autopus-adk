@@ -1219,3 +1219,10 @@ Commits use the Lore format described above. See [CHANGELOG.md](CHANGELOG.md) fo
 **🐙 Autopus** — verify what the agent built by running it.
 
 </div>
+
+
+## Closing the feedback loop
+
+Before editing, use `auto impact --find <symbol>` to locate existing definitions, uses and tests. Check the final change with `auto debt check --base origin/main` and `auto verify --changed --force`. The duplicate predicate check covers restricted Go, Python, TypeScript and Rust functions.
+
+After a local review passes, the GitHub feedback worker waits up to an hour for the exact PR head to go green. `auto harness feedback` lists CI transitions, recorded user corrections, review findings and candidates. Use `auto harness feedback --resume` to retry an interrupted stage. `auto debt feedback` and `auto learn feedback` show open signals and resolved cases. `auto harness report --json` shows recurrence and human assessments. Approval and retirement stay manual. See the [workflow and limits](docs/harness-workflows.md).

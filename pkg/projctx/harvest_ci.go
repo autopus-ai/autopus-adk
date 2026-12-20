@@ -38,6 +38,8 @@ type ghRun struct {
 	ID           int64  `json:"databaseId"`
 	HeadSha      string `json:"headSha"`
 	HeadBranch   string `json:"headBranch"`
+	WorkflowID   int64  `json:"workflowDatabaseId"`
+	Event        string `json:"event"`
 	WorkflowName string `json:"workflowName"`
 	CreatedAt    string `json:"createdAt"`
 	Conclusion   string `json:"conclusion"`
@@ -50,7 +52,7 @@ func listRuns(ctx context.Context, gh GH, limit int) ([]ghRun, error) {
 	lctx, cancel := context.WithTimeout(ctx, ciListTimeout)
 	defer cancel()
 	const fields = "databaseId,headSha,headBranch,workflowName,createdAt,conclusion"
-	out, err := gh(lctx, "run", "list", "--limit", strconv.Itoa(limit), "--json", fields+",attempt")
+	out, err := gh(lctx, "run", "list", "--limit", strconv.Itoa(limit), "--json", fields+",workflowDatabaseId,event,attempt")
 	if err != nil && lctx.Err() == nil {
 		// gh before 2.50 has no attempt field and rejects the whole query;
 		// without it every run reads as its first attempt.
@@ -65,6 +67,17 @@ func listRuns(ctx context.Context, gh GH, limit int) ([]ghRun, error) {
 	}
 	sort.Slice(runs, func(i, j int) bool { return runs[i].CreatedAt < runs[j].CreatedAt })
 	return runs, nil
+}
+
+// A display name can be reused or renamed. Only legacy clients omit IDs.
+func (r ghRun) sameWorkflow(other ghRun) bool {
+	if r.Event != other.Event {
+		return false
+	}
+	if r.WorkflowID != 0 || other.WorkflowID != 0 {
+		return r.WorkflowID == other.WorkflowID
+	}
+	return r.WorkflowName != "" && r.WorkflowName == other.WorkflowName
 }
 
 func (r ghRun) ref() string {
@@ -100,13 +113,11 @@ func (s Store) HarvestCI(ctx context.Context, gh GH, limit int, p HarvestParams)
 			continue
 		}
 		res.Failed++
-		vctx, cancel := context.WithTimeout(ctx, ciLogTimeout)
-		log, err := gh(vctx, "run", "view", strconv.FormatInt(run.ID, 10), "--log-failed")
-		cancel()
+		log, err := failedLog(ctx, gh, run, 0)
 		if err != nil {
 			continue
 		}
-		for _, sig := range logSignatures(string(log[:min(len(log), ciLogBytes)])) {
+		for _, sig := range logSignatures(log) {
 			if causes[sig] == nil {
 				causes[sig] = &cause{sig: sig}
 			}
@@ -145,7 +156,7 @@ func (s Store) HarvestCI(ctx context.Context, gh GH, limit int, p HarvestParams)
 func passedBetween(c *cause, runs []ghRun) (pass ghRun, sameCommit, ok bool) {
 	for _, f := range c.runs {
 		for _, r := range runs {
-			if r.Conclusion == "success" && r.WorkflowName == f.WorkflowName && r.HeadSha == f.HeadSha {
+			if r.Conclusion == "success" && r.sameWorkflow(f) && r.HeadSha == f.HeadSha {
 				return r, true, true
 			}
 		}
@@ -159,7 +170,7 @@ func passedBetween(c *cause, runs []ghRun) (pass ghRun, sameCommit, ok bool) {
 	}
 	first, last := c.runs[0].CreatedAt, c.runs[len(c.runs)-1].CreatedAt
 	for _, r := range runs {
-		if r.Conclusion == "success" && r.WorkflowName == c.runs[0].WorkflowName && r.CreatedAt > first && r.CreatedAt < last {
+		if r.Conclusion == "success" && r.sameWorkflow(c.runs[0]) && r.CreatedAt > first && r.CreatedAt < last {
 			return r, false, true
 		}
 	}

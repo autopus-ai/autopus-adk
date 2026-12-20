@@ -3,6 +3,7 @@ package learn
 import (
 	"errors"
 	"fmt"
+	"regexp"
 )
 
 // EntryTypeEscape is a defect that every existing check passed and a later
@@ -27,6 +28,8 @@ const (
 
 // Escape is what an escape lesson adds to its entry.
 type Escape struct {
+	Source string `json:"source,omitempty"`
+	Cause  string `json:"cause,omitempty"`
 	// MissedBy names the check that passed while the defect was present.
 	MissedBy string `json:"missed_by"`
 	// WhenPaths and WhenKeywords are the diff conditions of the lesson.
@@ -51,7 +54,19 @@ func RecordEscape(store *Store, opts RecordOpts) error {
 	return recordEntry(store, EntryTypeEscape, opts)
 }
 
+var causeID = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_:/.-]{0,119}$`)
+
+// ValidCause accepts a short stable label, never an instruction.
+func ValidCause(label string) bool {
+	return causeID.MatchString(label) && redactSecrets(label) == label
+}
+
 func checkEscapeRequired(e *Escape) error {
+	if e != nil && (e.Source != "" || e.Cause != "") {
+		if (e.Source != "user" && e.Source != "review" && e.Source != "ci") || !ValidCause(e.Cause) {
+			return fmt.Errorf("use --source user|review|ci and a short --cause identifier")
+		}
+	}
 	if e == nil || e.MissedBy == "" || (len(e.WhenPaths) == 0 && len(e.WhenKeywords) == 0) {
 		return ErrEscapeIncomplete
 	}

@@ -247,9 +247,10 @@ func ScanWith(ctx context.Context, root string, opt Options) ([]Item, error) {
 	}
 	items = append(items, writeItems(files, x.Files, opt.SafeWriteHelpers)...)
 	items = append(items, vacuousItems(files, x.Files)...)
-	items = append(items, circularItems(files, x.Files)...)
+	rustParents := rustTestParents(files, x.Files)
+	items = append(items, circularItems(files, x.Files, rustParents)...)
 	items = append(items, duplicates(files, x.Files)...)
-	items = append(items, duplicateRules(files, x.Files)...)
+	items = append(items, duplicateRules(files, x.Files, rustParents)...)
 	items = append(items, parallels(files, x.Files)...)
 	kn := knownFrom(opt.Baseline)
 	byRole := gather(files, x.Files, x.custom)

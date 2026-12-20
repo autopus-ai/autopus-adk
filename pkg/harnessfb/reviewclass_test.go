@@ -108,3 +108,17 @@ func TestReviewStructureEvidence(t *testing.T) {
 	}
 	require.Equal(t, []string{"pass", "fail", "", "", ""}, got)
 }
+
+func TestCauseEvidenceAcrossSources(t *testing.T) {
+	found := reviewFindings("pkg/a.go:9 class: symptom-fix cause: test:Shared stale rule", "", nil)
+	require.Len(t, found, 1)
+	require.Equal(t, "test:Shared", found[0].Cause)
+	sessions := []Metrics{{SessionID: "s", Findings: found}}
+	a := CauseEvidence{Commit: "a", Cause: "test:Shared", Summary: "first change"}
+	b := CauseEvidence{Commit: "b", Cause: "test:Shared", Summary: "another change"}
+	require.False(t, DetectWithEvidence(sessions, []CauseEvidence{a, a})[0].Repeated)
+	got := DetectWithEvidence(sessions, []CauseEvidence{a, a, b})
+	require.True(t, got[0].Repeated)
+	require.Equal(t, "review-area:cause:test:Shared", got[0].ID)
+	require.Len(t, got[0].Hits, 3)
+}

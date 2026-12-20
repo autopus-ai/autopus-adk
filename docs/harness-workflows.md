@@ -176,5 +176,29 @@ installed-canary receipts belonging to the checkout are eligible.
 - `auto debt check`와 Stop 훅의 [duplicate-rule 검사](design/debt.md)는 제한된 Go 구문에서 새로 늘어난 복제를 찾는다. 다른 언어와 의미가 같은 다른 알고리즘은 실행 검증이 필요하다.
 - `auto harness metrics --json`의 `reviews.structure`은 완료된 독립 리뷰 중 별도 줄에 `Structure: PASS` 또는 `Structure: FAIL`로 판정한 건을 센다. `class: symptom-fix` 지적이 있으면 위반으로 센다. 준수율은 통과 건수 / 판정 건수 × 100이며 분모가 0이면 null이다. 종합 승인만 있거나 증거가 부족한 경우는 미판정으로 남는다. 같은 보고서를 다시 관찰해도 중복 집계하지 않는다.
 - Claude Code와 Codex는 Stop 시 관찰한다. Codex는 리뷰어의 최종 메시지를 기다린다. OMP·OpenCode는 `auto harness observe`로 지원 형식의 완료 보고서를 가져올 수 있다. 보고서 형식이 없는 세션은 측정할 수 없다.
-- 최근 30일간 서로 다른 세 세션에서 같은 영역의 리뷰 지적이 반복되거나 여러 영역에서 `symptom-fix`가 반복되면 `auto harness report`에 표시된다. GitHub PR의 CI가 끝나면 병합 전에 `auto review check`를 실행한다. 로컬 리뷰가 통과하고 현재 HEAD와 PR이 일치하며 성공한 검사가 있고 실패·진행 중인 검사가 없을 때 미처리 패턴에 대해 기존 후보 생성·반증 절차를 백그라운드로 실행한다. 검사 목록이 100개 이상이거나 조회가 실패하면 자동 제안을 보류한다. 이미 병합 검사를 마친 뒤 도착한 Codex 리뷰는 Stop 시 다시 확인한다. Claude의 기존 세션 종료 시 제안도 유지한다.
+- 최근 30일 동안 반복된 패턴을 `auto harness report`에서 확인한다. 원인이 밝혀진 경우 리뷰 지적 줄에 `cause: <id>`를 붙인다. 파일 경로나 증상만 같다면 별개로 조사한다. 원인을 확정하지 못하면 ID를 억지로 부여하지 않는다.
 - `auto harness status`에서 후보와 반증 결과를 확인한다. 사용자 승인 후에만 `auto harness approve HL-NNN`으로 적용한다. 이후 `auto harness encode`로 재발 방지 검사를 입증한다. 자동 제안은 설정된 리뷰 제공자를 사용하며 `AUTOPUS_HARNESS_FEEDBACK=off`로 끌 수 있다.
+
+### 구현과 재검증
+
+1. 편집 전에 `auto impact --find LoadConcepts`로 Git 인덱스의 선언과 참조, 테스트와 역할 등록부를 확인한다. `--workspace`는 설정한 저장소를 함께 찾는다. 미추적 파일과 스테이징 전 변경은 인덱스 검색에 포함되지 않는다. 검색 결과는 검토할 후보이며 동작의 동등성을 보장하지 않는다.
+2. 같은 규칙은 소유한 구현 한 곳으로 모은다. `auto debt check --base origin/main --keys`로 Go 및 Python·TypeScript·Rust의 지원되는 짧은 판정식 복제를 확인한다. 다른 언어 사이의 동일 의미나 임의의 코드는 판정하지 않는다.
+3. 구현 후 작업 범위 안에서 중복 분기와 불필요한 우회를 정리한다. 수정 뒤 `auto verify --changed --force`로 해당 경로를 재검증한다. 실패하거나 검증이 끝나지 않으면 완료로 보고하지 않는다. 변경 검증의 마지막 결과와 Stop 검증은 따로 기록된다. 변경 검증이 Stop이나 독립 리뷰를 대신하지 않는다.
+4. 사용자가 지적한 문제를 재현하고 해결한 뒤에만 에이전트가 아래 명령으로 요약을 남긴다. 리뷰에서 발견한 경우에는 `--source review`를 쓴다. 사용자 대화와 로그 원문은 넣지 않는다. 명시적인 ID는 접근 토큰, 사용자 정보나 명령어가 들어가지 않는 짧은 이름으로 정한다.
+
+```bash
+auto checklist record --source user --cause shared-normalization \
+  --pattern "Batch lookup skipped normalization" \
+  --resolution "Use the same normalizer for individual and batch lookups" \
+  --missed-by "Single-item test" --when-path 'pkg/search/**' --files pkg/search/batch.go
+```
+
+### CI 이후
+
+GitHub 저장소에서 현재 커밋의 통과 리뷰를 기록하거나 병합 전 `auto review check`가 성공하면 로컬 CLI가 별도 프로세스로 현재 브랜치의 PR을 확인한다. 최대 한 시간 동안 분 단위로 대기하며, 저장소와 커밋이 맞아야 진행한다. 로컬 프로세스를 종료하면 대기도 끝난다. CI 실패는 미해결로 기록할 수 있지만 제안 단계는 통과해야 시작한다. 검사 목록이 비었거나 100개 이상이거나, 성공한 검사가 없거나, 진행 중·실패·알 수 없는 상태가 남으면 진행하지 않는다. 실행하려면 인증된 `gh`가 필요하다.
+
+- `auto harness feedback --json`은 현재 실행 상태와 원인별 기록·후보를 표시한다. CI 기록은 Git 공통 디렉터리의 `autopus/feedback`에 커밋별로 저장한다. 원시 로그는 저장하지 않는다. 최근 브랜치 실행 40건과 실패 시도 20건, 시도당 진단 50개를 대상으로 한다.
+- `auto debt feedback`은 미해결 신호를, `auto learn feedback`은 해결 기록을 보여 준다. 실패와 같은 커밋에서 통과하면 `rerun`으로 구분하고 이름이 확인된 테스트는 `auto verify flakes --min 1`에도 기록한다. 이후 PR 커밋에서 같은 워크플로가 성공하면 `recovered`로 표시한다. 두 커밋의 차이는 조사할 근거이며 특정 수정이 원인이라는 증명은 아니다.
+- `auto harness feedback --resume`은 로컬 리뷰와 PR 상태를 다시 확인한 뒤 중단된 단계부터 재개한다. 동일 커밋에서 새 검사 결과를 다시 읽을 때는 `--refresh`를 사용한다. 실행 중인 커밋의 중복 처리는 잠금으로 제한한다.
+- 같은 원인으로 반복된 세션과 서로 다른 커밋의 사례를 묶어 기존 후보 작성 및 반증 절차를 사용한다. `auto checklist status`와 `auto harness status`에서 반증 대기와 승인 대기를 구별한다. 자동화는 새 규칙을 승인하거나 폐기하지 않는다. 사용자가 승인한 규칙만 적용된다.
+- 규칙의 신호를 사람이 확인한 뒤 `auto harness assess HL-001 --session <id> --verdict false-positive --evidence "기존 동작을 확인한 근거"`로 평가한다. 실제 위반은 `confirmed`를 쓴다. `auto harness report --json`에서 적용 전후 사례 수, 검토 표본의 오탐률과 정리 제안을 확인한다. 표본이 없으면 비율은 null이다. 동일 표본은 마지막 판정만 반영한다.

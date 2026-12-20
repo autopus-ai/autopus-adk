@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- 구현 전 `auto impact --find`로 공통 구현과 호출 경로를 찾고, Go·Python·TypeScript·Rust의 짧은 판정식 복제를 검사한다.
+- `auto harness feedback`에서 GitHub CI의 실패·수정 후 통과·동일 커밋 재시도와 사용자·리뷰 지적을 원인별로 확인한다. 승인된 변경의 CI가 통과하면 개선 후보를 만들며 중단 시 `--resume`으로 재개한다.
+- 규칙별 재발 건수와 사람이 판정한 오탐률을 측정하고, 검토가 필요한 규칙을 제안한다. 적용과 폐기에는 사용자 승인이 필요하다.
+
 - **시안 선택과 승인을 연결한다** (#489). `auto ux start --choice`로 선택을 표시하고 `auto ux serve --wait`로 첫 승인이나 의견을 세션에 전달한다. 검토한 화면 범위·선택·시안이 달라지면 기존 승인이 만료된다. 정적 미리보기에서 오버레이 외의 스크립트를 제한한다.
 - **같은 규칙의 중복 구현을 검사한다**. 구현 전 원인을 추적하고 리뷰에서 관련 경로를 재검증한다. `auto debt check`와 Stop 훅은 같은 Go 패키지 안의 짧은 판정 함수 복제도 검사한다.
 - **리뷰 결과를 다음 구현에 반영한다**. Codex의 최종 리뷰를 수집하고 `auto harness metrics`에서 공통 경로 준수율과 미판정 건수를 구분한다. CI 통과 후 병합 전 검사에서 반복 사례가 있으면 개선 후보 작성과 반증을 시작한다. 규칙 적용은 사용자 승인 후에 진행한다.

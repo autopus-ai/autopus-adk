@@ -112,7 +112,7 @@ func Unknown(items []Item, base Baseline, inChange InChange) []Item {
 			byText[it.Key] = append(byText[it.Key], it)
 		case KindRule:
 			// A known pair never excuses an additional copy.
-			if len(it.Members) > ruleCopies[it.Key] && (base.measures(it.Kind) || inChange != nil && inChange(it)) {
+			if len(it.Members) > ruleCopies[it.Key] && (base.measures(it) || inChange != nil && inChange(it)) {
 				out = append(out, it)
 			}
 		case KindDuplicate:
@@ -121,7 +121,7 @@ func Unknown(items []Item, base Baseline, inChange InChange) []Item {
 			pars = append(pars, it)
 		case KindMirror, KindRoleUnit, KindOrphan, KindChurnedPin, KindCircular: // never new: a hint, a record, a report
 		default:
-			if !knownUnit(it, known) && (base.measures(it.Kind) || inChange != nil && inChange(it)) {
+			if !knownUnit(it, known) && (base.measures(it) || inChange != nil && inChange(it)) {
 				out = append(out, it)
 			}
 		}
@@ -151,7 +151,7 @@ func Unknown(items []Item, base Baseline, inChange InChange) []Item {
 	// half its members kept) is still the same debt.
 	out = append(out, unmatchedParallels(pars, parBase)...)
 	for key, same := range byText {
-		if !base.measures(same[0].Kind) {
+		if !base.measures(same[0]) {
 			out = append(out, addedOnly(same, inChange)...)
 			continue
 		}

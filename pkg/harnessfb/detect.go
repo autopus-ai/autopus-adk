@@ -93,6 +93,10 @@ func sessionHits(m Metrics) []namedHit {
 // at least MinSessions distinct sessions show it. Repeated patterns come
 // first, then by how many sessions show them.
 func Detect(sessions []Metrics) []Pattern {
+	return detectWithHits(sessions, nil)
+}
+
+func detectWithHits(sessions []Metrics, extra []namedHit) []Pattern {
 	byID := map[string]*Pattern{}
 	var order []*Pattern
 	add := func(id, title string, h Hit) {
@@ -108,6 +112,9 @@ func Detect(sessions []Metrics) []Pattern {
 		for _, h := range sessionHits(m) {
 			add(h.id, h.title, h.Hit)
 		}
+	}
+	for _, h := range extra {
+		add(h.id, h.title, h.Hit)
 	}
 	out := make([]Pattern, 0, len(order))
 	for _, p := range order {

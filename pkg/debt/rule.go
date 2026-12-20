@@ -11,12 +11,19 @@ import (
 )
 
 // KindRule catches short predicates that never reach the line-based
-// duplicate window. Only compare complete decisions inside one package.
+// duplicate window. Only compare complete decisions inside one package or directory.
 const KindRule Kind = "duplicate-rule"
 
 type ruleFact struct {
 	Key, Name string
 	Line, End int
+}
+
+// Go package names cannot contain a dot. Other languages use the dotted
+// extension as their scope, keeping the existing Go keys stable.
+func newRule(file, scope, name, signature string, start, end int) ruleFact {
+	key := string(KindRule) + "\x00" + digest(path.Dir(file), scope, signature)
+	return ruleFact{key, name, start, end}
 }
 
 func goRules(file string, set *token.FileSet, tree *ast.File) []ruleFact {
@@ -50,8 +57,7 @@ func goRules(file string, set *token.FileSet, tree *ast.File) []ruleFact {
 			continue
 		}
 		if sig := predicate(fn); sig != "" {
-			key := string(KindRule) + "\x00" + digest(path.Dir(file), tree.Name.Name, sig)
-			out = append(out, ruleFact{key, fn.Name.Name, set.PositionFor(fn.Pos(), false).Line, set.PositionFor(fn.End(), false).Line})
+			out = append(out, newRule(file, tree.Name.Name, fn.Name.Name, sig, set.PositionFor(fn.Pos(), false).Line, set.PositionFor(fn.End(), false).Line))
 		}
 	}
 	return out
@@ -122,9 +128,12 @@ func predicate(fn *ast.FuncDecl) string {
 	return sig.String()
 }
 
-func duplicateRules(files []string, entries map[string]*fileEntry) []Item {
+func duplicateRules(files []string, entries map[string]*fileEntry, rustParents map[string]string) []Item {
 	groups := map[string]*Item{}
 	for _, file := range files {
+		if rustParents[file] != "" {
+			continue // external Rust test module
+		}
 		for _, r := range entries[file].Rules {
 			it := groups[r.Key]
 			if it == nil {

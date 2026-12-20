@@ -127,3 +127,26 @@ func TestVerifyChangedRunsIgnoredNodeDependencies(t *testing.T) {
 	require.Error(t, err, out)
 	require.Contains(t, out, "RUN")
 }
+
+func TestVerifyChangedFeedback(t *testing.T) {
+	dir := newStopRepo(t, "package stopgate\nfunc Add(a,b int) int{return a-b}\n")
+	t.Setenv("XDG_CACHE_HOME", t.TempDir())
+	t.Setenv("GOWORK", "off")
+	t.Chdir(dir)
+	verify := func() (string, error) {
+		_, err := runAuto(t, "verify", "--changed", "--force")
+		out, readErr := runAuto(t, "harness", "feedback", "--json")
+		require.NoError(t, readErr)
+		return out, err
+	}
+	out, err := verify()
+	require.Error(t, err)
+	require.Contains(t, out, "\"changed_verification\": \"fail\"")
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "add.go"), []byte("package stopgate\nfunc Add(a,b int)int{return b+a}\n"), 0644))
+	out, err = runAuto(t, "harness", "feedback", "--json")
+	require.NoError(t, err)
+	require.Contains(t, out, "\"changed_verification\": \"stale\"")
+	out, err = verify()
+	require.NoError(t, err)
+	require.Contains(t, out, "\"changed_verification\": \"pass\"")
+}
