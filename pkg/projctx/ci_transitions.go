@@ -3,6 +3,7 @@ package projctx
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strconv"
@@ -56,7 +57,7 @@ func CITransitions(ctx context.Context, gh GH, branch string, commits []string) 
 	var out []CITransition
 	remaining := maxFailedLogs
 	for i, r := range runs {
-		if r.Conclusion != "success" && r.Conclusion != "failure" {
+		if r.Conclusion != "success" && r.Conclusion != "failure" && r.Conclusion != "cancelled" {
 			continue
 		}
 		last := max(1, r.Attempt)
@@ -68,6 +69,22 @@ func CITransitions(ctx context.Context, gh GH, branch string, commits []string) 
 				return out, fmt.Errorf("CI history exceeds %d failed attempts", maxFailedLogs)
 			}
 			remaining--
+			// A superseding push cancels unfinished jobs even after another job failed.
+			if a == last && r.Conclusion == "cancelled" {
+				data, err := gh(ctx, "run", "view", strconv.FormatInt(r.ID, 10), "--attempt", strconv.Itoa(a), "--json", "jobs")
+				if err != nil {
+					return out, err
+				}
+				var run struct{ Jobs []struct{ Conclusion string } }
+				if err := json.Unmarshal(data, &run); err != nil {
+					return out, err
+				}
+				if !slices.ContainsFunc(run.Jobs, func(j struct{ Conclusion string }) bool {
+					return j.Conclusion == "failure" || j.Conclusion == "timed_out"
+				}) {
+					continue
+				}
+			}
 			row := CITransition{Failed: r.HeadSha, Key: fmt.Sprintf("%d/%d", r.ID, a), State: "open"}
 			row.At, _ = time.Parse(time.RFC3339, r.CreatedAt)
 			for _, pass := range runs[i:] {

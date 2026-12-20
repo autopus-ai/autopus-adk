@@ -52,3 +52,27 @@ func TestCITransitionLongLog(t *testing.T) {
 	require.Contains(t, out, "TestLast")
 	require.Contains(t, out, "example/late")
 }
+
+func TestCITransitionsSuperseded(t *testing.T) {
+	gh := func(_ context.Context, args ...string) ([]byte, error) {
+		if args[1] == "list" {
+			return []byte(`[
+ {"databaseId":1,"workflowDatabaseId":9,"workflowName":"CI","headBranch":"b","headSha":"first","conclusion":"cancelled","createdAt":"2026-12-01T00:00:00Z"},
+ {"databaseId":2,"workflowDatabaseId":9,"workflowName":"CI","headBranch":"b","headSha":"next","conclusion":"cancelled","createdAt":"2026-12-02T00:00:00Z"},
+ {"databaseId":3,"workflowDatabaseId":9,"workflowName":"CI","headBranch":"b","headSha":"last","conclusion":"success","createdAt":"2026-12-03T00:00:00Z"}]`), nil
+		}
+		if args[2] == "2" {
+			return []byte(`{"jobs":[{"conclusion":"cancelled"}]}`), nil
+		}
+		if args[len(args)-1] == "jobs" {
+			return []byte(`{"jobs":[{"conclusion":"failure"},{"conclusion":"cancelled"}]}`), nil
+		}
+		return []byte("--- FAIL: TestShared (0.1s)"), nil
+	}
+	rows, err := CITransitions(t.Context(), gh, "b", []string{"first", "next", "last"})
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	require.Equal(t, "first", rows[0].Failed)
+	require.Equal(t, "last", rows[0].Passed)
+	require.Equal(t, "test:TestShared", rows[0].Cause)
+}
