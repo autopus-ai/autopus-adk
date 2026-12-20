@@ -256,6 +256,9 @@ func (r feedbackReport) print(cmd *cobra.Command) {
 	if r.Run.Failure != "" {
 		fmt.Fprintln(w, r.Run.Failure)
 	}
+	for _, e := range r.Run.Eval {
+		fmt.Fprintf(w, "Eval %s %s %s %s %s\n", intakePrintable(e.LearningID), intakePrintable(e.Result), intakePrintable(e.CandidateID), intakePrintable(e.Match), intakePrintable(e.Reason))
+	}
 	for _, key := range orderedFeedbackKeys(r.Cases) {
 		for _, c := range r.Cases[key] {
 			fmt.Fprintf(w, "%s [%s %s] %s %s %s %q\n", intakePrintable(key), c.Source, c.State, c.ID, intakePrintable(c.Summary), intakePrintable(c.Resolution), c.Files)

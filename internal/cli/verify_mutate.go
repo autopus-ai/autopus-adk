@@ -15,9 +15,10 @@ import (
 
 func newVerifyMutateCmd() *cobra.Command {
 	var (
-		flags    reportFlags
-		limit    int
-		parallel int
+		flags     reportFlags
+		limit     int
+		parallel  int
+		testValue bool
 	)
 	cmd := &cobra.Command{
 		Use:   "mutate",
@@ -28,12 +29,15 @@ func newVerifyMutateCmd() *cobra.Command {
 			"Test functions. A mutant those tests still pass is reported with its file:line: they do not prove that line. " +
 			"Changed Go code with no changed test is reported as not proven; other languages are reported as unsupported. " +
 			"Report only: the exit status is 0 whatever is found. A line carrying `autopus:equivalent-mutant <reason>` " +
-			"(or with that comment alone on the line above) is not mutated. Limits: verify.mutation.max, .budget, .parallel.",
+			"(or with that comment alone on the line above) is not mutated. Limits: verify.mutation.max, .budget, .parallel. " +
+			"With --test-value, numbers refer to the outcomes in order starting at 1. Failures on the unmutated tree " +
+			"stop the check. Overlap requires matching nonempty detections on the same trials in a complete run.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return runReportCheck(cmd, &flags, func(ctx context.Context, root string) textReport {
 				opts := mutationOptions(root)
 				opts.Base = flags.base
+				opts.TestValue = testValue
 				if cmd.Flags().Changed("max") {
 					opts.Max = limit
 				}
@@ -48,6 +52,7 @@ func newVerifyMutateCmd() *cobra.Command {
 		},
 	}
 	flags.register(cmd, changemutate.DefaultBudget)
+	cmd.Flags().BoolVar(&testValue, "test-value", false, "Show per-test baseline, detected, missed and unique mutants plus observed overlap (Go, no fail-fast, report only)")
 	cmd.Flags().IntVar(&limit, "max", changemutate.DefaultMax, "Most mutants to run")
 	cmd.Flags().IntVar(&parallel, "parallel", changemutate.DefaultParallel, "Mutants run at once")
 	return cmd

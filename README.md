@@ -1226,3 +1226,8 @@ Commits use the Lore format described above. See [CHANGELOG.md](CHANGELOG.md) fo
 Before editing, use `auto impact --find <symbol>` to locate existing definitions, uses and tests. Check the final change with `auto debt check --base origin/main` and `auto verify --changed --force`. The duplicate predicate check covers restricted Go, Python, TypeScript and Rust functions.
 
 After a local review passes, the GitHub feedback worker waits up to an hour for the exact PR head to go green. `auto harness feedback` lists CI transitions, recorded user corrections, review findings and candidates. Use `auto harness feedback --resume` to retry an interrupted stage. `auto debt feedback` and `auto learn feedback` show open signals and resolved cases. `auto harness report --json` shows recurrence and human assessments. Approval and retirement stay manual. See the [workflow and limits](docs/harness-workflows.md).
+
+
+## Measured experiments
+
+Use [experiment comparison](docs/experiment-comparison.md) to reproduce a failure on related inputs, measure alternative Git revisions and evaluate an independent final implementation. Test mutation, rule coverage and model comparison reports are advisory.

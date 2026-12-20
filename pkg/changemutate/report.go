@@ -38,11 +38,12 @@ const (
 
 // Report is the result of one check.
 type Report struct {
-	Status   Status           `json:"status"`
-	Outcomes []mutate.Outcome `json:"outcomes,omitempty"`
-	Killed   int              `json:"killed"`
-	Survived int              `json:"survived"`
-	Invalid  int              `json:"invalid"`
+	TestValue *ValueReport     `json:"test_value,omitempty"`
+	Status    Status           `json:"status"`
+	Outcomes  []mutate.Outcome `json:"outcomes,omitempty"`
+	Killed    int              `json:"killed"`
+	Survived  int              `json:"survived"`
+	Invalid   int              `json:"invalid"`
 	// NotRun were queued and got no verdict (time, interrupt); Capped were
 	// left out by the count limit.
 	NotRun         int           `json:"not_run"`
@@ -146,6 +147,9 @@ func (r Report) Text() string {
 	}
 	if r.Interrupted {
 		b.WriteString("Interrupted: the check stopped early; the counts above are what finished.\n")
+	}
+	if r.TestValue != nil {
+		r.TestValue.writeText(&b, r.Outcomes)
 	}
 	fmt.Fprintf(&b, "Result: %s (report only; nothing is blocked)", r.resultText())
 	return b.String()

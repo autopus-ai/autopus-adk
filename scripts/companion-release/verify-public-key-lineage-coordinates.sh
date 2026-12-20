@@ -39,35 +39,22 @@ readonly A67_REPOSITORY='autopus-ai/autopus-adk' A68_TAG='v0.60.8' A68_VERSION='
 readonly A68_REPOSITORY='autopus-ai/autopus-adk' A69_TAG='v0.60.9' A69_VERSION='0.60.9'
 readonly A69_REPOSITORY='autopus-ai/autopus-adk' A70_TAG='v0.61.0' A70_VERSION='0.61.0'
 readonly A70_REPOSITORY='autopus-ai/autopus-adk' A71_TAG='v0.62.0' A71_VERSION='0.62.0'
-# A70 shipped the same fifteen-asset set as A69 under the same owner, all
-# measured from the immutable release 484133113. The two manifest digests come
-# from inside the darwin archives, where the companion manifest travels.
-readonly A70_RELEASE_ID='484133113'
-readonly A70_COMMIT_SHA='4daf821907fc60a8a30647255a0642dbfaa77f50'
-readonly A70_TREE_SHA='be40faadf9f3d02ced56bfb5820adbefc68428d0'
-readonly A70_TAG_OBJECT_SHA='49b74e5879f2c87bac7aeb0de62fb872688448fd'
-readonly A70_CHECKSUMS_SHA256='9f6aadf22bc7433a724504f7046eb95a098a7e3de60189767708a4cfe0c698d7'
-readonly A70_AMD64_ARCHIVE_SHA256='965959aa0c07d40befea0788ecd782a6e787597ba7900fdf9c1eda4ce452557e'
-readonly A70_ARM64_ARCHIVE_SHA256='adc40e07cc6a09024e0cae322df171b60baa84dbc46229590e91643d9fc82f5b'
-readonly A70_LINUX_AMD64_ARCHIVE_SHA256='dd44523eef68203fad6bf3ed01792087b659177bab19cb78054ccb8a2a2b5b7e'
-readonly A70_LINUX_ARM64_ARCHIVE_SHA256='ccb894e60569b0a186ce1abd2273607790f48c2b864485433a60b1a4a369557b'
-readonly A70_AMD64_MANIFEST_SHA256='26725c425eccb3cc371bcf34fbdc4ecf7175cb9e58bd6be60eb00d2b8ba7ade7'
-readonly A70_ARM64_MANIFEST_SHA256='9749ce5be0bbd1e3b726f629dc26089b1ad0f3933c690db36507e6aa4424a671'
 readonly A71_REPOSITORY='autopus-ai/autopus-adk' A72_TAG='v0.63.0' A72_VERSION='0.63.0'
-# A71 shipped the same fifteen-asset set as A70 under the same owner, all
-# measured from the immutable release 488709784. The two manifest digests come
+readonly A72_REPOSITORY='autopus-ai/autopus-adk' A73_TAG='v0.64.0' A73_VERSION='0.64.0'
+# A72 shipped the same fifteen-asset set as A71 under the same owner, all
+# measured from the immutable release 489613157. The two manifest digests come
 # from inside the darwin archives, where the companion manifest travels.
-readonly A71_RELEASE_ID='488709784'
-readonly A71_COMMIT_SHA='e59d733b8e0bd0b23e1cbccdf603a05b99262e66'
-readonly A71_TREE_SHA='ecb227d87ef7b2434417ec3550dbdaedc46bd801'
-readonly A71_TAG_OBJECT_SHA='61cec1251e90221ce44d8a6f44b18d1cceadfaae'
-readonly A71_CHECKSUMS_SHA256='48c99355f6e65e3da558eaa41e7939ecf48807138c435d02bd7f581f840d2801'
-readonly A71_AMD64_ARCHIVE_SHA256='facecd2a4577fe48e9e71e8e05e39ebb612e9a6cec230228a18ad2111c9f5274'
-readonly A71_ARM64_ARCHIVE_SHA256='48c57d6699a1a8bd70feec117c6cfc07bd30c0f6d8fe41f7e2f44725e88b34c7'
-readonly A71_LINUX_AMD64_ARCHIVE_SHA256='e01476230842164e72b971215365d36358aa26a71310a68ec2dbbfb5de1330e8'
-readonly A71_LINUX_ARM64_ARCHIVE_SHA256='4cca7666804f078e28c1198c4a89d3fa740869c872dcc5219abee03c62567326'
-readonly A71_AMD64_MANIFEST_SHA256='fee3010908bddcbdd2a2991ef3a6c1b381215232155e8e872b5766e96c06c918'
-readonly A71_ARM64_MANIFEST_SHA256='9e48d2c21870218b3cac7e5172b7d5fc62aa22f6f28ffb5671cd93698c888042'
+readonly A72_RELEASE_ID='489613157'
+readonly A72_COMMIT_SHA='f4ba1f0b3969a6f18d08302690ab36c207f0324f'
+readonly A72_TREE_SHA='2431fd7282340666da34f8b960d464914c246063'
+readonly A72_TAG_OBJECT_SHA='a578aa7005436eaa4aa5aaabdaa1a8470f6213b5'
+readonly A72_CHECKSUMS_SHA256='f3680f47744f658025f6ecaa8a0d430a842d2da3fed4aeb1eb49f86c9308741b'
+readonly A72_AMD64_ARCHIVE_SHA256='adb6f05bd5fda60489a6049d1d648e3b8ed3f1f1bbf1c791c403d96b2c6c02f5'
+readonly A72_ARM64_ARCHIVE_SHA256='2402ca6e61764abb0167bf108e1fbb4b0a2deb974011614999f8d624cd3da4ce'
+readonly A72_LINUX_AMD64_ARCHIVE_SHA256='30eee2e8fcae592398f2a5e41e22ba29587c01d53c928a5fb9816211310802f0'
+readonly A72_LINUX_ARM64_ARCHIVE_SHA256='d36a6fa0e609b0e14896498fa45f4182ea59ca021fd8fa5abf2a1f78fd8c6fff'
+readonly A72_AMD64_MANIFEST_SHA256='667c29a2cfdd3f17326aa37fe03ffc69eedcc9d82db5deec180f7d9dd2b340c7'
+readonly A72_ARM64_MANIFEST_SHA256='3ec35fd3c7e3590c3903cfdbb0b192bb1465ebe4abb0a4099d9300181dde9dcf'
 readonly A0_EVIDENCE_SOURCE='immutable A0 GitHub release'
 
 require_environment GITHUB_REF_NAME
@@ -397,6 +384,11 @@ elif [[ "$GITHUB_REF_NAME" == "$A72_TAG" && "$COMPANION_VERSION" == "$A72_VERSIO
   # A71 shipped the same shape as A70: four archives, checksums, and the
   # companion manifest inside each darwin bundle.
   prior_tag_object="$A71_TAG_OBJECT_SHA" prior_checksums="$A71_CHECKSUMS_SHA256" prior_amd64_archive="$A71_AMD64_ARCHIVE_SHA256" prior_arm64_archive="$A71_ARM64_ARCHIVE_SHA256" prior_linux_amd64_archive="$A71_LINUX_AMD64_ARCHIVE_SHA256" prior_linux_arm64_archive="$A71_LINUX_ARM64_ARCHIVE_SHA256" prior_amd64_manifest="$A71_AMD64_MANIFEST_SHA256" prior_arm64_manifest="$A71_ARM64_MANIFEST_SHA256"
+elif [[ "$GITHUB_REF_NAME" == "$A73_TAG" && "$COMPANION_VERSION" == "$A73_VERSION" ]]; then
+  release_phase='A73' prior_phase='A72' prior_repository="$A72_REPOSITORY" prior_evidence_source='immutable A72 GitHub release' prior_tag="$A72_TAG" prior_version="$A72_VERSION" prior_commit="$A72_COMMIT_SHA" prior_release_id="$A72_RELEASE_ID" prior_tree="$A72_TREE_SHA"
+  # A72 shipped the same shape as A71: four archives, checksums, and the
+  # companion manifest inside each darwin bundle.
+  prior_tag_object="$A72_TAG_OBJECT_SHA" prior_checksums="$A72_CHECKSUMS_SHA256" prior_amd64_archive="$A72_AMD64_ARCHIVE_SHA256" prior_arm64_archive="$A72_ARM64_ARCHIVE_SHA256" prior_linux_amd64_archive="$A72_LINUX_AMD64_ARCHIVE_SHA256" prior_linux_arm64_archive="$A72_LINUX_ARM64_ARCHIVE_SHA256" prior_amd64_manifest="$A72_AMD64_MANIFEST_SHA256" prior_arm64_manifest="$A72_ARM64_MANIFEST_SHA256"
 else
-  fail prior_release_identity_mismatch 'release is outside the frozen A0/A1/A2/A3/A4/A5/A6/A7/A8/A9/A10/A11/A12/A13/A14/A15/A16/A17/A18/A19/A20/A21/A22/A23/A24/A25/A26/A27/A28/A29/A30/A31/A32/A33/A34/A35/A36/A37/A38/A39/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66/A67/A68/A69/A70/A71/A72 policy'
+  fail prior_release_identity_mismatch 'release is outside the frozen A0/A1/A2/A3/A4/A5/A6/A7/A8/A9/A10/A11/A12/A13/A14/A15/A16/A17/A18/A19/A20/A21/A22/A23/A24/A25/A26/A27/A28/A29/A30/A31/A32/A33/A34/A35/A36/A37/A38/A39/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66/A67/A68/A69/A70/A71/A72/A73 policy'
 fi

@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"bytes"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -60,30 +59,29 @@ func harnessNumber(v *int64) string {
 }
 func readHarnessEvidence(path string) (experiment.HarnessEvidence, error) {
 	var e experiment.HarnessEvidence
+	err := readTelemetryEvidence(path, &e)
+	return e, err
+}
+
+// readTelemetryEvidence checks the opened file and rejects ambiguous JSON
+// before decoding either comparison input.
+func readTelemetryEvidence(path string, target any) error {
 	info, err := os.Lstat(path)
 	if err != nil || !info.Mode().IsRegular() {
-		return e, fmt.Errorf("harness evidence must be a regular file")
+		return fmt.Errorf("harness evidence must be a regular file")
 	}
 	f, err := os.Open(path)
 	if err != nil {
-		return e, fmt.Errorf("harness evidence unavailable")
+		return fmt.Errorf("harness evidence unavailable")
 	}
 	defer f.Close()
 	opened, err := f.Stat()
 	if err != nil || !opened.Mode().IsRegular() || !os.SameFile(info, opened) {
-		return e, fmt.Errorf("harness evidence changed while opening")
+		return fmt.Errorf("harness evidence changed while opening")
 	}
 	data, err := io.ReadAll(io.LimitReader(f, (4<<20)+1))
 	if err != nil || len(data) > 4<<20 {
-		return e, fmt.Errorf("harness evidence exceeds limit or is unreadable")
+		return fmt.Errorf("harness evidence exceeds limit or is unreadable")
 	}
-	if err := rejectHarnessDuplicateKeys(data); err != nil {
-		return e, err
-	}
-	dec := json.NewDecoder(bytes.NewReader(data))
-	dec.DisallowUnknownFields()
-	if err := dec.Decode(&e); err != nil {
-		return e, fmt.Errorf("invalid harness evidence schema")
-	}
-	return e, nil
+	return experiment.DecodeEvidence(data, target)
 }

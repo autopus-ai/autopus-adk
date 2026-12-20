@@ -17,19 +17,30 @@ import (
 // line on stdin, and returns its output lines: one decision per input, in
 // order. tree is "base" or "head", for the driver to see.
 func Run(ctx context.Context, dir, driver, tree string, inputs []string) ([]string, error) {
+	return runDriver(ctx, exec.CommandContext(ctx, "sh", "-c", driver), dir, tree, inputs, 0)
+}
+
+// RunExecutable runs one explicitly supplied executable with a fixed environment
+// label across all revisions. No case or candidate text becomes shell input.
+func RunExecutable(ctx context.Context, dir, executable string, inputs []string) ([]string, error) {
+	return runDriver(ctx, exec.CommandContext(ctx, executable), dir, "comparison", inputs, 8<<20)
+}
+
+func runDriver(ctx context.Context, cmd *exec.Cmd, dir, tree string, inputs []string, limit int) ([]string, error) {
 	var in bytes.Buffer
 	enc := json.NewEncoder(&in) // one JSON string per line, & < > as they are
 	enc.SetEscapeHTML(false)
 	for _, s := range inputs {
 		_ = enc.Encode(s)
 	}
-	cmd := exec.CommandContext(ctx, "sh", "-c", driver)
+
 	ownGroup(cmd)
 	cmd.WaitDelay = 2 * time.Second // a child that keeps the pipes open is not waited for
 	cmd.Dir = dir
 	cmd.Stdin = &in
 	cmd.Env = append(os.Environ(), "AUTOPUS_REPLAY_TREE="+tree)
-	var out bytes.Buffer
+	var out tail
+	out.max = limit
 	errb := &tail{max: 4 << 10} // only the start is reported; a chatty driver is not kept in memory
 	cmd.Stdout, cmd.Stderr = &out, errb
 	if err := cmd.Run(); err != nil {
@@ -41,7 +52,10 @@ func Run(ctx context.Context, dir, driver, tree string, inputs []string) ([]stri
 		return nil, fmt.Errorf("%w: %s", err, msg)
 	}
 	var lines []string
-	sc := bufio.NewScanner(&out)
+	if out.overflow {
+		return nil, fmt.Errorf("driver output exceeded %d bytes", limit)
+	}
+	sc := bufio.NewScanner(&out.buf)
 	sc.Buffer(make([]byte, 1<<20), 1<<24)
 	for sc.Scan() {
 		lines = append(lines, sc.Text())
@@ -65,11 +79,18 @@ func (e *CountError) Error() string {
 
 // tail keeps the first max bytes written to it.
 type tail struct {
-	buf bytes.Buffer
-	max int
+	buf      bytes.Buffer
+	max      int
+	overflow bool
 }
 
 func (t *tail) Write(p []byte) (int, error) {
+	if t.max == 0 {
+		return t.buf.Write(p)
+	}
+	if len(p) > t.max-t.buf.Len() {
+		t.overflow = true
+	}
 	if room := t.max - t.buf.Len(); room > 0 {
 		t.buf.Write(p[:min(room, len(p))])
 	}

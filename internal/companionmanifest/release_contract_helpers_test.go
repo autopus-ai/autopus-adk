@@ -34,7 +34,7 @@ func readReleaseFile(t *testing.T, name string) string {
 	return string(data)
 }
 
-// releaseSourceValidatorPinsScript holds the A2 through A29 ancestry pins
+// releaseSourceValidatorPinsScript holds the A2 through A59 ancestry pins
 // validate-source.sh sources, moved out when it reached the line limit.
 const releaseSourceValidatorPinsScript = "scripts/companion-release/validate-source-ancestry-pins.sh"
 

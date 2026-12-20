@@ -23,6 +23,8 @@ const listTimeout = 2 * time.Minute
 // Options bound one check.
 type Options struct {
 	Root string
+	// TestValue collects individual test events without stopping at the first failure.
+	TestValue bool
 	// Base is the commit the change is measured against (default HEAD).
 	Base string
 	// Max caps the mutants run; the rest are counted as not run.
@@ -62,6 +64,15 @@ func Check(parent context.Context, o Options) Report {
 	if ctx.Err() != nil && parent.Err() == nil {
 		r.Interrupted = true
 	}
+	if o.TestValue && r.TestValue == nil {
+		r.TestValue = &ValueReport{Tests: []TestEvidence{}}
+	}
+	if r.TestValue != nil {
+		r.TestValue.Complete = r.TestValue.Complete && ctx.Err() == nil
+		if r.TestValue.Complete {
+			r.TestValue.compare()
+		}
+	}
 	return r.finish()
 }
 
@@ -91,12 +102,20 @@ func check(ctx context.Context, o Options, started time.Time) Report {
 		return r
 	}
 	defer func() { _ = os.RemoveAll(scratch) }()
+	targets := p.targets
 	perMutant, ok := baseline(ctx, o, &p, &r, deadline)
-	if !ok {
-		return r
+	var queue []queued
+	var runs []execution
+	if ok {
+		queue = spread(p.targets, o.Max, &r)
+		runs = runAll(ctx, o, scratch, queue, perMutant, deadline)
+		for _, run := range runs {
+			r.Outcomes = append(r.Outcomes, run.Outcome)
+		}
 	}
-	queue := spread(p.targets, o.Max, &r)
-	r.Outcomes = runAll(ctx, o, scratch, queue, perMutant, deadline)
+	if o.TestValue {
+		r.TestValue = testValue(o.Root, targets, queue, runs, r)
+	}
 	return r
 }
 
@@ -112,72 +131,6 @@ func withDefaults(o Options) Options {
 	}
 	o.Parallel = max(o.Parallel, 1)
 	return o
-}
-
-// baseline runs each target's changed tests unmutated, with -json, and
-// keeps only the tests that ran and passed: a test a build tag or t.Skip
-// kept from running proves nothing, and must not be called vacuous. It
-// returns the time each mutant gets.
-func baseline(ctx context.Context, o Options, p *plan, r *Report, deadline time.Time) (time.Duration, bool) {
-	perMutant := minMutantTimeout
-	passed := map[string]bool{}
-	var kept []*target
-	for _, t := range p.targets {
-		res, err := runTests(ctx, o, t, "", time.Until(deadline), true)
-		switch {
-		case err != nil:
-			r.Unavailable = err.Error()
-			return 0, false
-		case res.TimedOut:
-			r.Unavailable = "the changed tests did not finish within the budget before any mutation"
-			return 0, false
-		case res.Exit != 0:
-			r.BaselineFailed = fmt.Sprintf("the changed tests fail with no mutation applied (%s):\n%s", t.dir, tail(res.Output))
-			return 0, false
-		}
-		ran := passedTests(res.Output)
-		var tests []string
-		for _, name := range t.tests {
-			if ran[name] {
-				tests, passed[name] = append(tests, name), true
-			}
-		}
-		if t.tests = tests; len(tests) == 0 {
-			r.Skipped = append(r.Skipped, Unchecked{Reason: "no changed test that reaches it ran (build tags or t.Skip)",
-				Files: appendFiles(nil, t.mutants), unjudged: true})
-			continue
-		}
-		kept = append(kept, t)
-		perMutant = max(perMutant, 3*res.took)
-	}
-	var idle []string
-	for _, name := range p.tests {
-		if !passed[name] {
-			idle = append(idle, name)
-		}
-	}
-	if len(idle) > 0 {
-		r.Skipped = append(r.Skipped, Unchecked{Reason: "these changed tests did not run, so they were not judged (a build tag the run " +
-			"lacks: set verify.mutation.tags; or t.Skip): " + strings.Join(idle, ", ")})
-	}
-	p.targets = kept
-	return perMutant, true
-}
-
-// passedTests reads `go test -json` output: the top-level tests that ran
-// and passed (a skipped test reports "skip", not "pass").
-func passedTests(out []byte) map[string]bool {
-	passed := map[string]bool{}
-	for _, line := range bytes.Split(out, []byte("\n")) {
-		var ev struct{ Action, Test string }
-		if len(line) == 0 || line[0] != '{' || json.Unmarshal(line, &ev) != nil {
-			continue
-		}
-		if ev.Action == "pass" && ev.Test != "" && !strings.Contains(ev.Test, "/") {
-			passed[ev.Test] = true
-		}
-	}
-	return passed
 }
 
 func goFiles(files []string) []string {
@@ -211,10 +164,16 @@ func goLines(root string, a verifygate.Added) int {
 	return n
 }
 
+// execution keeps the optional test evidence next to its mutant verdict.
+type execution struct {
+	mutate.Outcome
+	results map[goTest]string
+}
+
 // runAll runs the queue: up to o.Parallel test-package groups at once, the
 // mutants of one group one after another.
-func runAll(ctx context.Context, o Options, scratch string, queue []queued, perMutant time.Duration, deadline time.Time) []mutate.Outcome {
-	out := make([]mutate.Outcome, len(queue))
+func runAll(ctx context.Context, o Options, scratch string, queue []queued, perMutant time.Duration, deadline time.Time) []execution {
+	out := make([]execution, len(queue))
 	groups := map[string][]int{}
 	var order []string
 	for i, q := range queue {
@@ -248,8 +207,8 @@ func runAll(ctx context.Context, o Options, scratch string, queue []queued, perM
 // runOne lays the mutant over its file and runs the target's tests. A run
 // the remaining budget cut short is not a verdict; only a mutant that used
 // its whole time is a hang the tests noticed.
-func runOne(ctx context.Context, o Options, scratch string, i int, q queued, perMutant time.Duration, deadline time.Time) mutate.Outcome {
-	out := mutate.Outcome{Mutant: q.m.Mutant, Verdict: NotRun}
+func runOne(ctx context.Context, o Options, scratch string, i int, q queued, perMutant time.Duration, deadline time.Time) execution {
+	out := execution{Outcome: mutate.Outcome{Mutant: q.m.Mutant, Verdict: NotRun}}
 	left := time.Until(deadline)
 	if left < perMutant/3 || ctx.Err() != nil {
 		return out
@@ -266,7 +225,10 @@ func runOne(ctx context.Context, o Options, scratch string, i int, q queued, per
 		return out
 	}
 	timeout := min(perMutant, left)
-	res, err := runTests(ctx, o, q.t, overlay, timeout, false)
+	res, err := runTests(ctx, o, q.t, overlay, timeout, o.TestValue)
+	if o.TestValue && err == nil && !res.TimedOut {
+		out.results = testResults(res.Output)
+	}
 	switch {
 	case err != nil || ctx.Err() != nil:
 	case res.TimedOut && timeout < perMutant:
@@ -291,7 +253,11 @@ type testRun struct {
 // runTests runs the target's changed tests in its module, with overlay
 // when set.
 func runTests(ctx context.Context, o Options, t *target, overlay string, timeout time.Duration, asJSON bool) (testRun, error) {
-	argv := []string{"go", "test", "-count=1", "-vet=off", "-failfast", "-run", "^(" + strings.Join(t.tests, "|") + ")$"}
+	failfast := "-failfast"
+	if o.TestValue {
+		failfast = "-failfast=false"
+	}
+	argv := []string{"go", "test", "-count=1", "-vet=off", failfast, "-run", "^(" + strings.Join(t.tests, "|") + ")$"}
 	if asJSON {
 		argv = append(argv, "-json")
 	}

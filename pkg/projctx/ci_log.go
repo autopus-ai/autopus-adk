@@ -2,7 +2,6 @@ package projctx
 
 import (
 	"bytes"
-	"strings"
 )
 
 // FailureLog retains a bounded prefix plus diagnostic lines from later
@@ -45,13 +44,12 @@ func (w *FailureLog) flush() {
 			}
 		}
 	}
-	w.line = nil
+	w.line = w.line[:0]
 	w.truncated = false
 }
 
 func diagnostic(line []byte) bool {
-	text := string(line)
-	return strings.Contains(text, "--- FAIL:") || strings.Contains(text, "FAIL\t") || strings.Contains(text, "##[error]") || testTimer.MatchString(text) || jobTimeout.MatchString(text)
+	return bytes.Contains(line, []byte("--- FAIL:")) || bytes.Contains(line, []byte("FAIL\t")) || bytes.Contains(line, []byte("##[error]")) || testTimer.Match(line) || jobTimeout.Match(line)
 }
 
 func (w *FailureLog) Bytes() []byte { w.flush(); return w.data.Bytes() }

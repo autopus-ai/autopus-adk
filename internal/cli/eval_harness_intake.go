@@ -165,12 +165,17 @@ func readIntakeEntries(root string) ([]intake.Entry, error) {
 	}
 	entries := make([]intake.Entry, 0, len(stored))
 	for _, e := range stored {
-		entries = append(entries, intake.Entry{
-			ID: e.ID, Type: string(e.Type), Pattern: e.Pattern, Files: e.Files, Packages: e.Packages,
-			Expected: e.Expected, Actual: e.Actual, Repro: e.Repro,
-		})
+		entries = append(entries, toIntakeEntry(e))
 	}
 	return entries, nil
+}
+
+// Keep the manual and post-CI fingerprint inputs identical.
+func toIntakeEntry(e learn.LearningEntry) intake.Entry {
+	return intake.Entry{
+		ID: e.ID, Type: string(e.Type), Pattern: e.Pattern, Files: e.Files, Packages: e.Packages,
+		Expected: e.Expected, Actual: e.Actual, Repro: e.Repro,
+	}
 }
 
 // writeIntakeGuidance names the next step for each created candidate and the

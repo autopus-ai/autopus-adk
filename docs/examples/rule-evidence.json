@@ -1,0 +1,9 @@
+{
+  "rules": ["validation", "schema", "scope"],
+  "cases": [
+    {"id": "missing-id", "kind": "defect", "detected_by": ["validation", "schema"]},
+    {"id": "wrong-workspace", "kind": "defect", "detected_by": ["scope"]},
+    {"id": "valid-empty-note", "kind": "clean", "detected_by": ["validation"]},
+    {"id": "unknown-timezone", "kind": "defect", "detected_by": []}
+  ]
+}

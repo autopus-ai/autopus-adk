@@ -41,6 +41,7 @@ func newExperimentCmd() *cobra.Command {
 	cmd.AddCommand(newExperimentSummaryCmd())
 	cmd.AddCommand(newExperimentStatusCmd())
 	cmd.AddCommand(newExperimentRunCmd())
+	cmd.AddCommand(newExperimentCompareCmd())
 
 	return cmd
 }

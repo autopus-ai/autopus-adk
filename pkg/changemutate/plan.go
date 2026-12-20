@@ -25,6 +25,7 @@ type target struct {
 	mutants  []Planted
 	tests    []string
 	testPkgs []string
+	baseline map[goTest]string
 }
 
 // Unchecked is a group of changed files the check could not judge, and why.

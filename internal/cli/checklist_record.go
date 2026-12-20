@@ -17,6 +17,7 @@ import (
 func newChecklistRecordCmd() *cobra.Command {
 	var (
 		pattern, specID, evidCmd, source, cause, resolution string
+		expected, actual, repro                             string
 		files                                               []string
 		beforeExit, afterExit                               int
 		escape                                              escapeFlags
@@ -26,11 +27,17 @@ func newChecklistRecordCmd() *cobra.Command {
 		Short: "Record a defect that every existing check passed (an escape lesson)",
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			opts := learn.RecordOpts{
+				Expected: expected, Actual: actual, Repro: repro,
 				Phase: "checklist", SpecID: specID, Files: files, Pattern: pattern,
 				EvidenceCommand: evidCmd, Escape: escape.toEscape(string(learn.EntryTypeEscape)),
 			}
 			opts.Escape.Source, opts.Escape.Cause = source, cause
 			opts.Resolution = resolution
+			if cmd.Flags().Changed("expected") || cmd.Flags().Changed("actual") || cmd.Flags().Changed("repro") {
+				if strings.TrimSpace(expected) == "" || strings.TrimSpace(actual) == "" {
+					return fmt.Errorf("incident evidence requires both --expected and --actual")
+				}
+			}
 			if source != "" && strings.TrimSpace(resolution) == "" {
 				return fmt.Errorf("a corrected case requires --resolution")
 			}
@@ -71,6 +78,9 @@ func newChecklistRecordCmd() *cobra.Command {
 	cmd.Flags().StringVar(&source, "source", "", "Correction source: user, review or ci")
 	cmd.Flags().StringVar(&cause, "cause", "", "Shared cause ID, for example test:TestShared")
 	cmd.Flags().StringVar(&resolution, "resolution", "", "Verified fix, without raw conversation text")
+	cmd.Flags().StringVar(&expected, "expected", "", "Expected behavior of the failing case (pair with --actual)")
+	cmd.Flags().StringVar(&actual, "actual", "", "Observed failure (pair with --expected). Corrected cases with --source and --cause can enter eval quarantine after review and CI")
+	cmd.Flags().StringVar(&repro, "repro", "", "Optional reproduction steps for the incident, stored as evidence only and never executed")
 	escape.register(cmd)
 	_ = cmd.MarkFlagRequired("pattern")
 	_ = cmd.MarkFlagRequired("missed-by")
