@@ -2,6 +2,7 @@ package projctx
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -75,4 +76,34 @@ func TestCITransitionsSuperseded(t *testing.T) {
 	require.Equal(t, "first", rows[0].Failed)
 	require.Equal(t, "last", rows[0].Passed)
 	require.Equal(t, "test:TestShared", rows[0].Cause)
+}
+
+func TestCITransitionsCancellationBudget(t *testing.T) {
+	// A long-lived PR may supersede many healthy jobs before one fails.
+	var runs []ghRun
+	for i := range 22 {
+		r := ghRun{ID: int64(i + 1), HeadSha: "abc", HeadBranch: "b", WorkflowName: "CI", WorkflowID: 9, Conclusion: "cancelled"}
+		if i == 21 {
+			r.Conclusion = "failure"
+		}
+		runs = append(runs, r)
+	}
+	gh := func(_ context.Context, a ...string) ([]byte, error) {
+		if a[1] == "list" {
+			return json.Marshal(runs)
+		}
+		if a[len(a)-1] == "jobs" {
+			return []byte(`{"jobs":[{"conclusion":"cancelled"}]}`), nil
+		}
+		return []byte("--- FAIL: TestLate (0.2s)"), nil
+	}
+	rows, err := CITransitions(t.Context(), gh, "b", []string{"abc"})
+	require.NoError(t, err)
+	require.Len(t, rows, 1)
+	require.Equal(t, "22/1", rows[0].Key)
+	for i := range runs {
+		runs[i].Conclusion = "failure"
+	}
+	_, err = CITransitions(t.Context(), gh, "b", []string{"abc"})
+	require.ErrorContains(t, err, "failed attempts")
 }

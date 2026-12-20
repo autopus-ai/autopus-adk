@@ -65,10 +65,6 @@ func CITransitions(ctx context.Context, gh GH, branch string, commits []string) 
 			if a == last && r.Conclusion == "success" {
 				continue
 			}
-			if remaining == 0 {
-				return out, fmt.Errorf("CI history exceeds %d failed attempts", maxFailedLogs)
-			}
-			remaining--
 			// A superseding push cancels unfinished jobs even after another job failed.
 			if a == last && r.Conclusion == "cancelled" {
 				data, err := gh(ctx, "run", "view", strconv.FormatInt(r.ID, 10), "--attempt", strconv.Itoa(a), "--json", "jobs")
@@ -85,6 +81,10 @@ func CITransitions(ctx context.Context, gh GH, branch string, commits []string) 
 					continue
 				}
 			}
+			if remaining == 0 {
+				return out, fmt.Errorf("CI history exceeds %d failed attempts", maxFailedLogs)
+			}
+			remaining--
 			row := CITransition{Failed: r.HeadSha, Key: fmt.Sprintf("%d/%d", r.ID, a), State: "open"}
 			row.At, _ = time.Parse(time.RFC3339, r.CreatedAt)
 			for _, pass := range runs[i:] {
