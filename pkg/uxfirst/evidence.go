@@ -98,7 +98,7 @@ func readableImage(root, id, name string) bool {
 	if err != nil {
 		return false
 	}
-	defer r.Close()
+	defer func() { _ = r.Close() }()
 	file := rel(id, refsDir, name)
 	if realDir(r, path.Dir(file)) != nil {
 		return false
@@ -112,7 +112,7 @@ func readableImage(root, id, name string) bool {
 	if err != nil {
 		return false
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 	data, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
 	if err != nil || len(data) > maxBytes {
 		return false
