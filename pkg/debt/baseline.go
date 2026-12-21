@@ -119,7 +119,9 @@ func Unknown(items []Item, base Baseline, inChange InChange) []Item {
 			dups = append(dups, it)
 		case KindParallel:
 			pars = append(pars, it)
-		case KindMirror, KindRoleUnit, KindOrphan, KindChurnedPin, KindCircular: // never new: a hint, a record, a report
+		case KindInvariant:
+			out = append(out, it)
+		case KindMirror, KindRoleUnit, KindOrphan, KindChurnedPin, KindCircular, KindContextRisk: // never new: a hint, a record, a report
 		default:
 			if !knownUnit(it, known) && (base.measures(it) || inChange != nil && inChange(it)) {
 				out = append(out, it)
@@ -192,7 +194,7 @@ func allIn(ws []string, set map[string]bool) bool {
 // size limit only warns.
 func Blocking(items []Item) (block, warn []Item) {
 	for _, it := range items {
-		if it.Kind == KindMirror || it.Kind == KindOrphan || it.Kind == KindChurnedPin || it.Kind == KindRoleUnit || it.Kind == KindCircular {
+		if it.Kind == KindMirror || it.Kind == KindOrphan || it.Kind == KindChurnedPin || it.Kind == KindRoleUnit || it.Kind == KindCircular || it.Kind == KindContextRisk {
 			continue // a hint or a report, neither blocks nor warns
 		}
 		if it.Kind == KindNearLimit {

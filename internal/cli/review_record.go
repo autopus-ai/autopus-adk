@@ -3,14 +3,20 @@ package cli
 import (
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
 	"github.com/spf13/cobra"
+
+	"github.com/insajin/autopus-adk/pkg/harnessfb"
+	"github.com/insajin/autopus-adk/pkg/learn"
 )
 
 type reviewRecordOptions struct {
 	head, verdict, evidence, reviewer string
+	structure, class, cause           string
+	resolves                          []string
 }
 
 func newReviewRecordCmd() *cobra.Command {
@@ -32,6 +38,10 @@ func newReviewRecordCmd() *cobra.Command {
 	cmd.Flags().StringVar(&opts.verdict, "verdict", "", "pass or changes")
 	cmd.Flags().StringVar(&opts.evidence, "evidence", "", "One line: what the review checked and found")
 	cmd.Flags().StringVar(&opts.reviewer, "reviewer", "", "Who reviewed: agent name or model")
+	cmd.Flags().StringVar(&opts.structure, "structure", "", "Record a structural failure (fail) with --verdict changes and --cause")
+	cmd.Flags().StringVar(&opts.class, "class", "", "Finding class (symptom-fix implies --structure fail)")
+	cmd.Flags().StringVar(&opts.cause, "cause", "", "Stable identifier shared by structural failures with the same root cause")
+	cmd.Flags().StringSliceVar(&opts.resolves, "resolves-cause", nil, "Cause verified fixed by a passing review (repeatable); describe the verification in --evidence")
 	_ = cmd.MarkFlagRequired("verdict")
 	_ = cmd.MarkFlagRequired("evidence")
 	return cmd
@@ -70,6 +80,9 @@ func runReviewRecord(cmd *cobra.Command, opts reviewRecordOptions) error {
 		rec.Verification = &reviewVerification{TreeHash: last.Tree, ContentTree: last.ContentTree, Kind: last.Kind,
 			At: last.At, Session: last.Session}
 	}
+	if err := repo.recordStructure(&rec, opts); err != nil {
+		return err
+	}
 	if err := repo.write(rec); err != nil {
 		return fmt.Errorf("write review record: %w", err)
 	}
@@ -100,4 +113,52 @@ func passRefusal(last lastRun, found bool, tree, head string) string {
 			short, last.Kind, need)
 	}
 	return ""
+}
+
+// Preserve findings when a commit is reviewed again. Re-recording a verdict
+// must neither double-count the commit nor erase a previous failure.
+func (repo reviewRepo) recordStructure(rec *reviewRecord, opts reviewRecordOptions) error {
+	previous, _, err := repo.read(rec.Head)
+	if err != nil {
+		return err
+	}
+	rec.Failures = previous.Failures
+	for _, cause := range opts.resolves {
+		if rec.Verdict != verdictPass || !learn.ValidCause(cause) {
+			return fmt.Errorf("--resolves-cause requires a pass and a valid cause identifier")
+		}
+	}
+	rec.Resolves = opts.resolves
+	tagged, class, cause := harnessfb.StructuralFailure(rec.Evidence)
+	if opts.structure != "" && !strings.EqualFold(opts.structure, "fail") {
+		return fmt.Errorf("--structure must be fail")
+	}
+	if !tagged && opts.structure == "" && opts.class != "symptom-fix" {
+		if opts.class != "" || opts.cause != "" {
+			return fmt.Errorf("specify --structure fail or --class symptom-fix")
+		}
+		return nil
+	}
+	if opts.class != "" {
+		if !slices.Contains(harnessfb.ClassIDs(), opts.class) || (class != "" && class != opts.class) {
+			return fmt.Errorf("invalid or conflicting --class")
+		}
+		class = opts.class
+	}
+	if opts.cause != "" {
+		if cause != "" && cause != opts.cause {
+			return fmt.Errorf("--cause conflicts with evidence")
+		}
+		cause = opts.cause
+	}
+	if rec.Verdict != verdictChanges || !learn.ValidCause(cause) {
+		return fmt.Errorf("a structural failure requires --verdict changes and a valid --cause")
+	}
+	for _, f := range rec.Failures {
+		if f.Cause == cause {
+			return nil
+		}
+	}
+	rec.Failures = append(rec.Failures, reviewFailure{Structure: "fail", Class: class, Cause: cause})
+	return nil
 }

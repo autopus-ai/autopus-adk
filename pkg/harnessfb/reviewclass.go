@@ -139,3 +139,12 @@ func findingCause(line string) string {
 	}
 	return ""
 }
+
+// StructuralFailure reads explicit reviewer tags from a single evidence line.
+func StructuralFailure(line string) (failed bool, class, cause string) {
+	class, _ = findingClass(line)
+	if class == ClassUnclassified {
+		class = ""
+	}
+	return class == "symptom-fix" || strings.Contains(line, "Structure: FAIL"), class, findingCause(line)
+}

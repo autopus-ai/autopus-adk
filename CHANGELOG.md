@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- #495 화면별로 실제 UI 관찰과 디자인 결정, 누락과 열리지 않는 캡처를 상태 출력과 검토 페이지에 표시한다. 승인 절차와 최대 8개 자료 예산은 유지한다.
+- #496 수정 커밋의 진입점 기록과 Go 컨텍스트 누락 위험을 경고한다. 선언한 소유자 위반과 반복된 구조 결함을 검사하고 실제 테스트 경로와 재현 결과 변화를 확인한다. [사용법](docs/fix-evidence.md)
+
 - 검증된 수정 기록에 기대값과 실제값이 있으면 리뷰와 CI가 통과한 뒤 격리된 Eval 후보로 연결한다. 승격은 별도 검토를 거친다.
 - `auto experiment compare`로 기준 커밋, 실험 대안, 별도 최종 구현을 같은 실행 조건에서 비교하고 관련 사례의 재발과 정량 목표를 확인한다.
 - `auto verify mutate --test-value`, `auto harness report --rule-evidence`, `auto telemetry models`로 테스트별 변이 탐지, 규칙 축소 시 손실, 기록된 모델별 품질과 자원 사용량을 분석한다.

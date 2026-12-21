@@ -73,7 +73,7 @@ func newUXStartCmd() *cobra.Command {
 			if len(rec.Screens) == 0 {
 				fmt.Fprintln(w, "  no --screen globs yet: the record puts every changed UI file in scope until it names its screens")
 			}
-			fmt.Fprintf(w, "next: research at most %d references (ux-first skill) and record each with `auto ux refs %s --url ... --pattern ... --why ...`\n",
+			fmt.Fprintf(w, "next: research at most %d references (ux-first skill) and record each with `auto ux refs %s --screen <glob> --url ... --pattern ... --why ...`\n",
 				uxfirst.MaxRefs, rec.ID)
 			fmt.Fprintf(w, "then: write proto/index.html with the tokens from `auto design context`, and run `auto ux serve %s` for review\n", rec.ID)
 			return nil
@@ -117,6 +117,11 @@ func newUXRefsCmd() *cobra.Command {
 			return nil
 		},
 	}
+	cmd.Flags().StringArrayVar(&ref.Screens, "screen", nil, "Target glob from ux start (repeat for a shared reference)")
+	cmd.Flags().StringVar(&ref.Kind, "kind", "text", "Evidence type: product (live UI), docs-ui (embedded product capture) or text")
+	cmd.Flags().StringVar(&ref.Observed, "observed", "", "Product screen and state actually seen")
+	cmd.Flags().StringVar(&ref.Adaptation, "adaptation", "", "How the design fits the local design system")
+	cmd.Flags().StringVar(&ref.Unavailable, "unavailable", "", "Why the UI was unavailable and what alternative was used")
 	cmd.Flags().StringVar(&ref.URL, "url", "", "Source URL (public page, docs, store listing or a Mobbin screen)")
 	cmd.Flags().StringVar(&ref.Pattern, "pattern", "", "The pattern we take from it")
 	cmd.Flags().StringVar(&ref.Why, "why", "", "Why it fits this flow")
@@ -205,6 +210,16 @@ func printUXStatus(w io.Writer, all []uxfirst.Status) {
 			s.Refs, uxfirst.MaxRefs, s.Variants, uxfirst.MaxVariants, s.OpenNotes)
 		if len(s.Screens) > 0 {
 			fmt.Fprintf(w, "  screens: %s\n", strings.Join(s.Screens, ", "))
+		}
+		for _, e := range s.Evidence {
+			prefix := "  "
+			if e.State != "observed" {
+				prefix += "warning: "
+			}
+			fmt.Fprintf(w, "%s%s: %s\n", prefix, e.Screen, e.State)
+			for _, detail := range e.Details {
+				fmt.Fprintf(w, "    %s\n", detail)
+			}
 		}
 		if s.Choice != "" {
 			fmt.Fprintf(w, "  choice: %q\n", s.Choice)

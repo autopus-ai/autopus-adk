@@ -30,23 +30,24 @@ type win struct {
 }
 
 type fileEntry struct {
-	Size, Mod int64
-	Product   bool
-	Markers   []Item
-	Wins      []win // one per code-line position; H is 0 for a window too small to count
-	Physical  int
-	Counted   int // the size-limit line count, -1 until measured
-	Rules     []ruleFact
-	Lists     []shape     // value lists, for parallel implementations
-	Types     []shape     // record types and their fields
-	Caps      []capHit    // role evidence in code (capability items)
-	Tables    []tableOp   // tables its SQL creates, drops or renames
-	Enums     []string    // enum types whose values are approval states
-	Decls     []capDecl   // autopus:capability declarations
-	Writes    []Item      // raw file writes (unsafe-write candidates)
-	Helper    *helperDecl // the file's safe write helper declaration
-	Vac       *vacFile    // a test file's vacuous-test facts
-	Circ      *circFacts  // definitions and tests for circular-test candidates
+	Size, Mod    int64
+	Product      bool
+	Markers      []Item
+	Wins         []win // one per code-line position; H is 0 for a window too small to count
+	Physical     int
+	Counted      int // the size-limit line count, -1 until measured
+	Rules        []ruleFact
+	Lists        []shape     // value lists, for parallel implementations
+	Types        []shape     // record types and their fields
+	Caps         []capHit    // role evidence in code (capability items)
+	Tables       []tableOp   // tables its SQL creates, drops or renames
+	Enums        []string    // enum types whose values are approval states
+	Decls        []capDecl   // autopus:capability declarations
+	Writes       []Item      // raw file writes (unsafe-write candidates)
+	Helper       *helperDecl // the file's safe write helper declaration
+	ContextFacts []contextFact
+	Vac          *vacFile   // a test file's vacuous-test facts
+	Circ         *circFacts // definitions and tests for circular-test candidates
 
 	GeneratedExports map[string]bool // TypeScript bindings, excluded from product candidates
 }
@@ -60,7 +61,7 @@ type index struct {
 }
 
 // indexVersion changes whenever what an entry holds changes.
-const indexVersion = 29
+const indexVersion = 30
 
 // minScanPerCall is how many changed files a scan reads past its deadline.
 var minScanPerCall = 64
@@ -210,7 +211,7 @@ func scanFile(root, f string, fi os.FileInfo, custom []customRole) *fileEntry {
 	lines := strings.Split(string(data), "\n")
 	e.Markers = markers(f, lines)
 	if product {
-		e.productSyntax(f, data, lines)
+		e.productSyntax(f, data, lines, custom)
 	}
 	capabilityEvidence(e, f, data, lines, product, custom)
 	if !product {
@@ -237,12 +238,13 @@ func scanFile(root, f string, fi os.FileInfo, custom []customRole) *fileEntry {
 	return e
 }
 
-func (e *fileEntry) productSyntax(f string, data []byte, lines []string) {
+func (e *fileEntry) productSyntax(f string, data []byte, lines []string, custom []customRole) {
 	if strings.HasSuffix(f, ".go") {
 		// Parse each product file once for all Go syntax checks.
 		set := token.NewFileSet()
 		if tree, err := parser.ParseFile(set, f, data, parser.SkipObjectResolution|parser.ParseComments); err == nil {
 			e.Circ = circularGoFile(f, set, tree)
+			e.ContextFacts = contextFacts(set, tree, custom)
 			e.Types = goTypes(set, tree)
 			e.Rules = goRules(f, set, tree)
 		}

@@ -141,3 +141,40 @@ recorded in the baseline (`.autopus/debt/kept.md`). In a sample of 15 raw writes
 write temporary directories, which the allow comment covers). In a sample of 10 vacuous tests 8 were vacuous by a
 reader's judgement; the other two were deliberate negative tests (idempotence, rejected inputs) that need the allow
 comment or a positive control.
+
+## Go context checks and invariant owners
+
+`auto debt check` reports `context-risk` when an assignment discards the
+second result of a call ending in `FromContext` or a type assertion on
+`.Value(key)`. It also points out repeated `context.WithValue` sites for
+the same key spelling. Trace each caller and verify how a missing value
+is handled before it reaches storage or a transport. These syntax checks
+cannot establish which runtime paths supply a value, whether it is later
+validated, or whether two packages use the same key type. They never block.
+
+A project can restrict Go writes in `.autopus/concepts.yaml`. For example,
+
+```yaml
+roles:
+  - name: turn-identity
+    owner: internal/turn/identity.go
+    match:
+      context_keys: [runKey, identity.AgentKey]
+      writers: [stampIdentity]
+  - name: process-privilege
+    owner: internal/launcher
+    match:
+      writers: [syscall.Setuid]
+```
+
+Use a repository-relative file or directory as owner. A direct call to a
+listed writer or a `context.WithValue(ctx, runKey{}, value)` outside the
+owner fails with `invariant-owner`, even after a baseline refresh. Set
+`draft: true` on a role while evaluating it. List low-level writers only,
+so callers can still invoke the owner's public entry point.
+
+Names are exact Go identifiers or single selectors. An import alias is
+resolved to the last component of the import path. Keys also match empty
+composite literals and string literals that spell an identifier. Names
+apply across packages. This check does not follow function variables,
+dynamic keys, dot imports or indirect writes.

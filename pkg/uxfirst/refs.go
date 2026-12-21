@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"net/url"
+	"slices"
 	"strings"
 	"time"
 
@@ -16,12 +17,17 @@ import (
 
 // Ref is one reference the research recorded.
 type Ref struct {
-	URL        string    `json:"url"`
-	Pattern    string    `json:"pattern"`
-	Why        string    `json:"why"`
-	Screenshot string    `json:"screenshot,omitempty"`
-	Source     string    `json:"source,omitempty"`
-	At         time.Time `json:"at"`
+	Screens     []string  `json:"screens,omitempty"`
+	Kind        string    `json:"kind,omitempty"`
+	Observed    string    `json:"observed,omitempty"`
+	Adaptation  string    `json:"adaptation,omitempty"`
+	Unavailable string    `json:"unavailable,omitempty"`
+	URL         string    `json:"url"`
+	Pattern     string    `json:"pattern"`
+	Why         string    `json:"why"`
+	Screenshot  string    `json:"screenshot,omitempty"`
+	Source      string    `json:"source,omitempty"`
+	At          time.Time `json:"at"`
 }
 
 // The CLI owns only the block between these markers in brief.md.
@@ -36,8 +42,22 @@ var ErrRefLimit = fmt.Errorf("the reference limit of %d is reached: keep the str
 // AddRef validates and appends a reference, then renders the references
 // block of brief.md.
 func AddRef(root, id string, ref Ref) (int, error) {
-	if _, err := Load(root, id); err != nil {
+	rec, err := Load(root, id)
+	if err != nil {
 		return 0, err
+	}
+	// Bind an implicit single target now so later scope edits cannot move it.
+	if len(ref.Screens) == 0 && len(rec.Screens) == 1 {
+		ref.Screens = rec.Screens
+	}
+	ref.Screens, err = NormalizeGlobs(ref.Screens)
+	if err != nil {
+		return 0, err
+	}
+	for _, screen := range ref.Screens {
+		if !slices.Contains(rec.Screens, screen) {
+			return 0, fmt.Errorf("unknown --screen %q: use a glob from ux start", screen)
+		}
 	}
 	if err := checkRef(ref); err != nil {
 		return 0, err
@@ -61,6 +81,11 @@ func AddRef(root, id string, ref Ref) (int, error) {
 }
 
 func checkRef(ref Ref) error {
+	switch ref.Kind {
+	case "", "text", "product", "docs-ui":
+	default:
+		return errors.New("--kind must be text, product or docs-ui")
+	}
 	u, err := url.Parse(ref.URL)
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" {
 		return fmt.Errorf("reference URL %q must be an absolute http(s) URL", ref.URL)
@@ -98,13 +123,13 @@ func Refs(root, id string) ([]Ref, error) {
 // refsBlock renders the references table between its markers.
 func refsBlock(refs []Ref) string {
 	var b strings.Builder
-	b.WriteString(refsStart + "\n| # | Source | Pattern we take | Why | Screenshot |\n| --- | --- | --- | --- | --- |\n")
+	b.WriteString(refsStart + "\n| # | Source | Pattern we take | Why | Screenshot | Screens | Evidence |\n| --- | --- | --- | --- | --- | --- | --- |\n")
 	for i, r := range refs {
 		shot := r.Screenshot
 		if shot != "" {
 			shot = "refs/" + shot + " (local)"
 		}
-		fmt.Fprintf(&b, "| %d | %s | %s | %s | %s |\n", i+1, cell(r.URL), cell(r.Pattern), cell(r.Why), cell(shot))
+		fmt.Fprintf(&b, "| %d | %s | %s | %s | %s | %s | %s |\n", i+1, cell(r.URL), cell(r.Pattern), cell(r.Why), cell(shot), cell(strings.Join(r.Screens, ", ")), cell(r.description()))
 	}
 	b.WriteString(refsEnd + "\n")
 	return b.String()
