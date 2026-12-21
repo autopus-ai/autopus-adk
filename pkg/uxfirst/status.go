@@ -15,15 +15,16 @@ const (
 
 // Status is one record's state for `auto ux status`.
 type Status struct {
-	ID        string   `json:"id"`
-	Flow      string   `json:"flow"`
-	Choice    string   `json:"choice,omitempty"`
-	Review    string   `json:"review,omitempty"`
-	Screens   []string `json:"screens,omitempty"`
-	State     string   `json:"state"`
-	Refs      int      `json:"references"`
-	Variants  int      `json:"variants"`
-	OpenNotes int      `json:"open_notes"`
+	Evidence  []ScreenEvidence `json:"evidence,omitempty"`
+	ID        string           `json:"id"`
+	Flow      string           `json:"flow"`
+	Choice    string           `json:"choice,omitempty"`
+	Review    string           `json:"review,omitempty"`
+	Screens   []string         `json:"screens,omitempty"`
+	State     string           `json:"state"`
+	Refs      int              `json:"references"`
+	Variants  int              `json:"variants"`
+	OpenNotes int              `json:"open_notes"`
 	// Problem says why the prototype cannot be approved, or why the
 	// approval no longer holds.
 	Problem string `json:"problem,omitempty"`
@@ -40,6 +41,7 @@ func StatusOf(root string, rec Record, now time.Time) Status {
 func statusOf(root string, rec Record, p Proto) Status {
 	s := Status{ID: rec.ID, Flow: rec.Flow, Screens: rec.Screens, Choice: rec.Choice}
 	refs, _ := Refs(root, rec.ID)
+	s.Evidence = screenEvidence(root, rec, refs)
 	open, _ := OpenNotes(root, rec.ID)
 	if p.Approvable() == "" {
 		s.Review = reviewID(rec, p)

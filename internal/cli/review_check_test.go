@@ -162,3 +162,39 @@ func TestReviewCheck_APassWithoutItsRunIsUnverified(t *testing.T) {
 	_, code = checkReview(t, dir)
 	assert.Equal(t, 0, code)
 }
+
+func TestReviewCheck_RepeatedStructuralCauseNeedsExplicitResolution(t *testing.T) {
+	isolateStop(t)
+	dir := newStopRepo(t, "")
+	reviewGitT(t, dir, "update-ref", "refs/remotes/origin/main", "HEAD")
+	record := func(args ...string) {
+		t.Helper()
+		_, msg, code := runReview(t, dir, append([]string{"record", "--verdict"}, args...)...)
+		require.Equal(t, 0, code, msg)
+	}
+	writeAndCommit(t, dir, "a.md", "first")
+	record("changes", "--evidence", "class: symptom-fix cause: turn-identity missing run")
+	record("changes", "--structure", "fail", "--cause", "turn-identity", "--evidence", "same report")
+	first, status := checkReview(t, dir)
+	require.Equal(t, 3, status)
+	require.Equal(t, "changes", first.Reason, "a single commit is one occurrence")
+	writeAndCommit(t, dir, "a.md", "second")
+	record("changes", "--structure", "FAIL", "--class", "symptom-fix", "--cause", "turn-identity", "--evidence", "missing origin")
+	res, code := checkReview(t, dir)
+	require.Equal(t, 3, code)
+	require.Equal(t, "repeated_cause", res.Reason)
+	session := "review-structural-fix"
+	t.Cleanup(func() { resetStopState(session) })
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "add.go"), []byte("package stopgate\n\nfunc Add(a, b int) int { return b + a }\n"), 0o644))
+	require.Empty(t, runStop(t, dir, session).Decision)
+	reviewCommit(t, dir, "fix")
+	record("pass", "--evidence", "tests passed", "--resolves-cause", "unrelated")
+	res, code = checkReview(t, dir)
+	require.Equal(t, 3, code)
+	require.Contains(t, res.Message, "turn-identity")
+	record("pass", "--evidence", "checked both entry points", "--resolves-cause", "turn-identity")
+	res, code = checkReview(t, dir)
+	require.Equal(t, 0, code, res.Message)
+	_, _, code = runReview(t, dir, "record", "--verdict", "pass", "--evidence", "class: symptom-fix cause: turn-identity")
+	require.Equal(t, 1, code)
+}

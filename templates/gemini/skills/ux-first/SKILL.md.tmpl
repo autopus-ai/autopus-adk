@@ -31,20 +31,28 @@ auto ux start checkout --flow "장바구니에서 결제 완료까지 비회원 
 
 ## 2. 레퍼런스를 조사한다 (한 번, 최대 8개)
 
-먼저 Mobbin MCP 서버가 있는지 봅니다. 지금 쓸 수 있는 도구 목록에 이름이 `mobbin`을 포함하는 MCP 도구가
-있거나, 프로젝트의 `.mcp.json`이나 사용 중인 에이전트 CLI의 MCP 설정에 그런 이름의 서버가 있으면 그것을 씁니다.
+첫 시안 전에 요청을 사용자 작업별로 나누고 `auto ux start`에 작업별 `--screen`을 반복합니다.
+모든 작업의 레퍼런스를 한 번에 조사하고, 각 작업에서 실제로 본 화면과 상태를 비교합니다.
+Mobbin MCP가 있으면 해당 제품 화면을 찾고, 없으면 공개 제품 UI나 공식 문서 속 제품 캡처를 확인합니다.
+Playwright(`playwright-cli` 스킬)로 허용된 화면만 `.autopus/ux/<id>/refs/`에 저장합니다.
+로그인·유료 화면을 우회하거나 캡처를 만들어 내지 않습니다.
 
-- **Mobbin이 있을 때**: 같은 흐름(onboarding, checkout, settings …)을 검색해 실제 앱 화면을 고릅니다.
-- **없을 때**: 웹 검색으로 경쟁 제품과 같은 분야 제품의 공개 페이지, 문서, 앱 스토어 목록을 찾고
-  Playwright(`playwright-cli` 스킬)로 스크린샷을 `.autopus/ux/<id>/refs/`에 저장합니다. 로그인이 필요한
-  화면이나 유료 벽 뒤의 화면은 찍지 않습니다.
-
-레퍼런스마다 무엇을 가져올지와 왜 맞는지를 한 줄씩 기록합니다.
+- 직접 본 제품은 `--kind product`, 문서 속 실제 제품 캡처는 `--kind docs-ui`로 구분합니다.
+  사용법 글과 문서 첫 화면 캡처는 동작 근거(`--kind text`)입니다.
+- `--screen`은 시작할 때 적은 glob입니다. 한 자료가 여러 작업을 뒷받침하면 같은 명령에 반복합니다.
+  실제 화면과 상태, 채택한 배치·상호작용, 이유, 디자인 시스템에 맞춘 변경을 기록합니다.
+- 공개 UI를 볼 수 없으면 대체 자료 URL과 `--kind text --unavailable "비공개 화면, 공식 사용법으로 동작 확인"`을 남깁니다.
 
 ```bash
-auto ux refs checkout --url "https://example.com/checkout" --pattern "결제 수단을 한 화면에 펼침" \
-  --why "단계 수를 줄여 이탈을 줄인다" --screenshot example-checkout.png --source web
+auto ux refs checkout --screen "app/checkout/**" --url "https://example.com/checkout" \
+  --kind product --observed "결제 수단 선택 전" --pattern "결제 수단을 한 화면에 펼침" \
+  --why "이탈을 줄인다" --adaptation "기존 라디오 그룹과 간격 토큰 사용" --source web
+auto ux status checkout
 ```
+
+저장한 이미지가 있으면 `--screenshot example-checkout.png`를 덧붙입니다(PNG, JPEG, GIF, 16 MiB·1600만 픽셀 이하).
+관찰 내용은 조사자가 확인하며 CLI는 지정한 이미지를 열어 봅니다. 시안 전에 화면별 누락, 텍스트 전용,
+읽지 못한 이미지와 미지정 자료를 알립니다. 경고는 승인을 막지 않습니다. 수를 채우거나 승인을 추가하지 않습니다.
 
 8개가 차면 명령이 거절합니다. 더 좋은 것을 찾았다면 `brief.md`에서 덜 맞는 것을 지우는 대신, 처음부터 가장
 강한 8개만 고릅니다. `refs/`의 스크린샷은 자동으로 git에서 제외됩니다. 다른 제품의 화면은 그 회사의

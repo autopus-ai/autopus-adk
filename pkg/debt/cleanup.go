@@ -23,7 +23,7 @@ func CleanupBrief(items []Item, top int) string {
 	var rest, caps, orphans []Item
 	for _, it := range items {
 		switch it.Kind {
-		case KindTable, KindCircular: // records and review hints have no automatic cleanup
+		case KindTable, KindCircular, KindContextRisk: // records and review hints have no automatic cleanup
 		case KindCapability:
 			caps = append(caps, it)
 		case KindOrphan:

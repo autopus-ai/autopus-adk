@@ -22,6 +22,7 @@ type reviewCheckResult struct {
 	Verdict        string `json:"verdict,omitempty"`
 	Evidence       string `json:"evidence,omitempty"`
 	Reviewer       string `json:"reviewer,omitempty"`
+	Cause          string `json:"cause,omitempty"`
 	LinesSince     int    `json:"code_lines_since_review"`
 	Limit          int    `json:"limit"`
 }
@@ -35,7 +36,7 @@ func newReviewCheckCmd() *cobra.Command {
 		Long: "Exit 0 when the newest review record on base..head (head itself or its nearest reviewed ancestor) is a pass " +
 			"and the product code changed since that commit, counted as the Stop hook counts it, is below the size of a " +
 			"full verification round. Exit 3 names why not: no review recorded, a changes verdict, or grown since the " +
-			"reviewed commit. Exit 1 on a usage or git failure. Run it after CI and before `gh pr merge`. On a reviewed GitHub HEAD, starts background CI observation and only proposes lessons after checks pass unless AUTOPUS_HARNESS_FEEDBACK=off.",
+			"reviewed commit. Repeated structural causes on distinct first-parent commits also block until a verified pass explicitly resolves them. Exit 1 on a usage or git failure. Run it after CI and before `gh pr merge`. On a reviewed GitHub HEAD, starts background CI observation and only proposes lessons after checks pass unless AUTOPUS_HARNESS_FEEDBACK=off.",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -95,19 +96,55 @@ func reviewCheck(cmd *cobra.Command, dir, headRev, baseRev string) (reviewCheckR
 	if len(commits) == 0 {
 		commits = []string{head} // head is already in base: only its own record counts
 	}
+	// Newest first. A verified resolution retires only findings at or
+	// before that commit, never a fresh regression above it.
+	var newest reviewRecord
+	seen := make(map[string]string)
+	resolved := make(map[string]bool)
 	for _, sha := range commits {
 		rec, found, err := repo.read(sha)
 		if err != nil {
 			return reviewCheckResult{}, err
 		}
-		if found {
-			return judgeReviewed(cmd, repo, res, rec), nil
+		if !found {
+			continue
 		}
+		if newest.Head == "" {
+			newest = rec
+		}
+		if len(rec.Resolves) > 0 && verifiedReviewPass(cmd, repo, rec) {
+			for _, cause := range rec.Resolves {
+				resolved[cause] = true
+			}
+		}
+		for _, failure := range rec.Failures {
+			if resolved[failure.Cause] {
+				continue
+			}
+			if later := seen[failure.Cause]; later != "" && later != sha {
+				res.ReviewedCommit, res.Verdict, res.Evidence, res.Reviewer = newest.Head, newest.Verdict, newest.Evidence, newest.Reviewer
+				res.Reason, res.Cause = "repeated_cause", failure.Cause
+				res.Message = fmt.Sprintf("structural cause %s recurred on %s and %s; verify the fix across entry points, then record a pass with --resolves-cause %s", res.Cause, shortSHA(sha), shortSHA(later), res.Cause)
+				return res, nil
+			}
+			seen[failure.Cause] = sha
+		}
+	}
+	if newest.Head != "" {
+		return judgeReviewed(cmd, repo, res, newest), nil
 	}
 	res.Reason = "no_review"
 	res.Message = fmt.Sprintf("no review recorded for %s or any commit in %s..%s; run the one independent review, then "+
 		"`auto review record --head <commit> --verdict pass|changes --evidence \"...\"`", shortSHA(head), shortSHA(base), shortSHA(head))
 	return res, nil
+}
+
+func verifiedReviewPass(cmd *cobra.Command, repo reviewRepo, rec reviewRecord) bool {
+	if rec.Verdict != verdictPass || rec.Verification == nil || rec.Verification.Kind != lastPass {
+		return false
+	}
+	tree, err := repo.tree(cmd.Context(), rec.Head)
+	return err == nil && rec.Tree == tree && rec.Verification.ContentTree == tree
 }
 
 // judgeReviewed decides on the newest record found on the path.
@@ -119,8 +156,7 @@ func judgeReviewed(cmd *cobra.Command, repo reviewRepo, res reviewCheckResult, r
 		res.Message = fmt.Sprintf("the last review, of %s, asked for changes: %s", short, rec.Evidence)
 		return res
 	}
-	if tree, err := repo.tree(cmd.Context(), rec.Head); err != nil || rec.Verification == nil ||
-		rec.Tree != tree || rec.Verification.ContentTree != tree {
+	if !verifiedReviewPass(cmd, repo, rec) {
 		res.Reason = "unverified"
 		res.Message = fmt.Sprintf("the pass recorded for %s does not name a verification run on its tree; record it again "+
 			"with `auto review record`", short)

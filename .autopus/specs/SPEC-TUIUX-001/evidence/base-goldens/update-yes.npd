@@ -9,7 +9,7 @@
 .autopus/backup/<TS>/transaction/
 .autopus/backup/<TS>/transaction/claude-code/
 .autopus/backup/<TS>/transaction/claude-code/.autopus/
-.autopus/backup/<TS>/transaction/claude-code/.autopus/claude-code-manifest.json 0f3f4650459154d56343d377a2cd95f413384fc79fcb5b495a73de4001fc2072
+.autopus/backup/<TS>/transaction/claude-code/.autopus/claude-code-manifest.json fcf47397fdab2b1aea988e89ca37c20adbdd131d411b8e21808c8f7ee67ffc05
 .autopus/backup/<TS>/transaction/claude-code/.autopus/claude-code-permissions.json 1f67bb93d7f5d12c791be89828931e8f7ef57710c2ead761fe38e38f7361a296
 .autopus/backup/<TS>/transaction/claude-code/.claude/
 .autopus/backup/<TS>/transaction/claude-code/.claude/agents/
@@ -75,7 +75,7 @@
 .autopus/backup/<TS>/transaction/claude-code/.claude/skills/testing-strategy/
 .autopus/backup/<TS>/transaction/claude-code/.claude/skills/testing-strategy/SKILL.md 32f626a90f32a07943984a267d6bfb0d2c90c9ba708d0e802509d66415d5fecc
 .autopus/backup/<TS>/transaction/claude-code/.claude/skills/ux-first/
-.autopus/backup/<TS>/transaction/claude-code/.claude/skills/ux-first/SKILL.md 5c581e245f352cbf9f45aba1cc3c89159c8cccaf596f31983716803b953bec49
+.autopus/backup/<TS>/transaction/claude-code/.claude/skills/ux-first/SKILL.md 43831f84c6b9d79bfceb2575b648c1051572f7971497ce9185bcd021edf45d03
 .autopus/backup/<TS>/transaction/claude-code/.claude/skills/verification/
 .autopus/backup/<TS>/transaction/claude-code/.claude/skills/verification/SKILL.md de076e08cddb7b1cecf0fc390725d9289e8df83a4bb38bb6c9d24667dad08e4a
 .autopus/backup/<TS>/transaction/claude-code/.claude/statusline-combined.sh 62219cb455d52cdc2ebcaeacc6e085da074a2c3409410ce152bba93e0d26f01b
@@ -88,7 +88,7 @@
 .autopus/backup/<TS>/transaction/codex/.agents/plugins/
 .autopus/backup/<TS>/transaction/codex/.agents/plugins/marketplace.json 7bac9f0f7c15eecf46023308f334e2122d112d03aa7b498f9e01adabd48ac03c
 .autopus/backup/<TS>/transaction/codex/.autopus/
-.autopus/backup/<TS>/transaction/codex/.autopus/codex-manifest.json 958b8443c1dab99d492d3c108521dd94bf4a112dfc150b4f94509f6275db2e01
+.autopus/backup/<TS>/transaction/codex/.autopus/codex-manifest.json 5ee222b58cf1206bb3a48453572484d572cab04ef5f6a30771aa5e1b982e8013
 .autopus/backup/<TS>/transaction/codex/.autopus/plugins/
 .autopus/backup/<TS>/transaction/codex/.autopus/plugins/auto/
 .autopus/backup/<TS>/transaction/codex/.autopus/plugins/auto/.codex-plugin/
@@ -144,13 +144,13 @@
 .autopus/backup/<TS>/transaction/codex/.codex/skills/codex-testing-strategy/
 .autopus/backup/<TS>/transaction/codex/.codex/skills/codex-testing-strategy/SKILL.md 44f2cd72c1f197fd33d3015ca55ad84359f3cf59181d48695f81335611253dad
 .autopus/backup/<TS>/transaction/codex/.codex/skills/codex-ux-first/
-.autopus/backup/<TS>/transaction/codex/.codex/skills/codex-ux-first/SKILL.md 5e2d65c465ea6a101bd6d1a1ea7aecb10808b2e6568fda8df928c3e0a236e0bf
+.autopus/backup/<TS>/transaction/codex/.codex/skills/codex-ux-first/SKILL.md 6effada2091da2a3ae47c672c45c5a14243b0eb1ac3e2adc0f5be35ff179fef9
 .autopus/backup/<TS>/transaction/codex/.codex/skills/codex-verification/
 .autopus/backup/<TS>/transaction/codex/.codex/skills/codex-verification/SKILL.md e7e53eff1eebcd2687428180a538ef2b981596cb5f5a83d879e46219c0f8143a
-.autopus/backup/<TS>/transaction/codex/AGENTS.md 70fac9ee7bd06562238162eafb0f223c1b1f56f4907c19109e9a0cdb2ded85f0
-.autopus/claude-code-manifest.json 0f3f4650459154d56343d377a2cd95f413384fc79fcb5b495a73de4001fc2072
+.autopus/backup/<TS>/transaction/codex/AGENTS.md d4ae83b0e359126cf5b540145f502663c6e99cfa06e52b5188c4b185c71bbb63
+.autopus/claude-code-manifest.json fcf47397fdab2b1aea988e89ca37c20adbdd131d411b8e21808c8f7ee67ffc05
 .autopus/claude-code-permissions.json 1f67bb93d7f5d12c791be89828931e8f7ef57710c2ead761fe38e38f7361a296
-.autopus/codex-manifest.json 8dd5b9116a7555b5d6d0dd184a4da9150ec962d2abe0550044ba5903427a4a0c
+.autopus/codex-manifest.json 0edbd6a76b9b7312fd19ca0295ebbf333eb7c72a2d36fe192aecc7069e23d6e5
 .autopus/context/
 .autopus/context/constraints.yaml d8b3a0714389a30b7aca1986fbb71235900e14c9dddfe50fdbbb758698d0b26e
 .autopus/plugins/
@@ -163,12 +163,12 @@
 .autopus/txns/
 .autopus/txns/<TX>-claude-code/
 .autopus/txns/<TX>-claude-code/
-.autopus/txns/<TX>-claude-code/journal.json 74063231b2e58fefa1e2d1a4b2114f9a42d88dca0f2945c714c70bf8d4eb888d
-.autopus/txns/<TX>-claude-code/journal.json c1cc9b62be534d682ce4a88359cef01da5fc5462ec30f98fdd6489ffb837097b
+.autopus/txns/<TX>-claude-code/journal.json 8da87c492c13589db80f19ea1d1cd683affef55c05cf08c85f781dae9b2e43e3
+.autopus/txns/<TX>-claude-code/journal.json aa09edb37e34a5928025a7a496ad86e61a1c0a3afd2e9c04ff4fc6ccd4351768
 .autopus/txns/<TX>-codex/
 .autopus/txns/<TX>-codex/
-.autopus/txns/<TX>-codex/journal.json 15c18f72bab6c27af4d169d30193294b9034e9224332edc68e889f23b4c463a2
-.autopus/txns/<TX>-codex/journal.json 4525ae55070b15fb0b110baeccdb2a31aecac9e50b68d9886c6091412eeef1fb
+.autopus/txns/<TX>-codex/journal.json 868a15c7193a8ba8ea2025445420cd6a639dc2bddec87a2f412da621d696406c
+.autopus/txns/<TX>-codex/journal.json efbecb13bafb9f0aadf66dac9260356631e77caa83753e300c6e781a35a5f4e0
 .claude/
 .claude/agents/
 .claude/agents/autopus/
@@ -192,7 +192,7 @@
 .claude/rules/autopus/autonomy.md 99189b079865769d577076dea4b9221b0e8025a21796c7b75a64fdeaea011157
 .claude/rules/autopus/file-size-limit.md c4250d144ef919d17b6edb7ee3f28b9bfa4902bfb5e5fdf0c0e13f0c9a29751c
 .claude/rules/autopus/language-policy.md 7da1d2d97e862b6250d06bbbdba503cccb2faa38b6fc59585a25ea91c5e593c3
-.claude/rules/implementation-checklist.md 4b06eeac94dcc1df8b44ce3e13d83a1d2254cee2c8ca759e3956faeca53cd40c
+.claude/rules/implementation-checklist.md 82358ee9c9347866cbc768cf72ae404ad47d1bac3a3ac5a825b1063631c93325
 .claude/settings.json 7848aad17b9d7569379b69b3ed96033cc94a52b89ea9f23920c5d49bcefd12ab
 .claude/skills/
 .claude/skills/auto-doctor/
@@ -234,7 +234,7 @@
 .claude/skills/testing-strategy/
 .claude/skills/testing-strategy/SKILL.md 32f626a90f32a07943984a267d6bfb0d2c90c9ba708d0e802509d66415d5fecc
 .claude/skills/ux-first/
-.claude/skills/ux-first/SKILL.md 5c581e245f352cbf9f45aba1cc3c89159c8cccaf596f31983716803b953bec49
+.claude/skills/ux-first/SKILL.md 43831f84c6b9d79bfceb2575b648c1051572f7971497ce9185bcd021edf45d03
 .claude/skills/verification/
 .claude/skills/verification/SKILL.md de076e08cddb7b1cecf0fc390725d9289e8df83a4bb38bb6c9d24667dad08e4a
 .claude/statusline-combined.sh 62219cb455d52cdc2ebcaeacc6e085da074a2c3409410ce152bba93e0d26f01b
@@ -288,12 +288,12 @@
 .codex/skills/codex-testing-strategy/
 .codex/skills/codex-testing-strategy/SKILL.md 44f2cd72c1f197fd33d3015ca55ad84359f3cf59181d48695f81335611253dad
 .codex/skills/codex-ux-first/
-.codex/skills/codex-ux-first/SKILL.md 5e2d65c465ea6a101bd6d1a1ea7aecb10808b2e6568fda8df928c3e0a236e0bf
+.codex/skills/codex-ux-first/SKILL.md 6effada2091da2a3ae47c672c45c5a14243b0eb1ac3e2adc0f5be35ff179fef9
 .codex/skills/codex-verification/
 .codex/skills/codex-verification/SKILL.md e7e53eff1eebcd2687428180a538ef2b981596cb5f5a83d879e46219c0f8143a
 .gitignore 4f7d43026edc6b93fb6f86432bd468546190d54b16e52fce7a62493e29f61af2
 .mcp.json 1f22bf268cf4a1da19c1f70a80a5e4383569e1ff23a999a6563073ef2d74d7f4
-AGENTS.md 70fac9ee7bd06562238162eafb0f223c1b1f56f4907c19109e9a0cdb2ded85f0
+AGENTS.md d4ae83b0e359126cf5b540145f502663c6e99cfa06e52b5188c4b185c71bbb63
 CLAUDE.md c545ddc92863f8c297a39249698361a128cb1699921531c583adca7813478dc8
 DESIGN.md b3b2dd95d090a98d487007abf90ecefafe0db03d32d455ce35037707a563b54f
 autopus.yaml d0a4c05efc9bf129096efa8a54d94655a6cc3c797a29ed4da696c26ad4847421

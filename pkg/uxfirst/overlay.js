@@ -18,6 +18,7 @@
     "<style>" +
     ".bar{position:fixed;right:12px;bottom:12px;max-width:calc(100vw - 48px);max-height:50vh;overflow:auto;display:flex;flex-wrap:wrap;overflow-wrap:anywhere;gap:8px;align-items:center;pointer-events:auto;" +
     "font:13px/1.4 system-ui,sans-serif;background:#111;color:#fff;padding:8px 10px;border-radius:8px;box-shadow:0 4px 16px rgba(0,0,0,.3)}" +
+    "details{flex-basis:100%;max-width:560px;white-space:pre-wrap}summary{cursor:pointer;color:#ffda86}" +
     "button{font:inherit;border:0;border-radius:6px;padding:6px 10px;cursor:pointer;background:#333;color:#fff}" +
     "button:disabled{cursor:default;opacity:.65}.summary{flex-basis:100%;max-width:560px;white-space:pre-wrap}button.on{background:#2563eb}button.ok{background:#16a34a}" +
     ".hl{position:fixed;border:2px solid #2563eb;background:rgba(37,99,235,.08);pointer-events:none;display:none}" +
@@ -31,7 +32,7 @@
     "<div class='hl'></div><div class='pins'></div>" +
     "<div class='panel'><div class='target'></div><textarea placeholder='What should change here?'></textarea>" +
     "<div class='row'><button class='cancel'>Cancel</button><button class='save on'>Save note</button></div></div>" +
-    "<div class='bar'><strong class='summary'></strong><span class='msg' role='status'>UX review</span><button class='annotate'>Annotate</button>" +
+    "<div class='bar'><strong class='summary'></strong><details><summary>Screen evidence</summary><div class='evidence'></div></details><span class='msg' role='status'>UX review</span><button class='annotate'>Annotate</button>" +
     "<button class='approve ok'>Approve</button></div>";
   var $ = function (sel) { return root.querySelector(sel); };
   var hl = $(".hl"), pins = $(".pins"), panel = $(".panel"), msg = $(".msg");
@@ -172,6 +173,14 @@
     if (document.hidden) { return; }
     api("GET", "/__ux/status").then(function (s) {
       if (s.review !== review) { show("Reload required"); return; }
+      var rows = s.evidence || [];
+      var gaps = rows.filter(function (row) { return row.state !== "observed"; });
+      $("summary").textContent = "Screen evidence" + (gaps.length ? " · " + gaps.map(function (row) {
+        return row.screen + ": " + row.state;
+      }).join(", ") : "");
+      $(".evidence").textContent = rows.map(function (row) {
+        return [row.screen + ": " + row.state].concat(row.details || []).join("\n");
+      }).join("\n\n");
       show(s.state, s.choice);
     }).catch(function () { if (!approve.disabled) { say("Review server unavailable"); } });
   }
@@ -183,6 +192,7 @@
       .then(function (data) { show("approved", data.choice); say("Approval recorded"); })
       .catch(function (e) { say("Not approved: " + e.message); refreshStatus(); });
   });
+  refreshStatus();
   window.addEventListener("focus", refreshStatus);
   window.setInterval(refreshStatus, 5000);
 

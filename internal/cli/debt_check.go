@@ -53,7 +53,8 @@ func changeJudge(ctx context.Context, root, ref string, base debt.Baseline) (deb
 }
 
 func newDebtCheckCmd() *cobra.Command {
-	var baseRef string
+	var baseRef, profile, before, after string
+	var entrypoints []string
 	var keys bool
 	cmd := &cobra.Command{
 		Use:   "check",
@@ -77,11 +78,18 @@ func newDebtCheckCmd() *cobra.Command {
 				return err
 			}
 			out := cmd.OutOrStdout()
+			if err := checkReproFlip(out, before, after); err != nil {
+				return err
+			}
+			warnFixPaths(cmd.Context(), out, root, baseRef)
+			if err := checkPathCoverage(cmd.Context(), out, root, profile, entrypoints); err != nil {
+				return err
+			}
 			if warning != "" {
 				fmt.Fprintln(out, warning)
 			}
 			for _, it := range items {
-				if it.Kind == debt.KindCircular {
+				if it.Kind == debt.KindCircular || it.Kind == debt.KindContextRisk {
 					fmt.Fprintln(out, "report only: "+it.String())
 				}
 			}
@@ -105,6 +113,10 @@ func newDebtCheckCmd() *cobra.Command {
 			return nil
 		},
 	}
+	cmd.Flags().StringVar(&before, "repro-before", "", "Isolated reviewer bug assertion (go test -json before fix, must pass)")
+	cmd.Flags().StringVar(&after, "repro-after", "", "Same reviewer assertion after fix (must fail)")
+	cmd.Flags().StringVar(&profile, "coverprofile", "", "Go coverage profile for the isolated regression test")
+	cmd.Flags().StringArrayVar(&entrypoints, "entrypoint", nil, "Expected function location from go tool cover -func (module/file.go:line, repeatable)")
 	cmd.Flags().StringVar(&baseRef, "base", "", "The branch or commit the change started from (default: merge base with origin/HEAD)")
 	cmd.Flags().BoolVar(&keys, "keys", false, "Also print each new item that can be declared a false positive as a row of "+debt.FalsePositivesPath)
 	return cmd
@@ -140,7 +152,7 @@ func newDebtBaselineCmd() *cobra.Command {
 			recorded := 0
 			for _, it := range items {
 				switch it.Kind {
-				case debt.KindMirror, debt.KindOrphan, debt.KindChurnedPin, debt.KindCircular, debt.KindDeclaration:
+				case debt.KindMirror, debt.KindOrphan, debt.KindChurnedPin, debt.KindCircular, debt.KindDeclaration, debt.KindContextRisk, debt.KindInvariant:
 					continue
 				}
 				if !recordOnly(it) {

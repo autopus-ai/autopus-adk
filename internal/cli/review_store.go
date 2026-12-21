@@ -14,19 +14,26 @@ import (
 	"github.com/insajin/autopus-adk/pkg/harnessfb"
 )
 
+type reviewFailure struct {
+	Structure string `json:"structure"`
+	Class     string `json:"class,omitempty"`
+	Cause     string `json:"cause"`
+}
+
 // reviewRecord ties the one independent review of a change to the commit
 // it reviewed, so a check at merge time, in any worktree of the repository,
 // can tell which head was reviewed, the verdict, and the verification run
 // the verdict relied on.
 type reviewRecord struct {
-	Head       string    `json:"head"`
-	Tree       string    `json:"tree"`
-	Verdict    string    `json:"verdict"`
-	Evidence   string    `json:"evidence"`
-	Reviewer   string    `json:"reviewer,omitempty"`
-	RecordedAt time.Time `json:"recorded_at"`
-	// Verification is the Stop hook run a pass relied on; a changes
-	// verdict needs none.
+	Head       string          `json:"head"`
+	Tree       string          `json:"tree"`
+	Verdict    string          `json:"verdict"`
+	Evidence   string          `json:"evidence"`
+	Reviewer   string          `json:"reviewer,omitempty"`
+	RecordedAt time.Time       `json:"recorded_at"`
+	Failures   []reviewFailure `json:"failures,omitempty"`
+	Resolves   []string        `json:"resolves,omitempty"`
+	// Verification is the Stop hook run a pass relied on.
 	Verification *reviewVerification `json:"verification,omitempty"`
 }
 

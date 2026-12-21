@@ -84,7 +84,7 @@ func (i Item) String() string {
 		s += fmt.Sprintf(": %s, also at %s", i.Text, strings.Join(also, ", "))
 	case KindCapability:
 		s += fmt.Sprintf(" %s; %d other implementation(s)", i.Text, len(i.Also))
-	case KindTable, KindOrphan, KindChurnedPin, KindDeclaration, KindUnsafeWrite, KindVacuous, KindSafeHelper, KindCircular:
+	case KindTable, KindOrphan, KindChurnedPin, KindDeclaration, KindUnsafeWrite, KindVacuous, KindSafeHelper, KindCircular, KindContextRisk, KindInvariant:
 		s += " " + i.Text
 	}
 	return s
@@ -246,6 +246,7 @@ func ScanWith(ctx context.Context, root string, opt Options) ([]Item, error) {
 		}
 	}
 	items = append(items, writeItems(files, x.Files, opt.SafeWriteHelpers)...)
+	items = append(items, contextItems(files, x.Files, reg)...)
 	items = append(items, vacuousItems(files, x.Files)...)
 	rustParents := rustTestParents(files, x.Files)
 	items = append(items, circularItems(files, x.Files, rustParents)...)

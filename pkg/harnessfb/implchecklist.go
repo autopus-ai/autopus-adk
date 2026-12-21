@@ -61,7 +61,7 @@ var DefectClasses = []DefectClass{
 	{"symptom-fix", "Fixing only one caller", "For bugs, reproduce the failure and trace the input to the first violated rule to confirm the root cause. " +
 		"Before editing, run `auto impact --find <symbol-or-role>` and inspect the owners and callers. Find all affected entry points and the code that owns the rule. Route callers with the same contract through one implementation. " +
 		"Reuse the existing owner, remove redundant workarounds, and keep distinct contracts separate. Explain any necessary differences. " +
-		"Run the same case through each affected path and check that intentional differences still hold. " +
+		"Run the same case through each affected path and check that intentional differences still hold. Add a Fix-Path trailer per entry point to fix commits (name followed by fixed, verified, or excluded with a reason). For Go use auto debt check --coverprofile with --entrypoint to verify the regression path. " +
 		"Before review, simplify redundant branches within scope, preserve intentional boundaries and rerun affected tests on the final diff. Report the cause, shared fix and evidence. If a path still fails, revisit the cause before adding an exception.", ""},
 }
 
