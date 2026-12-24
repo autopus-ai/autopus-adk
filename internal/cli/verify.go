@@ -53,6 +53,7 @@ func newVerifyCmd() *cobra.Command {
 	cmd.AddCommand(newVerifyRewakeCmd())
 	cmd.AddCommand(newVerifyTeammateIdleCmd())
 	cmd.AddCommand(newVerifyPlanCmd())
+	cmd.AddCommand(newVerifyPolicyCmd())
 	cmd.AddCommand(newVerifyMutateCmd())
 	cmd.AddCommand(newVerifyHostileCmd())
 	cmd.AddCommand(newVerifyLanguageCmd())

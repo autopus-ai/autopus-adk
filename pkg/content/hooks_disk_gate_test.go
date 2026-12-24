@@ -45,3 +45,24 @@ func TestDiskGateHook_CPUGateAloneStillRegistersIt(t *testing.T) {
 	assert.Equal(t, 1, diskGateHooks(t, both, "claude-code"), "cpu_gate needs the hook even with disk_gate off")
 	assert.Equal(t, 1, diskGateHooks(t, config.HooksConf{CPUGate: &on}, "claude-code"), "registered once, not twice")
 }
+
+func TestTestGateHook_StandsAloneWhenTheMachineChecksAreOff(t *testing.T) {
+	t.Parallel()
+	off := false
+	commands := func(cfg config.HooksConf, platform string) (out []string) {
+		hooks, _, err := GenerateHookConfigs(cfg, platform, true)
+		require.NoError(t, err)
+		for _, hook := range hooks {
+			if hook.Command == diskGateCommandLine || hook.Command == testGateCommandLine {
+				out = append(out, hook.Command)
+			}
+		}
+		return out
+	}
+	noDisk := config.HooksConf{DiskGate: &config.DiskGateConf{Enabled: &off}}
+	assert.Equal(t, []string{diskGateCommandLine}, commands(config.HooksConf{}, "claude-code"), "one hook runs every check")
+	assert.Equal(t, []string{testGateCommandLine}, commands(noDisk, "claude-code"))
+	assert.Empty(t, commands(noDisk, "codex"))
+	noDisk.TestGate = &off
+	assert.Empty(t, commands(noDisk, "claude-code"))
+}

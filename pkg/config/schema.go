@@ -242,6 +242,11 @@ type HooksConf struct {
 	// switch, because an auto binary that predates this key refuses a config
 	// carrying it. Read it through IsCPUGateEnabled.
 	CPUGate *bool `yaml:"cpu_gate,omitempty"`
+	// TestGate lets a PreToolUse hook refuse a broad test run that the
+	// project's CI or its Stop hook repeats anyway. AUTOPUS_TEST_GATE=on|off
+	// overrides it. Unset means on and is never written, so older binaries
+	// keep loading a default config. Read it through IsTestGateEnabled.
+	TestGate *bool `yaml:"test_gate,omitempty"`
 	// VersionStop lets `auto verify stop` send a session back once when its
 	// changes add or bump a dependency, toolchain or image pin a full release
 	// line behind the latest stable. Read it through IsVersionStopEnabled.

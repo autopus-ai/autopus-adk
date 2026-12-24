@@ -939,6 +939,25 @@ is not matched by default; add heavy targets with `hooks.disk_gate.extra_command
 Turn the gate off with `hooks.disk_gate: false` or `AUTOPUS_DISK_GATE=off`. OMP has no pre-tool hook, and
 the other platforms do not register the gate yet; run `auto disk check` before heavy steps there.
 
+**The test gate (Claude Code).** The same hook refuses a broad test run that only repeats what the project's own CI does.
+Nothing is configured: each time a session starts a whole-suite or whole-package run (go, cargo, vitest, jest,
+playwright or pytest, also through a package script, make target, lease, `sh -c` or a script file outside the
+repository), the gate reads `.github/workflows` as it is now. If a pull request job runs the same tests, or the Stop
+hook will at the end of the turn, the command is refused with the narrower one to run. Everything CI does not repeat
+passes: a `-run` filter or a test file, build tags or `-race` CI does not use, `-count` above 1, a coverage profile, go
+packages with fewer than 20 tests, and any command or workflow it cannot read. It also points a hand-written mutation
+loop over Go code at `auto verify mutate`.
+
+```bash
+auto verify policy                                  # what is covered here, and whether the gate is on
+AUTOPUS_TEST_REASON='CI failure to reproduce' go test ./...   # run one anyway; the reason is counted
+```
+
+For a suite CI starts in a way the text does not show, add `# autopus:covers go test -tags integration ./internal/store`
+to the `run:` script of that step. `hooks.test_gate: false` or `AUTOPUS_TEST_GATE=off` turns the gate off;
+`auto harness metrics` counts refusals and reasons. GitHub Actions is the only CI it reads. Design:
+[docs/design/test-gate.md](docs/design/test-gate.md).
+
 On a machine several sessions share, `AUTOPUS_CPU_GATE=on` (off by default) makes the same hook gate on
 CPU too (the hook is there when the disk gate is, by default with `machine_ops` on, or with `hooks.cpu_gate: true`). While a CPU lease runs or waits and the lease's own admission check would hold a waiter (the
 1-minute load plus recent grants the average does not show yet, above `disk.lease.max_load_ratio` × the

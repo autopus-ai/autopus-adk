@@ -53,7 +53,8 @@ const ciReportLong = "Measures a GitHub Actions repository from the jobs API tim
 	"through your own `gh` login, and lints the workflow files of the local checkout. It reports per-job median and " +
 	"p90 run and queue time, end-to-end run time per event, busy minutes per runner, minutes lost to failed, " +
 	"cancelled, and rerun attempts, push runs that re-test a tree a PR run already passed, and PR runs that kept " +
-	"running after a newer push. Findings are ranked by severity, then by minutes per day.\n\n" +
+	"running after a newer push. Findings are ranked by severity, then by minutes per day; the " +
+	"slowest steps inside the jobs are named, and every finding carries a proposal. Nothing is changed.\n\n" +
 	"It only reads. Requests are bounded by --max-requests, at most 4 run at a time, and responses are cached in a " +
 	"temporary directory for the run. With more runs than --limit-runs, an evenly spaced sample is measured and " +
 	"totals are scaled by the reported factor.\n\n" +

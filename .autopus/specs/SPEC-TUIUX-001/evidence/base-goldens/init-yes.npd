@@ -2,7 +2,7 @@
 .agents/plugins/
 .agents/plugins/marketplace.json 7bac9f0f7c15eecf46023308f334e2122d112d03aa7b498f9e01adabd48ac03c
 .autopus/
-.autopus/claude-code-manifest.json 67db35e52914ba50a945bf5aa5696c851e8b794f04216f5ae8cb8da9e6b00d71
+.autopus/claude-code-manifest.json 7815f6243ac6a88cf7791a809fbc37fa358c8a3c52831cb39b0dfbd958ceedc1
 .autopus/claude-code-permissions.json 1f67bb93d7f5d12c791be89828931e8f7ef57710c2ead761fe38e38f7361a296
 .autopus/codex-manifest.json af28df5d36049a02b5fc246057c6452a8e2140a5bfc40a7ae6138fba1cf30d41
 .autopus/context/
@@ -16,7 +16,7 @@
 .autopus/plugins/auto/skills/auto/SKILL.md 6f29e4b9baa300865f114e0affa5872691e3136d50f9bea40d84c70e40e9d311
 .autopus/txns/
 .autopus/txns/<TX>-claude-code/
-.autopus/txns/<TX>-claude-code/journal.json fdf9832585f3dc78ca7fab0138db976c4d4d6de55193df92b9f23630915af3ef
+.autopus/txns/<TX>-claude-code/journal.json 760728062a4cdfb5b25d56d848f8f19a06979fb9b8b4422a137b6aa235258e40
 .autopus/txns/<TX>-codex/
 .autopus/txns/<TX>-codex/journal.json a9d8188c9016a29ecfd92aad73fd11982018a21886a7d808e58ba6dcf53d95a8
 .claude/
@@ -39,11 +39,11 @@
 .claude/hooks/task-created-validate.sh 8f388b7993fd0deaa3795b614484ec873ad05bf6f0eb108770ad177e18f1b595
 .claude/rules/
 .claude/rules/autopus/
-.claude/rules/autopus/autonomy.md e4d669167d060b857b36a8d2777bd1bce7eac0824211761195f01e76fe3bd6d0
+.claude/rules/autopus/autonomy.md eecf9e68795ca1237b23280fd4428a7a6ff1487e4311acfc6120ef4f24123228
 .claude/rules/autopus/file-size-limit.md c4250d144ef919d17b6edb7ee3f28b9bfa4902bfb5e5fdf0c0e13f0c9a29751c
 .claude/rules/autopus/language-policy.md 7da1d2d97e862b6250d06bbbdba503cccb2faa38b6fc59585a25ea91c5e593c3
 .claude/rules/implementation-checklist.md 82358ee9c9347866cbc768cf72ae404ad47d1bac3a3ac5a825b1063631c93325
-.claude/settings.json 7848aad17b9d7569379b69b3ed96033cc94a52b89ea9f23920c5d49bcefd12ab
+.claude/settings.json ee146717709251bd76b887d23fb19d076a968400d5d1d1e550aa88f8272d5550
 .claude/skills/
 .claude/skills/auto-doctor/
 .claude/skills/auto-doctor/SKILL.md 9796d1b85cf212c04b25af789c6b67febd53a933c791b78e22d9b83b713443ee

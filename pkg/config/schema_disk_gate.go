@@ -85,3 +85,7 @@ func (h HooksConf) DiskGateExtraCommands() []string {
 func (h HooksConf) IsCPUGateEnabled() bool {
 	return h.CPUGate != nil && *h.CPUGate
 }
+
+// IsTestGateEnabled reports whether broad test runs that CI or the Stop hook
+// repeats are refused. Unset means on: without such coverage it does nothing.
+func (h HooksConf) IsTestGateEnabled() bool { return h.TestGate == nil || *h.TestGate }

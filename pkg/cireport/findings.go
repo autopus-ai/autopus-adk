@@ -30,6 +30,7 @@ type Finding struct {
 	Kind          string  `json:"kind"`
 	Title         string  `json:"title"`
 	Evidence      string  `json:"evidence"`
+	Proposal      string  `json:"proposal"`
 	MinutesPerDay float64 `json:"minutes_per_day"`
 }
 
@@ -65,6 +66,7 @@ func rankFindings(r *Report) []Finding {
 				MinutesPerDay: j.MinutesPerDay})
 		}
 	}
+	out = append(out, slowSteps(r)...)
 	w := r.Waste
 	if discarded := w.DiscardedMinutes; discarded > 0 && w.TotalMinutes > 0 {
 		sev := SeverityLow
@@ -113,6 +115,7 @@ func rankFindings(r *Report) []Finding {
 	})
 	for i := range out {
 		out[i].Rank = i + 1
+		out[i].Proposal = proposal(out[i].Kind)
 		out[i].MinutesPerDay = round3(out[i].MinutesPerDay)
 	}
 	if out == nil {

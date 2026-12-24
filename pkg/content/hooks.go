@@ -77,9 +77,12 @@ func generateCLIHooks(cfg config.HooksConf, platform string) ([]adapter.HookConf
 	// One hook serves both checks: hooks.cpu_gate alone still needs it. The
 	// AUTOPUS_CPU_GATE switch is read when the hook runs, so it acts through
 	// this same hook, which is registered when the disk gate is on (by
-	// default when machine_ops is) or hooks.cpu_gate is set.
+	// default when machine_ops is) or hooks.cpu_gate is set. The test gate
+	// shares it, and gets the hook in its tests-only form otherwise.
 	if cfg.IsDiskGateEnabled() || cfg.IsCPUGateEnabled() {
-		hooks = appendDiskGateHook(hooks, platform)
+		hooks = appendDiskGateHook(hooks, platform, diskGateCommandLine)
+	} else if cfg.IsTestGateEnabled() {
+		hooks = appendDiskGateHook(hooks, platform, testGateCommandLine)
 	}
 
 	// Lore check: not added as PreToolUse hook — it runs via git commit-msg hook only.

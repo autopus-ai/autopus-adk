@@ -654,3 +654,11 @@ RC에 TUIUX 밖의 생성 내용 변경이 더 들어오면 golden은 다시 깨
 - 차이: NPD 다섯 개에서 두 플랫폼의 ux-first 스킬, `.claude/rules/autopus/autonomy.md`, `AGENTS.md`의 checksum과 두 manifest,
   두 journal(update 흐름은 backup 사본까지)만 바뀐다. 더해지거나 사라진 경로는 없다.
 - 검증: 기록 뒤 두 테스트가 env 없이 통과한다.
+
+## 2026-12-24: 테스트 게이트 (feat/test-policy)
+
+- 원인: `content/skills/ci-optimize.md`와 `content/rules/autonomy.md`의 문장을 고치고, `machine_ops: false`로 만드는 새 프로젝트의
+  Claude Code 설정에 PreToolUse hook `auto disk gate --only tests`를 더했다.
+- 기록: `UPDATE_GOLDEN=1 go test ./internal/cli -run '^(TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput|TestInitReview_S6ShowsTheSettingsBeforeAnyWrite)$'`.
+- 차이: NPD 다섯 개의 checksum만 바뀐다. 더해지거나 사라진 경로는 없다.
+- 검증: 기록 뒤 두 테스트가 env 없이 통과한다.

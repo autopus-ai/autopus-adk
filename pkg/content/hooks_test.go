@@ -81,6 +81,7 @@ func TestGenerateHookConfigs_AllDisabled(t *testing.T) {
 		ReactReview:    false,
 		EditGuard:      new(false),
 		DiskGate:       &config.DiskGateConf{Enabled: new(false)},
+		TestGate:       new(false),
 	}
 
 	hooks, gitHooks, err := content.GenerateHookConfigs(cfg, "claude", true)

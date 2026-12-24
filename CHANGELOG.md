@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **CI가 맡는 테스트를 로컬에서 되풀이하지 않는다**: Claude Code 세션이 전체 스위트나 패키지 전체를 돌리려 하면 그 저장소의 PR
+  workflow를 읽어, 같은 테스트를 CI나 Stop hook이 돌릴 때만 거절하고 좁은 명령을 알려 준다. 설정은 필요 없다. 손으로 짠 Go 변이
+  루프는 `auto verify mutate`로 안내한다. `AUTOPUS_TEST_REASON='<사유>'`로 한 번 실행하고, `hooks.test_gate: false`나
+  `AUTOPUS_TEST_GATE=off`로 끈다. `auto verify policy`가 적용 상태를 보여 준다. [설계](docs/design/test-gate.md)
+- **`auto ci report`가 느린 단계와 제안을 보여 준다**: job 안에서 시간을 가장 많이 쓰는 단계를 찾고 finding마다 개선 제안을 붙인다.
+  workflow는 바꾸지 않는다.
+- **자동 디스크 회수가 스크래치패드를 훑지 않는다**: 지우지도 않을 폴더 전체를 매번 읽어 공용 기계의 CPU를 썼다. `auto qa exec`의
+  케이스 안에서는 자동 회수를 띄우지 않아, 케이스가 끝난 뒤 남아 도는 프로세스가 생기지 않는다.
+- **큰따옴표 안의 `$(…)`를 셸처럼 읽는다**: 커밋 메시지나 PR 본문에 적힌 명령을 디스크·CPU 게이트가 실행으로 오해하던 오류를 고쳤다.
+
 - **UI 디자인은 레퍼런스부터 시작한다**: 새 화면·흐름·개편이면 에이전트가 요청 없이도 실제 제품 화면을 조사하도록 항상 적용되는
   규칙과 `ux-first` 스킬을 바꿨다. Stop 게이트는 화면마다 열리는 스크린샷이 있는 제품 레퍼런스 2개를 요구하고, 기존 화면을
   크게 다시 쓴 변경도 확인한다. `auto ux refs --kind product|docs-ui`는 `--screenshot`, `--observed`, `--adaptation`이 없으면 거절한다.

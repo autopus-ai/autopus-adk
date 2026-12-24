@@ -15,6 +15,9 @@ beyond the coordinate move below this comment. -->
   screens unasked, and the Stop gate needs two product references per new or largely rewritten screen.
 - `auto ux serve`, `notes`, `approve` and `start --choice` are removed. Results are shown as images in the chat.
   Screens approved by an earlier version stay covered. See [UX first](../design/ux-first.md).
+- A Claude Code session no longer repeats whole-suite tests that the project's pull request CI or its Stop hook runs
+  (`hooks.test_gate`, on by default; `auto verify policy`), and `auto ci report` names the slowest steps with proposals.
+  See [Test gate](../design/test-gate.md).
 - The A72 pins and the A41 through A60 phase chain lines were carried to
   `verify-public-key-lineage-shipped-pins-a57.sh` before this move.
 

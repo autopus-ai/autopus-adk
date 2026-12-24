@@ -27,6 +27,7 @@ func writeCIReportText(w io.Writer, r cireport.Report) {
 			perDay = fmt.Sprintf(" [%.1f min/day]", f.MinutesPerDay)
 		}
 		line("  %d. [%s] %s: %s%s", f.Rank, f.Severity, f.Title, f.Evidence, perDay)
+		line("     proposal: %s", f.Proposal)
 	}
 	line("jobs (run and queue in minutes, by minutes/day):")
 	for i, j := range r.JobStats {
@@ -36,6 +37,15 @@ func writeCIReportText(w io.Writer, r cireport.Report) {
 		}
 		line("  %s / %s: n=%d run median %.1f p90 %.1f, queue median %.1f p90 %.1f, %.1f min/day",
 			j.Workflow, j.Job, j.Count, j.RunMedianSec/60, j.RunP90Sec/60, j.QueueMedianSec/60, j.QueueP90Sec/60, j.MinutesPerDay)
+	}
+	line("steps (run in minutes, by minutes/day):")
+	for i, s := range r.StepStats {
+		if i == ciTableRows {
+			line("  ... %d more in --json", len(r.StepStats)-i)
+			break
+		}
+		line("  %s / %s / %s: n=%d median %.1f p90 %.1f, %.0f%% of the job", s.Workflow, s.Job, s.Step, s.Count,
+			s.MedianSec/60, s.P90Sec/60, 100*s.JobShare)
 	}
 	line("runs end to end (minutes):")
 	for _, e := range r.EventStats {

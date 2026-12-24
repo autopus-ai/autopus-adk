@@ -177,6 +177,7 @@ func TestIsManagedClaudeHookCommand_GeneratedShapesStayOwned(t *testing.T) {
 		".claude/hooks/task-created-validate.sh",
 		guardCommandLine,
 		`out=$(auto verify language --note) && [ -n "$out" ] && printf '%s\n' "$out"; exit 0`,
+		`out=$(auto disk gate --only tests) && [ -n "$out" ] && printf '%s\n' "$out"; exit 0`,
 	} {
 		assert.True(t, isManagedClaudeHookCommand(command), "generated command: %q", command)
 	}

@@ -33,6 +33,8 @@ const (
 	DebtBlock       = "debt-block"        // Subject: the blocked item
 	DebtBlockLifted = "debt-block-lifted" // by a declaration: a false positive
 	ReviewFindings  = "review-findings"   // Subject: the verdict; Count and Classes: its findings
+	TestGateBlock   = "test-gate-block"   // a test run refused as a repeat; Subject: the tool
+	TestGateReason  = "test-gate-reason"  // one let through; Detail: the reason given
 	TestFlake       = "test-flake"        // Subject: the test; Commit: where it failed and passed
 )
 
@@ -184,6 +186,14 @@ type Summary struct {
 	Reviews        ReviewSummary  `json:"reviews"`
 	Flakes         []Flake        `json:"flakes"`
 	UX             UXSummary      `json:"ux"`
+	TestGate       TestGateCounts `json:"test_gate"`
+}
+
+// TestGateCounts is how often the test gate refused a run, and how often a
+// reason let one through.
+type TestGateCounts struct {
+	Refused    int `json:"refused"`
+	WithReason int `json:"with_reason"`
 }
 
 // Summarize counts events at or after since (zero: all); pending counts
@@ -219,6 +229,10 @@ func Summarize(events []Event, since time.Time, contextPending, debtPending int)
 			s.DebtBlocks.Total++
 		case DebtBlockLifted:
 			s.DebtBlocks.FalsePositives++
+		case TestGateBlock:
+			s.TestGate.Refused++
+		case TestGateReason:
+			s.TestGate.WithReason++
 		}
 	}
 	s.Context.Pending, s.Debt.Pending = contextPending, debtPending

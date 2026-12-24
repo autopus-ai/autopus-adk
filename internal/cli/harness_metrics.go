@@ -66,7 +66,7 @@ func newHarnessMetricsCmd() *cobra.Command {
 			"and how many a declaration lifted (counted as false positives), facts retired by moving up, shared-path compliance from explicit Structure verdicts and symptom-fix findings, the findings of each " +
 			"independent review per implementation-checklist class (from the reviewer's class tags; untagged findings are " +
 			"unclassified), tests recorded as flaky at least twice (see auto verify flakes), and the UX-first counts " +
-			"(prototypes served, revision rounds after notes, approvals, waivers and exemption comments, UX gate blocks). Events are kept in " +
+			"(prototypes served, revision rounds after notes, approvals, waivers and exemption comments, UX gate blocks), and test runs the test gate refused or let through with a reason. Events are kept in " +
 			"the git common directory, shared by worktrees, never committed. --since limits them to a recent period.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -117,6 +117,7 @@ func printFieldSummary(w io.Writer, s fieldmetrics.Summary) {
 	u := s.UX
 	fmt.Fprintf(w, "- UX first(auto ux): 레퍼런스 조사 완료 %d, 면제 %d, 차단 %d\n",
 		u.Researched, u.Waivers, u.Blocks)
+	fmt.Fprintf(w, "- 테스트 게이트: 중복 실행 차단 %d, 사유를 적고 실행 %d\n", s.TestGate.Refused, s.TestGate.WithReason)
 	printReviewSummary(w, s.Reviews)
 	printFlakes(w, s.Flakes, fieldmetrics.MinFlakes)
 	fmt.Fprintln(w, "  "+flakesNoCI)
