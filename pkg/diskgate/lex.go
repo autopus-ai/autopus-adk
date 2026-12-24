@@ -61,7 +61,7 @@ func lex(line string) []token {
 			inWord, quoted = true, true
 			start := i + 1
 			i = readDouble(line, start, &word)
-			quotedSubs = append(quotedSubs, substitutions(unescaped(line[start:min(i+1, len(line))]))...)
+			quotedSubs = append(quotedSubs, substitutions(unescapedOutside(line[start:min(i+1, len(line))]))...)
 		case c == '\\' && i+1 < len(line) && line[i+1] == '\n':
 			// A line continuation is removed; it adds nothing to the word.
 			i++
@@ -163,6 +163,11 @@ func readDouble(line string, i int, word *strings.Builder) int {
 		switch {
 		case c == '"':
 			return i
+		case strings.HasPrefix(line[i:], "$("):
+			// The substitution's own quotes do not end this span.
+			end := substitutionEnd(line, i+2)
+			word.WriteString(line[i:end])
+			i = end - 1
 		case c == '\\' && i+1 < len(line) && strings.IndexByte("\"\\$`\n", line[i+1]) >= 0:
 			if line[i+1] != '\n' {
 				word.WriteByte(line[i+1])
