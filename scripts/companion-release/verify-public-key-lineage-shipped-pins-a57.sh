@@ -90,7 +90,7 @@ readonly A62_LINUX_AMD64_ARCHIVE_SHA256='38797e8b0cac98168a826bed2854e79a5e04b8e
 readonly A62_LINUX_ARM64_ARCHIVE_SHA256='ca443c770fb7a1793f5115d776d73574571cc65bc1e02419f215e809e9413047'
 readonly A62_AMD64_MANIFEST_SHA256='f88f3b8aff2fd8f259557469ffb19106c7bde69632b39516c7a759ac3894c93a'
 readonly A62_ARM64_MANIFEST_SHA256='77b8d402681133839d97d76b3879ae29cb847134e527cff2c25c2d63f8f305af'
-# The A0 through A40 phase chain (repository, tag, version) moved here unchanged
+# The A0 through A60 phase chain (repository, tag, version) moved here unchanged
 # from verify-public-key-lineage-coordinates.sh when the A65 and A71 moves would have
 # passed its 300-line source limit.
 readonly A0_REPOSITORY='Insajin/autopus-adk' A0_TAG='v0.50.69' A0_VERSION='0.50.69'
