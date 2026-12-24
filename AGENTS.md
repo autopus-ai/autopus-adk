@@ -93,7 +93,10 @@ sources. Preserve existing brownfield major versions unless migration is request
 
 Carry the work through without asking permission to continue. Start new work
 from the user's request: write acceptance criteria with `auto qa intent` before
-implementing, and write a full SPEC only when the user asks for one. After a change
+implementing, and write a full SPEC only when the user asks for one. UI/UX design
+work (a new screen or flow, a redesign, a new visual component) starts with
+references, unasked: before writing UI code follow the `ux-first` skill, look at
+two or more real product screens, then show the result as an image in the chat. After a change
 passes its build and tests, run one independent review in the foreground and
 wait for it in the same turn. The reviewer runs the real program on the same
 inputs wherever the change models an external program or format (shell, CLI

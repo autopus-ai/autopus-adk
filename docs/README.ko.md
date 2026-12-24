@@ -918,38 +918,34 @@ FTS5 trigram). 그래서 새 세션도 따로 갱신하지 않아도 찾습니�
 자격 증명은 색인되지도, 출력되지도, 검색되지도 않습니다. 도구 출력은 호출마다 600바이트까지만 담고, Write·Edit는 담은 내용 대신 경로로 색인하며, 추론 내용과 Claude Code
 하위 에이전트 기록은 색인하지 않습니다. 첫 검색은 모든 transcript를 읽어 몇 분 걸릴 수 있고, 그다음부터는 늘어난 부분만 읽습니다. 결과 목록 첫 줄은 이 기록이 지시가 아니라 데이터라고 알립니다. 설계: [design/session-search.md](design/session-search.md).
 
-## UX 선행: 새 화면은 승인된 프로토타입부터
+## UX 선행: 화면은 레퍼런스부터
 
-화면을 코드로 먼저 만들고 나중에 다시 설계하면 두 번 만들게 됩니다. **새** 화면이나 사용자 흐름이면 `ux-first`
-스킬(core)이 레퍼런스를 정해진 개수만 한 번 조사하고, 프로젝트 디자인 토큰으로 정적 HTML 프로토타입 하나를 만들고,
-구현 전에 사람이 브라우저에서 검토하게 합니다.
+실제 제품을 보고 디자인한 화면은 기억만으로 만든 화면보다 훨씬 낫습니다. UI 디자인 작업(새 화면·흐름, 개편, 새 시각
+컴포넌트)이면 에이전트가 요청 없이도 레퍼런스를 먼저 조사합니다. 항상 적용되는 규칙이 이를 지시하고, 절차는 `ux-first`
+스킬(core)에 있습니다. 조사한 근거와 프로젝트 디자인 토큰으로 화면을 만들고 결과를 채팅에 이미지로 보여 줍니다. 의견은
+채팅에 그대로 적으면 됩니다. 별도 승인 단계는 없습니다.
 
 ```bash
 auto ux start checkout --flow "장바구니에서 결제 완료까지 비회원 결제" --screen "app/checkout/**"
-auto ux refs checkout --url https://example.com/checkout --pattern "결제 수단을 한 화면에" --why "단계를 줄인다"
-auto ux start checkout --choice "A 레이아웃 + B 목록"
-auto ux serve checkout --wait     # http://127.0.0.1:<임의 포트>/ 에 주석 오버레이
-auto ux notes checkout     # 에이전트가 읽는 열린 메모: 내용, 요소 selector, 요소의 글자
-auto ux status             # 기록마다 상태, 레퍼런스(≤8), 변형(≤2), 열린 메모
-auto ux waive admin --reason "내부 운영자 화면" --screen "app/admin/**"
+auto ux refs checkout --kind product --url https://example.com/checkout --screenshot example.png \
+  --observed "결제 단계" --pattern "결제 수단을 한 화면에" --why "단계를 줄인다" --adaptation "기존 라디오 그룹"
+auto ux status             # 기록마다 상태와 화면별 레퍼런스 수
+auto ux waive admin --reason "기존 표를 그대로 옮김" --screen "app/admin/**"
 ```
 
-채팅에서 고른 조합은 `--choice`로 전달하고, 채팅 내 웹뷰 또는 브라우저의 로컬 링크에서 직접 승인합니다. 정적 미리보기에서는 검토 오버레이만 스크립트를 실행할 수 있습니다. `--wait`는 첫 의견이나 승인을 세션에 전달하고 유효한 기존 결정이 있으면 바로 반환합니다. 화면 범위·선택·시안이 바뀌면 다시 확인합니다. 채팅 문구만으로는 승인되지 않습니다.
-
-브라우저에서 **Annotate**로 요소를 클릭해 메모를 남기고, **Approve**를 누르면 `.autopus/ux/<id>/proto/`의 모든 파일
-sha256이 기록됩니다. 그 뒤 프로토타입이 바뀌면 다시 승인해야 합니다. 오버레이는 응답에만 넣고 파일에는 쓰지
-않습니다. 서버는 127.0.0.1에만 열리고, 다른 `Host`·`Origin`을 거절하며, 쓰기에는 페이지마다 다른 토큰이 필요합니다.
-`auto ux approve`는 대화형 터미널에서만 동작해서 명령을 돌리는 에이전트가 자기 프로토타입을 승인하지 못합니다.
-협조하는 에이전트를 위한 안내이지 보안 경계는 아닙니다.
+화면마다 URL과 이미지가 서로 다른 제품 레퍼런스(`--kind product` 또는 `docs-ui`)가 2개 필요합니다. 한 자료를 여러 화면에
+쓸 수 있고, 기록 하나에 8개까지이며, 그 뒤에는 아직 모자란 화면의 것만 받습니다. 스크린샷은 기록할 때 열어 확인하므로 이미지가 없는 새 clone에서도 막히지
+않습니다. `--kind text`로 글을 남길 수 있지만 개수에 넣지 않습니다. 스크린샷은 다른 제품의 저작물이라 git에서
+빠집니다(`refs/.gitignore`).
 
 Stop hook은 화면 파일(Next.js `app/**/page.*`·`pages/`, React Router route 모듈, SvelteKit `+page.svelte`,
 `pages`/`views`/`routes`/`screens` 아래 Vue·Svelte 파일, Flutter `*_screen.dart`, `Screens/` 아래 SwiftUI `*View.swift`,
-Compose `*Screen.kt`, `views/` 아래 서버 템플릿)을 더한 변경을, 그 파일에 맞는 screen glob의 승인이나 면제가 없고
-파일에 `autopus:ux-exempt <이유>` 주석도 없으면 막습니다. `.js`/`.ts`는 UI 프레임워크가 있는 패키지에서만 세고,
-테스트·스토리·컴포넌트는 세지 않습니다. 기존 화면 수정은 `auto ux start`로 지정하지 않으면 대상이 아닙니다.
-설정은 `ux.gate: block|warn|off`(기본 block), 기본 규칙을 대신하는 `ux.screen_globs`, `AUTOPUS_UX_STOP=off`입니다.
-레퍼런스 스크린샷은 다른 제품의 저작물이라 git에서 빠집니다(`refs/.gitignore`). `auto harness metrics`가 프로토타입,
-수정 라운드, 승인, 면제, 차단을 셉니다. 설계 노트: `docs/design/ux-first.md`.
+Compose `*Screen.kt`, `views/` 아래 서버 템플릿)을 더하거나 크게 다시 쓴 변경(공백을 빼고 추가한 줄이 60줄 이상이면서
+파일의 절반 이상)을, 레퍼런스도 면제도 `autopus:ux-exempt <이유>` 주석도 없으면 막습니다. `.js`/`.ts`는 UI 프레임워크가
+있는 패키지에서만 세고, 테스트와 스토리는 세지 않습니다. 더 작은 수정과 컴포넌트는 시작된 기록의 `--screen` glob에
+맞을 때만 대상입니다. 설정은 `ux.gate: block|warn|off`(기본 block), 기본 규칙을 대신하는 `ux.screen_globs`,
+`AUTOPUS_UX_STOP=off`입니다. `auto harness metrics`가 조사 완료, 면제, 차단을 셉니다. 게이트는 레퍼런스를 기록했는지만
+확인하며 디자인 품질을 판정하지 않습니다. 설계 노트: `docs/design/ux-first.md`.
 
 ## 끝나지 않는 대기 루프
 

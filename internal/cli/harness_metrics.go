@@ -115,8 +115,8 @@ func printFieldSummary(w io.Writer, s fieldmetrics.Summary) {
 	}
 	fmt.Fprintf(w, "- 은퇴한 사실: %d (%s)\n", s.Retired, strings.Join(rungs, ", "))
 	u := s.UX
-	fmt.Fprintf(w, "- UX first(auto ux): 프로토타입 %d, 수정 라운드 %d, 승인 %d, 면제 %d, 차단 %d\n",
-		u.Prototypes, u.Revisions, u.Approvals, u.Waivers, u.Blocks)
+	fmt.Fprintf(w, "- UX first(auto ux): 레퍼런스 조사 완료 %d, 면제 %d, 차단 %d\n",
+		u.Researched, u.Waivers, u.Blocks)
 	printReviewSummary(w, s.Reviews)
 	printFlakes(w, s.Flakes, fieldmetrics.MinFlakes)
 	fmt.Fprintln(w, "  "+flakesNoCI)

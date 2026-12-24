@@ -2,6 +2,8 @@ package cli
 
 import (
 	"bytes"
+	"image"
+	"image/png"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -67,12 +69,13 @@ func TestVerifyStop_UXBlocksANewScreenThenGivesUp(t *testing.T) {
 		require.Equal(t, "block", got.Decision, "stop %d", i+1)
 		assert.Contains(t, got.Reason, "app/checkout/page.tsx")
 		assert.Contains(t, got.Reason, "auto ux start")
-		assert.Contains(t, got.Reason, "auto ux serve")
+		assert.Contains(t, got.Reason, "auto ux refs")
 		assert.Contains(t, got.Reason, "auto ux waive")
 	}
 	got := runStop(t, dir, session)
 	assert.Empty(t, got.Decision, "the gate never loops")
-	assert.Contains(t, got.SystemMessage, "no approved prototype")
+	assert.Contains(t, got.SystemMessage, "no references")
+	assert.Contains(t, got.SystemMessage, "app/checkout/page.tsx")
 }
 
 func TestVerifyStop_UXWaiverLiftsTheBlockAndIsCounted(t *testing.T) {
@@ -110,6 +113,7 @@ func TestVerifyStop_UXGateWarnOffAndNoUI(t *testing.T) {
 	got := runStop(t, warn, session)
 	assert.Empty(t, got.Decision)
 	assert.Contains(t, got.SystemMessage, "ux.gate: warn")
+	assert.Contains(t, got.SystemMessage, "app/checkout/page.tsx")
 
 	off := newUXRepo(t, "ux:\n  gate: off\n")
 	addCheckoutPage(t, off)
@@ -136,56 +140,40 @@ func TestVerifyStop_UXIgnoresEditsAndNonUIChanges(t *testing.T) {
 	assert.NotContains(t, got.SystemMessage, "UX")
 }
 
-func TestUXApprove_NeedsAnInteractiveTerminal(t *testing.T) {
+// The whole path a session takes: blocked, two product references recorded
+// through the CLI, then free to stop.
+func TestVerifyStop_UXReferencesLiftTheBlock(t *testing.T) {
 	dir := newUXRepo(t, "")
-	_, err := runUX(t, dir, "", "start", "checkout", "--flow", "guest checkout", "--screen", "app/checkout/**")
-	require.NoError(t, err)
-	require.NoError(t, os.WriteFile(filepath.Join(dir, ".autopus/ux/checkout/proto/index.html"), []byte("<p>pay</p>"), 0o644))
-	approval := filepath.Join(dir, ".autopus/ux/checkout/approval.json")
-
-	old := uxStdinIsTerminal
-	t.Cleanup(func() { uxStdinIsTerminal = old })
-	uxStdinIsTerminal = func() bool { return false }
-	_, err = runUX(t, dir, "y\n", "approve", "checkout")
-	assert.ErrorContains(t, err, "interactive terminal")
-	assert.NoFileExists(t, approval)
-
-	uxStdinIsTerminal = func() bool { return true }
-	_, err = runUX(t, dir, "n\n", "approve", "checkout")
-	assert.ErrorContains(t, err, "not approved")
-	assert.NoFileExists(t, approval)
-	out, err := runUX(t, dir, "y\n", "approve", "checkout")
-	require.NoError(t, err)
-	assert.Contains(t, out, "approved checkout")
-	assert.FileExists(t, approval)
-
 	addCheckoutPage(t, dir)
 	session := "ux-" + t.Name()
 	t.Cleanup(func() { resetStopState(session) })
-	assert.Empty(t, runStop(t, dir, session).Decision, "the approval covers the new page")
+	_, err := runUX(t, dir, "", "start", "checkout", "--flow", "guest checkout", "--screen", "app/checkout/**")
+	require.NoError(t, err)
+	for i, name := range []string{"a.png", "b.png"} {
+		require.Equal(t, "block", runStop(t, dir, session).Decision, "with %d references", i)
+		var buf bytes.Buffer
+		require.NoError(t, png.Encode(&buf, image.NewGray(image.Rect(0, 0, 4+i, 4))))
+		require.NoError(t, os.WriteFile(filepath.Join(dir, ".autopus/ux/checkout/refs", name), buf.Bytes(), 0o644))
+		_, err = runUX(t, dir, "", "refs", "checkout", "--kind", "product", "--url", "https://example.com/"+name, "--screenshot", name,
+			"--observed", "payment step", "--pattern", "one page", "--why", "fewer steps", "--adaptation", "our radio group")
+		require.NoError(t, err)
+	}
+	got := runStop(t, dir, session)
+	assert.Empty(t, got.Decision)
+	assert.NotContains(t, got.SystemMessage, "UX")
+	out, err := runUX(t, dir, "", "status", "checkout")
+	require.NoError(t, err)
+	assert.Contains(t, out, "researched")
 }
 
-func TestUXNotes_PrintsOnlyOpenNotes(t *testing.T) {
+// A session still following the old skill gets an error, not a help page
+// with exit 0 that reads as success.
+func TestUX_RemovedCommandsFail(t *testing.T) {
 	dir := newUXRepo(t, "")
 	_, err := runUX(t, dir, "", "start", "checkout", "--flow", "guest checkout")
-	require.NoError(t, err)
-	notes := `{"id":"a1","selector":"#pay","snippet":"Pay","text":"make it primary","at":"2026-12-06T00:00:00Z"}
-{"id":"b2","selector":"h1","text":"shorter title","at":"2026-12-06T00:00:00Z"}
-{"id":"c3","selector":"footer","text":"drop it","at":"2026-12-06T00:00:00Z"}
-{"resolves":"c3","selector":"","text":"","at":"2026-12-06T00:00:00Z"}
-`
-	require.NoError(t, os.WriteFile(filepath.Join(dir, ".autopus/ux/checkout/notes.jsonl"), []byte(notes), 0o644))
-	out, err := runUX(t, dir, "", "notes", "checkout")
-	require.NoError(t, err)
-	assert.Contains(t, out, "make it primary")
-	assert.Contains(t, out, "#pay")
-	assert.Contains(t, out, `"Pay"`)
-	assert.Contains(t, out, "shorter title")
-	assert.NotContains(t, out, "drop it")
-	out, err = runUX(t, dir, "", "notes", "checkout", "--resolve", "a1,b2")
-	require.NoError(t, err)
-	assert.Contains(t, out, "resolved 2")
-	out, err = runUX(t, dir, "", "notes", "checkout")
-	require.NoError(t, err)
-	assert.Contains(t, out, "no open notes")
+	require.NoError(t, err, "positive control")
+	for _, args := range [][]string{{"serve", "checkout"}, {"notes", "checkout"}, {"approve", "checkout"}, {"start", "checkout", "--choice", "A"}} {
+		_, err := runUX(t, dir, "", args...)
+		assert.Error(t, err, args)
+	}
 }

@@ -18,16 +18,19 @@ var uxNow = time.Now
 func newUXCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "ux",
-		Short: "UX first: research, an HTML prototype and a person's approval before a new screen is built",
-		Long: "A new screen or user flow starts with `auto ux start <id> --flow ... --screen <glob>`, at most " +
-			fmt.Sprint(uxfirst.MaxRefs) + " references (`auto ux refs`), one prototype in .autopus/ux/<id>/proto/index.html " +
-			"(plus at most " + fmt.Sprint(uxfirst.MaxVariants) + " variants) built with the project's design tokens, and a " +
-			"review in the browser (`auto ux serve`): the person leaves notes on elements and presses Approve. The agent " +
-			"reads open notes with `auto ux notes`. The Stop hook (auto verify stop) blocks a new screen file that no " +
-			"valid approval or waiver covers (ux.gate: block|warn|off). The ux-first skill has the whole procedure.",
+		Short: "UX first: references to real product UI before a screen is designed",
+		Long: "Designing a new screen, a new flow or a redesign starts with `auto ux start <id> --flow ... --screen <glob>` and " +
+			"references to real product UI: `auto ux refs` records each one with a screenshot that opens, what was seen, the " +
+			"pattern taken, why, and how it fits the project's design system. Every screen needs " + fmt.Sprint(uxfirst.MinRefs) +
+			" of them; past " + fmt.Sprint(uxfirst.MaxRefs) + " a record takes only what a screen still lacks. The Stop hook (auto verify stop) blocks a new or " +
+			"largely rewritten screen file that has neither its references nor a waiver (ux.gate: block|warn|off). Results are " +
+			"shown to the person as images in the chat. The ux-first skill has the whole procedure.",
+		// NoArgs with a RunE makes an unknown subcommand an error; without
+		// them cobra prints this help and exits 0.
+		Args: cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error { return cmd.Help() },
 	}
-	cmd.AddCommand(newUXStartCmd(), newUXRefsCmd(), newUXServeCmd(), newUXNotesCmd(), newUXApproveCmd(),
-		newUXStatusCmd(), newUXWaiveCmd())
+	cmd.AddCommand(newUXStartCmd(), newUXRefsCmd(), newUXStatusCmd(), newUXWaiveCmd())
 	return cmd
 }
 
@@ -41,7 +44,7 @@ func uxRoot(cmd *cobra.Command) (string, error) {
 }
 
 func newUXStartCmd() *cobra.Command {
-	var flow, choice string
+	var flow string
 	var screens []string
 	cmd := &cobra.Command{
 		Use:   "start <id>",
@@ -52,11 +55,7 @@ func newUXStartCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			var proposed *string
-			if cmd.Flags().Changed("choice") {
-				proposed = &choice
-			}
-			rec, created, err := uxfirst.StartWithChoice(root, args[0], flow, screens, uxNow(), proposed)
+			rec, created, err := uxfirst.Start(root, args[0], flow, screens, uxNow())
 			if err != nil {
 				return err
 			}
@@ -66,22 +65,18 @@ func newUXStartCmd() *cobra.Command {
 				verb = "started"
 			}
 			fmt.Fprintf(w, "UX record %s %s in %s/%s\n", rec.ID, verb, uxfirst.Dir, rec.ID)
-			if proposed != nil && !created {
-				printUXStatus(w, []uxfirst.Status{uxfirst.StatusOf(root, rec, uxNow())})
-				return nil
-			}
 			if len(rec.Screens) == 0 {
 				fmt.Fprintln(w, "  no --screen globs yet: the record puts every changed UI file in scope until it names its screens")
 			}
-			fmt.Fprintf(w, "next: research at most %d references (ux-first skill) and record each with `auto ux refs %s --screen <glob> --url ... --pattern ... --why ...`\n",
-				uxfirst.MaxRefs, rec.ID)
-			fmt.Fprintf(w, "then: write proto/index.html with the tokens from `auto design context`, and run `auto ux serve %s` for review\n", rec.ID)
+			fmt.Fprintf(w, "next: look at real product UI (ux-first skill), save a screenshot of each to %s/%s/refs/, and record at least %d per screen (at most %d): "+
+				"`auto ux refs %s --screen <glob> --kind product --url ... --screenshot <file> --observed ... --pattern ... --why ... --adaptation ...`\n",
+				uxfirst.Dir, rec.ID, uxfirst.MinRefs, uxfirst.MaxRefs, rec.ID)
+			fmt.Fprintln(w, "then: build the screen from them with the tokens from `auto design context`, and show its screenshot in the chat")
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&choice, "choice", "", "Propose a variant or combination for review (empty restores the viewed page). Never grants approval")
 	cmd.Flags().StringVar(&flow, "flow", "", "The user flow this record designs (required for a new record)")
-	cmd.Flags().StringArrayVar(&screens, "screen", nil, "Screen file glob the approval will cover (repeatable; ** matches directories)")
+	cmd.Flags().StringArrayVar(&screens, "screen", nil, "Screen file glob the references are for (repeatable; ** matches directories)")
 	return cmd
 }
 
@@ -114,18 +109,23 @@ func newUXRefsCmd() *cobra.Command {
 				return err
 			}
 			fmt.Fprintf(w, "reference %d/%d recorded in %s/%s/brief.md\n", n, uxfirst.MaxRefs, uxfirst.Dir, args[0])
+			rec, err := uxfirst.Load(root, args[0])
+			if err != nil {
+				return err
+			}
+			printUXEvidence(w, uxfirst.StatusOf(root, rec).Evidence, false)
 			return nil
 		},
 	}
 	cmd.Flags().StringArrayVar(&ref.Screens, "screen", nil, "Target glob from ux start (repeat for a shared reference)")
-	cmd.Flags().StringVar(&ref.Kind, "kind", "text", "Evidence type: product (live UI), docs-ui (embedded product capture) or text")
-	cmd.Flags().StringVar(&ref.Observed, "observed", "", "Product screen and state actually seen")
-	cmd.Flags().StringVar(&ref.Adaptation, "adaptation", "", "How the design fits the local design system")
-	cmd.Flags().StringVar(&ref.Unavailable, "unavailable", "", "Why the UI was unavailable and what alternative was used")
+	cmd.Flags().StringVar(&ref.Kind, "kind", "text", "Evidence type: product (live UI), docs-ui (product capture in docs) or text (does not count for the gate)")
+	cmd.Flags().StringVar(&ref.Observed, "observed", "", "Product screen and state actually seen (product, docs-ui)")
+	cmd.Flags().StringVar(&ref.Adaptation, "adaptation", "", "How it is adapted to our design system (product, docs-ui)")
+	cmd.Flags().StringVar(&ref.Unavailable, "unavailable", "", "For a text reference: why the UI could not be seen and what was used instead")
 	cmd.Flags().StringVar(&ref.URL, "url", "", "Source URL (public page, docs, store listing or a Mobbin screen)")
 	cmd.Flags().StringVar(&ref.Pattern, "pattern", "", "The pattern we take from it")
 	cmd.Flags().StringVar(&ref.Why, "why", "", "Why it fits this flow")
-	cmd.Flags().StringVar(&ref.Screenshot, "screenshot", "", "Screenshot file name under refs/ (kept local, not committed)")
+	cmd.Flags().StringVar(&ref.Screenshot, "screenshot", "", "Screenshot file name under refs/, kept local and not committed (required for product, docs-ui)")
 	cmd.Flags().StringVar(&ref.Source, "source", "", "Where it was found: mobbin, web")
 	return cmd
 }
@@ -145,7 +145,7 @@ func newUXWaiveCmd() *cobra.Command {
 	var screens []string
 	cmd := &cobra.Command{
 		Use:   "waive <id>",
-		Short: "Let a flow's screens ship without an approved prototype, with a recorded reason",
+		Short: "Let a flow's screens ship without references, with a recorded reason",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			root, err := uxRoot(cmd)
@@ -161,7 +161,7 @@ func newUXWaiveCmd() *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&reason, "reason", "", "Why these screens need no prototype review (required)")
+	cmd.Flags().StringVar(&reason, "reason", "", "Why these screens are designed without references (required)")
 	cmd.Flags().StringArrayVar(&screens, "screen", nil, "Screen file glob the waiver covers (default: the record's screens)")
 	return cmd
 }
@@ -170,7 +170,7 @@ func newUXStatusCmd() *cobra.Command {
 	var asJSON bool
 	cmd := &cobra.Command{
 		Use:   "status [id]",
-		Short: "List UX records with their state, references, variants and open notes",
+		Short: "List UX records with their state and the references each screen has",
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			root, err := uxRoot(cmd)
@@ -187,7 +187,7 @@ func newUXStatusCmd() *cobra.Command {
 			}
 			out := make([]uxfirst.Status, 0, len(recs))
 			for _, rec := range recs {
-				out = append(out, uxfirst.StatusOf(root, rec, uxNow()))
+				out = append(out, uxfirst.StatusOf(root, rec))
 			}
 			if asJSON {
 				return printJSON(cmd.OutOrStdout(), out)
@@ -206,29 +206,22 @@ func printUXStatus(w io.Writer, all []uxfirst.Status) {
 		return
 	}
 	for _, s := range all {
-		fmt.Fprintf(w, "%s  %s  references %d/%d, variants %d/%d, open notes %d\n", s.ID, s.State,
-			s.Refs, uxfirst.MaxRefs, s.Variants, uxfirst.MaxVariants, s.OpenNotes)
-		if len(s.Screens) > 0 {
-			fmt.Fprintf(w, "  screens: %s\n", strings.Join(s.Screens, ", "))
-		}
-		for _, e := range s.Evidence {
-			prefix := "  "
-			if e.State != "observed" {
-				prefix += "warning: "
-			}
-			fmt.Fprintf(w, "%s%s: %s\n", prefix, e.Screen, e.State)
-			for _, detail := range e.Details {
-				fmt.Fprintf(w, "    %s\n", detail)
-			}
-		}
-		if s.Choice != "" {
-			fmt.Fprintf(w, "  choice: %q\n", s.Choice)
-		}
-		if s.Problem != "" {
-			fmt.Fprintf(w, "  %s\n", s.Problem)
-		}
+		fmt.Fprintf(w, "%s  %s  references %d/%d\n", s.ID, s.State, s.Refs, uxfirst.MaxRefs)
+		printUXEvidence(w, s.Evidence, true)
 		if s.Waiver != "" {
 			fmt.Fprintf(w, "  waiver reason: %s\n", s.Waiver)
+		}
+	}
+}
+
+func printUXEvidence(w io.Writer, all []uxfirst.ScreenEvidence, details bool) {
+	for _, e := range all {
+		fmt.Fprintf(w, "  %s: %d of %d product references\n", e.Screen, e.Product, uxfirst.MinRefs)
+		if !details {
+			continue
+		}
+		for _, d := range e.Details {
+			fmt.Fprintf(w, "    %s\n", d)
 		}
 	}
 }

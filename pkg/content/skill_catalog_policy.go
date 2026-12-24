@@ -19,8 +19,8 @@ import (
 // blocks newly added pins a release line behind and points the agent at the
 // skill for the lookup and the `version-pin:` way out. ux-first is
 // verification of the same kind: the UX Stop gate, on by default, blocks a
-// new screen without an approved prototype and points at the skill for the
-// research, prototype and review procedure. Everything
+// new screen designed without product references and points at the skill for
+// the research procedure. Everything
 // else stays registered and reachable through skills.compiler bundles /
 // explicit_skills / mode: full.
 var coreSkillSet = map[string]bool{

@@ -4,6 +4,13 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **UI 디자인은 레퍼런스부터 시작한다**: 새 화면·흐름·개편이면 에이전트가 요청 없이도 실제 제품 화면을 조사하도록 항상 적용되는
+  규칙과 `ux-first` 스킬을 바꿨다. Stop 게이트는 화면마다 열리는 스크린샷이 있는 제품 레퍼런스 2개를 요구하고, 기존 화면을
+  크게 다시 쓴 변경도 확인한다. `auto ux refs --kind product|docs-ui`는 `--screenshot`, `--observed`, `--adaptation`이 없으면 거절한다.
+- **주석·승인 절차를 없앴다**: 결과는 채팅에 이미지로 보여 주고 의견도 채팅으로 받는다. `auto ux serve`, `notes`, `approve`와
+  `auto ux start --choice`를 제거했다. 이전 버전에서 승인한 화면은 계속 통과한다. `auto harness metrics --json`의 UX 항목은
+  `researched`, `waivers`, `blocks`다.
+
 - #495 화면별로 실제 UI 관찰과 디자인 결정, 누락과 열리지 않는 캡처를 상태 출력과 검토 페이지에 표시한다. 승인 절차와 최대 8개 자료 예산은 유지한다.
 - #496 수정 커밋의 진입점 기록과 Go 컨텍스트 누락 위험을 경고한다. 선언한 소유자 위반과 반복된 구조 결함을 검사하고 실제 테스트 경로와 재현 결과 변화를 확인한다. [사용법](docs/fix-evidence.md)
 

@@ -645,3 +645,12 @@ RC에 TUIUX 밖의 생성 내용 변경이 더 들어오면 golden은 다시 깨
 - 기록: `UPDATE_GOLDEN=1 go test ./internal/cli -run '^TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput$'`.
 - 검증: NPD 다섯 개에서 규칙, AGENTS.md 및 관련 manifest와 journal의 checksum 변경을 확인했다.
   기록 후 환경 변수 없이 TUIUX와 S6를 함께 실행해 통과했다.
+
+## 2026-12-24: UI 디자인은 레퍼런스부터 (feat/ux-reference-gate)
+
+- 원인: `content/skills/ux-first.md`를 레퍼런스 조사 중심으로 다시 쓰고, `content/rules/autonomy.md`와
+  `templates/shared/root-doc-guidelines.md.tmpl`에 UI 디자인 전 레퍼런스를 조사하라는 문장을 넣었다.
+- 기록: `UPDATE_GOLDEN=1 go test ./internal/cli -run '^(TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput|TestInitReview_S6ShowsTheSettingsBeforeAnyWrite)$'`.
+- 차이: NPD 다섯 개에서 두 플랫폼의 ux-first 스킬, `.claude/rules/autopus/autonomy.md`, `AGENTS.md`의 checksum과 두 manifest,
+  두 journal(update 흐름은 backup 사본까지)만 바뀐다. 더해지거나 사라진 경로는 없다.
+- 검증: 기록 뒤 두 테스트가 env 없이 통과한다.

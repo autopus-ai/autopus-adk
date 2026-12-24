@@ -51,9 +51,21 @@ func notScreen(file string) bool {
 	if (strings.HasPrefix(base, "_") && !hasDir(file, "routes")) || strings.HasPrefix(base, ".") || strings.HasSuffix(lower, ".d.ts") {
 		return true
 	}
+	if testOrStory(file) {
+		return true
+	}
+	return slices.ContainsFunc(dirs(file), func(d string) bool {
+		return strings.HasSuffix(d, "Tests") || slices.ContainsFunc(nonScreenDirs, func(n string) bool { return strings.EqualFold(n, d) })
+	})
+}
+
+// testOrStory reports a file that shows or checks UI without being any.
+func testOrStory(file string) bool {
 	if gates.IsTestPath(file) {
 		return true
 	}
+	base := path.Base(file)
+	lower := strings.ToLower(base)
 	for _, mark := range []string{".stories.", ".story.", ".e2e."} {
 		if strings.Contains(lower, mark) {
 			return true
@@ -64,9 +76,7 @@ func notScreen(file string) bool {
 			return true
 		}
 	}
-	return slices.ContainsFunc(dirs(file), func(d string) bool {
-		return strings.HasSuffix(d, "Tests") || slices.ContainsFunc(nonScreenDirs, func(n string) bool { return strings.EqualFold(n, d) })
-	})
+	return false
 }
 
 func dirs(file string) []string {
