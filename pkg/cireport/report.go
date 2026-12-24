@@ -22,6 +22,7 @@ type Report struct {
 	Notes       []string         `json:"notes"`
 	Findings    []Finding        `json:"findings"`
 	JobStats    []JobStat        `json:"job_stats"`
+	StepStats   []StepStat       `json:"step_stats"`
 	EventStats  []EventStat      `json:"event_stats"`
 	Runners     []RunnerStat     `json:"runners"`
 	Conclusions []ConclusionStat `json:"conclusions"`
@@ -125,6 +126,7 @@ func Analyze(ds Dataset) Report {
 		}
 	}
 	r.JobStats = jobStats(byJob, scale, r.Days)
+	r.StepStats = stepStats(ds)
 	r.EventStats = eventStats(byEvent)
 	r.Runners = runnerStats(byRunner, scale, r.Days)
 	r.Conclusions = conclusionStats(byConclusion, scale)

@@ -1,6 +1,7 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -34,7 +35,8 @@ type diskGateDecision struct {
 }
 
 func newDiskGateCmd() *cobra.Command {
-	return &cobra.Command{
+	var only string
+	cmd := &cobra.Command{
 		Use:   "gate",
 		Short: "PreToolUse hook: deny heavy shell commands while free space is below disk.min_free_gb, and kills by name",
 		Long: "Reads a Claude Code PreToolUse payload on stdin. When the Bash command runs a build, test, install, " +
@@ -53,12 +55,17 @@ func newDiskGateCmd() *cobra.Command {
 			"AUTOPUS_CPU_GATE=on (or hooks.cpu_gate: true; the env var wins) it also denies a heavy command, linters and " +
 			"test runners included, while a CPU lease runs or waits and the 1-minute load is above " +
 			"disk.lease.max_load_ratio × the logical CPUs, and points the agent at `auto disk lease --cpu N -- <command>`. " +
-			"The config is read from the nearest autopus.yaml at or above the payload's cwd.",
+			"The config is read from the nearest autopus.yaml at or above the payload's cwd. " +
+			"It also refuses a broad test run that the project's pull request CI or its Stop hook repeats (hooks.test_gate, " +
+			"AUTOPUS_TEST_GATE=on|off; see auto verify policy). --only tests runs that check alone.",
 		Args:          cobra.NoArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
-			if reason := diskGateReason(cmd.InOrStdin()); reason != "" {
+			if only != "" && only != "tests" {
+				return fmt.Errorf("--only takes tests, got %q", only)
+			}
+			if reason := shellGateReason(cmd.Context(), cmd.InOrStdin(), only == "tests"); reason != "" {
 				encoder := json.NewEncoder(cmd.OutOrStdout())
 				encoder.SetEscapeHTML(false)
 				return encoder.Encode(map[string]diskGateDecision{"hookSpecificOutput": {
@@ -67,11 +74,13 @@ func newDiskGateCmd() *cobra.Command {
 			return nil
 		},
 	}
+	cmd.Flags().StringVar(&only, "only", "", "Run one check alone: tests")
+	return cmd
 }
 
-// diskGateReason returns the deny reason, or "" to allow. Anything it cannot
+// shellGateReason returns the deny reason, or "" to allow. Anything it cannot
 // read, measure, or parse allows: the gate must never stop work by failing.
-func diskGateReason(stdin io.Reader) string {
+func shellGateReason(ctx context.Context, stdin io.Reader, testsOnly bool) string {
 	var in diskGateInput
 	if json.NewDecoder(stdin).Decode(&in) != nil || (in.ToolName != "" && in.ToolName != "Bash") {
 		return ""
@@ -81,15 +90,20 @@ func diskGateReason(stdin io.Reader) string {
 	}
 	// The kill guard reads no config and no disk, so neither switch below
 	// nor free space turns it off.
-	if reason := killGuardReason(in.ToolInput.Command); reason != "" {
-		return reason
-	}
-	if strings.EqualFold(os.Getenv("AUTOPUS_DISK_GATE"), "off") {
-		return ""
+	if !testsOnly {
+		if reason := killGuardReason(in.ToolInput.Command); reason != "" {
+			return reason
+		}
 	}
 	dir := in.Cwd
 	if dir == "" {
 		dir, _ = os.Getwd()
+	}
+	if reason := testGateReason(ctx, in.ToolInput.Command, dir); reason != "" || testsOnly {
+		return reason
+	}
+	if strings.EqualFold(os.Getenv("AUTOPUS_DISK_GATE"), "off") {
+		return ""
 	}
 	// The config is read at the project root (diskConfigRoot), so a session
 	// working in a subdirectory keeps its gates. Free space is still measured

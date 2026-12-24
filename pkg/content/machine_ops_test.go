@@ -19,7 +19,7 @@ func TestGenerateProjectHookConfigs_MachineOpsOffDropsTheDiskGate(t *testing.T) 
 		hooks, _, err := content.GenerateProjectHookConfigs(cfg, "claude-code", true)
 		require.NoError(t, err)
 		for _, h := range hooks {
-			if h.Event == "PreToolUse" && strings.Contains(h.Command, "auto disk gate") {
+			if h.Event == "PreToolUse" && strings.Contains(h.Command, "auto disk gate)") {
 				return true
 			}
 		}

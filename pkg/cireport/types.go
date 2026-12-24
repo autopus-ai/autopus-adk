@@ -49,6 +49,15 @@ type Job struct {
 	CompletedAt  time.Time `json:"completed_at"`
 	RunnerName   string    `json:"runner_name"`
 	Labels       []string  `json:"labels"`
+	Steps        []Step    `json:"steps"`
+}
+
+// Step is one step of a job attempt.
+type Step struct {
+	Name        string    `json:"name"`
+	Conclusion  string    `json:"conclusion"`
+	StartedAt   time.Time `json:"started_at"`
+	CompletedAt time.Time `json:"completed_at"`
 }
 
 // RunSeconds is how long the job ran, 0 when it never started or finished.

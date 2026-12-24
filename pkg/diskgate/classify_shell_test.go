@@ -74,3 +74,11 @@ func TestClassify_ShellSyntaxReReview(t *testing.T) {
 	assert.True(t, ClassifyCPU("auto qa exec --all 2>&1 | tail -5").Heavy)
 	assert.True(t, ClassifyCPU("auto disk lease --need 5 -- auto qa run --verbose").Heavy)
 }
+
+func TestClassify_QuotedSubstitutionKeepsItsOwnQuotes(t *testing.T) {
+	t.Parallel()
+	message := "git commit -m \"$(cat <<'EOF'\nfix \"x\" and 2)\n\nRan `go test ./...`.\nEOF\n)\""
+	assert.False(t, Classify(message).Heavy, "a commit message is data")
+	assert.True(t, Classify(message+" && go build ./...").Heavy, "what follows it is read")
+	assert.True(t, Classify("echo \"$(echo \"a b\"; go build ./...)\"").Heavy)
+}

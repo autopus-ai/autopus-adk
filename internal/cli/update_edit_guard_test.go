@@ -37,6 +37,11 @@ const (
 	s11GuardEntry = `{"matcher":"Edit|Write|MultiEdit","hooks":[{"type":"command",
 		"command":"out=$(auto guard edit --platform claude-code) && [ -n \"$out\" ] && printf '%s\\n' \"$out\"; exit 0",
 		"timeout":5}]}`
+	// s11TestGateEntry is the disk gate hook in its tests-only form, which a
+	// project with machine_ops off gets.
+	s11TestGateEntry = `{"matcher":"Bash","hooks":[{"type":"command",
+		"command":"out=$(auto disk gate --only tests) && [ -n \"$out\" ] && printf '%s\\n' \"$out\"; exit 0",
+		"timeout":5}]}`
 )
 
 // TestUpdateCmd_EditGuardHandlerIsOwnedAloneAndRetractedByTheFlag is S11: with
@@ -48,7 +53,8 @@ func TestUpdateCmd_EditGuardHandlerIsOwnedAloneAndRetractedByTheFlag(t *testing.
 	t.Parallel()
 
 	dir := t.TempDir()
-	// A new project has machine_ops off, so no disk gate sits beside the guard.
+	// A new project has machine_ops off, so the disk gate hook
+	// beside the guard checks tests only.
 	runEditGuardCLI(t, "init", "--dir", dir, "--project", "guard", "--platforms", "claude-code")
 	settings := filepath.Join(dir, ".claude", "settings.json")
 	prependPreToolUse(t, settings, s11UserEntry, s11MixedEntry)
@@ -59,7 +65,7 @@ func TestUpdateCmd_EditGuardHandlerIsOwnedAloneAndRetractedByTheFlag(t *testing.
 	second := readEditGuardFile(t, settings)
 
 	assert.Equal(t, string(first), string(second), "two consecutive updates must write identical bytes")
-	assert.JSONEq(t, "["+s11UserKept+","+s11ArchEntry+","+s11GuardEntry+","+s11DispatcherEntry+"]",
+	assert.JSONEq(t, "["+s11UserKept+","+s11ArchEntry+","+s11GuardEntry+","+s11TestGateEntry+","+s11DispatcherEntry+"]",
 		preToolUseOf(t, second))
 
 	cfg, err := loadConfigFromDir(dir)
@@ -70,7 +76,7 @@ func TestUpdateCmd_EditGuardHandlerIsOwnedAloneAndRetractedByTheFlag(t *testing.
 	off := readEditGuardFile(t, settings)
 
 	assert.NotContains(t, string(off), "auto guard edit", "the flag retracts every guard handler")
-	assert.JSONEq(t, "["+s11UserKept+","+s11ArchEntry+","+s11DispatcherEntry+"]", preToolUseOf(t, off))
+	assert.JSONEq(t, "["+s11UserKept+","+s11ArchEntry+","+s11TestGateEntry+","+s11DispatcherEntry+"]", preToolUseOf(t, off))
 }
 
 func runEditGuardCLI(t *testing.T, args ...string) {

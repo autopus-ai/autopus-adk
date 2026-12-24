@@ -129,10 +129,12 @@ func runDiskReclaim(cmd *cobra.Command, flags diskFlags, opts reclaimOptions) er
 		ctx, cancel = context.WithTimeout(ctx, autoReclaimBudget)
 		defer cancel()
 	}
-	plan := planReclaim(ctx, dc)
-	plan.includeLarge = opts.includeLarge && !opts.auto
+	var plan reclaimPlan
 	if opts.auto {
-		plan = plan.automatic()
+		plan = planAutoReclaim(ctx, dc)
+	} else {
+		plan = planReclaim(ctx, dc)
+		plan.includeLarge = opts.includeLarge
 	}
 	data := plan.data(dc, "dry-run")
 	if opts.apply {
@@ -163,6 +165,17 @@ func runDiskReclaim(cmd *cobra.Command, flags diskFlags, opts reclaimOptions) er
 // planReclaim scans every kind. A state dir or ledger that cannot be read
 // leaves only the harness worktrees owned; it never stops the scan.
 func planReclaim(ctx context.Context, dc diskContext, project ...diskspace.WorktreeScan) reclaimPlan {
+	plan := planWorktrees(ctx, dc, project...)
+	cwd, _ := diskGetwd()
+	now := diskNow()
+	root := diskspace.ResolveScratchRoot(diskScratchpad(plan.uid), plan.uid)
+	plan.scratch = diskspace.ScanSessions(root, now, dc.disk.Reclaim.ScratchpadIdleMinutes, plan.uid, cwd, diskspace.ScratchTree)
+	plan.large = diskspace.ScanLargeFiles(root, now, dc.disk.Reclaim.LargeFileIdleMinutes, plan.uid)
+	return plan
+}
+
+// planWorktrees plans the worktrees and their idle build output.
+func planWorktrees(ctx context.Context, dc diskContext, project ...diskspace.WorktreeScan) reclaimPlan {
 	plan := reclaimPlan{uid: diskUID()}
 	var ledger []diskspace.LedgerEntry
 	if state, err := openDiskState(); err == nil {
@@ -179,16 +192,16 @@ func planReclaim(ctx context.Context, dc diskContext, project ...diskspace.Workt
 	}
 	plan.worktrees = diskspace.ScanWorktreeReclaim(ctx, input)
 	plan.regen = diskspace.ScanRegenerable(ctx, diskRunner, plan.worktrees.Idle, now, plan.uid)
-	root := diskspace.ResolveScratchRoot(diskScratchpad(plan.uid), plan.uid)
-	plan.scratch = diskspace.ScanSessions(root, now, dc.disk.Reclaim.ScratchpadIdleMinutes, plan.uid, cwd, diskspace.ScratchTree)
-	plan.large = diskspace.ScanLargeFiles(root, now, dc.disk.Reclaim.LargeFileIdleMinutes, plan.uid)
 	return plan
 }
 
-// automatic keeps what the automatic reclaim may remove: worktrees selected
-// as clean and merged or fully pushed, and idle build output. Released worktrees, which may
-// hold unmerged commits, scratchpads, and large files stay for a person.
-func (p reclaimPlan) automatic() reclaimPlan {
+// planAutoReclaim plans what the automatic reclaim may remove: worktrees
+// selected as clean and merged or fully pushed, and idle build output.
+// Released worktrees, which may hold unmerged commits, scratchpads, and
+// large files stay for a person, so the scratchpad root, which can hold
+// millions of files, is not walked for them.
+func planAutoReclaim(ctx context.Context, dc diskContext) reclaimPlan {
+	p := planWorktrees(ctx, dc)
 	var kept []diskspace.ReclaimCandidate
 	for _, c := range p.worktrees.Candidates {
 		if c.Reason != diskspace.ReasonReleased {
@@ -196,7 +209,6 @@ func (p reclaimPlan) automatic() reclaimPlan {
 		}
 	}
 	p.worktrees.Candidates = kept
-	p.scratch.Candidates, p.large, p.includeLarge = nil, nil, false
 	return p
 }
 

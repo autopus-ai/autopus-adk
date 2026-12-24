@@ -842,6 +842,24 @@ status는 이 표본으로 소비자를 증가량 순서로 보여 주고(예: `
 `hooks.disk_gate: false` 또는 `AUTOPUS_DISK_GATE=off`를 씁니다. OMP에는 pre-tool hook이 없고, 다른 플랫폼에는
 아직 게이트를 등록하지 않습니다. 그 플랫폼에서는 무거운 단계 전에 `auto disk check`를 실행합니다.
 
+**테스트 게이트(Claude Code).** 같은 hook이 프로젝트의 CI가 어차피 돌리는 넓은 테스트를 로컬에서 되풀이하지 않게 막습니다.
+설정할 것은 없습니다. 세션이 전체 스위트나 패키지 전체를 돌리려 할 때마다 그 시점의 `.github/workflows`를 읽습니다. 대상은 go,
+cargo, vitest, jest, playwright, pytest이고 package script, make target, lease, `sh -c`, 저장소 밖 스크립트로 돌려도 같습니다.
+PR job이나 이번 턴 끝의 Stop hook이 같은 테스트를 돌리면 명령을 거절하고 더 좁은 명령을 알려 줍니다. CI가 되풀이하지 않는
+실행은 통과합니다. `-run` 필터나 테스트 파일 지정, CI에 없는 build tag와 `-race`, 1보다 큰 `-count`, coverage profile, 테스트가
+20개 미만인 go 패키지, 읽거나 판단할 수 없는 명령과 workflow가 그렇습니다. Go 코드를 직접 망가뜨리며 도는 변이 루프는
+`auto verify mutate`로 안내합니다.
+
+```bash
+auto verify policy                                  # 이 저장소에서 무엇이 덮이는지, 게이트가 켜져 있는지
+AUTOPUS_TEST_REASON='CI 실패 재현' go test ./...      # 그래도 한 번 실행. 사유는 집계된다
+```
+
+CI가 글만 봐서는 알 수 없는 방식으로 스위트를 돌리면 그 단계의 `run:` 스크립트에
+`# autopus:covers go test -tags integration ./internal/store`처럼 적습니다. `hooks.test_gate: false` 또는
+`AUTOPUS_TEST_GATE=off`로 끄고, `auto harness metrics`가 차단과 사유 실행을 셉니다. 읽는 CI는 GitHub Actions뿐입니다.
+설계: [docs/design/test-gate.md](design/test-gate.md).
+
 여러 세션이 함께 쓰는 기계에서는 `AUTOPUS_CPU_GATE=on`(기본 꺼짐)으로 같은 hook이 CPU도 봅니다(이 hook은 디스크 게이트가 있을 때, 즉 기본으로는 `machine_ops`가 켜져 있을 때, 또는 `hooks.cpu_gate: true`일 때 등록됩니다). CPU lease가
 돌거나 기다리는 동안 lease 자신의 입장 검사가 대기자를 세울 상황이면, CPU lease 밖에서 CPU를 쓰는 명령을 막고
 `auto disk lease --cpu N -- <command>`를 안내합니다. 그 상황은 1분 load에 아직 평균에 드러나지 않은 최근 grant를

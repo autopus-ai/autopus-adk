@@ -19,6 +19,9 @@ auto ci report                                   # origin 저장소, 최근 14�
 auto ci report --repo owner/repo --since 30d --workflow ci.yaml --json   # 원 표 전체
 ```
 
+finding에는 job 안에서 가장 오래 걸리는 단계(`slow-step`)와 유형별 `proposal`이 함께 나옵니다. 사용자가 고치라고 하지
+않았으면 가장 큰 병목 하나와 제안만 알리고 workflow는 바꾸지 않습니다.
+
 출력의 `sample:` 줄에 표본 수와 보정 비율이, `note:` 줄에 요청 예산이나 tree 조회 상한으로 잘린 부분이
 나옵니다. 보고에 그대로 옮깁니다. `auto ci report`가 없는 오래된 바이너리에서는 아래처럼 직접 잽니다.
 

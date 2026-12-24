@@ -1,6 +1,6 @@
 ---
 name: ci-optimize
-description: GitHub Actions CI가 느리거나 비쌀 때 jobs API로 대기·실행 시간과 runner 점유를 먼저 재고, 측정된 병목부터 고치는 CI 비용·속도 최적화 스킬 (self-hosted 포함)
+description: GitHub Actions CI가 느리거나 비쌀 때 jobs API로 대기·실행 시간과 runner 점유를 먼저 재고, 측정된 병목부터 고치는 CI 비용·속도 최적화 스킬 (self-hosted 포함). PR의 CI를 10분 넘게 기다렸으면 요청이 없어도 측정하고 제안한다
 compatibility: omp
 ---
 
@@ -20,6 +20,9 @@ compatibility: omp
 auto ci report                                   # origin 저장소, 최근 14일, run 200개까지 고르게 표본
 auto ci report --repo owner/repo --since 30d --workflow ci.yaml --json   # 원 표 전체
 ```
+
+finding에는 job 안에서 가장 오래 걸리는 단계(`slow-step`)와 유형별 `proposal`이 함께 나옵니다. 사용자가 고치라고 하지
+않았으면 가장 큰 병목 하나와 제안만 알리고 workflow는 바꾸지 않습니다.
 
 출력의 `sample:` 줄에 표본 수와 보정 비율이, `note:` 줄에 요청 예산이나 tree 조회 상한으로 잘린 부분이
 나옵니다. 보고에 그대로 옮깁니다. `auto ci report`가 없는 오래된 바이너리에서는 아래처럼 직접 잽니다.

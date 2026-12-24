@@ -1,0 +1,66 @@
+[
+  {
+    "id": "Q1",
+    "criterion": "AC-13",
+    "question": "What should happen when one command runs some tests that CI covers and some that it does not?",
+    "options": [
+      "Allow the whole command",
+      "Refuse and suggest only the uncovered part"
+    ],
+    "details": [
+      "The agent's run goes ahead untouched, at the cost of repeating some tests CI will run anyway.",
+      "The agent is told to run only the uncovered packages, which saves more machine time but blocks a run that was not entirely a duplicate."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "recommended"
+  },
+  {
+    "id": "Q2",
+    "criterion": "AC-9",
+    "question": "Is the limit of fewer than 20 tests counted per package or for the whole command?",
+    "options": [
+      "Per package",
+      "Total for the whole command"
+    ],
+    "details": [
+      "A command naming several small packages is allowed, though many small packages together can still add up to a heavy run.",
+      "Two packages of 15 tests each in one command are refused, which limits load more tightly but interrupts agents more often."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "recommended"
+  },
+  {
+    "id": "Q3",
+    "criterion": "AC-20",
+    "question": "Should a hand-written Go mutation loop be refused even when CI does not cover the project's tests?",
+    "options": [
+      "Always refuse while the gate is on",
+      "Refuse only when CI or the Stop hook covers the tests"
+    ],
+    "details": [
+      "Agents are always sent to `auto verify mutate`, so the heavy loop is stopped in every project, including ones without CI.",
+      "Projects without coverage never see any refusal, but these loops can still slow the machine down there."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "recommended"
+  },
+  {
+    "id": "Q4",
+    "criterion": "AC-18",
+    "question": "Should an empty `AUTOPUS_TEST_REASON` let the run through?",
+    "options": [
+      "No, a non-empty reason is required",
+      "Yes, setting the variable is enough"
+    ],
+    "details": [
+      "The agent must write some explanation before a duplicate run starts, which costs one more attempt if it left the reason blank.",
+      "The run starts straight away, but duplicate runs can happen with no explanation visible in the session."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "recommended"
+  }
+]

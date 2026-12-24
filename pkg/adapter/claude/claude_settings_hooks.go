@@ -29,6 +29,9 @@ const claudeEditGuardCommandPrefix = "out=$(auto guard edit "
 // owned the same way.
 const claudeDiskGateCommandPrefix = "out=$(auto disk gate)"
 
+// claudeTestGateCommandPrefix is the tests-only form of the same hook.
+const claudeTestGateCommandPrefix = "out=$(auto disk gate --only tests)"
+
 // claudeLanguageNoteCommandPrefix is the response-language note check's
 // exit-masking command line, owned the same way.
 const claudeLanguageNoteCommandPrefix = "out=$(auto verify language --note)"
@@ -75,6 +78,7 @@ func isManagedClaudeHookCommand(command string) bool {
 	case adapter.IsStaleCompletionHookCommand(adapterName, trimmed):
 		return true
 	case strings.HasPrefix(trimmed, claudeEditGuardCommandPrefix), strings.HasPrefix(trimmed, claudeDiskGateCommandPrefix),
+		strings.HasPrefix(trimmed, claudeTestGateCommandPrefix),
 		strings.HasPrefix(trimmed, claudeLanguageNoteCommandPrefix):
 		return true
 	case adapter.HasShellOperator(trimmed):
