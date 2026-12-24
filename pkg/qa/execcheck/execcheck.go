@@ -112,11 +112,18 @@ func (s *Suite) Run(ctx context.Context, projectDir string, x testscenario.Exec)
 	return res, nil
 }
 
+// caseEnv is the environment of a case. A case that runs the harness's own
+// Stop hook would otherwise start the detached disk reclaim, which outlives
+// the case; a case about the reclaim sets the variable itself.
+func caseEnv(extra ...string) []string {
+	return append(append(os.Environ(), "AUTOPUS_DISK_AUTO_RECLAIM=off"), extra...)
+}
+
 func run(ctx context.Context, timeout time.Duration, dir string, argv []string, stdin string) (Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
-	cmd.Dir = dir
+	cmd.Dir, cmd.Env = dir, caseEnv()
 	cmd.Stdin = strings.NewReader(stdin)
 	var stdout, stderr bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr

@@ -7,7 +7,6 @@ import (
 	"io"
 	"net"
 	"net/http"
-	"os"
 	"os/exec"
 	"strconv"
 	"strings"
@@ -107,7 +106,7 @@ func startServer(parent context.Context, client *http.Client, work string, argv 
 	ctx, cancel := context.WithCancel(parent)
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...)
 	cmd.Dir = work
-	cmd.Env = append(os.Environ(), "PORT="+port)
+	cmd.Env = caseEnv("PORT=" + port)
 	cmd.Stdout, cmd.Stderr = output, output
 	// Stopping the server stops what it spawned too (`npm start` runs
 	// node), so no child is left holding the port.

@@ -154,3 +154,10 @@ func TestWriteReport_TriagesAsProductDefect(t *testing.T) {
 	})
 	assert.Equal(t, triage.ClassProductDefect, v.Class, "%+v", v)
 }
+
+func TestCaseEnv_KeepsTheDetachedReclaimOutOfCases(t *testing.T) {
+	t.Setenv("AUTOPUS_DISK_AUTO_RECLAIM", "on")
+	res, err := run(t.Context(), DefaultTimeout, t.TempDir(), []string{"sh", "-c", `echo "$AUTOPUS_DISK_AUTO_RECLAIM"`}, "")
+	require.NoError(t, err)
+	assert.Equal(t, "off\n", res.Stdout)
+}

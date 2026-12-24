@@ -174,3 +174,16 @@ func TestStickyDiskAlert_NamesTheTopGrower(t *testing.T) {
 	alert := stickyDiskAlert(dir, config.DiskConf{}.Effective())
 	assert.True(t, strings.HasSuffix(alert, " Top grower: colima +38.0 GiB in 52m."), alert)
 }
+
+// The automatic reclaim never deletes scratchpads, so it must not walk them:
+// a shared machine's root holds millions of files.
+func TestDiskReclaim_AutoDoesNotWalkTheScratchpads(t *testing.T) {
+	rf := newReclaimFixture(t)
+	walked := 0
+	diskScratchpad = func(int) string { walked++; return rf.scratch }
+	runDiskCLI(t, "disk", "reclaim", "--dir", rf.repo)
+	require.Positive(t, walked, "a reclaim by hand reads the root")
+	walked = 0
+	runDiskCLI(t, "disk", "reclaim", "--auto", "--apply", "--dir", rf.repo)
+	assert.Zero(t, walked)
+}

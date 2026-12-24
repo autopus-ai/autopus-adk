@@ -271,7 +271,7 @@ func leaseShortageReclaim(ctx context.Context, dc diskContext) int64 {
 		recordDiskEvent(diskspace.Event{Kind: diskspace.EventTrimApply, FreeBytes: dc.space.AvailBytes,
 			ReclaimedBytes: result.Total.DeletedBytes, Count: result.Total.Deleted})
 	}
-	result := planReclaim(ctx, dc).automatic().apply(ctx)
+	result := planAutoReclaim(ctx, dc).apply(ctx)
 	recordDiskEvent(diskspace.Event{Kind: diskspace.EventReclaimApply, FreeBytes: dc.space.AvailBytes,
 		ReclaimedBytes: result.DeletedBytes, Count: result.Worktrees + result.Scratchpads + result.Regenerable})
 	return freed + result.DeletedBytes
