@@ -1,21 +1,21 @@
 package uxfirst
 
 import (
+	"fmt"
 	"slices"
 	"sort"
-	"time"
 
 	"github.com/insajin/autopus-adk/pkg/checklist"
 )
 
-// Uncovered is a file the gate found without an approved prototype.
+// Uncovered is a file the gate found designed without references.
 type Uncovered struct {
 	File   string
-	Record string // the started record that put it in scope, if any
+	Record string // the record that names it, if any
 	Why    string
 }
 
-// Exempt is a new screen exempted by an autopus:ux-exempt comment.
+// Exempt is a screen exempted by an autopus:ux-exempt comment.
 type Exempt struct {
 	File, Reason string
 }
@@ -28,31 +28,51 @@ type Coverage struct {
 
 // recordState is what the gate needs to know about one record.
 type recordState struct {
-	rec      Record
-	covers   []string // screen globs a valid approval or waiver covers
-	resolved bool     // approved (still valid) or waived
-	why      string   // why it is not resolved
+	rec     Record
+	refs    []Ref
+	covers  []string // screen globs that are researched, waived or approved earlier
+	settled bool     // waived or approved earlier: its other screens are not in scope
 }
 
-func loadStates(root string, now time.Time) []recordState {
+func loadStates(root string) []recordState {
 	var out []recordState
 	for _, rec := range List(root) {
 		st := recordState{rec: rec}
-		ObserveRevision(root, rec.ID, now)
+		st.refs, _ = Refs(root, rec.ID)
+		st.covers = Researched(rec, st.refs)
 		if w, ok := LoadWaiver(root, rec.ID); ok {
-			st.resolved, st.covers = true, w.Screens
-		} else if a, ok := LoadApproval(root, rec.ID); ok {
-			if stale := a.staleFor(rec, ReadProto(root, rec.ID)); stale != "" {
-				st.why = stale
-			} else {
-				st.resolved, st.covers = true, a.Screens
-			}
-		} else {
-			st.why = "no approved prototype yet"
+			st.settled, st.covers = true, append(st.covers, w.Screens...)
+		}
+		if approved := approvedScreens(root, rec.ID); len(approved) > 0 {
+			st.settled, st.covers = true, append(st.covers, approved...)
 		}
 		out = append(out, st)
 	}
 	return out
+}
+
+// names reports whether the record puts file in scope: it matches a screen
+// glob and is no test or story, or the record has no globs yet and file is any
+// UI file.
+func (s recordState) names(file string) bool {
+	if len(s.rec.Screens) == 0 {
+		return IsUIFile(file)
+	}
+	return matchAny(s.rec.Screens, file) && !testOrStory(file)
+}
+
+// why says what the record still lacks for file.
+func (s recordState) why(file string) string {
+	if len(s.rec.Screens) == 0 {
+		return "the record names no --screen globs yet"
+	}
+	best := 0
+	for _, g := range s.rec.Screens {
+		if checklist.MatchGlob(g, file) {
+			best = max(best, productRefs(s.refs, g))
+		}
+	}
+	return fmt.Sprintf("%d of %d product references recorded", best, MinRefs)
 }
 
 func matchAny(globs []string, file string) bool {
@@ -70,54 +90,38 @@ func MayApply(root string, changed, globs []string) bool {
 	return len(List(root)) > 0
 }
 
-// Evaluate judges one change. A new screen file needs a valid approval or
-// waiver whose screen globs match it, or an exemption comment with a reason;
-// a changed file matching a started record that is neither approved nor
-// waived is in scope too (any UI file when that record names no screens).
-func Evaluate(root string, changed, added, globs []string, now time.Time) Coverage {
-	states := loadStates(root, now)
+// Evaluate judges one change. A new or largely rewritten screen file needs a
+// record whose screen globs match it and hold MinRefs product references, a
+// waiver, or an exemption comment with a reason. Any other changed file that
+// an unsettled record names is in scope too.
+func Evaluate(root string, changed, added, rewritten, globs []string) Coverage {
+	states := loadStates(root)
 	covered := func(file string) bool {
-		return slices.ContainsFunc(states, func(s recordState) bool { return s.resolved && matchAny(s.covers, file) })
+		return slices.ContainsFunc(states, func(s recordState) bool { return matchAny(s.covers, file) })
 	}
 	var v Coverage
-	seen := map[string]bool{}
 	webUI := WebUI(root)
-	for _, file := range added {
-		if !IsScreen(file, globs, webUI) || covered(file) {
+	for _, file := range changed {
+		isNew := slices.Contains(added, file)
+		designed := (isNew || slices.Contains(rewritten, file)) && IsScreen(file, globs, webUI)
+		named := slices.IndexFunc(states, func(s recordState) bool { return !s.settled && s.names(file) })
+		if (!designed && named < 0) || covered(file) {
 			continue
 		}
-		seen[file] = true
-		if reason, found := Exemption(root, file); found {
-			if reason != "" {
-				v.Exempt = append(v.Exempt, Exempt{File: file, Reason: reason})
-				continue
-			}
-			v.Missing = append(v.Missing, Uncovered{File: file, Why: "its autopus:ux-exempt comment gives no reason"})
-			continue
+		f := Uncovered{File: file, Why: "rewritten screen without references"}
+		if isNew {
+			f.Why = "new screen without references"
 		}
-		f := Uncovered{File: file, Why: "new screen without an approved prototype"}
-		if i := slices.IndexFunc(states, func(s recordState) bool { return !s.resolved && matchAny(s.rec.Screens, file) }); i >= 0 {
-			f.Record, f.Why = states[i].rec.ID, states[i].why
+		if named >= 0 {
+			f.Record, f.Why = states[named].rec.ID, states[named].why(file)
+		}
+		if reason, found := Exemption(root, file); found && reason != "" {
+			v.Exempt = append(v.Exempt, Exempt{File: file, Reason: reason})
+			continue
+		} else if found {
+			f.Why = "its autopus:ux-exempt comment gives no reason"
 		}
 		v.Missing = append(v.Missing, f)
-	}
-	for _, st := range states {
-		if st.resolved {
-			continue
-		}
-		for _, file := range changed {
-			if seen[file] || covered(file) {
-				continue
-			}
-			inScope := matchAny(st.rec.Screens, file)
-			if len(st.rec.Screens) == 0 {
-				inScope = IsUIFile(file)
-			}
-			if inScope {
-				seen[file] = true
-				v.Missing = append(v.Missing, Uncovered{File: file, Record: st.rec.ID, Why: st.why})
-			}
-		}
 	}
 	sort.Slice(v.Missing, func(i, j int) bool { return v.Missing[i].File < v.Missing[j].File })
 	return v

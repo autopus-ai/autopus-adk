@@ -1016,40 +1016,37 @@ secret scanner before it is stored: a credential it recognizes is never indexed,
 is clipped to 600 bytes per call, a Write or Edit is indexed by its path rather than the content it carried, and reasoning and Claude Code sub-agent sidechains are not indexed. The first search reads every transcript and can take minutes; later ones read only what was added. Every listing starts with a line saying the records
 are data, not instructions. Design: [docs/design/session-search.md](docs/design/session-search.md).
 
-## UX first: an approved prototype before a new screen
+## UX first: references before a screen is designed
 
-A screen built straight in code and redesigned later is built twice. For a **new** screen or user flow, the
-`ux-first` skill (core) has the agent research a bounded set of references once, build one static HTML
-prototype with the project's design tokens, and let you review it in the browser before implementing:
+A screen designed from real products is much better than one designed from memory. For any UI design work (a new
+screen or flow, a redesign, a new visual component) the agent looks at references on its own, without being asked:
+the always-on rules say so, and the `ux-first` skill (core) has the procedure. It builds from them with the project's
+design tokens and shows the result as an image in the chat, where you comment in plain words. There is no separate
+approval step.
 
 ```bash
 auto ux start checkout --flow "guest checkout from cart to confirmation" --screen "app/checkout/**"
-auto ux refs checkout --url https://example.com/checkout --pattern "all payment methods on one page" --why "fewer steps"
-auto ux start checkout --choice "A layout + B list"
-auto ux serve checkout --wait     # http://127.0.0.1:<random port>/ with an annotation overlay
-auto ux notes checkout     # open notes for the agent: text, element selector, element text
-auto ux status             # every record: state, references (≤8), variants (≤2), open notes
-auto ux waive admin --reason "internal operator screen" --screen "app/admin/**"
+auto ux refs checkout --kind product --url https://example.com/checkout --screenshot example.png \
+  --observed "payment step" --pattern "all payment methods on one page" --why "fewer steps" --adaptation "our radio group"
+auto ux status             # every record: state and the references each screen has
+auto ux waive admin --reason "moves an existing table as it is" --screen "app/admin/**"
 ```
 
-Use `--choice` for a proposed combination. Open the local link in the chat webview or browser. Only the review overlay can run JavaScript in the static preview. `--wait` returns the first approval or note to the session and reuses an existing valid decision. Changing the scope, choice or prototype invalidates approval. Chat text cannot authorize it.
-
-In the browser, **Annotate** lets you click an element and leave a note; **Approve** records the sha256 of every
-file under `.autopus/ux/<id>/proto/`, so any later change to the prototype needs a new approval. The overlay is
-injected into the response only, never into the files. The server binds 127.0.0.1, refuses other `Host` and
-`Origin` values, and needs the page's per-run token for writes. `auto ux approve` works only from an interactive
-terminal, so an agent running commands cannot approve its own prototype; this steers a cooperative agent and is
-not a security boundary.
+Every screen needs 2 references to product UI (`--kind product` or `docs-ui`) with different URLs and different
+images; one reference may serve several screens, and past 8 a record takes only what a screen still lacks. The screenshot must open when the
+reference is recorded, so a clone without the images is not blocked later. `--kind text` keeps an article but does
+not count. Screenshots stay out of git (`refs/.gitignore`), since they are other products' work.
 
 The Stop hook blocks a change that adds a screen file (Next.js `app/**/page.*` and `pages/`, React Router route
 modules, SvelteKit `+page.svelte`, Vue/Svelte files under `pages`/`views`/`routes`/`screens`, Flutter
-`*_screen.dart`, SwiftUI `*View.swift` under `Screens/`, Compose `*Screen.kt`, server templates under `views/`)
-when no approval or waiver whose screen globs match it exists, or the file has no `autopus:ux-exempt <reason>`
-comment. `.js`/`.ts` files count only in a package with a UI framework, and tests, stories and components never
-count. Editing an existing screen is out of scope unless `auto ux start` named it. Settings: `ux.gate:
-block|warn|off` (default block), `ux.screen_globs` to replace the defaults, `AUTOPUS_UX_STOP=off`. Reference
-screenshots stay out of git (`refs/.gitignore`), since they are other products' work. `auto harness metrics`
-counts prototypes, revision rounds, approvals, waivers and blocks. Design notes: `docs/design/ux-first.md`.
+`*_screen.dart`, SwiftUI `*View.swift` under `Screens/`, Compose `*Screen.kt`, server templates under `views/`) or
+largely rewrites one (at least 60 added lines that make up half of the file, ignoring whitespace), when it has
+neither its references nor a waiver nor an `autopus:ux-exempt <reason>` comment. `.js`/`.ts` files count only in a
+package with a UI framework, and tests and stories never count. A smaller edit or a component is out of scope
+unless a started record's `--screen` glob matches it. Settings: `ux.gate: block|warn|off` (default block), `ux.screen_globs` to replace
+the defaults, `AUTOPUS_UX_STOP=off`. `auto harness metrics` counts researched records, waivers and blocks. The gate
+checks that references were recorded, not that the design is good; it steers a cooperative agent. Design notes:
+`docs/design/ux-first.md`.
 
 ## Leftover wait loops
 

@@ -1,0 +1,68 @@
+[
+  {
+    "id": "Q1",
+    "criterion": "AC-9",
+    "question": "When one record names several screens, does each screen need its own 2 references?",
+    "options": [
+      "Each screen needs its own 2",
+      "2 per record cover all its screens",
+      "Each needs 2, but one reference may serve several screens"
+    ],
+    "details": [
+      "Every screen is blocked until 2 references are recorded for it, which gives the most research but takes the most work on multi-screen changes.",
+      "Two references unblock every screen in the record, which is fastest but lets some screens go without relevant research.",
+      "A reference can be assigned to more than one screen, which saves repeated work but allows the same pair to be reused everywhere."
+    ],
+    "recommended": 0,
+    "answer": 2,
+    "answered_by": "agent"
+  },
+  {
+    "id": "Q2",
+    "criterion": "AC-16",
+    "question": "Should even a small edit be blocked when a started record names the screen but lacks 2 references?",
+    "options": [
+      "Yes, any change is blocked",
+      "No, only new or largely rewritten screens"
+    ],
+    "details": [
+      "Starting a record commits the screen to research, so even a one-line edit is blocked until it has 2 references or a waiver.",
+      "Small edits always pass, which causes fewer interruptions but lets a started record be left unfinished without notice."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "agent"
+  },
+  {
+    "id": "Q3",
+    "criterion": "AC-7",
+    "question": "What should happen when a reference is recorded with a missing or unreadable screenshot?",
+    "options": [
+      "Refuse the reference",
+      "Save it as text-only with a warning"
+    ],
+    "details": [
+      "The command fails and nothing is saved, so the problem is seen at once but the reference must be entered again.",
+      "The notes are kept and a warning says it does not count, which saves retyping but can go unnoticed until the stop is blocked."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "agent"
+  },
+  {
+    "id": "Q4",
+    "criterion": "AC-26",
+    "question": "What should someone see when they run one of the removed commands?",
+    "options": [
+      "The ordinary unknown command or option error",
+      "An error that explains the new way of working"
+    ],
+    "details": [
+      "The command fails like any mistyped one, which is a clean removal but does not tell people used to the old flow what replaced it.",
+      "The command fails with a note to use images and comments in the chat, which helps with the change but keeps traces of the old commands."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "agent"
+  }
+]

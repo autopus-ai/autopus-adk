@@ -2,6 +2,9 @@ package uxfirst
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"fmt"
 	"image"
 	_ "image/gif"
 	_ "image/jpeg"
@@ -14,10 +17,11 @@ import (
 	"strings"
 )
 
-// ScreenEvidence is advisory. Nothing here changes the approval fingerprint.
+// ScreenEvidence is what the research has for one of the record's screens.
 type ScreenEvidence struct {
-	Screen  string   `json:"screen"`
-	State   string   `json:"state"`
+	Screen string `json:"screen"`
+	// Product counts the references to product UI, by distinct URL and image.
+	Product int      `json:"product_references"`
 	Details []string `json:"details,omitempty"`
 }
 
@@ -37,90 +41,126 @@ func (r Ref) description() string {
 	return strings.Join(parts, " · ")
 }
 
-// A visual observation is self-reported. A file alone cannot establish what
-// was seen, and repeating a source never upgrades its evidence.
-func (r Ref) evidence(root, id string) (string, string) {
-	detail := strings.Join([]string{r.URL, r.description(), "pattern=" + r.Pattern, "why=" + r.Why}, " · ")
-	if r.Screenshot != "" && !readableImage(root, id, r.Screenshot) {
-		return "incomplete", detail + " · unreadable screenshot: " + r.Screenshot
-	}
-	if (r.Kind != "product" && r.Kind != "docs-ui") || strings.TrimSpace(r.Unavailable) != "" {
-		return "text-only", detail
-	}
-	if strings.TrimSpace(r.Observed) == "" || strings.TrimSpace(r.Adaptation) == "" || checkRef(r) != nil {
-		return "incomplete", detail + " · check observation and adaptation"
-	}
-	return "observed", detail
-}
+// visual reports a reference to product UI, seen live or in the docs.
+func (r Ref) visual() bool { return r.Kind == "product" || r.Kind == "docs-ui" }
 
-func screenEvidence(root string, rec Record, refs []Ref) []ScreenEvidence {
-	var out []ScreenEvidence
-	for _, screen := range rec.Screens {
-		out = append(out, ScreenEvidence{Screen: screen, State: "missing"})
-	}
-	// Old records have no screen association. Do not infer one from URL
-	// keywords or order when a record spans several tasks.
-	unassigned := ScreenEvidence{Screen: "unassigned", State: "text-only"}
+// productRefs counts the references to product UI recorded for a screen. The
+// same page or the same image recorded twice is one reference, so the count is
+// the largest set in which every page and every image is different, whatever
+// order they were recorded in (a bipartite matching of pages to images).
+func productRefs(refs []Ref, screen string) int {
+	images := map[string][]string{} // page URL -> its images
 	for _, r := range refs {
-		state, detail := r.evidence(root, rec.ID)
-		matched := false
-		for i := range out {
-			if !slices.Contains(r.Screens, out[i].Screen) {
+		if r.visual() && r.ImageSHA != "" && slices.Contains(r.Screens, screen) {
+			images[r.URL] = append(images[r.URL], r.ImageSHA)
+		}
+	}
+	page := map[string]string{} // image -> the page it counts for
+	var place func(url string, tried map[string]bool) bool
+	place = func(url string, tried map[string]bool) bool {
+		for _, img := range images[url] {
+			if tried[img] {
 				continue
 			}
-			matched = true
-			e := &out[i]
-			e.Details = append(e.Details, detail)
-			if e.State == "missing" || state == "observed" || e.State == "text-only" {
-				e.State = state
+			tried[img] = true
+			if other, taken := page[img]; !taken || place(other, tried) {
+				page[img] = url
+				return true
 			}
 		}
-		if !matched {
-			if state != "text-only" {
-				unassigned.State = "incomplete"
-			}
-			unassigned.Details = append(unassigned.Details, detail+" · specify --screen")
+		return false
+	}
+	n := 0
+	for url := range images {
+		if place(url, map[string]bool{}) {
+			n++
 		}
 	}
-	if len(unassigned.Details) > 0 {
-		out = append(out, unassigned)
+	return n
+}
+
+// Researched lists the record's screens that have their MinRefs product
+// references.
+func Researched(rec Record, refs []Ref) []string {
+	var out []string
+	for _, screen := range rec.Screens {
+		if productRefs(refs, screen) >= MinRefs {
+			out = append(out, screen)
+		}
 	}
 	return out
 }
 
-// Bound both compressed bytes and decoded pixels before decoding an
-// untrusted capture in full. A header alone may belong to a truncated file.
-func readableImage(root, id, name string) bool {
+// fillsGap reports whether ref gives a screen that still lacks product
+// references one more.
+func fillsGap(rec Record, refs []Ref, ref Ref) bool {
+	with := append(slices.Clone(refs), ref)
+	return slices.ContainsFunc(rec.Screens, func(screen string) bool {
+		n := productRefs(refs, screen)
+		return n < MinRefs && productRefs(with, screen) > n
+	})
+}
+
+func screenEvidence(rec Record, refs []Ref) []ScreenEvidence {
+	var out []ScreenEvidence
+	for _, screen := range rec.Screens {
+		e := ScreenEvidence{Screen: screen, Product: productRefs(refs, screen)}
+		for _, r := range refs {
+			if slices.Contains(r.Screens, screen) {
+				e.Details = append(e.Details, strings.Join([]string{r.URL, r.description(), "pattern=" + r.Pattern, "why=" + r.Why}, " · "))
+			}
+		}
+		out = append(out, e)
+	}
+	return out
+}
+
+// imageSHA opens the screenshot under refs/ and returns its sha256. Both
+// compressed bytes and decoded pixels are bounded before decoding an
+// untrusted capture in full; a header alone may belong to a truncated file.
+func imageSHA(root, id, name string) (string, error) {
+	const maxBytes = 16 << 20
+	file := rel(id, refsDir, name)
+	bad := func(why string) (string, error) {
+		return "", fmt.Errorf("screenshot %s: %s (save a PNG, JPEG or GIF of the product screen there first)", file, why)
+	}
 	if !fs.ValidPath(name) || strings.Contains(name, "\\") {
-		return false
+		return bad("not a file name under refs/")
 	}
 	r, err := os.OpenRoot(root)
 	if err != nil {
-		return false
+		return "", err
 	}
 	defer func() { _ = r.Close() }()
-	file := rel(id, refsDir, name)
-	if realDir(r, path.Dir(file)) != nil {
-		return false
+	if err := realDir(r, path.Dir(file)); err != nil {
+		return bad(err.Error())
 	}
 	info, err := r.Lstat(file)
-	const maxBytes = 16 << 20
-	if err != nil || !info.Mode().IsRegular() || info.Size() > maxBytes {
-		return false
+	if err != nil {
+		return bad("no such file")
+	}
+	if !info.Mode().IsRegular() || info.Size() > maxBytes {
+		return bad("not a regular file of at most 16 MiB")
 	}
 	f, err := r.Open(file)
 	if err != nil {
-		return false
+		return bad(err.Error())
 	}
 	defer func() { _ = f.Close() }()
 	data, err := io.ReadAll(io.LimitReader(f, maxBytes+1))
 	if err != nil || len(data) > maxBytes {
-		return false
+		return bad("cannot be read within 16 MiB")
 	}
 	cfg, _, err := image.DecodeConfig(bytes.NewReader(data))
-	if err != nil || cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > 16_000_000/cfg.Height {
-		return false
+	if err != nil {
+		return bad("not a readable image")
 	}
-	_, _, err = image.Decode(bytes.NewReader(data))
-	return err == nil
+	if cfg.Width <= 0 || cfg.Height <= 0 || cfg.Width > 16_000_000/cfg.Height {
+		return bad("larger than 16 million pixels")
+	}
+	if _, _, err := image.Decode(bytes.NewReader(data)); err != nil {
+		return bad("not a readable image")
+	}
+	sum := sha256.Sum256(data)
+	return hex.EncodeToString(sum[:]), nil
 }

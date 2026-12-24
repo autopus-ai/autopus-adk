@@ -28,13 +28,12 @@ func readRel(t *testing.T, root, rel string) string {
 	return string(data)
 }
 
-func TestStart_CreatesBriefRefsIgnoreAndProto(t *testing.T) {
+func TestStart_CreatesBriefAndRefsIgnore(t *testing.T) {
 	root := t.TempDir()
 	_, created, err := Start(root, "checkout", "guest checkout from cart to confirmation", nil, t0)
 	require.NoError(t, err)
 	assert.True(t, created)
 	assert.Contains(t, readRel(t, root, ".autopus/ux/checkout/brief.md"), "guest checkout from cart to confirmation")
-	assert.DirExists(t, filepath.Join(root, ".autopus/ux/checkout/proto"))
 	assert.Contains(t, readRel(t, root, ".autopus/ux/checkout/refs/.gitignore"), "*\n!.gitignore")
 
 	// A second start updates the record but never rewrites the brief.
@@ -68,9 +67,8 @@ func TestStart_RefsScreenshotsAreIgnoredByGit(t *testing.T) {
 	_, _, err := Start(root, "checkout", "flow", nil, t0)
 	require.NoError(t, err)
 	writeRel(t, root, ".autopus/ux/checkout/refs/competitor.png", "png")
-	writeRel(t, root, ".autopus/ux/checkout/proto/index.html", "<p>x</p>")
 	status := run("status", "--porcelain", "--untracked-files=all")
-	assert.Contains(t, status, ".autopus/ux/checkout/proto/index.html", "positive control: the prototype is listed")
+	assert.Contains(t, status, ".autopus/ux/checkout/brief.md", "positive control: the brief is listed")
 	assert.NotContains(t, status, "competitor.png")
 }
 
@@ -103,34 +101,6 @@ func TestAddRef_RendersBriefBlockAndEnforcesTheLimit(t *testing.T) {
 	}
 }
 
-func TestNotes_OpenResolveAndUnknownIDs(t *testing.T) {
-	root := t.TempDir()
-	_, _, err := Start(root, "checkout", "flow", nil, t0)
-	require.NoError(t, err)
-	a, err := AddNote(root, "checkout", Note{Selector: "#pay", Snippet: "  Pay\n now ", Text: "make it primary"}, t0)
-	require.NoError(t, err)
-	assert.Equal(t, "Pay now", a.Snippet)
-	b, err := AddNote(root, "checkout", Note{Selector: "main > p:nth-of-type(2)", Text: "too long"}, t0)
-	require.NoError(t, err)
-	c, err := AddNote(root, "checkout", Note{Selector: "h1", Text: "rename"}, t0)
-	require.NoError(t, err)
-	_, err = AddNote(root, "checkout", Note{Selector: "", Text: "x"}, t0)
-	assert.Error(t, err)
-
-	n, err := Resolve(root, "checkout", []string{c.ID}, t0)
-	require.NoError(t, err)
-	assert.Equal(t, 1, n)
-	open, err := OpenNotes(root, "checkout")
-	require.NoError(t, err)
-	require.Len(t, open, 2)
-	assert.Equal(t, []string{a.ID, b.ID}, []string{open[0].ID, open[1].ID})
-
-	_, err = Resolve(root, "checkout", []string{a.ID, "nope"}, t0)
-	assert.ErrorContains(t, err, "nope")
-	open, _ = OpenNotes(root, "checkout")
-	assert.Len(t, open, 2, "an unknown id resolves nothing")
-}
-
 // Writes go through the safe helpers: a symlinked record directory or file
 // is refused instead of followed out of the project.
 func TestWrites_RefuseSymlinks(t *testing.T) {
@@ -145,9 +115,9 @@ func TestWrites_RefuseSymlinks(t *testing.T) {
 	root2 := t.TempDir()
 	_, _, err = Start(root2, "checkout", "flow", nil, t0)
 	require.NoError(t, err, "positive control: a real directory works")
-	target := filepath.Join(outside, "notes.jsonl")
-	require.NoError(t, os.Symlink(target, filepath.Join(root2, ".autopus/ux/checkout/notes.jsonl")))
-	_, err = AddNote(root2, "checkout", Note{Selector: "h1", Text: "x"}, t0)
+	target := filepath.Join(outside, "refs.jsonl")
+	require.NoError(t, os.Symlink(target, filepath.Join(root2, ".autopus/ux/checkout/refs.jsonl")))
+	_, err = AddRef(root2, "checkout", Ref{URL: "https://example.com", Pattern: "p", Why: "w"})
 	assert.Error(t, err, "symlinked target file")
 	assert.NoFileExists(t, target)
 }

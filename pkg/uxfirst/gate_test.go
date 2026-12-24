@@ -2,8 +2,11 @@ package uxfirst
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -36,7 +39,8 @@ func git(t *testing.T, root string, args ...string) {
 
 func evaluate(t *testing.T, root string, changed []string, globs []string) Coverage {
 	t.Helper()
-	return Evaluate(root, changed, NewFiles(context.Background(), root, changed), globs, t0)
+	ctx := context.Background()
+	return Evaluate(root, changed, NewFiles(ctx, root, changed), Rewritten(ctx, root, changed), globs)
 }
 
 func missingFiles(v Coverage) []string {
@@ -45,15 +49,6 @@ func missingFiles(v Coverage) []string {
 		out = append(out, f.File)
 	}
 	return out
-}
-
-func approveProto(t *testing.T, root, id string, screens ...string) {
-	t.Helper()
-	_, _, err := Start(root, id, "flow", screens, t0)
-	require.NoError(t, err)
-	writeRel(t, root, ".autopus/ux/"+id+"/proto/index.html", "<html><body><button>Pay</button></body></html>")
-	_, err = Approve(root, id, "test", t0)
-	require.NoError(t, err)
 }
 
 func TestNewFiles_AddedAndUntrackedOnly(t *testing.T) {
@@ -66,7 +61,7 @@ func TestNewFiles_AddedAndUntrackedOnly(t *testing.T) {
 	assert.ElementsMatch(t, []string{"app/checkout/page.tsx", "app/cart/page.tsx"}, got)
 }
 
-func TestEvaluate_NewScreenNeedsApprovalCoveringIt(t *testing.T) {
+func TestEvaluate_NewScreenNeedsReferencesCoveringIt(t *testing.T) {
 	root := newUIRepo(t)
 	writeRel(t, root, "app/checkout/page.tsx", "export default function C() { return null }\n")
 	writeRel(t, root, "app/page.tsx", "export default function Home() { return <main>edited</main> }\n")
@@ -75,18 +70,21 @@ func TestEvaluate_NewScreenNeedsApprovalCoveringIt(t *testing.T) {
 	v := evaluate(t, root, changed, nil)
 	assert.Equal(t, []string{"app/checkout/page.tsx"}, missingFiles(v), "the new page blocks; the edited one does not")
 
-	approveProto(t, root, "settings", "app/settings/**")
+	research(t, root, "settings", "app/settings/**")
 	assert.Equal(t, []string{"app/checkout/page.tsx"}, missingFiles(evaluate(t, root, changed, nil)),
-		"an approval for other screens does not cover it")
+		"references for other screens do not cover it")
 
-	approveProto(t, root, "checkout", "app/checkout/**")
-	assert.Empty(t, evaluate(t, root, changed, nil).Missing)
-
-	writeRel(t, root, ".autopus/ux/checkout/proto/index.html", "<html><body>changed</body></html>")
+	_, _, err := Start(root, "checkout", "flow", []string{"app/checkout/**"}, t0)
+	require.NoError(t, err)
 	v = evaluate(t, root, changed, nil)
-	require.Len(t, v.Missing, 1, "a changed prototype invalidates the approval")
+	require.Len(t, v.Missing, 1, "a started record alone covers nothing")
 	assert.Equal(t, "checkout", v.Missing[0].Record)
-	assert.Contains(t, v.Missing[0].Why, "changed after approval")
+	assert.Contains(t, v.Missing[0].Why, "0 of 2")
+
+	research(t, root, "checkout", "app/checkout/**")
+	assert.Empty(t, evaluate(t, root, changed, nil).Missing)
+	require.NoError(t, os.RemoveAll(filepath.Join(root, ".autopus/ux/checkout/refs")))
+	assert.Empty(t, evaluate(t, root, changed, nil).Missing, "a clone without the local screenshots stays covered")
 }
 
 func TestEvaluate_ExemptionNeedsAReason(t *testing.T) {
@@ -152,29 +150,101 @@ func TestEvaluate_ScreenGlobsAndBackendRoutes(t *testing.T) {
 
 func TestMetrics_CountedOncePerKey(t *testing.T) {
 	root := newUIRepo(t)
-	approveProto(t, root, "checkout", "app/checkout/**")
-	_, err := Approve(root, "checkout", "test", t0)
-	require.NoError(t, err, "approving the same state again")
+	research(t, root, "checkout", "app/checkout/**")
+	shot(t, root, "checkout", "c.png", 99)
+	_, err := AddRef(root, "checkout", product("https://example.com/c", "c.png"))
+	require.NoError(t, err, "one more reference on a researched record")
 	_, err = Waive(root, "admin", "internal", []string{"app/admin/**"}, t0)
 	require.NoError(t, err)
 	gitDir, err := harnessfb.GitDir(root)
 	require.NoError(t, err)
 	s := fieldmetrics.SummarizeUX(fieldmetrics.Load(gitDir), t0.Add(-1))
-	assert.Equal(t, 1, s.Approvals)
+	assert.Equal(t, 1, s.Researched)
 	assert.Equal(t, 1, s.Waivers)
 }
 
-func TestRevision_IsAPrototypeChangeAfterNotesWereRead(t *testing.T) {
+// Screens approved with a version that had prototype approval stay covered.
+func TestEvaluate_EarlierApprovalStillCovers(t *testing.T) {
 	root := newUIRepo(t)
-	_, _, err := Start(root, "checkout", "flow", nil, t0)
+	writeRel(t, root, "app/checkout/page.tsx", "x")
+	_, _, err := Start(root, "checkout", "flow", []string{"app/checkout/**"}, t0)
 	require.NoError(t, err)
-	writeRel(t, root, ".autopus/ux/checkout/proto/index.html", "v1")
-	assert.False(t, ObserveRevision(root, "checkout", t0), "no notes read yet")
-	MarkNotesRead(root, "checkout")
-	assert.False(t, ObserveRevision(root, "checkout", t0), "unchanged prototype")
-	writeRel(t, root, ".autopus/ux/checkout/proto/index.html", "v2")
-	assert.True(t, ObserveRevision(root, "checkout", t0))
-	assert.False(t, ObserveRevision(root, "checkout", t0), "the round is closed")
-	gitDir, _ := harnessfb.GitDir(root)
-	assert.Equal(t, 1, fieldmetrics.SummarizeUX(fieldmetrics.Load(gitDir), t0.Add(-1)).Revisions)
+	changed := []string{"app/checkout/page.tsx"}
+	require.Len(t, evaluate(t, root, changed, nil).Missing, 1, "positive control")
+	writeRel(t, root, ".autopus/ux/checkout/approval.json", `{"id":"checkout","files":{"index.html":"ab"},"screens":["app/checkout/**"]}`)
+	assert.Empty(t, evaluate(t, root, changed, nil).Missing)
+}
+
+func TestEvaluate_RewrittenScreenIsDesignWork(t *testing.T) {
+	root := newUIRepo(t)
+	lines := func(prefix string, n int) string {
+		var b strings.Builder
+		for i := range n {
+			fmt.Fprintf(&b, "<p>%s %d</p>\n", prefix, i)
+		}
+		return b.String()
+	}
+	writeRel(t, root, "app/big/page.tsx", lines("old", 200))
+	writeRel(t, root, "app/moved/page.tsx", lines(strings.Repeat("moved ", 20), 100))
+	writeRel(t, root, "src/components/List.tsx", lines("old", 100))
+	git(t, root, "add", "-A")
+	git(t, root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "screens")
+	changed := []string{"app/big/page.tsx", "app/group/moved/page.tsx", "src/components/List.tsx"}
+	check := func() []string { return missingFiles(evaluate(t, root, changed, nil)) }
+
+	require.NoError(t, os.MkdirAll(filepath.Join(root, "app/group/moved"), 0o755))
+	git(t, root, "mv", "app/moved/page.tsx", "app/group/moved/page.tsx")
+	writeRel(t, root, "src/components/List.tsx", lines("new", 100))
+	writeRel(t, root, "app/big/page.tsx", lines("old", 140)+lines("new", 60))
+	assert.Empty(t, check(), "60 of 200 lines is an edit; a move and a component are no screens to design")
+	writeRel(t, root, "app/big/page.tsx", "  "+strings.ReplaceAll(lines("old", 200), "\n", "\n  "))
+	assert.Empty(t, check(), "indentation alone is no rewrite")
+	writeRel(t, root, "app/big/page.tsx", lines("old", 60)+lines("new", 60))
+	assert.Equal(t, []string{"app/big/page.tsx"}, check(), "half of the file is new")
+	writeRel(t, root, "app/big/page.tsx", lines("new", 59))
+	assert.Empty(t, check(), "a short file is a small edit")
+
+	writeRel(t, root, "app/big/page.tsx", lines("old", 200)+strings.Repeat("\n", 200))
+	assert.Empty(t, check(), "blank lines are no rewrite")
+	writeRel(t, root, "app/big/page.tsx", lines("old", 61)+strings.TrimSuffix(lines("new", 60), "\n"))
+	assert.Empty(t, check(), "60 of 121 lines, the last one unterminated")
+
+	moved := "app/group/moved/page.tsx"
+	writeRel(t, root, moved, lines(strings.Repeat("moved ", 20), 100)+lines("n", 100))
+	git(t, root, "add", moved)
+	assert.NotContains(t, NewFiles(context.Background(), root, changed), moved, "git still sees a rename")
+	assert.Equal(t, []string{moved}, check(), "a moved screen is compared with what it was")
+}
+
+// The comment the block message offers works for every file it blocks.
+func TestEvaluate_ExemptionLiftsARecordsScreen(t *testing.T) {
+	root := newUIRepo(t)
+	_, _, err := Start(root, "home", "redesign", []string{"app/page.tsx"}, t0)
+	require.NoError(t, err)
+	writeRel(t, root, "app/page.tsx", "// edited\n")
+	require.Len(t, evaluate(t, root, []string{"app/page.tsx"}, nil).Missing, 1, "positive control")
+	writeRel(t, root, "app/page.tsx", "// autopus:ux-exempt copy fix only\n")
+	v := evaluate(t, root, []string{"app/page.tsx"}, nil)
+	assert.Empty(t, v.Missing)
+	assert.Equal(t, []Exempt{{File: "app/page.tsx", Reason: "copy fix only"}}, v.Exempt)
+}
+
+// A waived record puts none of its other screens in scope.
+func TestEvaluate_WaivedRecordLeavesOtherEditsAlone(t *testing.T) {
+	root := newUIRepo(t)
+	_, _, err := Start(root, "home", "redesign", []string{"app/page.tsx"}, t0)
+	require.NoError(t, err)
+	require.Len(t, evaluate(t, root, []string{"app/page.tsx"}, nil).Missing, 1, "positive control")
+	_, err = Waive(root, "home", "moved", []string{"app/other/**"}, t0)
+	require.NoError(t, err)
+	assert.Empty(t, evaluate(t, root, []string{"app/page.tsx"}, nil).Missing)
+}
+
+// A test or story beside a screen is not the screen.
+func TestEvaluate_RecordLeavesTestsAndStoriesAlone(t *testing.T) {
+	root := newUIRepo(t)
+	_, _, err := Start(root, "home", "redesign", []string{"app/**"}, t0)
+	require.NoError(t, err)
+	got := evaluate(t, root, []string{"app/page.tsx", "app/page.test.tsx", "app/page.stories.tsx"}, nil)
+	assert.Equal(t, []string{"app/page.tsx"}, missingFiles(got))
 }

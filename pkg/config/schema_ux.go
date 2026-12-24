@@ -9,8 +9,9 @@ const (
 	UXGateOff   = "off"
 )
 
-// UXConf configures the UX-first gate: a new screen needs an approved
-// prototype (`auto ux`) before the Stop hook lets the session end. The key
+// UXConf configures the UX-first gate: a new or largely rewritten
+// screen needs references to real product UI (`auto ux refs`) before the Stop
+// hook lets the session end. The key
 // is never written by init or update: an older binary rejects unknown keys,
 // and the defaults apply when it is absent.
 type UXConf struct {

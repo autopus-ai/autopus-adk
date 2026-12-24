@@ -7,7 +7,7 @@ import (
 )
 
 // Waiver is a deliberate decision to implement a flow's screens without
-// an approved prototype, with the reason a reviewer can read.
+// researched references, with the reason a reviewer can read.
 type Waiver struct {
 	ID      string    `json:"id"`
 	Reason  string    `json:"reason"`
@@ -24,7 +24,7 @@ func Waive(root, id, reason string, screens []string, now time.Time) (Waiver, er
 	}
 	reason = strings.TrimSpace(reason)
 	if reason == "" {
-		return Waiver{}, errors.New("a waiver needs --reason: why this flow ships without an approved prototype")
+		return Waiver{}, errors.New("a waiver needs --reason: why these screens are designed without references")
 	}
 	screens, err := NormalizeGlobs(screens)
 	if err != nil {

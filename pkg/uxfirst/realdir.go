@@ -8,8 +8,8 @@ import (
 
 // realDir checks every component of the slash-separated dir inside r with
 // Lstat: each must be a real directory, never a link. os.Root follows links
-// that stay inside the root, so a committed `proto -> ../../..` would
-// otherwise expose the whole project. A missing component is reported as
+// that stay inside the root, so a committed `refs -> ../../..` would
+// otherwise let any project image pass as a reference screenshot. A missing component is reported as
 // os.ErrNotExist.
 func realDir(r *os.Root, dir string) error {
 	cur := ""

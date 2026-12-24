@@ -9,6 +9,7 @@ import (
 	"os/exec"
 	"path"
 	"regexp"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -105,6 +106,64 @@ func NewFiles(ctx context.Context, root string, changed []string) []string {
 		}
 	}
 	return out
+}
+
+// A rewrite is an existing file that gained at least minRewriteLines lines
+// making up at least half of what it is now: a redesign, not a small edit.
+const minRewriteLines = 60
+
+// Rewritten lists the changed files that HEAD has and this change largely
+// rewrote. Whitespace does not count, so wrapping markup in a new parent is
+// no rewrite, and a renamed file is compared with what it was.
+func Rewritten(ctx context.Context, root string, changed []string) []string {
+	out, err := exec.CommandContext(ctx, "git", "-C", root, "diff", "--numstat", "--no-ext-diff", "--ignore-all-space",
+		"--ignore-blank-lines",
+		"--diff-filter=MR", "--find-renames", "-z", "HEAD", "--").Output()
+	if err != nil {
+		return nil
+	}
+	added := map[string]int{}
+	fields := strings.Split(string(out), "\x00")
+	for i := 0; i < len(fields); i++ {
+		stat := strings.SplitN(fields[i], "\t", 3)
+		if len(stat) != 3 {
+			continue
+		}
+		name := stat[2]
+		if name == "" { // a rename: "added TAB deleted TAB NUL old NUL new"
+			if i+2 >= len(fields) {
+				break
+			}
+			name = fields[i+2]
+			i += 2
+		}
+		if n, err := strconv.Atoi(stat[0]); err == nil { // "-" for a binary file
+			added[name] = n
+		}
+	}
+	r, err := os.OpenRoot(root)
+	if err != nil {
+		return nil
+	}
+	defer func() { _ = r.Close() }()
+	var files []string
+	for _, f := range changed {
+		if added[f] < minRewriteLines {
+			continue
+		}
+		data, err := r.ReadFile(f)
+		if err != nil {
+			continue
+		}
+		lines := bytes.Count(data, []byte{'\n'})
+		if !bytes.HasSuffix(data, []byte{'\n'}) {
+			lines++ // git counts an unterminated last line
+		}
+		if added[f]*2 >= lines {
+			files = append(files, f)
+		}
+	}
+	return files
 }
 
 // exemptMark is `autopus:ux-exempt <reason>` at the start of a comment.

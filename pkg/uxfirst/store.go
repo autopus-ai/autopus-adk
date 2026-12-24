@@ -1,8 +1,7 @@
 // Package uxfirst keeps the UX-first records of a project: a flow's brief and
-// references, its HTML prototype, the notes a person left on it, and the
-// approval that lets a new screen be implemented. Records live under
-// .autopus/ux/<id>/ and every write goes through the project's safe file
-// helpers, which refuse a symlink on the path.
+// the references to real product UI its screens are designed from. Records
+// live under .autopus/ux/<id>/ and every write goes through the project's
+// safe file helpers, which refuse a symlink on the path.
 package uxfirst
 
 import (
@@ -17,31 +16,28 @@ import (
 	"sort"
 	"strings"
 	"time"
-	"unicode"
 
-	"github.com/insajin/autopus-adk/pkg/checklist"
 	"github.com/insajin/autopus-adk/pkg/harnessfb"
 )
 
 // Dir holds every record, relative to the project root.
 const Dir = ".autopus/ux"
 
-// Bounds the user set for one feature's research and prototype.
+// Bounds for one feature's research: every screen needs MinRefs references to
+// product UI, and a record stops at MaxRefs unless a screen still lacks its
+// own.
 const (
-	MaxRefs     = 8
-	MaxVariants = 2
+	MinRefs = 2
+	MaxRefs = 8
 )
 
 // File names inside a record.
 const (
-	recordFile   = "record.json"
-	briefFile    = "brief.md"
-	refsFile     = "refs.jsonl"
-	notesFile    = "notes.jsonl"
-	approvalFile = "approval.json"
-	waiverFile   = "waiver.json"
-	protoDir     = "proto"
-	refsDir      = "refs"
+	recordFile = "record.json"
+	briefFile  = "brief.md"
+	refsFile   = "refs.jsonl"
+	waiverFile = "waiver.json"
+	refsDir    = "refs"
 )
 
 // refsIgnore keeps reference screenshots out of git: they are third-party
@@ -57,7 +53,6 @@ var ErrNoRecord = errors.New("no UX record with this id")
 type Record struct {
 	ID      string    `json:"id"`
 	Flow    string    `json:"flow"`
-	Choice  string    `json:"choice,omitempty"`
 	Screens []string  `json:"screens,omitempty"`
 	Created time.Time `json:"created_at"`
 }
@@ -94,14 +89,8 @@ func rel(id string, parts ...string) string {
 
 // Start creates the record, or updates its flow and screens when it exists.
 // brief.md is written only when absent: once written it is a document people
-// edit. refs/ gets its own .gitignore and proto/ is created empty.
+// edit. refs/ gets its own .gitignore.
 func Start(root, id, flow string, screens []string, now time.Time) (Record, bool, error) {
-	return StartWithChoice(root, id, flow, screens, now, nil)
-}
-
-// StartWithChoice updates the proposed selection without granting approval.
-// A nil choice preserves it. An empty string restores page-by-page selection.
-func StartWithChoice(root, id, flow string, screens []string, now time.Time, choice *string) (Record, bool, error) {
 	if err := ValidID(id); err != nil {
 		return Record{}, false, err
 	}
@@ -116,12 +105,6 @@ func StartWithChoice(root, id, flow string, screens []string, now time.Time, cho
 	}
 	if created {
 		rec = Record{ID: id, Created: now.UTC()}
-	}
-	if choice != nil {
-		rec.Choice = strings.TrimSpace(*choice)
-		if len(rec.Choice) > 1000 || strings.IndexFunc(rec.Choice, unicode.IsControl) >= 0 {
-			return Record{}, false, errors.New("choice must be a single line of at most 1000 bytes")
-		}
 	}
 	if flow != "" {
 		rec.Flow = flow
@@ -145,7 +128,7 @@ func StartWithChoice(root, id, flow string, screens []string, now time.Time, cho
 			return Record{}, false, err
 		}
 	}
-	return rec, created, ensureDir(root, rel(id, protoDir))
+	return rec, created, nil
 }
 
 // Load reads one record.
@@ -191,8 +174,7 @@ func List(root string) []Record {
 func newBrief(rec Record) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "# UX brief: %s\n\n## Flow\n\n%s\n\n", rec.ID, rec.Flow)
-	b.WriteString("## Design tokens\n\nThe prototype uses the project's tokens: run `auto design context` (DESIGN.md) and " +
-		"declare them as CSS custom properties in proto/index.html.\n\n")
+	b.WriteString("## Design tokens\n\nThe screens use the project's tokens and components: run `auto design context` (DESIGN.md).\n\n")
 	b.WriteString("## References\n\n" + refsBlock(nil) + "\n")
 	b.WriteString("## Decisions\n\n- \n")
 	return b.String()
@@ -212,14 +194,4 @@ func readJSON(root, rel string, v any) error {
 		return err
 	}
 	return json.Unmarshal(data, v)
-}
-
-// ensureDir creates dir inside root without following a symlink.
-func ensureDir(root, dir string) error {
-	r, err := os.OpenRoot(root)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = r.Close() }()
-	return checklist.EnsureDirs(r, dir)
 }
