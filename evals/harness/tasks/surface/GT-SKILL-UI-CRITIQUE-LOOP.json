@@ -67,7 +67,7 @@
       "kind": "contains",
       "platform": "claude-code",
       "path": ".claude/skills/frontend-verify/SKILL.md",
-      "needle": "scores: hierarchy=N phone_360=N spacing=N states=N motion=N design_system=N a11y=N min=N\n"
+      "needle": "scores: hierarchy=N glance=N phone_360=N spacing=N states=N motion=N design_system=N a11y=N min=N\n"
     },
     {
       "kind": "contains",

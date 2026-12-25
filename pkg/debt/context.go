@@ -19,6 +19,9 @@ const (
 	// a struct that leaves out some of its fields.
 	KindSkippedTest Kind = "skipped-test"
 	KindPartialCopy Kind = "partial-copy"
+	// KindSharedComponent is a new import of a library component the
+	// project wraps in a shared one (lint.shared_components).
+	KindSharedComponent Kind = "shared-component"
 )
 
 type contextFact struct {

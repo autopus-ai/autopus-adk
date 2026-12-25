@@ -3,6 +3,7 @@ package cli
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -58,8 +59,8 @@ func TestBuildVerifyDesignContextReport_ConfiguredPathPrecedence(t *testing.T) {
 		MaxContextLines: 20,
 	})
 	assert.Contains(t, report, "design context: custom.md")
-	assert.Contains(t, report, "Custom colors.")
-	assert.NotContains(t, report, "Root colors.")
+	// DESIGN.md follows the configured file instead of vanishing (#502).
+	assert.Less(t, strings.Index(report, "Custom colors."), strings.Index(report, "Root colors."))
 }
 
 func TestBuildVerifyDesignContextReport_IncludesDiagnostics(t *testing.T) {

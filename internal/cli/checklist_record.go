@@ -3,12 +3,49 @@ package cli
 import (
 	"errors"
 	"fmt"
+	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/insajin/autopus-adk/pkg/design"
 	"github.com/insajin/autopus-adk/pkg/learn"
 )
+
+var (
+	designCause = regexp.MustCompile(`(?i)^(?:design|ux|ui)[:/_.-]`)
+	// screenPath is a glob over screens or their parts: by extension, also
+	// inside braces, or by directory.
+	screenPath = regexp.MustCompile(`(?i)(?:[.{,](?:[jt]sx|vue|svelte|astro|html|css|scss|sass|less|dart|swift)(?:[,}]|$)|(?:^|/)(?:ui|components?|pages|views|screens|styles)/)`)
+)
+
+// designCorrections is how often a person corrected a screen for the cause e
+// records, e included; 0 when e is no such correction.
+func designCorrections(store *learn.Store, root string, e *learn.Escape) int {
+	var globs []string
+	if cfg := nearestConfig(root); cfg != nil {
+		globs = cfg.Design.UIFileGlobs
+	}
+	onScreen := func(e *learn.Escape) bool {
+		return e != nil && e.Source == "user" && (designCause.MatchString(e.Cause) || design.AnyUIRelatedFile(e.WhenPaths, globs) ||
+			slices.ContainsFunc(e.WhenPaths, screenPath.MatchString))
+	}
+	if !onScreen(e) {
+		return 0
+	}
+	entries, _, err := store.ReadTolerant()
+	if err != nil {
+		return 0
+	}
+	n := 0
+	for _, old := range entries {
+		if onScreen(old.Escape) && old.Escape.Cause == e.Cause {
+			n++
+		}
+	}
+	return n
+}
 
 // newChecklistRecordCmd is the entry of the loop: one escape lesson, a defect
 // every existing check passed. It writes the same learning store as the
@@ -66,6 +103,10 @@ func newChecklistRecordCmd() *cobra.Command {
 				return err
 			}
 			fmt.Fprintf(cmd.OutOrStdout(), "Recorded escape lesson: %s\nnext: auto checklist propose\n", intakePrintable(pattern))
+			if n := designCorrections(store, root, opts.Escape); n >= 2 {
+				fmt.Fprintf(cmd.OutOrStdout(), "The user has now made this design correction %d times (cause %s). Show the user one sentence for the `First Principle` "+
+					"section of DESIGN.md and add it once they agree: every design session reads that section.\n", n, intakePrintable(cause))
+			}
 			return nil
 		},
 	}

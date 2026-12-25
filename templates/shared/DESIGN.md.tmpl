@@ -4,9 +4,33 @@ source_of_truth: []
 
 # DESIGN.md
 
+## First Principle: Show, Don't Explain
+
+These are defaults: change any line to fit the product. Agents read this section whole, before every screen.
+
+Screens
+
+- Use numbers, bars, status marks and switches first. Write a sentence only for what they cannot say.
+- No description that repeats its title, and no description under every input.
+- One item is one line: icon, name, state. Details show when it is opened.
+- Rules, legal terms and technical notes are kept, behind `?` or "Details".
+- An empty screen is one line and one button. A failure is one line of cause and one thing to do.
+
+Dialogs
+
+- The title is the task: "Delete domain", not "Delete it?".
+- The body is at most two lines and says only what happens in this case, not the rules of other cases.
+- People, amounts and before/after changes are numbers, at most three of them.
+- Buttons name what they do, never "OK" or "Done".
+- Red is only for loss or what cannot be undone.
+- Never open a dialog on top of a dialog.
+- What can be undone runs without asking and offers "Undo".
+
+Never cut, however short the text gets: the amount to pay, the number of recipients, whether it is advertising, a result that cannot be undone, consent the law requires, and accessible names.
+
 ## Source Of Truth
 
-List any canonical design baseline files in `source_of_truth` frontmatter. Keep paths project-relative and markdown or text only.
+List reference documents in `source_of_truth` frontmatter. Keep paths project-relative and markdown or text only. This file always comes first; the first reference that can be read follows it.
 
 ## Visual Theme
 
@@ -57,4 +81,4 @@ Describe mobile, tablet, desktop, and wide-screen constraints. Note text wrappin
 
 ## Agent Prompt Guidance
 
-When an AI agent creates, verifies, or reviews UI, it should use this file as supplementary context. If a `source_of_truth` baseline is declared, use that baseline first and cite the selected path in findings.
+When an AI agent creates, verifies, or reviews UI, it should use this file as supplementary context. Its principles come first, then the rest of this file, then the `source_of_truth` reference. Cite the path used in findings.

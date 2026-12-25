@@ -966,6 +966,33 @@ Compose `*Screen.kt`, `views/` 아래 서버 템플릿)을 더하거나 크게 �
 `AUTOPUS_UX_STOP=off`입니다. `auto harness metrics`가 조사 완료, 면제, 차단을 셉니다. 게이트는 레퍼런스를 기록했는지만
 확인하며 디자인 품질을 판정하지 않습니다. 설계 노트: `docs/design/ux-first.md`.
 
+### 디자인 원칙: 설명하지 말고 보여 주기
+
+`auto design context`는 `DESIGN.md`를 먼저 주고, 그 뒤에 읽을 수 있는 첫 `source_of_truth` 문서를 붙입니다. 제목에
+`Principle`이나 `원칙`이 든 절은 `design.max_context_lines`와 관계없이 모두 나오고, 분량 때문에 빠진 절은 "Left out" 아래에
+이름이 나옵니다. `auto design pack`도 원칙을 보여 줍니다. `auto design init`은 기본 원칙(문장보다 숫자와 상태, 두 줄 이하의
+팝업, 줄여도 남길 정보)을 넣어 줍니다. 제품에 맞게 고치면 스킬과 `ux-validator`가 고친 내용을 따릅니다.
+
+```bash
+auto design text --before <폴더> --after <폴더>   # 화면별로 보이는 글자 수를 전후로 비교
+```
+
+`frontend-verify` 스킬이 저장한 `<화면>.txt`를 읽고, 글자 수가 1.5배 이상 늘어난 화면을 경고합니다. 사용자가 같은 디자인 지적을
+두 번 하면 `auto checklist record`가 `DESIGN.md`의 원칙으로 제안하라고 에이전트에게 알려 줍니다.
+
+프로젝트가 이미 감싸 둔 라이브러리 부품을 새 파일이 직접 가져오면 `auto debt check`와 Stop hook이 막습니다. 전부터 그렇게 쓰던
+파일은 막지 않습니다. 공통 부품은 `autopus.yaml`에 선언합니다(모든 기계의 `auto`가 v0.66.0 이상이어야 하며, 이전 버전은 모르는
+키라 거부합니다).
+
+```yaml
+lint:
+  shared_components:
+    - path: src/ui/dialog.tsx
+      replaces: ["@radix-ui/react-dialog", "@mui/material#Dialog"]
+```
+
+의도한 import에는 `autopus:allow shared-component <이유>`를 적습니다. 설계 노트: `docs/design/show-dont-tell.md`.
+
 ## 끝나지 않는 대기 루프
 
 `until ! pgrep -f "job"; do sleep 10; done`으로 기다리는 에이전트는 끝나지 않습니다. `pgrep -f`가 기다리는 셸

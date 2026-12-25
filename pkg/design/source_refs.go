@@ -23,7 +23,7 @@ func collectDeclaredSourceRefs(root string, maxRefs int, pack *Pack) error {
 	if err != nil {
 		return err
 	}
-	for _, raw := range parseSourceOfTruth(string(data)) {
+	for _, raw := range parseSourceOfTruth(normalizeText(string(data))) {
 		if err := collectDeclaredSourceRef(root, strings.TrimSpace(raw), maxRefs, pack); err != nil {
 			return err
 		}

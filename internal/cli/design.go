@@ -11,6 +11,7 @@ import (
 
 	"github.com/insajin/autopus-adk/pkg/config"
 	"github.com/insajin/autopus-adk/pkg/design"
+	"github.com/insajin/autopus-adk/pkg/harnessfb"
 	templates "github.com/insajin/autopus-adk/templates"
 )
 
@@ -25,6 +26,7 @@ func newDesignCmd() *cobra.Command {
 	cmd.AddCommand(newDesignPackCmd())
 	cmd.AddCommand(newDesignDocsCmd())
 	cmd.AddCommand(newDesignFigmaCmd())
+	cmd.AddCommand(newDesignTextCmd())
 	return cmd
 }
 
@@ -63,7 +65,16 @@ func newDesignContextCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			ctx, err := design.LoadContext(root, design.Options{Enabled: true, MaxContextLines: maxLines})
+			opts := design.Options{Enabled: true, MaxContextLines: maxLines}
+			if cfg, err := config.Load(root); err != nil {
+				fmt.Fprintf(cmd.ErrOrStderr(), "warning: autopus.yaml does not load, so its design settings are not used: %v\n", err)
+			} else {
+				opts.Paths = cfg.Design.Paths
+				if !cmd.Flags().Changed("max-lines") {
+					opts.MaxContextLines = cfg.Design.MaxContextLines
+				}
+			}
+			ctx, err := design.LoadContext(root, opts)
 			if err != nil {
 				return err
 			}
@@ -77,7 +88,7 @@ func newDesignContextCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&dir, "dir", "", "project root directory")
-	cmd.Flags().IntVar(&maxLines, "max-lines", design.DefaultMaxContextLines, "maximum design context lines")
+	cmd.Flags().IntVar(&maxLines, "max-lines", design.DefaultMaxContextLines, "maximum design context lines, principles aside (default: design.max_context_lines)")
 	return cmd
 }
 
@@ -256,7 +267,7 @@ func createStarterDesignFile(root string, force bool) (string, error) {
 
 func ensureStarterDesignFile(root string) (string, bool, error) {
 	target := filepath.Join(root, "DESIGN.md")
-	if _, err := os.Stat(target); err == nil {
+	if _, err := os.Lstat(target); err == nil {
 		return target, false, nil
 	} else if err != nil && !os.IsNotExist(err) {
 		return "", false, err
@@ -272,5 +283,5 @@ func writeStarterDesignTemplate(target string) error {
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(target, data, 0o644)
+	return harnessfb.WriteFile(filepath.Dir(target), filepath.Base(target), data)
 }

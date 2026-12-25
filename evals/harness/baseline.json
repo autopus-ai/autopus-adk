@@ -1,7 +1,7 @@
 {
   "schema_version": "harness_eval_baseline.v1",
   "set_version": "1",
-  "set_digest": "c0df83aced82953dcd8766d5c5f5524bd984b9a70f7dae37ae3aff3942b67c4a",
+  "set_digest": "1424c0114bbf8f291bc4c994ff5ef5ca0e88ce93ebc22fac50e9ab53e495ada0",
   "rows": [
     {
       "id": "GT-AGENT-A01",
@@ -334,7 +334,7 @@
       "kind": "surface",
       "state": "active",
       "result": "pass",
-      "expectation_digest": "82a22da8b17ff1a3c049c8c42902329f6655aebfdaa50533df694e80c59e57c3"
+      "expectation_digest": "f93fc98d5fb38fcb7ece411697ac22f7658bd0b1cd1105467a577ec9458e0d7b"
     },
     {
       "id": "GT-SKILL-UI-VISUAL-DETERMINISM",
