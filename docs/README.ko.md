@@ -55,6 +55,7 @@ $37는 하한입니다. 작은 Go 변경 4건(n=4)이라 벤치마크가 아니�
 | 사용자 시나리오 | `auto qa intent`가 요청에서 수락 기준을 쓰고, `auto qa go --no-loop`와 `auto qa exec --all`이 작업 트리에서 실행 | `/auto qa`로 직접, 또는 사용자가 실행할 수 있거나 보안·데이터 손실에 닿는 변경의 full 검증 라운드에서 |
 | 리뷰 | `reviewer` 에이전트가 `git diff HEAD`를 검토 | `/auto review`로 직접, 또는 모든 검증 라운드에서(포그라운드, 실제 프로그램을 실행해 대조) |
 | Mutation 검사 | `auto verify mutate`가 바뀐 Go 줄을 망가뜨리고 바뀐 테스트를 돌림. 살아남은 변이는 테스트가 증명하지 못한 줄(보고만 함) | Stop hook에서 빌드·테스트가 통과한 뒤 남은 예산 안에서, 또는 직접 |
+| 맞는 이유로 실패하는지 | `auto verify red`가 망가뜨린 파일을 Go 소스 위에 덮어 테스트가 지정한 메시지로 실패하는지 확인. 준비 오류, 빌드 실패, 여전히 통과는 종료 코드로 구분 | 직접 |
 | 적대적 환경 | `auto verify hostile`이 바뀐 명령을 얕은 clone, linked worktree, 심볼릭 링크 경로, gh 없음, 빈 HOME, 오프라인에서 돌리고 결과가 다른 곳을 보고(보고만 함) | 직접 |
 | QA 버그 헌트 | `qa-explorer` 에이전트가 제품을 조작하며 버그·정책 불일치·측정된 비효율을 찾고, `auto qa hunt verify`가 repro를 다시 돌림 | `/auto qa`로 직접, 또는 사용자 시나리오와 같은 조건의 full 검증 라운드에서 |
 | 수정 | 작업하던 에이전트가 실패한 시나리오, blocker, 확인된 finding을 고치고 테스트를 다시 돌림 | 같은 라운드 |

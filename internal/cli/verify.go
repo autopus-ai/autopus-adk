@@ -59,6 +59,7 @@ func newVerifyCmd() *cobra.Command {
 	cmd.AddCommand(newVerifyLanguageCmd())
 	cmd.AddCommand(newVerifyFlakesCmd())
 	cmd.AddCommand(newVerifyAbsentCmd())
+	cmd.AddCommand(newVerifyRedCmd())
 
 	return cmd
 }

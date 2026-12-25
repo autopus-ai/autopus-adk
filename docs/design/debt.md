@@ -165,7 +165,19 @@ roles:
     owner: internal/launcher
     match:
       writers: [syscall.Setuid]
+  - name: order-state
+    owner: internal/orders
+    match:
+      states: [model.OrderCancelled]
+      columns: [orders.status]
 ```
+
+`states` are constants only the owner may set, pass on or compare with.
+`columns` are the `table.column` names only the owner's SQL may update
+(an `UPDATE`, or the `DO UPDATE` of an upsert, in a Go string).
+`auto debt concepts --sites` lists every place that does what a role
+reserves, the owner's own included. Run it on the merged tree when
+branches come together: another branch may have brought a new path.
 
 Use a repository-relative file or directory as owner. A direct call to a
 listed writer or a `context.WithValue(ctx, runKey{}, value)` outside the

@@ -36,6 +36,12 @@ func preBuildGates(ctx context.Context, in stopHookInput, root string, changed [
 		out := withSecretWarning(*debtBlock, warning)
 		return &out, ""
 	}
+	changeBlock, changeWarn := changeGate(ctx, in, root, changed)
+	warning = joinWarnings(warning, changeWarn)
+	if changeBlock != nil {
+		out := withSecretWarning(*changeBlock, warning)
+		return &out, ""
+	}
 	uxBlock, uxWarn := uxGate(ctx, in, root, changed)
 	warning = joinWarnings(warning, uxWarn)
 	if uxBlock != nil {

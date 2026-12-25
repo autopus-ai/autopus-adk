@@ -53,7 +53,7 @@ func changeJudge(ctx context.Context, root, ref string, base debt.Baseline) (deb
 }
 
 func newDebtCheckCmd() *cobra.Command {
-	var baseRef, profile, before, after string
+	var baseRef, profile, before, after, testLog string
 	var entrypoints []string
 	var keys bool
 	cmd := &cobra.Command{
@@ -62,7 +62,8 @@ func newDebtCheckCmd() *cobra.Command {
 		Long: "Exit 1 when the work tree has debt items the baseline lacks. For older baselines, previously unmeasured " +
 			"kinds such as duplicate-rule are judged by the lines added since the branch the change " +
 			"started from: --base <ref>, or the merge base with origin/HEAD (origin/main, main ...); without one they are " +
-			"not checked, and a warning says so. Circular-test candidates are shown for review and never change the exit code.",
+			"not checked, and a warning says so. The lines added since that branch are also judged for tests that always skip " +
+			"themselves and copies of a struct that leave out some of its fields; --test-log adds the tests a run skipped. Circular-test candidates are shown for review and never change the exit code.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			root, items, err := debtScan(cmd)
@@ -94,6 +95,11 @@ func newDebtCheckCmd() *cobra.Command {
 				}
 			}
 			blocking, warn := debt.Blocking(debt.Unknown(items, base, judge))
+			own, err := changeItems(cmd.Context(), out, root, baseRef, testLog)
+			if err != nil {
+				return err
+			}
+			blocking = append(blocking, own...)
 			for _, it := range warn {
 				fmt.Fprintln(out, "warning: "+it.String())
 			}
@@ -113,6 +119,7 @@ func newDebtCheckCmd() *cobra.Command {
 			return nil
 		},
 	}
+	cmd.Flags().StringVar(&testLog, "test-log", "", "go test -json output: fail when a Go test the change added or edited was skipped in it")
 	cmd.Flags().StringVar(&before, "repro-before", "", "Isolated reviewer bug assertion (go test -json before fix, must pass)")
 	cmd.Flags().StringVar(&after, "repro-after", "", "Same reviewer assertion after fix (must fail)")
 	cmd.Flags().StringVar(&profile, "coverprofile", "", "Go coverage profile for the isolated regression test")

@@ -43,7 +43,7 @@ var DefectClasses = []DefectClass{
 		"showing the thing is reported when present; a check that re-runs the detector it checks always passes, and so " +
 		"does a test of a mapping, decision or allow-list whose expected result comes from the constant or function the " +
 		"code under test reads: it passes when the mapping is wrong. " +
-		"Break the implementation once and watch the test fail. A one-off shell check for \"nothing found\" or a zero count " +
+		"Break the implementation once and watch the test fail for the reason it exists, not in its setup (`auto verify red`). A one-off shell check for \"nothing found\" or a zero count " +
 		"runs through `auto verify absent --detector '<cmd with {}>' --control <input that has it> --target <input>`: " +
 		"it runs the detector on the control first and exits 3 when the control is missed, 0 only for a proven absence.",
 		"`auto debt check` and the Stop hook block a new Go or TypeScript test that asserts nothing, or only that a function " +

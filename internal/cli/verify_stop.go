@@ -196,6 +196,14 @@ func verifyChanged(cmd *cobra.Command, in stopHookInput, root string, changed []
 func judgeRun(cmd *cobra.Command, in stopHookInput, root string, changed []string, fingerprint string,
 	run verifygate.ChargedRun, started time.Time, budget time.Duration, followup bool) stopHookOutput {
 	failure, skipped := run.Failure, run.Skipped
+	if failure == nil && len(run.SkippedTests) > 0 {
+		block, note := skipGate(in.SessionID, run.SkippedTests)
+		if block != nil {
+			return *block
+		}
+		run.SkippedTests = nil
+		return withBudgetNote(judgeRun(cmd, in, root, changed, fingerprint, run, started, budget, followup), note)
+	}
 	if failure == nil && slices.ContainsFunc(skipped, func(s verifygate.Skip) bool { return s.Interrupted }) {
 		// A signal is not a verdict: no block, no block count, no record.
 		return stopHookOutput{SystemMessage: "auto verify stop: interrupted before verification finished; " +

@@ -662,3 +662,10 @@ RC에 TUIUX 밖의 생성 내용 변경이 더 들어오면 golden은 다시 깨
 - 기록: `UPDATE_GOLDEN=1 go test ./internal/cli -run '^(TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput|TestInitReview_S6ShowsTheSettingsBeforeAnyWrite)$'`.
 - 차이: NPD 다섯 개의 checksum만 바뀐다. 더해지거나 사라진 경로는 없다.
 - 검증: 기록 뒤 두 테스트가 env 없이 통과한다.
+
+## 2026-12-25: 릴리스 직전 결함 (#500, feat/late-findings-500)
+
+- 원인: `content/rules/autonomy.md`의 병합 전 리뷰 확인 문장과 구현 체크리스트 4번(`auto verify red`)의 문장을 고쳤다.
+- 기록: `UPDATE_GOLDEN=1 go test ./internal/cli -run '^(TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput|TestInitReview_S6ShowsTheSettingsBeforeAnyWrite)$'`.
+- 차이: NPD 다섯 개의 checksum만 바뀐다. 더해지거나 사라진 경로는 없다.
+- 검증: 기록 뒤 두 테스트가 env 없이 통과한다.

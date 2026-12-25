@@ -14,15 +14,27 @@ const (
 	KindContextRisk Kind = "context-risk"
 	// KindInvariant is a write outside a project's explicitly declared owner.
 	KindInvariant Kind = "invariant-owner"
+	// KindSkippedTest and KindPartialCopy are judged on the lines a change
+	// adds (pkg/changecheck): a test that always skips itself, and a copy of
+	// a struct that leaves out some of its fields.
+	KindSkippedTest Kind = "skipped-test"
+	KindPartialCopy Kind = "partial-copy"
 )
 
 type contextFact struct {
 	Line              int
 	Read, Key, Writer string
+	State, Column     string
+	Judged            bool // the state is compared with, not set
 }
 
 func validateWriters(r Concept) error {
-	for _, list := range [][]string{r.Match.ContextKeys, r.Match.Writers} {
+	for _, c := range r.Match.Columns {
+		if !tableColumn.MatchString(c) {
+			return fmt.Errorf("%w: role %q: expected table.column, got %q", ErrConcepts, r.Name, c)
+		}
+	}
+	for _, list := range [][]string{r.Match.ContextKeys, r.Match.Writers, r.Match.States} {
 		for _, name := range list {
 			parts := strings.Split(name, ".")
 			if len(parts) > 2 || !token.IsIdentifier(parts[0]) || len(parts) == 2 && !token.IsIdentifier(parts[1]) {
@@ -63,7 +75,7 @@ func contextFacts(set *token.FileSet, tree *ast.File, roles []customRole) []cont
 		}
 		return ""
 	}
-	var facts []contextFact
+	facts := stateFacts(set, tree, roles, nameOf)
 	ast.Inspect(tree, func(n ast.Node) bool {
 		switch x := n.(type) {
 		case *ast.AssignStmt:
@@ -126,6 +138,7 @@ func uncheckedContext(e ast.Expr) string {
 // Match owners at report time so an owner change also checks cached files.
 func contextItems(files []string, entries map[string]*fileEntry, reg Concepts) []Item {
 	var out []Item
+	seen := map[string]int{}
 	first := map[string]string{}
 	for _, file := range files {
 		for _, fact := range entries[file].ContextFacts {
@@ -147,11 +160,15 @@ func contextItems(files []string, entries map[string]*fileEntry, reg Concepts) [
 				if r.Draft || owns(r.Owner, "", []string{file}) {
 					continue
 				}
-				switch {
-				case fact.Key != "" && containsStr(r.Match.ContextKeys, fact.Key):
-					emit(KindInvariant, fmt.Sprintf("%s: write context key %s only in %s", r.Name, fact.Key, r.Owner))
-				case fact.Writer != "" && containsStr(r.Match.Writers, fact.Writer):
-					emit(KindInvariant, fmt.Sprintf("%s: call %s only in %s", r.Name, fact.Writer, r.Owner))
+				if what := r.claims(fact); what != "" {
+					text := fmt.Sprintf("%s: %s only in %s", r.Name, what, r.Owner)
+					// Each site is an item of its own, so one that is fixed
+					// or added shows.
+					seen[file+text]++
+					if n := seen[file+text]; n > 1 {
+						text += fmt.Sprintf(" (site %d in this file)", n)
+					}
+					emit(KindInvariant, text)
 				}
 			}
 		}
