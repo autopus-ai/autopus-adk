@@ -6,6 +6,9 @@ import (
 	"strings"
 )
 
+// designFile is the design file every project may have.
+const designFile = "DESIGN.md"
+
 // @AX:ANCHOR [AUTO]: Public design context loader used by design CLI, review prompt, and verify flow.
 // @AX:REASON: It owns safe source resolution, skip semantics, and summary construction before prompt injection.
 func LoadContext(root string, opts Options) (Context, error) {
@@ -19,55 +22,31 @@ func LoadContext(root string, opts Options) (Context, error) {
 
 	var diagnostics []Diagnostic
 	for _, configured := range opts.Paths {
-		ctx, ok, diag, err := loadSingle(root, configured, "", maxLines)
-		if err != nil {
-			return Context{}, err
-		}
+		data, rel, diag := readDesignPath(root, configured)
 		if diag != nil {
 			diagnostics = append(diagnostics, *diag)
 			continue
 		}
-		if ok {
-			ctx.Diagnostics = diagnostics
-			return ctx, nil
+		refs := []string{designFile}
+		if rel == designFile {
+			refs = parseSourceOfTruth(string(data))
 		}
+		ctx := compose(root, rel, string(data), refs, maxLines)
+		ctx.Diagnostics = append(diagnostics, ctx.Diagnostics...)
+		return ctx, nil
 	}
 
-	designPath := "DESIGN.md"
-	designAbs, diag := ResolveDesignPath(root, designPath)
+	designAbs, diag := ResolveDesignPath(root, designFile)
 	if diag == nil {
-		data, diag, err := readLocalDesignFile(root, designAbs)
-		if err != nil {
-			return Context{}, err
-		}
+		data, diag := readLocalDesignFile(root, designAbs)
 		if diag != nil {
 			diagnostics = append(diagnostics, *diag)
 			data = nil
 		}
 		if data != nil {
-			for _, baseline := range parseSourceOfTruth(string(data)) {
-				if !isPromptReadableSourceRef(baseline) {
-					continue
-				}
-				bctx, ok, bdiag, err := loadSingle(root, baseline, relPath(root, designAbs), maxLines)
-				if err != nil {
-					return Context{}, err
-				}
-				if bdiag != nil {
-					diagnostics = append(diagnostics, *bdiag)
-					continue
-				}
-				if ok {
-					bctx.Diagnostics = diagnostics
-					return bctx, nil
-				}
-			}
-			return Context{
-				Found:       true,
-				SourcePath:  relPath(root, designAbs),
-				Summary:     BuildSummary(string(data), maxLines),
-				Diagnostics: diagnostics,
-			}, nil
+			ctx := compose(root, relPath(root, designAbs), string(data), parseSourceOfTruth(string(data)), maxLines)
+			ctx.Diagnostics = append(diagnostics, ctx.Diagnostics...)
+			return ctx, nil
 		}
 	}
 	if diag != nil && diag.Category != CategoryMissingPath {
@@ -75,23 +54,15 @@ func LoadContext(root string, opts Options) (Context, error) {
 	}
 
 	// @AX:NOTE [AUTO]: Fallback path is the canonical project design knowledge location.
-	for _, fallback := range []string{filepath.ToSlash(filepath.Join(".autopus", "project", "design.md"))} {
-		ctx, ok, fdiag, err := loadSingle(root, fallback, "", maxLines)
-		if err != nil {
-			return Context{}, err
-		}
-		if fdiag != nil {
-			if fdiag.Category != CategoryMissingPath {
-				diagnostics = append(diagnostics, *fdiag)
-			}
-			continue
-		}
-		if ok {
-			ctx.Diagnostics = diagnostics
-			return ctx, nil
-		}
+	data, rel, fdiag := readDesignPath(root, ".autopus/project/design.md")
+	if fdiag == nil {
+		ctx := compose(root, rel, string(data), nil, maxLines)
+		ctx.Diagnostics = diagnostics
+		return ctx, nil
 	}
-
+	if fdiag.Category != CategoryMissingPath {
+		diagnostics = append(diagnostics, *fdiag)
+	}
 	return Context{Diagnostics: diagnostics, SkipReason: SkipMissing}, nil
 }
 
@@ -102,45 +73,102 @@ func isPromptReadableSourceRef(path string) bool {
 	return allowedDesignExts[strings.ToLower(filepath.Ext(path))]
 }
 
-func loadSingle(root, path, declaredBy string, maxLines int) (Context, bool, *Diagnostic, error) {
-	abs, diag := ResolveDesignPath(root, path)
-	if diag != nil {
-		return Context{}, false, diag, nil
+// compose is the design file at path, then the first readable one of refs.
+// The design file states what holds now, so it always comes first and gets
+// at least half of the lines; the other references are only named. Where the
+// configuration names another design file, DESIGN.md is its reference, and
+// its principles hold when that file has none.
+func compose(root, path, content string, refs []string, maxLines int) Context {
+	ctx := Context{Found: true, SourcePath: path, MaxLines: maxLines}
+	refPath, reference := "", ""
+	var unread []Omission
+	seen := map[string]bool{path: true}
+	for _, ref := range refs {
+		if !isPromptReadableSourceRef(ref) {
+			continue
+		}
+		data, rel, diag := readDesignPath(root, ref)
+		if diag != nil {
+			if path == designFile || diag.Category != CategoryMissingPath {
+				ctx.Diagnostics = append(ctx.Diagnostics, *diag)
+			}
+			continue
+		}
+		if seen[rel] {
+			continue
+		}
+		seen[rel] = true
+		if refPath == "" {
+			refPath, reference = rel, string(data)
+		} else {
+			unread = append(unread, Omission{Path: rel, Sections: []string{"the whole file"}})
+		}
 	}
-	data, diag, err := readLocalDesignFile(root, abs)
-	if err != nil {
-		return Context{}, false, nil, err
+	if path == designFile {
+		ctx.BaselinePath = refPath
 	}
-	if diag != nil {
-		return Context{}, false, diag, nil
+	if ctx.Principles = strings.Join(summarize(content, 0, true).principles, "\n"); ctx.Principles != "" {
+		ctx.PrinciplesPath = path
 	}
-	ctx := Context{
-		Found:      true,
-		SourcePath: relPath(root, abs),
-		Summary:    BuildSummary(string(data), maxLines),
+	keep := ctx.Principles == "" && refPath == designFile
+	limit := maxLines
+	if refPath != "" {
+		limit = max(maxLines-maxLines/2, maxLines-summarize(reference, maxLines, keep).size())
 	}
-	if declaredBy != "" {
-		ctx.SourcePath = declaredBy
-		ctx.BaselinePath = relPath(root, abs)
+	own := summarize(content, limit, true)
+	ctx.add(path, own)
+	ctx.Summary = own.text()
+	if refPath != "" {
+		ref := summarize(reference, max(maxLines-own.size(), 0), keep)
+		if keep && len(ref.principles) > 0 {
+			ctx.Principles, ctx.PrinciplesPath = strings.Join(ref.principles, "\n"), refPath
+		}
+		if ref.size() > 0 {
+			ctx.Summary += "\n\nReference: " + refPath + "\n\n" + ref.text()
+		}
+		ctx.add(refPath, ref)
 	}
-	return ctx, true, nil, nil
+	ctx.Omitted = append(ctx.Omitted, unread...)
+	return ctx
 }
 
-func readLocalDesignFile(root, abs string) ([]byte, *Diagnostic, error) {
+func (c *Context) add(path string, s summary) {
+	if len(s.omitted) > 0 {
+		c.Omitted = append(c.Omitted, Omission{Path: path, Sections: s.omitted})
+	}
+}
+
+func readDesignPath(root, path string) (data []byte, rel string, diag *Diagnostic) {
+	abs, diag := ResolveDesignPath(root, path)
+	if diag != nil {
+		return nil, "", diag
+	}
+	data, diag = readLocalDesignFile(root, abs)
+	return data, relPath(root, abs), diag
+}
+
+func readLocalDesignFile(root, abs string) ([]byte, *Diagnostic) {
+	unreadable := &Diagnostic{Path: relPath(root, abs), Category: CategoryUnreadable, Message: "the file cannot be read"}
 	info, err := os.Stat(abs)
-	if err != nil {
-		return nil, nil, err
+	if err != nil || !info.Mode().IsRegular() {
+		return nil, unreadable
 	}
 	if info.Size() > MaxLocalContextBytes {
-		return nil, &Diagnostic{Path: relPath(root, abs), Category: CategoryBodyTooLarge, Message: "design context exceeds local byte limit"}, nil
+		return nil, &Diagnostic{Path: relPath(root, abs), Category: CategoryBodyTooLarge, Message: "design context exceeds local byte limit"}
 	}
 	data, err := os.ReadFile(abs)
 	if err != nil {
-		return nil, nil, err
+		return nil, unreadable
 	}
 	sanitized := sanitizeImportContent(string(data))
 	if sanitized.Rejected {
-		return nil, &Diagnostic{Path: relPath(root, abs), Category: CategoryUnsafeContent, Message: strings.Join(sanitized.Reasons, ",")}, nil
+		return nil, &Diagnostic{Path: relPath(root, abs), Category: CategoryUnsafeContent, Message: strings.Join(sanitized.Reasons, ",")}
 	}
-	return []byte(sanitized.Content), nil, nil
+	return []byte(normalizeText(sanitized.Content)), nil
+}
+
+// normalizeText drops a byte order mark and carriage returns, which hide
+// front matter and headings from the line patterns.
+func normalizeText(s string) string {
+	return strings.ReplaceAll(strings.TrimPrefix(s, "\ufeff"), "\r\n", "\n")
 }

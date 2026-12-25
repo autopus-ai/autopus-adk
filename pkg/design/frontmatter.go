@@ -7,7 +7,21 @@ import (
 )
 
 type designFrontmatter struct {
-	SourceOfTruth []string `yaml:"source_of_truth"`
+	SourceOfTruth pathList `yaml:"source_of_truth"`
+}
+
+// pathList is a list of paths, or one path written without a list.
+type pathList []string
+
+func (p *pathList) UnmarshalYAML(n *yaml.Node) error {
+	if n.Kind == yaml.ScalarNode && n.Tag == "!!str" {
+		*p = pathList{n.Value}
+		return nil
+	}
+	var list []string
+	err := n.Decode(&list)
+	*p = list
+	return err
 }
 
 func parseSourceOfTruth(content string) []string {

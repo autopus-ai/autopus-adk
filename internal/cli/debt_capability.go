@@ -266,6 +266,9 @@ func kindHint(k debt.Kind) string {
 	case debt.KindPartialCopy:
 		return "Copy the whole value and change what differs (`out := in; out.F = …`), so a field added later is not lost. " +
 			"A copy that leaves fields out on purpose says why on the literal or the line above: `autopus:allow partial-copy <reason>`."
+	case debt.KindSharedComponent:
+		return "Use the project's shared component (named above), so one design change reaches every screen; extend it when it lacks something. " +
+			"An import that must stay says why on its line or the line above: `autopus:allow shared-component <reason>`."
 	case debt.KindSafeHelper:
 		return "Declaring a file a safe write helper exempts every write in it, so it is a person's decision: the declaration " +
 			"needs its reason (`autopus:safe-write-helper <why this file may write raw>`), and a person records a new one in the " +

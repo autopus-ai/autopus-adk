@@ -5,37 +5,14 @@ import (
 	"strings"
 )
 
+// maxOmittedShown bounds the list of left-out sections of one file.
+const maxOmittedShown = 200
+
 // @AX:NOTE [AUTO]: Section hints encode the compact design prompt priority order; align changes with template tests.
 var prioritySectionHints = []string{
 	"source of truth", "palette", "color", "typography", "component",
 	"layout", "responsive", "do", "don't", "dont", "guardrail",
 	"operator", "discovery", "surface", "accessibility", "state",
-}
-
-func BuildSummary(content string, maxLines int) string {
-	if maxLines <= 0 {
-		maxLines = DefaultMaxContextLines
-	}
-	content = stripFrontmatter(content)
-	sections := splitMarkdownSections(content)
-	var chosen []string
-	for _, sec := range sections {
-		if len(chosen) >= maxLines {
-			break
-		}
-		if isPrioritySection(sec.heading) {
-			chosen = appendSection(chosen, sec.lines, maxLines)
-		}
-	}
-	for _, sec := range sections {
-		if len(chosen) >= maxLines {
-			break
-		}
-		if !isPrioritySection(sec.heading) {
-			chosen = appendSection(chosen, sec.lines, maxLines)
-		}
-	}
-	return strings.TrimSpace(strings.Join(chosen, "\n"))
 }
 
 func stripFrontmatter(content string) string {
@@ -67,7 +44,32 @@ func (c Context) PromptSection() string {
 	return sb.String()
 }
 
+// DiagnosticsSummary says what the context lacks: files refused, and the
+// sections and files its line limit left out.
 func (c Context) DiagnosticsSummary() string {
+	return c.refused() + c.leftOut()
+}
+
+func (c Context) leftOut() string { return leftOut(c.Omitted, c.MaxLines) }
+
+func leftOut(omitted []Omission, maxLines int) string {
+	if len(omitted) == 0 {
+		return ""
+	}
+	var sb strings.Builder
+	fmt.Fprintf(&sb, "\nLeft out (limit %d lines, design.max_context_lines; principles %d); read these in the file:\n", maxLines, maxPrincipleLines)
+	for _, o := range omitted {
+		shown, more := o.Sections, ""
+		if len(shown) > maxOmittedShown {
+			more = fmt.Sprintf("; and %d more", len(shown)-maxOmittedShown)
+			shown = shown[:maxOmittedShown]
+		}
+		fmt.Fprintf(&sb, "- %s: %s%s\n", o.Path, strings.Join(shown, "; "), more)
+	}
+	return sb.String()
+}
+
+func (c Context) refused() string {
 	if len(c.Diagnostics) == 0 {
 		return ""
 	}
@@ -81,52 +83,4 @@ func (c Context) DiagnosticsSummary() string {
 		fmt.Fprintf(&sb, "- skipped %s: %s\n", path, diag.Category)
 	}
 	return sb.String()
-}
-
-type markdownSection struct {
-	heading string
-	lines   []string
-}
-
-func splitMarkdownSections(content string) []markdownSection {
-	var sections []markdownSection
-	current := markdownSection{heading: "", lines: nil}
-	for _, line := range strings.Split(content, "\n") {
-		trimmed := strings.TrimSpace(line)
-		if strings.HasPrefix(trimmed, "#") {
-			if len(current.lines) > 0 {
-				sections = append(sections, current)
-			}
-			current = markdownSection{heading: strings.TrimLeft(trimmed, "# "), lines: []string{line}}
-			continue
-		}
-		current.lines = append(current.lines, line)
-	}
-	if len(current.lines) > 0 {
-		sections = append(sections, current)
-	}
-	return sections
-}
-
-func isPrioritySection(heading string) bool {
-	lower := strings.ToLower(heading)
-	for _, hint := range prioritySectionHints {
-		if strings.Contains(lower, hint) {
-			return true
-		}
-	}
-	return false
-}
-
-func appendSection(dst, lines []string, maxLines int) []string {
-	for _, line := range lines {
-		if len(dst) >= maxLines {
-			break
-		}
-		if strings.TrimSpace(line) == "" {
-			continue
-		}
-		dst = append(dst, line)
-	}
-	return dst
 }

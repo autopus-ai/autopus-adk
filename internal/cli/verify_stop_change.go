@@ -16,8 +16,8 @@ import (
 // changeStopBudget bounds the checks of the added lines in one stop.
 const changeStopBudget = 3 * time.Second
 
-// changeGate blocks once a session for each always-skipped test and partial
-// copy the change adds, and warns when a mock lacks a response field the
+// changeGate blocks once a session for each always-skipped test, partial
+// copy and bypassed shared component the change adds, and warns when a mock lacks a response field the
 // change added. It needs no debt baseline: only added lines are judged.
 func changeGate(ctx context.Context, in stopHookInput, root string, changed []string) (*stopHookOutput, string) {
 	if !debtStopEnabled(root) || writersPresent(in) {
@@ -30,6 +30,11 @@ func changeGate(ctx context.Context, in stopHookInput, root string, changed []st
 	if err != nil {
 		warning = joinWarnings(warning, "auto verify stop: "+err.Error()+"; `auto debt check` judges all of them")
 	}
+	shared, err := sharedComponents(root)
+	if err != nil {
+		warning = joinWarnings(warning, "auto verify stop: "+err.Error())
+	}
+	items = append(items, changecheck.Bypasses(ctx, root, "HEAD", shared)...)
 	if len(items) == 0 {
 		return nil, warning
 	}
@@ -40,7 +45,7 @@ func changeGate(ctx context.Context, in stopHookInput, root string, changed []st
 	if !firstNotice(in.SessionID, "change-items", keys) {
 		return nil, joinWarnings(warning, "auto verify stop: still in the change: "+describeDebt(items))
 	}
-	return &stopHookOutput{Decision: "block", Reason: "This change adds code that hides a fault: " + describeDebt(items) + ".\n\n" +
+	return &stopHookOutput{Decision: "block", Reason: "This change adds code that hides a fault or goes around a shared component: " + describeDebt(items) + ".\n\n" +
 		declareHint(items)}, warning
 }
 

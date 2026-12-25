@@ -49,12 +49,15 @@ UX 인텔리전스:
 | 기준 | 확인 항목 | 루브릭 키 |
 |------|-----------|-----------|
 | 레이아웃 무결성 | 요소 겹침, 콘텐츠 잘림, 뷰포트 이탈 여부 | `spacing`, `phone_360` |
+| 글 없이도 판단할 수 있는가 | 문장을 읽지 않아도 상태와 할 일을 알 수 있는지, 제목을 되풀이하는 설명과 길게 늘어놓은 규칙이 없는지, 꼭 필요한 정보가 빠지지 않았는지 | `glance` |
 | 텍스트 가독성 | 폰트 크기 적절성, 배경 대비, 텍스트 가시성 | `phone_360`, `a11y` |
 | 인터랙티브 요소 가시성 | 버튼, 링크, 폼 입력 요소의 명확한 시각적 표시 | `hierarchy`, `states` |
 | 반응형 동작 | 지정 뷰포트에서 가로 스크롤 없음, 레이아웃 붕괴 없음 | `phone_360` |
 | 디자인 시스템 정렬 | DESIGN.md/tokens/primitive rules의 palette, typography, component guardrail 준수 | `design_system` |
 | UX 인텔리전스 정렬 | surface type, pattern, style posture, density, anti-pattern과 실제 화면의 일치 | `hierarchy`, `design_system` |
 | 상태와 접근성 | hover/pressed/focus/disabled/loading/error/empty 상태, 터치 타깃, reduced-motion 고려 | `states`, `a11y`, `motion` |
+
+기본 원칙은 "설명하지 말고 보여 주기"입니다. 숫자·상태·스위치를 먼저 쓰고, 팝업은 할 일을 제목으로 두고 본문을 두 줄까지만 씁니다. 규칙과 기술 설명은 `?`나 "자세히" 뒤에 둡니다. `DESIGN.md`의 원칙이 다르면 그것을 기준으로 채점합니다. 글을 줄였더라도 낼 금액, 받는 사람 수, 광고 여부, 되돌릴 수 없는 결과, 필수 동의, 접근성 이름이 빠졌으면 문제로 지적하고 `glance`를 8 미만으로 매깁니다.
 
 ## Scored Critique Loop
 
@@ -65,6 +68,7 @@ Be a harsh reviewer, not a proud author: score only what the evidence shows, nev
 | Key | Dimension | 8 or more requires |
 |-----|-----------|--------------------|
 | `hierarchy` | First-screen hierarchy and hook | The product or brand and the one primary action read at a glance; one dominant visual idea, nothing competing with it |
+| `glance` | Decidable without reading | Numbers, states and controls carry the meaning; no text repeats a title or explains what the control shows; dialogs keep to the project's text rules; nothing the user must know is missing (amount, recipients, advertising, irreversible results, required consent) |
 | `phone_360` | Readability at phone width (360px) | No horizontal scroll, clipping, or overlap; text reads without zoom; touch targets of at least 44px |
 | `spacing` | Spacing and alignment | Gaps come from one spacing scale, edges share alignment lines, and equal relationships get equal gaps |
 | `states` | State coverage | Changed controls show hover, focus-visible, pressed, and disabled; changed flows show loading, empty, and error |
@@ -75,7 +79,7 @@ Be a harsh reviewer, not a proud author: score only what the evidence shows, nev
 Score each key as an integer from 1 to 10: 10 nothing left to fix, 8 shippable with nits, 5-7 a problem a user would notice, 4 or less broken. Outside no-capture mode only `motion` may be `n/a`, and only when the change touches no motion and the surface needs none. `min` is the lowest number. One score line per round:
 
 ```text
-scores: hierarchy=N phone_360=N spacing=N states=N motion=N design_system=N a11y=N min=N
+scores: hierarchy=N glance=N phone_360=N spacing=N states=N motion=N design_system=N a11y=N min=N
 ```
 
 Verdict: PASS only when every scored key is 8 or more and no blocker shows; FAIL when any key is 4 or less, or the evidence shows a blocker (clipped or overlapping primary content, a layout broken at a checked width, a missing primary control, an accessibility blocker); WARN otherwise. Every key below 8 names its problem and location. The loop runs at most 3 rounds, and one that ends with any key below 8 reports the remaining gaps with WARN or FAIL and never claims PASS.
@@ -115,7 +119,7 @@ Verdict: PASS only when every scored key is 8 or more and no blocker shows; FAIL
 ### 전체 판정: PASS / WARN / FAIL
 
 ### 루브릭 점수 (Round N/3)
-scores: hierarchy=8 phone_360=6 spacing=7 states=5 motion=8 design_system=9 a11y=8 min=5
+scores: hierarchy=8 glance=8 phone_360=6 spacing=7 states=5 motion=8 design_system=9 a11y=8 min=5
 
 ### 최악 3건
 1. [states] 결제 실패 시 오류 상태가 없음 — src/components/CheckoutForm.tsx:88 · /checkout · error · 360px (자동 수정 가능)
@@ -152,7 +156,7 @@ When `verify.capture: no-capture` is set, no screenshot exists to look at. Analy
 
 Report `Capture: no-capture` and `oracles_collected:[...]` in the result, and apply the same PASS / WARN / FAIL judgement to oracle findings that would be applied to a screenshot finding.
 
-Score the rubric from the oracle reports: `hierarchy`, `phone_360`, and `spacing` from `dom_geometry`; `states` from `state_transition` and `accessibility_tree`; `a11y` from `accessibility_tree` and `keyboard_navigation`. `motion` and `design_system` have no pixel evidence and are reported as `n/a`, never as a number; the verdict applies to the scored keys.
+Score the rubric from the oracle reports: `hierarchy`, `phone_360`, and `spacing` from `dom_geometry`; `glance` from the visible text and `accessibility_tree`; `states` from `state_transition` and `accessibility_tree`; `a11y` from `accessibility_tree` and `keyboard_navigation`. `motion` and `design_system` have no pixel evidence and are reported as `n/a`, never as a number; the verdict applies to the scored keys.
 
 A PASS is forbidden while any of the four oracles is missing from the report: return `missing_no_capture_oracle:<kind>` for the first missing kind in the order above and treat the run as blocked rather than passing on partial evidence.
 

@@ -1068,6 +1068,35 @@ the defaults, `AUTOPUS_UX_STOP=off`. `auto harness metrics` counts researched re
 checks that references were recorded, not that the design is good; it steers a cooperative agent. Design notes:
 `docs/design/ux-first.md`.
 
+### Design principles: show, don't explain
+
+`auto design context` gives the agent `DESIGN.md` first, then the first readable `source_of_truth` file. Sections named
+a principle (`First Principle`, `원칙`) are never cut by `design.max_context_lines`; whatever else does not fit is
+named under "Left out". `auto design pack` shows the principles too. `auto design init` writes default principles
+(numbers and states before sentences, dialogs of at most two lines, and what must never be cut); change them to fit
+your product, and the skills and the `ux-validator` agent follow your version.
+
+```bash
+auto design text --before <dir> --after <dir>   # visible characters per screen, before and after a change
+```
+
+It reads the `<screen>.txt` captures the `frontend-verify` skill makes and warns about a screen that shows at least half as much
+text again. When the user makes the same design correction twice, `auto checklist record` asks the agent to
+propose it for `DESIGN.md`.
+
+A change that imports a library component your project already wraps blocks `auto debt check` and the Stop hook.
+Files that did so before stay as they are. Declare the wrapper in `autopus.yaml` (needs `auto` v0.66.0 or later on
+every machine; an older binary refuses the unknown key):
+
+```yaml
+lint:
+  shared_components:
+    - path: src/ui/dialog.tsx
+      replaces: ["@radix-ui/react-dialog", "@mui/material#Dialog"]
+```
+
+A deliberate import says why: `autopus:allow shared-component <reason>`. Design notes: `docs/design/show-dont-tell.md`.
+
 ## Leftover wait loops
 
 An agent that waits with `until ! pgrep -f "job"; do sleep 10; done` never finishes: `pgrep -f` matches the

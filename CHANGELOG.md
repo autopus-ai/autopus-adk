@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **디자인 원칙이 에이전트에게 전달되고, 화면은 설명보다 보여 주기를 따른다** (#502). [설계](docs/design/show-dont-tell.md)
+  - `source_of_truth`가 있으면 `auto design context`에서 `DESIGN.md` 본문이 빠지던 오류를 고쳤다. `DESIGN.md`가 항상 먼저 나오고,
+    `First Principle`·`원칙` 절은 분량 제한과 관계없이 모두 나온다. 빠진 절은 이름을 알려 주며, `auto design pack`도 원칙을 보여 준다.
+  - `auto design init`의 `DESIGN.md`와 `ux-first`·`frontend-verify`·`ux-validator`에 "설명하지 말고 보여 주기" 기본 원칙을 넣었다.
+    `ux-validator`는 글 없이도 판단할 수 있는지(`glance`)를 함께 채점한다. 프로젝트의 `DESIGN.md`가 항상 우선한다.
+  - `auto design text`가 화면별로 보이는 글자 수를 전후로 비교하고 크게 늘면 경고한다.
+  - `lint.shared_components`에 선언한 공통 부품을 우회해 라이브러리 부품을 직접 쓰는 새 파일을 `auto debt check`와 Stop 훅이 막는다.
+    이미 우회하던 파일은 막지 않는다. 의도한 사용은 `autopus:allow shared-component <이유>`로 남긴다.
+  - 사용자가 같은 디자인 지적을 두 번 하면 `DESIGN.md`의 원칙으로 올리자고 제안한다.
+
 - **릴리스 직전에야 드러나던 결함을 작업 중에 잡는다** (#500). [설계](docs/design/late-findings.md)
   - `auto impact`가 바뀐 화면·API 경로·fixture에 걸리는 Playwright spec을 실행 단계로 보여 주고, 직접 영향을 전체 목록과 나눈다.
     응답 타입에 필드가 늘었는데 fixture가 그대로면 알려 주며 Stop 훅도 경고한다. 파일이 많은 변경에서 걸리던 시간도 줄였다.

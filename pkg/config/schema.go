@@ -136,15 +136,6 @@ type ExecutorProfileConf struct {
 	Override  map[string]map[string]interface{} `yaml:"override,omitempty"`
 }
 
-// LintConf configures the change-stage checks `auto debt check` runs.
-type LintConf struct {
-	// SafeWriteHelpers are the project's safe write helpers: names shown in
-	// the advice, and paths (a file or directory) whose code may write
-	// files raw. Without one, and without an `autopus:safe-write-helper`
-	// comment in the code, raw writes are not checked.
-	SafeWriteHelpers []string `yaml:"safe_write_helpers,omitempty"`
-}
-
 // ArchitectureConf는 ARCHITECTURE.md 설정이다.
 type ArchitectureConf struct {
 	AutoGenerate bool     `yaml:"auto_generate"`
@@ -315,6 +306,9 @@ func (c *HarnessConfig) Validate() error {
 	}
 	if c.Architecture.MaxFileLines < 0 {
 		return fmt.Errorf("architecture.max_file_lines must be >= 0")
+	}
+	if err := c.Lint.validate(); err != nil {
+		return err
 	}
 	if c.Design.MaxContextLines < 0 {
 		return fmt.Errorf("design.max_context_lines must be >= 0")

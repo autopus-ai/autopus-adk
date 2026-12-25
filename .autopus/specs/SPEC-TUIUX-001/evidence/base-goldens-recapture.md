@@ -669,3 +669,10 @@ RC에 TUIUX 밖의 생성 내용 변경이 더 들어오면 golden은 다시 깨
 - 기록: `UPDATE_GOLDEN=1 go test ./internal/cli -run '^(TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput|TestInitReview_S6ShowsTheSettingsBeforeAnyWrite)$'`.
 - 차이: NPD 다섯 개의 checksum만 바뀐다. 더해지거나 사라진 경로는 없다.
 - 검증: 기록 뒤 두 테스트가 env 없이 통과한다.
+
+## 2026-12-25: 디자인 원칙 (#502, feat/show-dont-tell-502)
+
+- 원인: `templates/shared/DESIGN.md.tmpl`에 기본 원칙을 넣고 `ux-first`·`frontend-verify` 스킬과 `ux-validator` 에이전트를 고쳤다.
+- 기록: `UPDATE_GOLDEN=1 go test ./internal/cli -run '^(TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput|TestInitReview_S6ShowsTheSettingsBeforeAnyWrite)$'`.
+- 차이: NPD 다섯 개의 checksum만 바뀐다. 더해지거나 사라진 경로는 없다.
+- 검증: 기록 뒤 두 테스트가 env 없이 통과한다.

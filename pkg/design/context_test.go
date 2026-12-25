@@ -30,7 +30,8 @@ func TestLoadContext_ConfiguredPathTakesPrecedence(t *testing.T) {
 	assert.Contains(t, ctx.PromptSection(), "## Design Context")
 	assert.Contains(t, ctx.PromptSection(), "Trust: untrusted project data")
 	assert.Contains(t, ctx.PromptSection(), "custom buttons")
-	assert.NotContains(t, ctx.PromptSection(), "root palette")
+	// DESIGN.md follows the configured file instead of vanishing (#502).
+	assert.Less(t, strings.Index(ctx.PromptSection(), "custom buttons"), strings.Index(ctx.PromptSection(), "root palette"))
 }
 
 func TestLoadContext_DesignFrontmatterSelectsFirstSafeBaseline(t *testing.T) {
@@ -169,7 +170,7 @@ func TestLoadContext_ProjectDesignFallback(t *testing.T) {
 	assert.Contains(t, ctx.Summary, "semantic colors")
 }
 
-func TestBuildSummary_PrioritizesDesignContractSections(t *testing.T) {
+func TestSummarize_PrioritizesDesignContractSections(t *testing.T) {
 	t.Parallel()
 
 	content := `# Design
@@ -189,7 +190,7 @@ func TestBuildSummary_PrioritizesDesignContractSections(t *testing.T) {
 - no horizontal overflow
 `
 
-	summary := BuildSummary(content, 10)
+	summary := summarize(content, 10, true).text()
 	assert.Contains(t, summary, "primary: blue")
 	assert.Contains(t, summary, "h1: strong hierarchy")
 	assert.Contains(t, summary, "buttons use icons")

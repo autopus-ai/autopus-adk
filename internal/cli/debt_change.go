@@ -5,13 +5,37 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
 	"github.com/insajin/autopus-adk/pkg/changecheck"
+	"github.com/insajin/autopus-adk/pkg/config"
 	"github.com/insajin/autopus-adk/pkg/debt"
 	"github.com/insajin/autopus-adk/pkg/verifygate"
 )
+
+// sharedComponents are the project's declared shared UI components
+// (lint.shared_components). A configuration that declares some and does not
+// load is an error: the check would be off without a word.
+func sharedComponents(root string) ([]config.SharedComponent, error) {
+	if cfg := nearestConfig(root); cfg != nil {
+		return cfg.Lint.SharedComponents, nil
+	}
+	for dir := root; ; dir = filepath.Dir(dir) {
+		data, err := os.ReadFile(filepath.Join(dir, "autopus.yaml"))
+		if err == nil {
+			if !strings.Contains(string(data), "shared_components") {
+				return nil, nil
+			}
+			_, err = config.LoadPreview(dir)
+			return nil, fmt.Errorf("lint.shared_components is not checked, autopus.yaml does not load: %w", err)
+		}
+		if dir == filepath.Dir(dir) {
+			return nil, nil
+		}
+	}
+}
 
 // changeItems are the faults on the lines added since the branch the change
 // started from. Without a base they are not checked, and a warning says so;
@@ -22,13 +46,18 @@ func changeItems(ctx context.Context, out io.Writer, root, ref, testLog string) 
 		if ref != "" || testLog != "" {
 			return nil, err
 		}
-		fmt.Fprintln(out, "warning: "+err.Error()+": skipped tests and partial copies in this change are not checked; pass --base <ref>")
+		fmt.Fprintln(out, "warning: "+err.Error()+": skipped tests, partial copies and bypassed shared components in this change are not checked; pass --base <ref>")
 		return nil, nil
 	}
 	items, err := changecheck.Check(ctx, root, base)
 	if err != nil {
 		return nil, err
 	}
+	shared, err := sharedComponents(root)
+	if err != nil {
+		return nil, err
+	}
+	items = append(items, changecheck.Bypasses(ctx, root, base, shared)...)
 	if testLog == "" {
 		for _, at := range changecheck.MaySkip(ctx, root, base) {
 			fmt.Fprintln(out, "report only: "+at+" can skip itself; prove it ran with --test-log <go test -json output>")

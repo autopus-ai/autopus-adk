@@ -26,8 +26,20 @@ type Context struct {
 	SourcePath   string
 	BaselinePath string
 	Summary      string
-	Diagnostics  []Diagnostic
-	SkipReason   SkipReason
+	// Principles are the design file's principle sections, whole; Summary
+	// starts with them.
+	Principles     string
+	PrinciplesPath string // the file they are in
+	MaxLines       int
+	Omitted        []Omission
+	Diagnostics    []Diagnostic
+	SkipReason     SkipReason
+}
+
+// Omission names what the line limit left out of one file.
+type Omission struct {
+	Path     string   `json:"path"`
+	Sections []string `json:"sections"`
 }
 
 type SkipReason string
@@ -51,6 +63,7 @@ const (
 	CategoryPrivateAddress       DiagnosticCategory = "private_address"
 	CategoryFetchRejected        DiagnosticCategory = "fetch_rejected"
 	CategoryUnsafeContent        DiagnosticCategory = "unsafe_content"
+	CategoryUnreadable           DiagnosticCategory = "unreadable"
 	CategoryBodyTooLarge         DiagnosticCategory = "body_too_large"
 )
 

@@ -63,7 +63,7 @@ func newDebtCheckCmd() *cobra.Command {
 			"kinds such as duplicate-rule are judged by the lines added since the branch the change " +
 			"started from: --base <ref>, or the merge base with origin/HEAD (origin/main, main ...); without one they are " +
 			"not checked, and a warning says so. The lines added since that branch are also judged for tests that always skip " +
-			"themselves and copies of a struct that leave out some of its fields; --test-log adds the tests a run skipped. Circular-test candidates are shown for review and never change the exit code.",
+			"themselves and copies of a struct that leave out some of its fields, and new imports around a shared component (lint.shared_components); --test-log adds the tests a run skipped. Circular-test candidates are shown for review and never change the exit code.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			root, items, err := debtScan(cmd)
