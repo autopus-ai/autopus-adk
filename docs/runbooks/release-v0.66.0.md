@@ -18,6 +18,11 @@ beyond the coordinate move below this comment. -->
 - A Claude Code session no longer repeats whole-suite tests that the project's pull request CI or its Stop hook runs
   (`hooks.test_gate`, on by default; `auto verify policy`), and `auto ci report` names the slowest steps with proposals.
   See [Test gate](../design/test-gate.md).
+- Late findings are caught during the work (#500): skipped tests and field-dropping copies block a stop once and fail
+  `auto debt check`, `auto impact` names Playwright specs and stale mocks, `auto verify red` checks why a test failed,
+  roles reserve states and columns, and `auto review check` needs a passing review of every merged branch.
+  A project whose CI runs `auto debt check` may see new failures on its next change.
+  See [Late findings](../design/late-findings.md).
 - The A72 pins and the A41 through A60 phase chain lines were carried to
   `verify-public-key-lineage-shipped-pins-a57.sh` before this move.
 

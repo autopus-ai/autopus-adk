@@ -75,6 +75,12 @@ type Skip struct {
 // Share of the budget and never the time reserved for the unbound steps after
 // it; see budgetOutcome for how running out of that window is judged.
 func Run(parent context.Context, steps []Step, budget time.Duration) (*Failure, []Skip) {
+	return runSteps(parent, steps, budget, nil)
+}
+
+// runSteps is Run that hands the output of every step, however it ended, to
+// observe (nil for none).
+func runSteps(parent context.Context, steps []Step, budget time.Duration, observe func(Step, []byte)) (*Failure, []Skip) {
 	// Each step runs in its own process group, so a Ctrl-C or SIGTERM sent
 	// to the hook's group no longer reaches it: cancel it ourselves.
 	sigCtx, stopSignals := signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)
@@ -129,6 +135,9 @@ func Run(parent context.Context, steps []Step, budget time.Duration) (*Failure, 
 		}
 		ran := killedAt.Sub(started).Round(100 * time.Millisecond)
 		stepCancel()
+		if observe != nil {
+			observe(step, out.Bytes())
+		}
 		text, failedTests := out.String(), []string(nil)
 		if step.GoTestJSON {
 			text, failedTests = renderGoTestJSON(out.Bytes())

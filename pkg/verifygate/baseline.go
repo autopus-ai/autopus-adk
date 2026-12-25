@@ -1,6 +1,7 @@
 package verifygate
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"slices"
@@ -30,6 +31,9 @@ type ChargedRun struct {
 	Unavailable string
 	Recalled    []string
 	RecallWhy   string
+	// SkippedTests are the tests the change added or edited that ran and
+	// were skipped without `autopus:allow skipped-test <reason>`.
+	SkippedTests []SkippedTest `json:",omitempty"`
 	// Flaky are failed tests that both failed and passed on HEAD.
 	Flaky []FlakyTest `json:",omitempty"`
 }
@@ -46,6 +50,17 @@ type ChargedRun struct {
 // earlier HEAD run failed every one of those tests with the same failure
 // lines (see recall).
 func RunCharged(ctx context.Context, root string, changed []string, steps []Step, budget time.Duration) ChargedRun {
+	var logs [][]byte
+	res := chargeRun(ctx, root, changed, steps, budget, func(s Step, out []byte) {
+		if s.GoTestJSON {
+			logs = append(logs, bytes.Clone(out))
+		}
+	})
+	res.SkippedTests = skippedInRun(ctx, root, logs)
+	return res
+}
+
+func chargeRun(ctx context.Context, root string, changed []string, steps []Step, budget time.Duration, observe func(Step, []byte)) ChargedRun {
 	started := time.Now()
 	var res ChargedRun
 	known := map[string]bool{}
@@ -53,7 +68,7 @@ func RunCharged(ctx context.Context, root string, changed []string, steps []Step
 	cache := loadBaselineCache(ctx, root)
 	rest, left := withKnownFailing(steps, cache.knownFailing()), budget
 	for {
-		failure, skipped := Run(ctx, rest, left)
+		failure, skipped := runSteps(ctx, rest, left, observe)
 		res.Skipped = append(res.Skipped, skipped...)
 		if failure == nil || !failure.Step.GoTestJSON || failure.Hung || failure.TimedOut || len(failure.FailedTests) == 0 {
 			res.Failure = failure

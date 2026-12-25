@@ -57,3 +57,36 @@ record the resolution explicitly and rerun the check.
 auto review record --verdict pass --resolves-cause turn-identity --evidence 'TestRetry and TestWake passed through the shared owner'
 auto review check --base origin/main
 ```
+
+Before merging a branch into an integration branch, check that branch
+against it. Once merged, `auto review check` on the integration branch
+fails with `unreviewed_merge` for a branch that has no passing review.
+
+```sh
+auto review check --head feature/x --base integration/next
+```
+
+## Tests that prove something
+
+A test the change adds or edits proves nothing when it is skipped. The
+Stop hook sends the session back once for it. In CI, pass the run's log.
+
+```sh
+go test -json ./... > test.json
+auto debt check --base origin/main --test-log test.json
+```
+
+A test that cannot run in this environment says why inside it or right
+above it, `// autopus:allow skipped-test <reason>`.
+
+A test that turns red on broken code may have failed in its setup. Break
+the rule in a copy of the file and name the message you expect.
+
+```sh
+auto verify red --package ./queue --test TestKeepsContact \
+  --overlay queue/dedupe.go=/tmp/broken.go --expect 'lost the contact'
+```
+
+It exits 0 when the test fails with that message, 3 when it still passes,
+4 when it fails for another reason, 5 when the broken copy does not
+compile and 6 when the unbroken run is no reference.

@@ -1,0 +1,68 @@
+[
+  {
+    "id": "Q1",
+    "criterion": "AC-41",
+    "question": "Should `auto debt check` fail for uses of reserved constants and columns that were already there before the change?",
+    "options": [
+      "Only uses the change wrote",
+      "Every use in the tree"
+    ],
+    "details": [
+      "Unrelated changes keep passing and older uses are visible only through `auto debt concepts --sites`, so existing violations can remain for a long time.",
+      "Any use outside the owner fails the check, so nothing is missed, but reserving a constant makes every change fail until all old uses are cleaned up."
+    ],
+    "recommended": 0,
+    "answer": 1,
+    "answered_by": "agent"
+  },
+  {
+    "id": "Q2",
+    "criterion": "AC-16",
+    "question": "How should a changed test be treated when some of its subtests ran and others were skipped?",
+    "options": [
+      "Accept it as proven",
+      "Accept it but mention the skipped subtests",
+      "Treat it as not proven"
+    ],
+    "details": [
+      "The session is not interrupted, but a newly added subtest that was skipped goes unnoticed.",
+      "The session is not sent back and the user sees which subtests were skipped, at the cost of extra output.",
+      "Every skipped subtest needs a fix or an allowance, which is strictest but interrupts tests with legitimate platform-specific cases."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "agent"
+  },
+  {
+    "id": "Q3",
+    "criterion": "AC-8",
+    "question": "How should the text output keep a long affected list short?",
+    "options": [
+      "Show some specs and the count of the rest",
+      "Show only the total count"
+    ],
+    "details": [
+      "The user sees example specs and how many are hidden, but the output takes a few more lines.",
+      "The output is as short as possible, but the user sees no names beyond the direct impact."
+    ],
+    "recommended": 0,
+    "answer": 0,
+    "answered_by": "agent"
+  },
+  {
+    "id": "Q4",
+    "criterion": "AC-42",
+    "question": "Should `auto debt concepts --sites` also list the uses inside the owner?",
+    "options": [
+      "Only uses outside the owner",
+      "All uses, with the owner's marked"
+    ],
+    "details": [
+      "Every listed line is something to fix, but the user cannot confirm from the list that the owner's own uses were recognised.",
+      "The user gets a full map of where the state is used, but must pick the violations out of a longer list."
+    ],
+    "recommended": 0,
+    "answer": 1,
+    "answered_by": "agent"
+  }
+]

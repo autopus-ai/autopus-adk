@@ -15,7 +15,7 @@ import (
 // newDebtConceptsCmd lists the role registry: each role, its one owner and
 // the implementations found; --draft writes the proposal a person confirms.
 func newDebtConceptsCmd() *cobra.Command {
-	var draft, asJSON bool
+	var draft, asJSON, sites bool
 	cmd := &cobra.Command{
 		Use:   "concepts",
 		Short: "List the roles (" + debt.ConceptsPath + "), their owners and implementations; --draft proposes owners",
@@ -23,12 +23,16 @@ func newDebtConceptsCmd() *cobra.Command {
 			"registry names or the code implements. --draft writes the registry with each unconfirmed role that has two " +
 			"or more implementations: the largest as owner, the rest as candidates, marked draft: true. A role is enforced " +
 			"only after a person checks its owner and deletes draft: true. The confirmed owners are written to the session " +
-			"rule " + strings.Join(debt.RuleFiles, " and ") + " (generated files a person may replace).",
+			"rule " + strings.Join(debt.RuleFiles, " and ") + " (generated files a person may replace). --sites lists every place that writes, sets, updates or decides on " +
+			"what a role's match reserves (context_keys, writers, states, columns); run it on the merged tree when branches come together.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			root, err := debtRoot(cmd)
 			if err != nil {
 				return err
+			}
+			if sites {
+				return printOwnerSites(cmd, root, asJSON)
 			}
 			reports, reg, err := debt.Roles(cmd.Context(), root)
 			if err != nil {
@@ -66,8 +70,11 @@ func newDebtConceptsCmd() *cobra.Command {
 			return nil
 		},
 	}
+	cmd.Flags().BoolVar(&sites, "sites", false, "List every place that does what a confirmed role reserves for its owner; exit 1 when one is outside it")
+
 	cmd.Flags().BoolVar(&draft, "draft", false, "Write a draft registry from what the code implements")
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Print JSON")
+	cmd.MarkFlagsMutuallyExclusive("sites", "draft")
 	return cmd
 }
 
@@ -253,6 +260,12 @@ func kindHint(k debt.Kind) string {
 		return "A test that checks only for nothing passes just as well when the code is broken: add, in the same package, a case " +
 			"where the same function returns something and assert it (a positive control), or assert what the test is for. " +
 			"A test that must stay as it is says why in a comment on its line or the line above: `autopus:allow vacuous-test <reason>`."
+	case debt.KindSkippedTest:
+		return "Run each skipped test for real (start the service, migrate the test database, set the variable it asks for) and see it pass. " +
+			"One that cannot run here says why inside it or right above it: `autopus:allow skipped-test <reason>`."
+	case debt.KindPartialCopy:
+		return "Copy the whole value and change what differs (`out := in; out.F = …`), so a field added later is not lost. " +
+			"A copy that leaves fields out on purpose says why on the literal or the line above: `autopus:allow partial-copy <reason>`."
 	case debt.KindSafeHelper:
 		return "Declaring a file a safe write helper exempts every write in it, so it is a person's decision: the declaration " +
 			"needs its reason (`autopus:safe-write-helper <why this file may write raw>`), and a person records a new one in the " +

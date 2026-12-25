@@ -52,9 +52,13 @@ type Concept struct {
 type ConceptMatch struct {
 	ContextKeys []string `yaml:"context_keys,omitempty"`
 	Writers     []string `yaml:"writers,omitempty"`
-	Imports     []string `yaml:"imports,omitempty"`
-	Calls       []string `yaml:"calls,omitempty"`
-	Tables      []string `yaml:"tables,omitempty"`
+	// States are Go constants only the owner may set or compare with, and
+	// Columns the table.column names only the owner's SQL may update.
+	States  []string `yaml:"states,omitempty"`
+	Columns []string `yaml:"columns,omitempty"`
+	Imports []string `yaml:"imports,omitempty"`
+	Calls   []string `yaml:"calls,omitempty"`
+	Tables  []string `yaml:"tables,omitempty"`
 }
 
 // conceptsFile is the file's shape with owner as written: a list of two
@@ -206,6 +210,8 @@ func owns(owner, unit string, files []string) bool {
 type customRole struct {
 	Name    string
 	writers []string
+	states  []string
+	columns []string
 	imports []string
 	calls   []*regexp.Regexp
 	tables  []*regexp.Regexp
@@ -216,10 +222,10 @@ type customRole struct {
 func (c Concepts) customRoles() ([]customRole, error) {
 	var out []customRole
 	for _, r := range c.Roles {
-		if r.Draft || len(r.Match.Imports)+len(r.Match.Writers)+len(r.Match.Calls)+len(r.Match.Tables) == 0 {
+		if r.Draft || len(r.Match.States)+len(r.Match.Columns)+len(r.Match.Imports)+len(r.Match.Writers)+len(r.Match.Calls)+len(r.Match.Tables) == 0 {
 			continue
 		}
-		cr := customRole{Name: r.Name, writers: r.Match.Writers, imports: r.Match.Imports}
+		cr := customRole{Name: r.Name, writers: r.Match.Writers, states: r.Match.States, columns: r.Match.Columns, imports: r.Match.Imports}
 		for _, set := range []struct {
 			src []string
 			dst *[]*regexp.Regexp
@@ -264,7 +270,8 @@ func (c customRole) matchTable(name string) bool {
 func rolesDigest(roles []customRole) string {
 	var parts []string
 	for _, r := range roles {
-		parts = append(parts, r.Name, strings.Join(r.imports, ","), strings.Join(r.writers, ","))
+		parts = append(parts, r.Name, strings.Join(r.imports, ","), strings.Join(r.writers, ","),
+			strings.Join(r.states, ","), strings.Join(r.columns, ","))
 		for _, re := range append(append([]*regexp.Regexp(nil), r.calls...), r.tables...) {
 			parts = append(parts, re.String())
 		}

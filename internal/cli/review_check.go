@@ -14,7 +14,7 @@ import (
 // reviewCheckResult is what `auto review check` decided and why.
 type reviewCheckResult struct {
 	OK             bool   `json:"ok"`
-	Reason         string `json:"reason,omitempty"` // no_review, changes, unverified, grown, unmeasured
+	Reason         string `json:"reason,omitempty"` // no_review, changes, unverified, grown, unmeasured, repeated_cause, unreviewed_merge
 	Message        string `json:"message"`
 	Head           string `json:"head"`
 	Base           string `json:"base"`
@@ -36,7 +36,7 @@ func newReviewCheckCmd() *cobra.Command {
 		Long: "Exit 0 when the newest review record on base..head (head itself or its nearest reviewed ancestor) is a pass " +
 			"and the product code changed since that commit, counted as the Stop hook counts it, is below the size of a " +
 			"full verification round. Exit 3 names why not: no review recorded, a changes verdict, or grown since the " +
-			"reviewed commit. Repeated structural causes on distinct first-parent commits also block until a verified pass explicitly resolves them. Exit 1 on a usage or git failure. Run it after CI and before `gh pr merge`. On a reviewed GitHub HEAD, starts background CI observation and only proposes lessons after checks pass unless AUTOPUS_HARNESS_FEEDBACK=off.",
+			"reviewed commit. Repeated structural causes on distinct first-parent commits also block until a verified pass explicitly resolves them. A branch merged into head after its last reviewed commit needs its own passing review; on an integration branch run it before each merge too: --head <branch> --base <integration branch>. Exit 1 on a usage or git failure. Run it after CI and before `gh pr merge`. On a reviewed GitHub HEAD, starts background CI observation and only proposes lessons after checks pass unless AUTOPUS_HARNESS_FEEDBACK=off.",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -99,6 +99,7 @@ func reviewCheck(cmd *cobra.Command, dir, headRev, baseRev string) (reviewCheckR
 	// Newest first. A verified resolution retires only findings at or
 	// before that commit, never a fresh regression above it.
 	var newest reviewRecord
+	var pending []string // the commits above the newest reviewed one
 	seen := make(map[string]string)
 	resolved := make(map[string]bool)
 	for _, sha := range commits {
@@ -107,6 +108,9 @@ func reviewCheck(cmd *cobra.Command, dir, headRev, baseRev string) (reviewCheckR
 			return reviewCheckResult{}, err
 		}
 		if !found {
+			if newest.Head == "" {
+				pending = append(pending, sha)
+			}
 			continue
 		}
 		if newest.Head == "" {
@@ -128,6 +132,16 @@ func reviewCheck(cmd *cobra.Command, dir, headRev, baseRev string) (reviewCheckR
 				return res, nil
 			}
 			seen[failure.Cause] = sha
+		}
+	}
+	if newest.Verdict != verdictChanges {
+		merged, err := unreviewedMerge(cmd, repo, pending, base)
+		if err != nil {
+			return reviewCheckResult{}, err
+		}
+		if merged != nil {
+			res.Reason, res.Message = "unreviewed_merge", merged.Message
+			return res, nil
 		}
 	}
 	if newest.Head != "" {

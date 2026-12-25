@@ -30,8 +30,11 @@ func (o *impactOptions) flags(c *cobra.Command) {
 }
 
 type impactReport struct {
-	Projects  []impact.Project `json:"projects"`
-	Steps     []verifyPlanStep `json:"steps"`
+	Projects []impact.Project `json:"projects"`
+	Steps    []verifyPlanStep `json:"steps"`
+	// NotRun are the steps `auto verify --changed` leaves to the caller: a
+	// browser suite may need a server or an environment only they know.
+	NotRun    []verifyPlanStep `json:"not_run,omitempty"`
 	uncovered []string
 }
 
@@ -47,6 +50,8 @@ func newImpactCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
+			// Here every step is the caller's to run.
+			report.Steps, report.NotRun = append(report.Steps, report.NotRun...), nil
 			out := cmd.OutOrStdout()
 			if o.json {
 				return json.NewEncoder(out).Encode(report)
@@ -94,6 +99,9 @@ func (o impactOptions) collect(ctx context.Context) (impactReport, []verifygate.
 	}
 	var steps []verifygate.Step
 	for _, p := range r.Projects {
+		for _, s := range p.BrowserSteps() {
+			r.NotRun = append(r.NotRun, verifyPlanStep{Name: s.Name, Scope: "browser", Dir: s.Dir, Argv: s.Argv, Run: readableCommand(s)})
+		}
 		projectSteps := p.Steps()
 		if (len(p.Affected) > 0 || p.Full) && len(projectSteps) == 0 {
 			r.uncovered = append(r.uncovered, p.Path)
@@ -112,22 +120,46 @@ func (o impactOptions) collect(ctx context.Context) (impactReport, []verifygate.
 
 func (r impactReport) print(out io.Writer) {
 	for _, p := range r.Projects {
-		fmt.Fprintf(out, "[%s] %d changed, %d affected\n", p.Path, len(p.Changed), len(p.Affected))
+		fmt.Fprintf(out, "[%s] %d changed, %d direct, %d affected\n", p.Path, len(p.Changed), len(p.Direct), len(p.Affected))
 		for _, group := range []struct {
 			title string
 			paths []string
 		}{
-			{"Changed", p.Changed}, {"Go packages", p.GoPackages}, {"TS/JS modules", p.TSModules}, {"API", p.API}, {"Database", p.Database}, {"Generated", p.Generated}, {"Full verification", p.Reasons},
+			{"Changed", p.Changed}, {"Direct", p.Direct}, {"Full verification", p.Reasons}, {"Go packages", p.GoPackages}, {"TS/JS modules", p.TSModules},
+			{"API", p.API}, {"Database", p.Database}, {"Generated", p.Generated},
 		} {
 			if len(group.paths) > 0 {
-				fmt.Fprintf(out, "  %s: %s\n", group.title, strings.Join(group.paths, ", "))
+				fmt.Fprintf(out, "  %s: %s\n", group.title, listShort(group.paths))
 			}
+		}
+		for i, s := range p.Specs {
+			if i == maxListed {
+				fmt.Fprintf(out, "  Browser specs: %d more (--json)\n", len(p.Specs)-i)
+				break
+			}
+			fmt.Fprintf(out, "  Browser spec: %s (%s)\n", s.File, s.Why)
+		}
+		for _, s := range p.StaleMocks {
+			fmt.Fprintf(out, "  Stale test data: %s\n", s)
 		}
 	}
 	for _, s := range r.Steps {
 		fmt.Fprintf(out, "  [%s] %s\n", s.Dir, s.Run)
 	}
-	if len(r.Steps) == 0 {
+	for _, s := range r.NotRun {
+		fmt.Fprintf(out, "  not run here: [%s] %s\n", s.Dir, s.Run)
+	}
+	if len(r.Steps)+len(r.NotRun) == 0 {
 		fmt.Fprintln(out, "No matching automated checks.")
 	}
+}
+
+// maxListed keeps one group of the text output readable; --json has all.
+const maxListed = 20
+
+func listShort(paths []string) string {
+	if len(paths) <= maxListed {
+		return strings.Join(paths, ", ")
+	}
+	return fmt.Sprintf("%s ... %d more (--json)", strings.Join(paths[:maxListed], ", "), len(paths)-maxListed)
 }

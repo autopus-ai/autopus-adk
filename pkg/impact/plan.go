@@ -3,6 +3,7 @@ package impact
 import (
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -66,4 +67,37 @@ func owner(file string, manifests map[string]bool) string {
 		}
 	}
 	return "."
+}
+
+// maxSpecArgs bounds the specs named in one command; past it the whole
+// configuration runs.
+const maxSpecArgs = 60
+
+// BrowserSteps are the Playwright commands for the specs the change
+// reaches. Nothing in the harness runs them: they may need a server.
+func (p Project) BrowserSteps() []verifygate.Step {
+	args := map[string][]string{}
+	for _, s := range p.Specs {
+		rel, err := filepath.Rel(filepath.FromSlash(path.Dir(s.Config)), filepath.FromSlash(s.File))
+		if err != nil {
+			continue
+		}
+		rel = filepath.ToSlash(rel)
+		if strings.ContainsAny(rel, "[](){}+*?|^$") {
+			rel = regexp.QuoteMeta(rel) // Playwright reads the argument as a pattern
+		}
+		args[s.Config] = append(args[s.Config], rel)
+	}
+	var steps []verifygate.Step
+	for _, config := range sortedKeys(args) {
+		argv := []string{"npx", "playwright", "test", "--config", path.Base(config)}
+		name := "playwright test (specs of the change)"
+		if len(args[config]) <= maxSpecArgs {
+			argv = append(argv, args[config]...)
+		} else {
+			name = "playwright test (every spec: the change reaches most of them)"
+		}
+		steps = append(steps, verifygate.Step{Name: name, Argv: argv, Dir: filepath.Join(p.Root, filepath.FromSlash(path.Dir(config)))})
+	}
+	return steps
 }

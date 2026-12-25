@@ -4,6 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **릴리스 직전에야 드러나던 결함을 작업 중에 잡는다** (#500). [설계](docs/design/late-findings.md)
+  - `auto impact`가 바뀐 화면·API 경로·fixture에 걸리는 Playwright spec을 실행 단계로 보여 주고, 직접 영향을 전체 목록과 나눈다.
+    응답 타입에 필드가 늘었는데 fixture가 그대로면 알려 주며 Stop 훅도 경고한다. 파일이 많은 변경에서 걸리던 시간도 줄였다.
+  - 변경에서 추가하거나 고친 Go 테스트가 건너뛰어지면 "증명되지 않음"으로 보고 Stop 훅이 한 번 막는다. CI에서는
+    `auto debt check --test-log`로 확인한다. 의도한 건너뛰기는 `autopus:allow skipped-test <이유>`로 남긴다.
+  - 같은 타입의 값을 옮기면서 일부 필드를 빠뜨린 Go 코드를 `partial-copy`로 막는다. 구조체에 필드를 추가하면 그 필드를 빠뜨리는
+    기존 복사도 찾는다. 의도한 누락은 `autopus:allow partial-copy <이유>`로 남긴다.
+  - `auto verify red`는 망가뜨린 구현에서 테스트가 **기대한 메시지로** 실패하는지 확인하고, 준비 오류와 빌드 실패를 다른 종료 코드로 구분한다.
+  - `.autopus/concepts.yaml`의 역할에 `states`와 `columns`를 적으면 소유자 밖에서 그 상태를 바꾸거나 판단하는 코드가 실패한다.
+    `auto debt concepts --sites`가 그 지점을 모두 나열한다.
+  - `auto review check`는 통합 브랜치에 병합된 브랜치마다 통과한 리뷰가 있는지 확인한다.
+
 - **CI가 맡는 테스트를 로컬에서 되풀이하지 않는다**: Claude Code 세션이 전체 스위트나 패키지 전체를 돌리려 하면 그 저장소의 PR
   workflow를 읽어, 같은 테스트를 CI나 Stop hook이 돌릴 때만 거절하고 좁은 명령을 알려 준다. 설정은 필요 없다. 손으로 짠 Go 변이
   루프는 `auto verify mutate`로 안내한다. `AUTOPUS_TEST_REASON='<사유>'`로 한 번 실행하고, `hooks.test_gate: false`나

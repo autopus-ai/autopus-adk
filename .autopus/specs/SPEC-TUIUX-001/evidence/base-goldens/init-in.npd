@@ -2,9 +2,9 @@
 .agents/plugins/
 .agents/plugins/marketplace.json 7bac9f0f7c15eecf46023308f334e2122d112d03aa7b498f9e01adabd48ac03c
 .autopus/
-.autopus/claude-code-manifest.json a85e8f76723923b8d4f4f12e3d09f0b703c73592dbe3e3ec6275381cc774c4b8
+.autopus/claude-code-manifest.json d057caa4e2f0a472b2c2b0ff8b274184b6e1046b8c7595decd51845be88775cb
 .autopus/claude-code-permissions.json 1f67bb93d7f5d12c791be89828931e8f7ef57710c2ead761fe38e38f7361a296
-.autopus/codex-manifest.json 70d7529388523c5ca390e47d45d3c725af18823325cc3c9a98927bf8f788a10c
+.autopus/codex-manifest.json b72b970019c69396967642cc560fe4e7a8f2bd8e705d8be041dffbb28d93291e
 .autopus/context/
 .autopus/context/constraints.yaml d8b3a0714389a30b7aca1986fbb71235900e14c9dddfe50fdbbb758698d0b26e
 .autopus/plugins/
@@ -16,7 +16,7 @@
 .autopus/plugins/auto/skills/auto/SKILL.md 6f29e4b9baa300865f114e0affa5872691e3136d50f9bea40d84c70e40e9d311
 .autopus/txns/
 .autopus/txns/<TX>-claude-code/
-.autopus/txns/<TX>-claude-code/journal.json bdd0a6c3cabfdb88591894fcd290cca07c28866d49bcb6a965c758f0e9064d0d
+.autopus/txns/<TX>-claude-code/journal.json e2971dfdd7130ad4481ca73f503b34d24bd6ec6ff9985a07aa9735c4d6b03b6d
 .autopus/txns/<TX>-codex/
 .autopus/txns/<TX>-codex/journal.json 1880c615e884c4e7c70ec00f83857d2af60d5e180d9d390eae8ad6e6ba6a1c5b
 .claude/
@@ -39,10 +39,10 @@
 .claude/hooks/task-created-validate.sh 8f388b7993fd0deaa3795b614484ec873ad05bf6f0eb108770ad177e18f1b595
 .claude/rules/
 .claude/rules/autopus/
-.claude/rules/autopus/autonomy.md eecf9e68795ca1237b23280fd4428a7a6ff1487e4311acfc6120ef4f24123228
+.claude/rules/autopus/autonomy.md 3298a0c022b60949b85e1c4a17772a1ccb7401ce14dac6d49169b901279b6f7e
 .claude/rules/autopus/file-size-limit.md c4250d144ef919d17b6edb7ee3f28b9bfa4902bfb5e5fdf0c0e13f0c9a29751c
 .claude/rules/autopus/language-policy.md 7da1d2d97e862b6250d06bbbdba503cccb2faa38b6fc59585a25ea91c5e593c3
-.claude/rules/implementation-checklist.md 82358ee9c9347866cbc768cf72ae404ad47d1bac3a3ac5a825b1063631c93325
+.claude/rules/implementation-checklist.md 94c2b4c85599fab12a5ea613e9b591b8ee97802f5eb36a3603e4a1d984fccfc5
 .claude/settings.json ee146717709251bd76b887d23fb19d076a968400d5d1d1e550aa88f8272d5550
 .claude/skills/
 .claude/skills/auto-doctor/
@@ -143,7 +143,7 @@
 .codex/skills/codex-verification/SKILL.md e7e53eff1eebcd2687428180a538ef2b981596cb5f5a83d879e46219c0f8143a
 .gitignore 4f7d43026edc6b93fb6f86432bd468546190d54b16e52fce7a62493e29f61af2
 .mcp.json 8bf68a364a9f18063f8ea3538c81ba49fffbaa1d00af69bc670a44acaf548fdb
-AGENTS.md 2f75d5dc89469ab6c1e09833f8e0f223fbea27bc5a5b8391adbfb8b0c92cbb07
+AGENTS.md ebd216c8be5fcda0062d9ae619f329cfc7fb9d6f57b7b1cc2c087f2722858954
 CLAUDE.md c545ddc92863f8c297a39249698361a128cb1699921531c583adca7813478dc8
 DESIGN.md b3b2dd95d090a98d487007abf90ecefafe0db03d32d455ce35037707a563b54f
 autopus.yaml 23131563c93595e808434f551312f3c32c3e6ccd6effbe89063436b536a4d33d

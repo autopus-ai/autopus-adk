@@ -79,11 +79,16 @@ func Plan(root string, changed []string) []Step {
 // still holds Go sources. A change under testdata or vendor is not a package.
 func goPackages(root string, changed []string) []string {
 	var pkgs []string
+	seen := map[string]bool{} // a full plan names thousands of files in few directories
 	for _, f := range changed {
 		if path.Ext(f) != ".go" || strings.Contains("/"+f, "/testdata/") || strings.HasPrefix(f, "vendor/") {
 			continue
 		}
 		dir := path.Dir(f)
+		if seen[dir] {
+			continue
+		}
+		seen[dir] = true
 		matches, _ := filepath.Glob(filepath.Join(root, filepath.FromSlash(dir), "*.go"))
 		if len(matches) == 0 {
 			continue

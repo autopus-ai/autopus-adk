@@ -17,9 +17,12 @@ import (
 
 // Project is a snapshot of a single repository at the supplied base.
 type Project struct {
-	Root       string   `json:"root"`
-	Path       string   `json:"path"`
-	Changed    []string `json:"changed"`
+	Root    string   `json:"root"`
+	Path    string   `json:"path"`
+	Changed []string `json:"changed"`
+	// Direct is one step from the change; Affected is everything that may
+	// depend on it, the whole project when Full.
+	Direct     []string `json:"direct"`
 	Affected   []string `json:"affected"`
 	GoPackages []string `json:"go_packages"`
 	TSModules  []string `json:"ts_modules"`
@@ -28,6 +31,9 @@ type Project struct {
 	Generated  []string `json:"generated"`
 	Reasons    []string `json:"reasons"`
 	Full       bool     `json:"full"`
+	// Specs are the Playwright specs the change reaches, nearest first.
+	Specs      []BrowserSpec `json:"browser_specs"`
+	StaleMocks []StaleMock   `json:"stale_mocks"`
 	files      []string
 }
 
@@ -48,6 +54,8 @@ func Analyze(ctx context.Context, repos []setup.RepoComponent, base string) ([]P
 		if err := p.scan(ctx, r.ModulePath, base); err != nil {
 			return nil, fmt.Errorf("%s: %w", p.Path, err)
 		}
+		p.browser(ctx, base)
+		p.direct()
 		if len(p.API)+len(p.Database)+len(p.Generated) > 0 {
 			shared = true
 		}
