@@ -137,7 +137,8 @@ func commandTimeout(value string) time.Duration {
 }
 
 func allowedEnv(paths goCachePaths, allowlist []string) []string {
-	home := ensureSandboxHome(paths)
+	sandbox := ensureSandboxHome(paths)
+	home := sandbox
 	if envNameAllowed(allowlist, "HOME") {
 		if value := os.Getenv("HOME"); value != "" {
 			home = value
@@ -162,6 +163,12 @@ func allowedEnv(paths goCachePaths, allowlist []string) []string {
 		if value, ok := os.LookupEnv(name); ok {
 			env = append(env, name+"="+value)
 		}
+	}
+	// In a disposable HOME, Go's telemetry sidecar can keep writing after
+	// the runner returns. Use Go's no-further-fork mode for nested tools.
+	// A pack explicitly using the operator's HOME retains its own policy.
+	if home == sandbox {
+		env = appendEnvOverrides(env, []string{"GO_TELEMETRY_CHILD=2"})
 	}
 	return appendEnvOverrides(env, managedGoEnv(paths))
 }
