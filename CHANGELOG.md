@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **혼합 프로젝트에서 실행하지 않은 웹 테스트를 이전 코드에서도 통과했다고 보고하던 오류를 고쳤다** ([#507](https://github.com/autopus-ai/autopus-adk/issues/507), [판정 기준](docs/design/verify-workspace.md)).
+  - 루트에 테스트가 없으면 변경 파일이 속한 워크스페이스 패키지에서 실행한다. Go 테스트 결과와 Vitest 파일별 실행 증거를 분리하고, 환경 오류와 미실행은 미검증으로 표시한다.
+
 - **CI 대기 시간과 러너 사용량을 나누고, 전체 검사로 선택 실행의 누락을 확인한다.**
   - `auto ci report`는 관측된 선행 경로, 반복 준비, 샤드 편차, 캐시 복원·재생성 비교와 패키지·테스트별 시간을 표시한다.
   - `auto ci select`는 기준 커밋과 실제 의존성으로 테스트를 예측하고 전체 검사와 대조한다. 필수 검사와 이전 실패를 유지하며 누락된 실패를 보고한다.

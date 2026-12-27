@@ -11,6 +11,8 @@ beyond the coordinate move below this comment. -->
 
 ## Changes
 
+- Verify Stop separates Go and Vitest results and checks affected workspace packages when the root lacks a test script (#507).
+
 - Coverage is diagnostic by default. Existing positive thresholds remain opt-in. New vacuous and skipped tests
   are checked independently of the aggregate percentage. Regression proofs require a clean recovery (#505).
 - CI reports separate same-tree reuse candidates from measured repeated checks (#504). The report also analyses

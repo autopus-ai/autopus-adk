@@ -21,12 +21,14 @@ func baselinePassed(cmd *cobra.Command, in stopHookInput, root string, changed [
 	note := run.Note()
 	status := fmt.Sprintf("The build passes; %d failing test(s) fail as they do on HEAD and were not charged to this change: %s.",
 		len(run.Preexisting), strings.Join(run.Preexisting, ", "))
-	if out := redGate(cmd.Context(), in, root, changed, left); out != nil {
+	out, evidence := redGate(cmd.Context(), in, root, changed, left)
+	note = joinWarnings(note, evidence)
+	if out != nil {
 		// Blocked on test-first, or test-first was not checked: either way
 		// the next stop checks this tree again.
 		return *out
 	}
 	resetStopBlocks(in.SessionID)
 	writeStopState(in.SessionID, "baseline", fingerprint+"\n"+note)
-	return followupRound(cmd, in, root, followup, status)
+	return withSecretWarning(followupRound(cmd, in, root, followup, status), evidence)
 }

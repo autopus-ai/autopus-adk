@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"time"
@@ -150,7 +151,11 @@ func printVerifyPlan(w io.Writer, out verifyPlanOutput) {
 	}
 	fmt.Fprintf(w, "Changed files: %d (root %s)\n", len(out.Changed), out.Root)
 	for i, s := range out.Steps {
-		fmt.Fprintf(w, "%d. [%s] %s\n", i+1, s.Scope, s.Run)
+		run := s.Run
+		if rel, err := filepath.Rel(out.Root, s.Dir); err == nil && rel != "." && filepath.IsLocal(rel) {
+			run = "(cd " + shellQuote(rel) + " && " + run + ")"
+		}
+		fmt.Fprintf(w, "%d. [%s] %s\n", i+1, s.Scope, run)
 	}
 	fmt.Fprintln(w, out.Note)
 }
