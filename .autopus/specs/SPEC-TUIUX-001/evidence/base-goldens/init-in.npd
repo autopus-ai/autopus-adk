@@ -2,9 +2,9 @@
 .agents/plugins/
 .agents/plugins/marketplace.json 7bac9f0f7c15eecf46023308f334e2122d112d03aa7b498f9e01adabd48ac03c
 .autopus/
-.autopus/claude-code-manifest.json 67420447efa70d9a0fb08fa888050bf4c200441042c21b2076b8bc298952554e
+.autopus/claude-code-manifest.json 705f170c59c471bd7c1bb72c448e5c0a33677e9a514c90c778f1db286e54a751
 .autopus/claude-code-permissions.json 1f67bb93d7f5d12c791be89828931e8f7ef57710c2ead761fe38e38f7361a296
-.autopus/codex-manifest.json 1783e911c779f4f79bd35c124bd5c115029c229f2b818b31798a10c54b832100
+.autopus/codex-manifest.json 65f16ff0c5b2a6fce42f8e6928894158e895e6f92eff5ae71d3df25474b2d505
 .autopus/context/
 .autopus/context/constraints.yaml d8b3a0714389a30b7aca1986fbb71235900e14c9dddfe50fdbbb758698d0b26e
 .autopus/plugins/
@@ -16,15 +16,15 @@
 .autopus/plugins/auto/skills/auto/SKILL.md 6f29e4b9baa300865f114e0affa5872691e3136d50f9bea40d84c70e40e9d311
 .autopus/txns/
 .autopus/txns/<TX>-claude-code/
-.autopus/txns/<TX>-claude-code/journal.json 23696e949bd2c8484d8985d9624f517633b9ab6a418d9f84716a1d6e72c6dee9
+.autopus/txns/<TX>-claude-code/journal.json 51641d3eba7751a89c979da135658e2b216b61283f036e8632f8321bd6437372
 .autopus/txns/<TX>-codex/
-.autopus/txns/<TX>-codex/journal.json d7b3b0c2ff4fda6d526e415d5c65cd5c66f11118477d707ee653954007ab7fe5
+.autopus/txns/<TX>-codex/journal.json 6aaeabfc079fcd05608f7e2ec8eb19505223fc15bbddb33dec145ca914188538
 .claude/
 .claude/agents/
 .claude/agents/autopus/
 .claude/agents/autopus/frontend-specialist.md ff3b875b029a032268bfcf3fd33878141f7aecb233d5f0d5e5d70fd54c5028b8
 .claude/agents/autopus/qa-explorer.md cd700db3afc6b5e729a8b9ad105466fd99c70f1c191d0e6f9dca7a82bf84d6ac
-.claude/agents/autopus/reviewer.md c9dacbfa3338a066aead93337a90335d1f9cd0586a21d74953cd00bb3431416f
+.claude/agents/autopus/reviewer.md b7ec75eab4d1a52dbe1ceaee041edf0a09195ace4c7c4e921825db0ea4fcdf4f
 .claude/agents/autopus/ux-validator.md 7f8346df39f5389cf61af920ec935afa522577b824aaf36785b36bf190acf04f
 .claude/hooks/
 .claude/hooks/README.md ece7b5b6b999a3cbbc8e194b2d3c02694026b30782cfd937334815b8aad1214c
@@ -50,7 +50,7 @@
 .claude/skills/auto-qa/
 .claude/skills/auto-qa/SKILL.md 4cbbd8974895c3cfe38c5f5fada2a9a14218808cd9728d32f735d5460eb24564
 .claude/skills/auto-review/
-.claude/skills/auto-review/SKILL.md eede2abea8c43ff2a1c053aa1ee868a98f367629dbf43063d53cbfc0302f9d4b
+.claude/skills/auto-review/SKILL.md 9897414db64153473c44d6493c0941c2bed02263a4c9d869919d79000e4bc0ec
 .claude/skills/auto-secure/
 .claude/skills/auto-secure/SKILL.md a47b0f7df719a7697902797d1c6be20bbb90a99a332ab4c6fa61e357f153c010
 .claude/skills/auto-sync/
@@ -76,26 +76,26 @@
 .claude/skills/qa-hunt/
 .claude/skills/qa-hunt/SKILL.md 8613cc644392173b061caff1e4d4f918b71259605558f38ae64804d272dfc24d
 .claude/skills/review/
-.claude/skills/review/SKILL.md a3e9e1f883102e895382e6853e47087290d16ad4b5642e079f8a373a0f92e384
+.claude/skills/review/SKILL.md af206027ef9e991234638d1f7afd8ea45e5d4ee23ab66530d5179c00c46db97d
 .claude/skills/secure-hunt/
 .claude/skills/secure-hunt/SKILL.md 8c853e389976ac0ac00281dcab4c0214f1decc47968148320b2d397273dc2a8b
 .claude/skills/stack-freshness/
 .claude/skills/stack-freshness/SKILL.md 8c14b129f884ac871d95a3c8f2caef3d31457dc0812f77b2fe242841632b19af
 .claude/skills/testing-strategy/
-.claude/skills/testing-strategy/SKILL.md 32f626a90f32a07943984a267d6bfb0d2c90c9ba708d0e802509d66415d5fecc
+.claude/skills/testing-strategy/SKILL.md 723b9b4a76c9a14cba68b6eadb383c49a83798df064e73ecf6f97245c993683c
 .claude/skills/ux-first/
 .claude/skills/ux-first/SKILL.md 6bd25c0c2e417b3454d1da6d796104a3ffd7295e8d6f2dad904134e33b64d684
 .claude/skills/verification/
-.claude/skills/verification/SKILL.md de076e08cddb7b1cecf0fc390725d9289e8df83a4bb38bb6c9d24667dad08e4a
+.claude/skills/verification/SKILL.md e8020744aa1c9688581fe326e4f5bbb932d0cf1963a60541b06d4c78bf330305
 .claude/statusline-combined.sh 62219cb455d52cdc2ebcaeacc6e085da074a2c3409410ce152bba93e0d26f01b
 .claude/statusline-user-command.txt e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
 .claude/statusline.sh e7bcb4a0721a1e82fe3ef1d14226a301e98b925c900aa445d69f77f14912f129
 .codex/
 .codex/agents/
-.codex/agents/frontend-specialist.toml cc98f072924693a70b9a200e11e63d0dd6f7bebc63f5682a0759c3427fb1afd0
-.codex/agents/qa-explorer.toml 1be1c94275614abfeeebee00541b4538d7ffc8ac1466ffbcddb46d0030556e7a
-.codex/agents/reviewer.toml 72f70b63ba103bb162e4c19148fdd7ac694d3c1c6f0838ff81192d4b9b1aa336
-.codex/agents/ux-validator.toml 8891701f6f88f0d7139ddb54ff5190cb8ded6f8546d8ec285534c3a0f38c4e51
+.codex/agents/frontend-specialist.toml ce7e23b9e026f6e31fd35726ff0da468d0c928b88bf4a38cff1069c593ad3843
+.codex/agents/qa-explorer.toml fea4dc4d4305c10f05e038bdf0a1a9ff974849ed137c9018d4146b18bd47c049
+.codex/agents/reviewer.toml efceb8b1e498ac7441c5fbd0eaef3d7bd407eec3bdd6dd58026f6981ea8bb613
+.codex/agents/ux-validator.toml a7d126ab8827a5b3589dc12a51a318a3fa92738e15e7491979eaf8d1d1982f7b
 .codex/config.toml 0879138f199dc7492f0d479ec0506de116679faa266992d52266eea006f9b57e
 .codex/hooks.json a7f721b1a8fbaede8675b9f0a70b6e3b7e4eba9ae7f990daa76880d16eedb574
 .codex/skills/
@@ -104,7 +104,7 @@
 .codex/skills/codex-auto-qa/
 .codex/skills/codex-auto-qa/SKILL.md 3153f1c06cf1c652642ad2c483080bc48b2bbe6ae3e4964e049dcba9f5d6d0fe
 .codex/skills/codex-auto-review/
-.codex/skills/codex-auto-review/SKILL.md c3157b995f8c1d6604b58bdc2930bef420c20eed772a173d3268f8e2a2588563
+.codex/skills/codex-auto-review/SKILL.md 219d6c153e872ca836b6d60a85b374c008fc27b6c7a2d9519713d1c2a73bbf64
 .codex/skills/codex-auto-secure/
 .codex/skills/codex-auto-secure/SKILL.md ab394969a017dbd2e25d7a22246ed3f75502953477d6f8abf23d8139ae6a776b
 .codex/skills/codex-auto-sync/
@@ -130,20 +130,20 @@
 .codex/skills/codex-qa-hunt/
 .codex/skills/codex-qa-hunt/SKILL.md 53cac4062561cccf1777c885d061ff2141bd7414e3c18db9f08211e0175b253c
 .codex/skills/codex-review/
-.codex/skills/codex-review/SKILL.md d620ec0cf17dd64254eee970eaca3a78c85ffbaadd438863200cf42d89d94f46
+.codex/skills/codex-review/SKILL.md 01f766a82ba56edc0f3660c469eb584bfbd2f8da2ad090d8c398e9860a3f0230
 .codex/skills/codex-secure-hunt/
 .codex/skills/codex-secure-hunt/SKILL.md 3fb9b08ba9a5fb4e7d57294e59d0a89e668339666751b67e62f963edd641e088
 .codex/skills/codex-stack-freshness/
 .codex/skills/codex-stack-freshness/SKILL.md a5ae796b42a61f597d5e5d531afa808d0bc1623a72bfe4809fedffc9126e3fc4
 .codex/skills/codex-testing-strategy/
-.codex/skills/codex-testing-strategy/SKILL.md 44f2cd72c1f197fd33d3015ca55ad84359f3cf59181d48695f81335611253dad
+.codex/skills/codex-testing-strategy/SKILL.md 779c0bb07870442e55833df27a28304cb40c3c77ee978ef5db8e004b103f11fe
 .codex/skills/codex-ux-first/
 .codex/skills/codex-ux-first/SKILL.md eef9b9fbd3a3ba02df63fc6476b553ad34d8ab9b27b05690302023111f2626d2
 .codex/skills/codex-verification/
-.codex/skills/codex-verification/SKILL.md e7e53eff1eebcd2687428180a538ef2b981596cb5f5a83d879e46219c0f8143a
+.codex/skills/codex-verification/SKILL.md 32ee478e7e7d612bea69bba59b8b6a985084640825ba18c0ef65141d07e1aea3
 .gitignore 4f7d43026edc6b93fb6f86432bd468546190d54b16e52fce7a62493e29f61af2
 .mcp.json 8bf68a364a9f18063f8ea3538c81ba49fffbaa1d00af69bc670a44acaf548fdb
-AGENTS.md ebd216c8be5fcda0062d9ae619f329cfc7fb9d6f57b7b1cc2c087f2722858954
+AGENTS.md e8d5ebf84c6c0895a6119b75dcd0c60c22e8e823466027a27ab8999b381248ea
 CLAUDE.md c545ddc92863f8c297a39249698361a128cb1699921531c583adca7813478dc8
 DESIGN.md 8c2e089217035ff06b1d98bfe7ba4f2e644ff531b4bcb69b04638f380aefb981
-autopus.yaml 23131563c93595e808434f551312f3c32c3e6ccd6effbe89063436b536a4d33d
+autopus.yaml de9b25e68fa05870dcb91e2b3d37ad192a76b41ef4c78bb61203cf7b7f0e131a
