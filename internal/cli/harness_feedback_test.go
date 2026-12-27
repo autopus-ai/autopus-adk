@@ -22,8 +22,11 @@ import (
 // one review.
 func reviewHeavyTranscript(t *testing.T, dir, name string) string {
 	t.Helper()
+	// Keep all events in the report window, with a single clock reading so
+	// the elapsed seconds stay exact across a wall-clock second boundary.
+	start := harnessNow().UTC().Add(-time.Hour).Truncate(time.Second)
 	at := func(s int) string {
-		return time.Date(2026, 11, 27, 9, 0, 0, 0, time.UTC).Add(time.Duration(s) * time.Second).Format(time.RFC3339)
+		return start.Add(time.Duration(s) * time.Second).Format(time.RFC3339)
 	}
 	lines := []string{
 		fmt.Sprintf(`{"type":"user","timestamp":%q,"message":{"role":"user","content":"fix it"}}`, at(0)),
