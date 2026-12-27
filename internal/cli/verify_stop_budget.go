@@ -37,16 +37,21 @@ func budgetSkipped(cmd *cobra.Command, in stopHookInput, root string, changed []
 		". " + statusFailed + "; leave the full run to CI rather than starting it yourself with a longer -timeout, and do not call the change verified before it passes."
 	// Test-first and the verification round still apply: a missing test is
 	// known without running anything, and the round is the agent's.
-	record := true
-	if out := redGate(cmd.Context(), in, root, changed, left); out != nil {
+	return finishIncomplete(cmd, in, root, changed, left, followup, status, note, fingerprint)
+}
+
+// A nonempty fingerprint allows caching a budget skip. An outstanding
+// baseline check or missing test-first evidence must be tried again.
+func finishIncomplete(cmd *cobra.Command, in stopHookInput, root string, changed []string, left time.Duration,
+	followup bool, status, note, fingerprint string) stopHookOutput {
+	out, evidence := redGate(cmd.Context(), in, root, changed, left)
+	note = joinWarnings(note, evidence)
+	if out != nil {
 		if out.Decision == "block" {
 			return withBudgetNote(*out, note)
 		}
 		note = joinWarnings(note, out.SystemMessage)
-		// Test-first was not checked: the next stop checks this tree again.
-		record = false
-	}
-	if record {
+	} else if fingerprint != "" {
 		resetStopBlocks(in.SessionID)
 		writeStopState(in.SessionID, "budget", fingerprint+"\n"+note)
 	}
@@ -124,11 +129,5 @@ func baselineOwedRun(cmd *cobra.Command, in stopHookInput, root string, changed 
 		"so the stop is not blocked; the tests after them run at the next stop", unfinished, len(preexisting))
 	status := fmt.Sprintf("The build passes; %d test(s) fail as they do on HEAD and were not charged to this change: %s; "+
 		"the tests after them were not run yet and run at the next stop.", len(preexisting), strings.Join(preexisting, ", "))
-	if out := redGate(cmd.Context(), in, root, changed, left); out != nil {
-		if out.Decision == "block" {
-			return withBudgetNote(*out, note)
-		}
-		note = joinWarnings(note, out.SystemMessage)
-	}
-	return withBudgetNote(followupRound(cmd, in, root, followup, status), note)
+	return finishIncomplete(cmd, in, root, changed, left, followup, status, note, "")
 }

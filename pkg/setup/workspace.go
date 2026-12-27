@@ -5,6 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"gopkg.in/yaml.v3"
 )
 
 // DetectWorkspaces scans for monorepo workspace configurations.
@@ -77,10 +79,16 @@ func detectNPMWorkspaces(dir string) []Workspace {
 		wsType = "yarn"
 	}
 
+	return resolveWorkspacePatterns(dir, NodeWorkspacePatterns(dir, data), wsType)
+}
+
+// NodeWorkspacePatterns returns the declared package globs, including
+// exclusions. Execution planners match them against individual owner paths.
+func NodeWorkspacePatterns(dir string, data []byte) []string {
 	var patterns []string
 
 	// pnpm-workspace.yaml defines workspaces independently of package.json
-	if wsType == "pnpm" {
+	if fileExists(filepath.Join(dir, "pnpm-workspace.yaml")) {
 		patterns = parsePnpmWorkspaces(filepath.Join(dir, "pnpm-workspace.yaml"))
 	}
 
@@ -114,31 +122,18 @@ func detectNPMWorkspaces(dir string) []Workspace {
 		}
 	}
 
-	if len(patterns) == 0 {
-		return nil
-	}
-
-	return resolveWorkspacePatterns(dir, patterns, wsType)
+	return patterns
 }
 
 func parsePnpmWorkspaces(path string) []string {
 	data, err := os.ReadFile(path)
-	if err != nil {
+	var manifest struct {
+		Packages []string `yaml:"packages"`
+	}
+	if err != nil || yaml.Unmarshal(data, &manifest) != nil {
 		return nil
 	}
-
-	var patterns []string
-	for _, line := range strings.Split(string(data), "\n") {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "- ") {
-			pattern := strings.TrimPrefix(line, "- ")
-			pattern = strings.Trim(pattern, "'\"")
-			if pattern != "" {
-				patterns = append(patterns, pattern)
-			}
-		}
-	}
-	return patterns
+	return manifest.Packages
 }
 
 func detectCargoWorkspaces(dir string) []Workspace {

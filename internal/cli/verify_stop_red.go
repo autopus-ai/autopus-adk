@@ -32,38 +32,40 @@ func tddEnforced(root string) bool {
 // redGate runs after the tests pass on the changed tree. It returns nil when
 // the tree may be recorded as passing; otherwise the output to return, and
 // the tree is checked again at the next stop.
-func redGate(ctx context.Context, in stopHookInput, root string, changed []string, budget time.Duration) *stopHookOutput {
+func redGate(ctx context.Context, in stopHookInput, root string, changed []string, budget time.Duration) (*stopHookOutput, string) {
 	if !tddEnforced(root) || tddExempt.MatchString(in.LastAssistantMessage) {
-		return nil
+		return nil, ""
 	}
 	// A missing test is known without running anything, so it is judged
 	// even when the build and tests spent the whole budget.
 	res, decided := verifygate.PrecheckRed(changed)
 	if !decided {
 		if budget < minRedBudget {
-			return &stopHookOutput{SystemMessage: "auto verify stop: no time left to run the changed tests against the code before the change; test-first was not checked"}
+			return &stopHookOutput{SystemMessage: "auto verify stop: no time left to run the changed tests against the code before the change; test-first was not checked"}, ""
 		}
 		res = verifygate.CheckRed(ctx, root, changed, budget)
 	}
 	var reason string
+	evidence := terminalSafe(res.Detail)
 	switch res.Verdict {
 	case verifygate.RedNotApplicable, verifygate.RedProven:
-		return nil
+		return nil, evidence
 	case verifygate.RedUnavailable:
 		return &stopHookOutput{SystemMessage: "auto verify stop: could not run the changed tests against the code before the change (" +
-			res.Detail + "); test-first was not checked"}
+			evidence + "); test-first was not checked"}, ""
 	case verifygate.RedNoTest:
-		reason = fmt.Sprintf("Test-first (methodology: tdd): product source changed (%s) but no test changed. "+
+		reason = fmt.Sprintf("Test-first (methodology: tdd): product source changed (%s) but no test changed for that target. "+
 			"Add a test that fails without this change and passes with it.", strings.Join(res.Sources, ", "))
 	case verifygate.RedPassesBefore:
 		reason = fmt.Sprintf("Test-first (methodology: tdd): the changed tests (%s) also pass against the code before this change, "+
 			"so they do not test it. Add an assertion that fails without the change to %s.",
 			strings.Join(res.Tests, ", "), strings.Join(res.Sources, ", "))
 	}
+	reason = joinWarnings(reason, evidence)
 	if countStopBlock(in.SessionID) > verifyStopMaxBlocks {
-		return &stopHookOutput{SystemMessage: "auto verify stop: test-first still not shown after several attempts; ending anyway. " + reason}
+		return &stopHookOutput{SystemMessage: "auto verify stop: test-first still not shown after several attempts; ending anyway. " + reason}, ""
 	}
 	return &stopHookOutput{Decision: "block", Reason: reason +
 		"\n\nIf the change has no behavior to test (a pure refactor, a rename, generated output), end your reply with a line " +
-		"`TDD-exempt: <reason>` instead."}
+		"`TDD-exempt: <reason>` instead."}, ""
 }

@@ -223,14 +223,15 @@ func judgeRun(cmd *cobra.Command, in stopHookInput, root string, changed []strin
 		return baselinePassed(cmd, in, root, changed, fingerprint, run, budget-time.Since(started), followup)
 	}
 	if failure == nil {
-		if out := redGate(cmd.Context(), in, root, changed, budget-time.Since(started)); out != nil {
-			return *out
+		red, evidence := redGate(cmd.Context(), in, root, changed, budget-time.Since(started))
+		if red != nil {
+			return *red
 		}
 		resetStopBlocks(in.SessionID)
 		writeStopState(in.SessionID, "pass", fingerprint)
 		// Report only: the note rides on the round, so the reviewer it
 		// starts gets the survivors, and on `auto verify stop --last`.
-		note := mutationStopNote(cmd.Context(), root, budget-time.Since(started))
+		note := joinWarnings(evidence, mutationStopNote(cmd.Context(), root, budget-time.Since(started)))
 		out := followupRound(cmd, in, root, followup, statusPassed)
 		if note != "" {
 			out = withBudgetNote(out, note)

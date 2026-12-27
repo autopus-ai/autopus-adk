@@ -2,7 +2,6 @@ package verifygate
 
 import (
 	"context"
-	"io/fs"
 	"os"
 	"os/exec"
 	"path"
@@ -10,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"time"
+
+	"github.com/insajin/autopus-adk/pkg/harnessfb"
 )
 
 // RedVerdict is the outcome of the test-first check.
@@ -75,51 +76,25 @@ func CheckRed(ctx context.Context, root string, changed []string, budget time.Du
 		return RedResult{Verdict: RedUnavailable, Sources: res.Sources, Tests: res.Tests, Detail: "exporting HEAD: " + err.Error()}
 	}
 	for _, f := range res.Tests {
-		if err := copyFile(filepath.Join(root, filepath.FromSlash(f)), filepath.Join(scratch, filepath.FromSlash(f))); err != nil {
+		if err := copyFile(root, scratch, f); err != nil {
 			return RedResult{Verdict: RedUnavailable, Sources: res.Sources, Tests: res.Tests, Detail: err.Error()}
 		}
 	}
-	linkNodeModules(root, scratch)
-	steps := redSteps(scratch, res.Tests)
-	if len(steps) == 0 {
-		res.Verdict = RedNotApplicable
-		return res
+	if hasExt(res.Tests, nodeExts...) {
+		linkNodeModules(root, scratch, res.Tests)
 	}
-	failure, skipped := Run(ctx, steps, budget)
-	switch {
-	case failure != nil && failure.TimedOut:
-		// Running out of time is not the tests failing.
-		res.Verdict, res.Detail = RedUnavailable, failure.Step.Name+": "+failure.Reason
-	case failure != nil:
-		res.Verdict = RedProven
-	case len(skipped) > 0:
-		res.Verdict, res.Detail = RedUnavailable, skipped[0].Name+": "+skipped[0].Reason
-	default:
-		res.Verdict = RedPassesBefore
-	}
-	return res
+	return evaluateRed(ctx, root, scratch, res, budget)
 }
 
-// redSteps runs only the tests that changed: the Test functions of the
-// changed Go test files (their whole packages when a changed file declares
-// none, such as a helper, or the names do not fit one argument), the node
-// test script, or pytest on the changed files.
+// redSteps plans one non-web language at a time. Do not rerun unrelated
+// packages to fill a missing test selection.
 func redSteps(scratch string, tests []string) []Step {
 	var steps []Step
 	if pkgs := goPackages(scratch, tests); len(pkgs) > 0 {
-		argv := []string{"go", "test"}
 		names, testPkgs := ChangedGoTests(scratch, tests)
-		if pattern := "^(" + strings.Join(names, "|") + ")$"; len(names) > 0 && len(pattern) <= maxRunPattern && slices.Equal(testPkgs, pkgs) {
-			argv = append(argv, "-run", pattern)
-		}
-		steps = append(steps, Step{Name: "go test (before the change)", Argv: append(argv, pkgs...), Dir: scratch})
-	}
-	if hasExt(tests, nodeExts...) {
-		for _, step := range nodeSteps(scratch) {
-			if strings.HasSuffix(step.Name, "test") {
-				step.Name += " (before the change)"
-				steps = append(steps, step)
-			}
+		pattern := "^(" + strings.Join(names, "|") + ")$"
+		if len(names) > 0 && len(pattern) <= maxRunPattern && slices.Equal(testPkgs, pkgs) {
+			steps = append(steps, Step{Name: "go test (before the change)", Argv: append([]string{"go", "test", "-run", pattern}, pkgs...), Dir: scratch})
 		}
 	}
 	var py []string
@@ -157,35 +132,33 @@ func exportHead(ctx context.Context, root, dir string) error {
 
 // linkNodeModules points the scratch copy at the installed dependencies, so
 // node tests run there without a second install.
-func linkNodeModules(root, scratch string) {
-	_ = filepath.WalkDir(root, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || !d.IsDir() {
-			return nil
+func linkNodeModules(root, scratch string, tests []string) {
+	dst, err := os.OpenRoot(scratch)
+	if err != nil {
+		return
+	}
+	defer func() { _ = dst.Close() }()
+	seen := map[string]bool{}
+	for _, file := range tests {
+		if !slices.Contains(nodeExts, path.Ext(file)) {
+			continue
 		}
-		name := d.Name()
-		if name == ".git" || (strings.HasPrefix(name, ".") && p != root) {
-			return filepath.SkipDir
+		for dir := path.Dir(file); !seen[dir]; dir = path.Dir(dir) {
+			seen[dir] = true
+			rel := filepath.Join(filepath.FromSlash(dir), "node_modules")
+			if source := filepath.Join(root, rel); fileExists(source) {
+				_ = dst.Symlink(source, rel)
+			}
 		}
-		if name != "node_modules" {
-			return nil
-		}
-		rel, _ := filepath.Rel(root, p)
-		if target := filepath.Join(scratch, rel); fileExists(filepath.Dir(target)) {
-			_ = os.Symlink(p, target)
-		}
-		return filepath.SkipDir
-	})
+	}
 }
 
-func copyFile(src, dst string) error {
-	data, err := os.ReadFile(src)
+func copyFile(root, scratch, file string) error {
+	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(file)))
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(dst), 0o755); err != nil {
-		return err
-	}
-	return os.WriteFile(dst, data, 0o644)
+	return harnessfb.WriteFile(scratch, file, data)
 }
 
 // PrecheckRed is the part of CheckRed that runs nothing: it sorts the

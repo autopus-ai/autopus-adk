@@ -1,7 +1,6 @@
 package verifygate
 
 import (
-	"encoding/json"
 	"os"
 	"os/exec"
 	"path"
@@ -56,7 +55,7 @@ func Plan(root string, changed []string) []Step {
 		steps = append(steps, goFirst...)
 	}
 	if hasExt(changed, nodeExts...) {
-		steps = append(steps, nodeSteps(root)...)
+		steps = append(steps, nodeSteps(root, changed)...)
 	}
 	if hasExt(changed, ".py") && hasPytest(root) {
 		steps = append(steps, Step{Name: "pytest", Argv: []string{"python3", "-m", "pytest", "-q"}, Dir: root})
@@ -103,43 +102,6 @@ func goPackages(root string, changed []string) []string {
 	}
 	slices.Sort(pkgs)
 	return pkgs
-}
-
-// nodeSteps runs the package's own typecheck and test scripts with the
-// package manager the project declares: the packageManager field first, then
-// a pnpm workspace file, then the lockfile. A declared pnpm or yarn that is
-// not on PATH runs through corepack, which is how such projects usually get
-// it. The steps need installed dependencies; without node_modules they are
-// skipped as an environment problem instead of failing the gate.
-func nodeSteps(root string) []Step {
-	data, err := os.ReadFile(filepath.Join(root, "package.json"))
-	if err != nil {
-		return nil
-	}
-	var pkg struct {
-		Scripts        map[string]string `json:"scripts"`
-		PackageManager string            `json:"packageManager"`
-	}
-	if json.Unmarshal(data, &pkg) != nil {
-		return nil
-	}
-	manager := nodeManager(root, pkg.PackageManager)
-	prefix := []string{manager}
-	if _, err := lookPath(manager); err != nil && manager != "npm" && manager != "bun" {
-		if _, err := lookPath("corepack"); err == nil {
-			prefix = []string{"corepack", manager}
-		}
-	}
-	var steps []Step
-	for _, script := range []string{"typecheck", "test"} {
-		if _, ok := pkg.Scripts[script]; ok {
-			steps = append(steps, Step{
-				Name: manager + " run " + script, Argv: append(append([]string{}, prefix...), "run", script), Dir: root,
-				Requires: []string{filepath.Join(root, "node_modules")}, UnavailableExit: []int{127},
-			})
-		}
-	}
-	return steps
 }
 
 // lookPath finds a tool on PATH; tests replace it to fix the machine.
