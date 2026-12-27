@@ -82,3 +82,14 @@ func TestWriteReport_ConfirmedFirstAndSuspicionsApart(t *testing.T) {
 	assert.Less(t, strings.Index(text, "Confirmed findings (1)"), strings.Index(text, "Not reproduced"))
 	assert.Contains(t, text, "bash .autopus/qa/hunt/findings/a/repro.sh")
 }
+
+func TestVerifyRelativeProject(t *testing.T) {
+	dir := t.TempDir()
+	t.Chdir(dir)
+	writeFinding(t, "child", "passes", "test -f .autopus/qa/hunt/findings/passes/finding.json\n")
+	writeFinding(t, "child", "reproduced", "exit 1\n")
+	for _, root := range []string{"child", filepath.Join(dir, "child")} {
+		require.Equal(t, NotReproduced, Verify(t.Context(), root, "passes", 1, time.Minute).Status)
+		require.Equal(t, Confirmed, Verify(t.Context(), root, "reproduced", 1, time.Minute).Status)
+	}
+}

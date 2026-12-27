@@ -111,8 +111,15 @@ func runCommandWithEnv(projectDir string, pack journey.Pack, artifactDir string,
 		return finishCommandResult(result, artifactDir, []byte(stdout.String()), []byte(stderr.String()))
 	}
 	if err != nil {
-		result.Status = "failed"
-		result.ExitCode = exitCode(err)
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) {
+			result.Status = "failed"
+			result.ExitCode = exitErr.ExitCode()
+		} else {
+			// No product exit code exists if the process could not start.
+			result.Status = "blocked"
+			result.ExitCode = -1
+		}
 		result.FailureSummary = err.Error()
 	}
 	return finishCommandResult(result, artifactDir, []byte(stdout.String()), []byte(stderr.String()))
@@ -130,7 +137,8 @@ func commandTimeout(value string) time.Duration {
 }
 
 func allowedEnv(paths goCachePaths, allowlist []string) []string {
-	home := ensureSandboxHome(paths)
+	sandbox := ensureSandboxHome(paths)
+	home := sandbox
 	if envNameAllowed(allowlist, "HOME") {
 		if value := os.Getenv("HOME"); value != "" {
 			home = value
@@ -155,6 +163,12 @@ func allowedEnv(paths goCachePaths, allowlist []string) []string {
 		if value, ok := os.LookupEnv(name); ok {
 			env = append(env, name+"="+value)
 		}
+	}
+	// In a disposable HOME, Go's telemetry sidecar can keep writing after
+	// the runner returns. Use Go's no-further-fork mode for nested tools.
+	// A pack explicitly using the operator's HOME retains its own policy.
+	if home == sandbox {
+		env = appendEnvOverrides(env, []string{"GO_TELEMETRY_CHILD=2"})
 	}
 	return appendEnvOverrides(env, managedGoEnv(paths))
 }
@@ -249,12 +263,4 @@ func defaultCommand(id string) journey.Command {
 	default:
 		return journey.Command{CWD: ".", Timeout: "60s"}
 	}
-}
-
-func exitCode(err error) int {
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) {
-		return exitErr.ExitCode()
-	}
-	return 1
 }

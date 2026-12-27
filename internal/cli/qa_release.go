@@ -21,6 +21,7 @@ func newQAReleaseCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&opts.ProjectDir, "project-dir", ".", "Project directory")
+	cmd.Flags().StringArrayVar(&opts.RequiredJourneys, "require-journey", nil, "Require a lane/journey-id even if its pack is missing (repeatable)")
 	cmd.Flags().StringVar(&opts.Profile, "profile", "prelaunch", "Release profile")
 	cmd.Flags().StringVar(&opts.Output, "output", "", "Release output root")
 	cmd.Flags().StringVar(&opts.RunOutputRoot, "run-output", "", "QAMESH run output root")
@@ -32,6 +33,7 @@ func newQAReleaseCmd() *cobra.Command {
 }
 
 type qaReleaseOptions struct {
+	RequiredJourneys []string
 	ProjectDir       string
 	Profile          string
 	Output           string
@@ -68,13 +70,14 @@ func runQARelease(cmd *cobra.Command, opts qaReleaseOptions) error {
 		return qaReleaseJSONError(cmd, jsonMode, err, "qa_release_invalid_profile", map[string]any{"profile": opts.Profile})
 	}
 	releaseOpts := qarelease.Options{
-		ProjectDir:      opts.ProjectDir,
-		Profile:         opts.Profile,
-		Output:          opts.Output,
-		RunOutputRoot:   opts.RunOutputRoot,
-		Command:         command,
-		DryRun:          opts.DryRun,
-		RuntimeProvider: runtimeProvider,
+		RequiredJourneys: opts.RequiredJourneys,
+		ProjectDir:       opts.ProjectDir,
+		Profile:          opts.Profile,
+		Output:           opts.Output,
+		RunOutputRoot:    opts.RunOutputRoot,
+		Command:          command,
+		DryRun:           opts.DryRun,
+		RuntimeProvider:  runtimeProvider,
 	}
 	if opts.DryRun {
 		plan, err := qarelease.BuildPlan(releaseOpts)
@@ -84,10 +87,13 @@ func runQARelease(cmd *cobra.Command, opts qaReleaseOptions) error {
 		if jsonMode {
 			return writeJSONResult(cmd, jsonStatusOK, plan, nil, nil)
 		}
-		fmt.Fprintf(cmd.OutOrStdout(), "%s profile=%s lanes=%d\n", plan.SchemaVersion, plan.Profile, len(plan.SelectedLanes))
+		fmt.Fprintf(cmd.OutOrStdout(), "%s profile=%s lanes=%d required=%s\n", plan.SchemaVersion, plan.Profile, len(plan.SelectedLanes), strings.Join(plan.RequiredJourneys, ","))
 		return nil
 	}
-	payload, err := qarelease.Execute(releaseOpts)
+	payload, err := executeQARelease(cmd, releaseOpts)
+	if !jsonMode && payload.Verification != "" {
+		writeReleaseVerification(cmd, payload.Index)
+	}
 	if err != nil {
 		code := "qa_release_failed"
 		if errors.Is(err, qarelease.ErrReleaseBlocked) {
@@ -118,6 +124,9 @@ func releaseCommandString(opts qaReleaseOptions, jsonMode bool) string {
 	if opts.Profile != "" {
 		parts = append(parts, "--profile", opts.Profile)
 	}
+	for _, ref := range opts.RequiredJourneys {
+		parts = append(parts, "--require-journey", ref)
+	}
 	if opts.DryRun {
 		parts = append(parts, "--dry-run")
 	}
@@ -131,4 +140,27 @@ func releaseCommandString(opts qaReleaseOptions, jsonMode bool) string {
 		parts = append(parts, "--format", "json")
 	}
 	return strings.Join(parts, " ")
+}
+
+// Both execution entry points check the current full exec inventory after the
+// journeys. Planning must not require evidence or start any commands.
+func executeQARelease(cmd *cobra.Command, opts qarelease.Options) (qarelease.ExecutionPayload, error) {
+	opts.CheckExec = func() (string, error) { return verifyQAExecProof(cmd.Context(), opts.ProjectDir) }
+	return qarelease.Execute(opts)
+}
+
+func writeReleaseVerification(cmd *cobra.Command, index qarelease.Index) {
+	w := cmd.OutOrStdout()
+	fmt.Fprintf(w, "verification=%s exec=%s\n", index.Verification, index.ExecVerification)
+	for _, row := range index.LaneRows {
+		for _, j := range row.Journeys {
+			if j.Required || j.Status == qarelease.Failed {
+				fmt.Fprintf(w, "%s/%s %s required=%t\n", row.Lane, j.ID, j.Status, j.Required)
+			}
+		}
+	}
+	for _, b := range index.Blockers {
+		fmt.Fprintf(w, "blocked %s %s\n", b.Lane, b.Reason)
+	}
+	writeQAStats(w, "release", releaseStatistics(index))
 }

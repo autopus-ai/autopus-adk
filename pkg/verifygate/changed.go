@@ -12,9 +12,19 @@ import (
 )
 
 // ChangedFiles lists the paths that differ from HEAD in dir's work tree,
-// including untracked files, relative to the repository root. ok is false
+// including untracked files but excluding removals, relative to the repository root. ok is false
 // when dir is not inside a git work tree.
 func ChangedFiles(ctx context.Context, dir string) (root string, files []string, ok bool) {
+	return changedFiles(ctx, dir, false)
+}
+
+// StopChanges also includes removed paths. Deleting an implementation can
+// break a caller even if the caller itself has no edits.
+func StopChanges(ctx context.Context, dir string) (root string, files []string, ok bool) {
+	return changedFiles(ctx, dir, true)
+}
+
+func changedFiles(ctx context.Context, dir string, includeDeleted bool) (root string, files []string, ok bool) {
 	top, err := gitOutput(ctx, dir, "rev-parse", "--show-toplevel")
 	if err != nil {
 		return "", nil, false
@@ -23,6 +33,10 @@ func ChangedFiles(ctx context.Context, dir string) (root string, files []string,
 	out, err := gitOutput(ctx, root, "status", "--porcelain=v1", "-z", "--untracked-files=all")
 	if err != nil {
 		return root, nil, false
+	}
+	if includeDeleted {
+		present, deleted := parseStatusZ(out)
+		return root, withoutHarnessPaths(append(present, deleted...)), true
 	}
 	return root, withoutHarnessPaths(parsePorcelainZ(out)), true
 }

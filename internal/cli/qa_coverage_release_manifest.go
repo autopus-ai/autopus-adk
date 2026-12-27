@@ -9,6 +9,27 @@ import (
 	qarelease "github.com/insajin/autopus-adk/pkg/qa/release"
 )
 
+func addReleaseCoverage(payload *qaCoveragePayload, index qarelease.Index) {
+	payload.Summary.SetupGapCount += len(index.SetupGaps)
+	for _, row := range index.LaneRows {
+		manifestCount := addCoverageManifests(payload, row.ManifestPaths)
+		payload.Lanes = append(payload.Lanes, qaCoverageLane{
+			Lane:          row.Lane,
+			Policy:        string(row.LanePolicy),
+			Status:        string(row.Status),
+			Verdict:       string(row.LaneVerdict),
+			RunIndexPath:  row.RunIndexPath,
+			ManifestCount: manifestCount,
+		})
+		addReleaseJourneyCoverage(payload, row)
+		for _, j := range row.Journeys {
+			payload.Journeys = upsertCoverageJourney(payload.Journeys, qaCoverageJourney{
+				JourneyID: j.ID, Lane: row.Lane, Status: j.Status, Source: "release",
+			})
+		}
+	}
+}
+
 func addReleaseJourneyCoverage(payload *qaCoveragePayload, row qarelease.LaneRow) {
 	for _, manifestPath := range row.ManifestPaths {
 		manifestPath = strings.TrimSpace(manifestPath)

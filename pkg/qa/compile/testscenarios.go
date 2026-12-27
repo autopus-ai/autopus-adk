@@ -3,7 +3,6 @@ package compile
 import (
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 	"time"
 
@@ -27,14 +26,14 @@ const (
 // not use the fail-closed testscenario.LoadDir. gui cases belong to the
 // scenario compiler and manual cases to a human, so neither yields anything.
 func fromTestScenarios(projectDir string) []Candidate {
-	paths, err := filepath.Glob(filepath.Join(projectDir, testscenario.DirRel, "*.yaml"))
+	paths, err := testscenario.ActiveFiles(projectDir)
 	if err != nil {
 		return nil
 	}
-	sort.Strings(paths)
 	var out []Candidate
 	seen := map[string]bool{}
-	for _, path := range paths {
+	for _, rel := range paths {
+		path := filepath.Join(projectDir, rel)
 		doc, err := testscenario.LoadFile(path)
 		if err != nil {
 			// Candidate has no message field, so the journey id is what names
@@ -47,7 +46,6 @@ func fromTestScenarios(projectDir string) []Candidate {
 			})
 			continue
 		}
-		rel, _ := filepath.Rel(projectDir, path)
 		for _, c := range doc.Cases {
 			var candidate Candidate
 			switch {
@@ -157,4 +155,16 @@ func execJourneyTimeout(caseTimeout string) string {
 		d = time.Minute
 	}
 	return (2*d + 30*time.Second).String()
+}
+
+// CommandJourneyID returns the identifier shared by compilation and the evidence gate.
+func CommandJourneyID(spec string, c testscenario.Case, projectDir string) string {
+	if c.Automation.Check == nil {
+		return ""
+	}
+	candidate := testScenarioCandidate(spec, c, projectDir)
+	if candidate.ManualOrDeferred {
+		return ""
+	}
+	return candidate.JourneyID
 }

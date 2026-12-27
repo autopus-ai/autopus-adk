@@ -62,3 +62,17 @@ func envValue(t *testing.T, env []string, name string) string {
 	}
 	return ""
 }
+
+// The Go tool forks an upload worker even in local mode. Its writes can
+// race removal of a short-lived QA sandbox after the command returned.
+func TestGoTelemetryChildInSandbox(t *testing.T) {
+	cache, err := prepareCommandGoCache(t.TempDir())
+	require.NoError(t, err)
+	t.Cleanup(cache.Cleanup)
+	t.Setenv("HOME", t.TempDir())
+	sandbox := authoritativeCommandEnv(cache.Paths, nil, nil)
+	require.Equal(t, "2", envValue(t, sandbox, "GO_TELEMETRY_CHILD"))
+	real := authoritativeCommandEnv(cache.Paths, []string{"HOME"}, nil)
+	require.Equal(t, os.Getenv("HOME"), envValue(t, real, "HOME"))
+	require.Empty(t, envValue(t, real, "GO_TELEMETRY_CHILD"))
+}

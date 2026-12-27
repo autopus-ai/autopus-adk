@@ -6,7 +6,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"github.com/insajin/autopus-adk/pkg/qa/execcheck"
@@ -186,14 +185,12 @@ func (r *Report) add(o Outcome) {
 }
 
 func loadCases(project string) ([]namedCase, error) {
-	paths, _ := filepath.Glob(filepath.Join(project, testscenario.DirRel, "*.yaml"))
-	sort.Strings(paths)
+	docs, err := testscenario.LoadDir(project)
+	if err != nil {
+		return nil, err
+	}
 	var out []namedCase
-	for _, p := range paths {
-		doc, err := testscenario.LoadFile(p)
-		if err != nil {
-			return nil, err
-		}
+	for _, doc := range docs {
 		for _, c := range doc.Cases {
 			if c.Automation.Type == testscenario.AutomationExec && c.Automation.Exec != nil {
 				out = append(out, namedCase{id: c.ID, exec: *c.Automation.Exec})

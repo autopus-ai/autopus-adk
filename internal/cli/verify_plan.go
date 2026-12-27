@@ -30,12 +30,13 @@ type verifyPlanStep struct {
 }
 
 type verifyPlanOutput struct {
-	Root    string           `json:"root"`
-	Changed []string         `json:"changed"`
-	Budget  string           `json:"budget"`
-	HookOff bool             `json:"hook_off,omitempty"`
-	Steps   []verifyPlanStep `json:"steps"`
-	Note    string           `json:"note"`
+	Root      string           `json:"root"`
+	Workspace bool             `json:"workspace,omitempty"`
+	Changed   []string         `json:"changed"`
+	Budget    string           `json:"budget"`
+	HookOff   bool             `json:"hook_off,omitempty"`
+	Steps     []verifyPlanStep `json:"steps"`
+	Note      string           `json:"note"`
 }
 
 // verifyPlanNote tells agents which steps are theirs: Pilot C measured
@@ -56,18 +57,17 @@ func newVerifyPlanCmd() *cobra.Command {
 		Short: "Print the build and test steps the Stop hook would run for the current changes (runs nothing)",
 		Long: "Lists the steps `auto verify stop` would run on the work tree's changes, in order: the build, the tests the " +
 			"change edited (Go: -run over the changed test functions), the project's exec QA cases, and the changed packages " +
-			"or suites whole. Nothing is run. Use the narrow steps while working and leave the whole ones to the hook.",
+			"or suites whole. Nothing is run. Use the narrow steps while working and leave the whole ones to the hook. " + workspaceVerifyHelp,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			dir, err := os.Getwd()
 			if err != nil {
 				return err
 			}
-			root, changed, ok := verifygate.ChangedFiles(cmd.Context(), dir)
-			if !ok {
-				return fmt.Errorf("auto verify plan: %s is not inside a git work tree", dir)
+			out, err := planForDirectory(cmd, dir, budget)
+			if err != nil {
+				return fmt.Errorf("auto verify plan: %w", err)
 			}
-			out := buildVerifyPlan(root, changed, planBudget(cmd, root, budget))
 			if asJSON {
 				enc := json.NewEncoder(cmd.OutOrStdout())
 				enc.SetIndent("", "  ")
@@ -107,7 +107,7 @@ func buildVerifyPlan(root string, changed []string, budget time.Duration) verify
 		out.Note = "Nothing differs from HEAD, so the Stop hook runs nothing."
 		return out
 	}
-	for _, s := range verifygate.Plan(root, changed) {
+	for _, s := range verifygate.StopPlan(root, changed) {
 		out.Steps = append(out.Steps, verifyPlanStep{Name: s.Name, Scope: planScope(s), Dir: s.Dir,
 			Argv: s.Argv, Run: readableCommand(s)})
 	}
@@ -150,6 +150,11 @@ func printVerifyPlan(w io.Writer, out verifyPlanOutput) {
 		fmt.Fprintln(w, "AUTOPUS_VERIFY_STOP=off: the Stop hook is off in this shell.")
 	}
 	fmt.Fprintf(w, "Changed files: %d (root %s)\n", len(out.Changed), out.Root)
+	if out.Workspace {
+		for _, file := range out.Changed {
+			fmt.Fprintf(w, "  %s\n", terminalSafe(file))
+		}
+	}
 	for i, s := range out.Steps {
 		run := s.Run
 		if rel, err := filepath.Rel(out.Root, s.Dir); err == nil && rel != "." && filepath.IsLocal(rel) {

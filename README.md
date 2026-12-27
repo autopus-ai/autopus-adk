@@ -221,8 +221,14 @@ ends on an environment problem (a toolchain that could not run) or a test-first 
 | Change | Round |
 | --- | --- |
 | Only tests, comments, docs, configuration or generated files | None; the session ends at green |
-| 1 to 39 changed product code lines | **Light**: the review. One `reviewer` in the foreground; where the change models an external program or format (shell, CLI flags, git, file formats, protocols) it runs the real program on the same inputs and reports only reproduced findings. The agent adds scenario QA and the hunt only when the change touches a security or data-loss path or the user asked (the rule text says so; the hook message does not) |
-| 40 or more lines, or a new (added or untracked) product source file | **Full**: the same review, then, only when the change touches something a user can run, a security or data-loss path, or the user asked: `auto qa intent` on the user's own request (or the covering SPEC), `auto qa go <id> --auto --no-loop` and `auto qa exec --all` on the uncommitted working tree, and the `qa-explorer` hunt |
+| 1 to 39 lines outside detected risk paths | **Light**: the review. One `reviewer` in the foreground; where the change models an external program or format (shell, CLI flags, git, file formats, protocols) it runs the real program on the same inputs and reports only reproduced findings. The agent adds scenario QA and the hunt only when the change touches a security or data-loss path or the user asked (the rule text says so; the hook message does not) |
+| Sensitive paths (including access control, payments or deletion), 40 or more lines, or a new (added or untracked) product source file | **Full**: the same review, then, only when the change touches something a user can run, a security or data-loss path, or the user asked: `auto qa intent` on the user's own request (or the covering SPEC), `auto qa go <id> --auto --no-loop` and `auto qa exec --all` on the uncommitted working tree, and the `qa-explorer` hunt |
+
+For trusted sibling repositories outside Git, set `repositories: [web, services/api]` in `.autopus/workspace.yaml`.
+Stop can narrow exec cases with explicit `paths` mappings. A full round checks current evidence with
+`auto qa proof <id>` after exploration and `auto qa hunt verify --explored '<observations>'`.
+Use `auto qa release --require-journey fast/login` to block missing evidence for a required journey.
+See the [QA guide](docs/design/qa-automation.md) for scope, internal changes and metrics.
 
 Either round ends with the agent applying the confirmed findings, re-running the affected tests, and
 summarizing what was checked. The agent waits for the reviewer in the same turn: a pilot lost findings

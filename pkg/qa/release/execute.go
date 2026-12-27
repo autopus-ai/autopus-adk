@@ -48,6 +48,7 @@ func Execute(opts Options) (ExecutionPayload, error) {
 	blocked := false
 	for _, lane := range ReleaseLanes() {
 		var row LaneRow
+		var observed []JourneyResult
 		var aiRefs []AIAnalysisRef
 		laneRedaction := RedactionClean
 		if blocked {
@@ -58,10 +59,12 @@ func Execute(opts Options) (ExecutionPayload, error) {
 			row = deferredLaneRow(policy, lane)
 		} else {
 			result, runErr := runner.RunLane(opts, lane)
+			observed = result.Journeys
 			aiRefs = result.AIAnalysisRefs
 			laneRedaction = result.RedactionStatus
 			row = runResultLaneRow(policy, lane, result, runErr)
 		}
+		checkJourneys(plan, &row, observed)
 		row = NormalizeLaneRow(row)
 		index.LaneRows = append(index.LaneRows, row)
 		index.Blockers = append(index.Blockers, row.Blockers...)
@@ -73,7 +76,7 @@ func Execute(opts Options) (ExecutionPayload, error) {
 		}
 	}
 	index.SetupGaps = plan.SetupGaps
-	index.Status = AggregateGateStatus(index.LaneRows)
+	verifyRelease(&index, opts.CheckExec)
 	index.EndedAt = opts.Now().Format(timeFormat)
 	index.RedactionStatus = mergeRedaction(index.RedactionStatus)
 	actualIndexPath := index.OutputPaths.ReleaseIndexPath
@@ -103,6 +106,7 @@ func (defaultLaneRunner) RunLane(opts Options, lane string) (LaneRunResult, erro
 	}
 	failedJourneyID, failureSummary := firstRunFailure(result)
 	return LaneRunResult{
+		Journeys:        ObservedJourneys(opts.ProjectDir, result),
 		Status:          mapRunStatus(result.Status),
 		RunIndexPath:    result.RunIndexPath,
 		ManifestPaths:   result.ManifestPaths,

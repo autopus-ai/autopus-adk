@@ -1,6 +1,8 @@
 package cli
 
 import (
+	"path/filepath"
+
 	"github.com/spf13/cobra"
 
 	"github.com/insajin/autopus-adk/pkg/qa/desktopobserve"
@@ -54,7 +56,18 @@ func runQARun(cmd *cobra.Command, opts qaRunOptions) error {
 	if err := rejectOptionalQAOutput(opts.Output); err != nil {
 		return err
 	}
+	root, err := filepath.Abs(opts.ProjectDir)
+	if err != nil {
+		return err
+	}
+	var before string
+	if !opts.DryRun {
+		before, _ = proofScope(cmd.Context(), root)
+	}
 	result, err := qarun.Execute(qarunExecuteOptions(opts, runtimeProvider))
+	if receiptErr := recordJourneys(cmd.Context(), root, before, result); err == nil {
+		err = receiptErr
+	}
 	return reportQARunResult(cmd, result, err, jsonMode, "qa_run_failed", result.Lane, opts.ProjectDir)
 }
 

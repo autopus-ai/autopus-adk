@@ -11,6 +11,10 @@ import (
 	"strings"
 )
 
+func goSourcePath(f string) bool {
+	return path.Ext(f) == ".go" && !strings.Contains("/"+f, "/testdata/") && !strings.HasPrefix(f, "vendor/")
+}
+
 // goSteps returns the Go steps that run first, the build and the tests the
 // change edited, and the whole changed packages, which Plan runs after every
 // other toolchain. A large package (one CI splits into shards) can outlast
@@ -22,10 +26,17 @@ import (
 // nothing unchecked.
 func goSteps(root string, changed []string) (first, whole []Step) {
 	pkgs := goPackages(root, changed)
-	if len(pkgs) == 0 {
+	if len(pkgs) == 0 && !slices.ContainsFunc(changed, func(f string) bool {
+		return goSourcePath(f) && !IsTest(f)
+	}) {
 		return nil, nil
 	}
 	first = []Step{{Name: "go build", Argv: []string{"go", "build", "./..."}, Dir: root}}
+	// Removing the last source of a package leaves no test target, but
+	// surviving packages can still import the one that just disappeared.
+	if len(pkgs) == 0 {
+		return first, nil
+	}
 	names, testPkgs := ChangedGoTests(root, changed)
 	if pattern := "^(" + strings.Join(names, "|") + ")$"; len(names) > 0 && len(pattern) <= maxRunPattern {
 		first = append(first, Step{Name: "go test (changed tests)",

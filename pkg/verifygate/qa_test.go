@@ -43,7 +43,19 @@ func TestPlan_QAExecCasesFollowAProductChange(t *testing.T) {
 	assert.Equal(t, "go test", steps[2].Name, "the whole packages run last")
 	assert.Equal(t, "qa exec --all", qa.Name)
 	assert.Equal(t, []string{"auto", "qa", "exec", "--all", "--project-dir", root}, qa.Argv)
-	assert.Equal(t, []int{2}, qa.PassExit)
+	assert.Equal(t, []int{2}, qa.UnavailableExit)
+	// Exercise the actual step policy, with both a failed product assertion
+	// and an execution gap, so exit 2 cannot silently count as a pass.
+	qa.Argv = []string{"sh", "-c", "echo missing-fixture; exit 2"}
+	failure, skipped := Run(t.Context(), []Step{qa}, time.Minute)
+	require.Nil(t, failure)
+	require.Len(t, skipped, 1)
+	require.Contains(t, skipped[0].Reason, "unverified")
+	require.Contains(t, skipped[0].Reason, "missing-fixture")
+	qa.Argv = []string{"sh", "-c", "exit 1"}
+	failure, skipped = Run(t.Context(), []Step{qa}, time.Minute)
+	require.NotNil(t, failure)
+	require.Empty(t, skipped)
 
 	assert.Empty(t, Plan(root, []string{"README.md"}), "a docs change runs nothing")
 }

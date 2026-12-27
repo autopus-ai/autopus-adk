@@ -22,7 +22,7 @@ func runQAActiveCase(ctx context.Context, dir, file, spec string, c testscenario
 	if err != nil {
 		return empty, err
 	}
-	if filepath.Dir(abs) != filepath.Join(root, testscenario.DirRel) || filepath.Ext(abs) != ".yaml" {
+	if activeRoot, active := testscenario.ActiveRoot(abs); !active || activeRoot != root {
 		return execcheck.Run(ctx, dir, *c.Automation.Exec)
 	}
 	lock, err := qaStateLock(ctx, root)

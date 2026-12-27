@@ -145,9 +145,10 @@ func saveLastRun(session, root, tree string, budget time.Duration, run verifygat
 		// even on this tree; any other block is the tree's one block.
 		r.Kind = lastBlock
 	}
-	if data, err := json.Marshal(r); err == nil {
-		_ = saveStopState(followupTreeKey(root), "last", string(data))
+	if readStopState(session, "qa-pending") == followupTreeKey(root) && r.Kind == lastPass {
+		writeStopState(followupTreeKey(root), "qa-required", r.ContentTree)
 	}
+	persistStopResult(root, r)
 }
 
 // notePassReused makes a tree this session passed the repository's last run
@@ -155,14 +156,12 @@ func saveLastRun(session, root, tree string, budget time.Duration, run verifygat
 // reverted): `auto review record` reads only the last run, and the pass is
 // still this session's result for exactly this tree.
 func notePassReused(session, root, tree string, budget time.Duration) {
-	if last, ok := readLastRun(root); ok && last.Tree == tree {
+	if last, ok := readLastRun(root); ok && last.Tree == tree && last.Kind == lastPass && readStopState(followupTreeKey(root), "qa-required") != last.ContentTree {
 		return
 	}
 	r := lastRun{Tree: tree, At: time.Now().UTC(), Budget: budget.String(), Session: session, Kind: lastPass,
 		Result: statusPassed, ContentTree: verifygate.ContentTree(context.Background(), root)}
-	if data, err := json.Marshal(r); err == nil {
-		_ = saveStopState(followupTreeKey(root), "last", string(data))
-	}
+	persistStopResult(root, r)
 }
 
 // recordedRaw is the note of a budget, baseline or hang record of this tree.
@@ -181,12 +180,8 @@ func baselineOwed(skipped []verifygate.Skip) bool {
 	return len(skipped) > 0 && !slices.ContainsFunc(skipped, func(s verifygate.Skip) bool { return !s.Baseline })
 }
 
-// printLastRun prints the last result of the repository holding dir.
-func printLastRun(cmd *cobra.Command, w io.Writer, dir string) error {
-	root, _, ok := verifygate.ChangedFiles(cmd.Context(), dir)
-	if !ok {
-		return fmt.Errorf("%s is not inside a git work tree", dir)
-	}
+// printLastRun prints the last result of one resolved Git root.
+func printLastRun(cmd *cobra.Command, w io.Writer, root string) error {
 	last, found := readLastRun(root)
 	if !found {
 		fmt.Fprintf(w, "auto verify stop: no result recorded for %s yet\n", root)

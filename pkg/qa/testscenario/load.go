@@ -3,6 +3,7 @@ package testscenario
 import (
 	"bytes"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -10,6 +11,8 @@ import (
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/insajin/autopus-adk/pkg/adapter"
 )
 
 const codeParseInvalid = "qa_test_scenario_parse_invalid"
@@ -70,12 +73,23 @@ func LoadFile(path string) (Document, error) {
 	if err != nil {
 		return Document{}, err
 	}
-	return ParseBytes(filepath.Base(path), body)
+	doc, err := ParseBytes(filepath.Base(path), body)
+	if err != nil {
+		return Document{}, err
+	}
+	return applyMappings(path, doc)
 }
 
-// LoadDir reads every active document under DirRel.
+// LoadDir reads active scenarios and retained hunt regressions.
 func LoadDir(projectDir string) ([]Document, error) {
-	return loadGlob(filepath.Join(projectDir, DirRel))
+	files, err := ActiveFiles(projectDir)
+	if err != nil {
+		return nil, err
+	}
+	for i, rel := range files {
+		files[i] = filepath.Join(projectDir, rel)
+	}
+	return loadPaths(files)
 }
 
 // LoadCandidates reads every generated document under CandidatesDirRel.
@@ -92,6 +106,10 @@ func loadGlob(dir string) ([]Document, error) {
 		return nil, err
 	}
 	sort.Strings(paths)
+	return loadPaths(paths)
+}
+
+func loadPaths(paths []string) ([]Document, error) {
 	out := make([]Document, 0, len(paths))
 	for _, path := range paths {
 		doc, err := LoadFile(path)
@@ -101,4 +119,59 @@ func loadGlob(dir string) ([]Document, error) {
 		out = append(out, doc)
 	}
 	return out, nil
+}
+
+// RegressionDirRel contains project-owned, versionable hunt regressions.
+var RegressionDirRel = filepath.Join("qa", "regressions")
+
+// ActiveFiles lists only active, regular scenario YAMLs for the exec runner,
+// Stop planning and cache invalidation. Candidates have no effect before promotion.
+func ActiveFiles(root string) ([]string, error) {
+	var names []string
+	seen := map[string]bool{}
+	for _, base := range []string{DirRel, RegressionDirRel} {
+		dir, err := adapter.SafeWorkspacePath(root, base)
+		if err != nil {
+			return nil, err
+		}
+		entries, err := os.ReadDir(dir)
+		if os.IsNotExist(err) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		for _, e := range entries {
+			name := e.Name()
+			if !activeName(base, name) {
+				continue
+			}
+			if !e.Type().IsRegular() {
+				return nil, errors.New("scenario must be a regular file")
+			}
+			if seen[name] {
+				return nil, fmt.Errorf("ambiguous active scenario filename: %s", name)
+			}
+			seen[name] = true
+			names = append(names, filepath.ToSlash(filepath.Join(base, name)))
+		}
+	}
+	return names, nil
+}
+
+func activeName(base, name string) bool {
+	return strings.HasSuffix(name, ".yaml") && (base == DirRel || base == RegressionDirRel && strings.HasPrefix(name, "hunt-"))
+}
+
+// ActiveRoot recognizes the same project-owned files as ActiveFiles, leaving
+// standalone fixtures and candidates outside the evidence and mapping paths.
+func ActiveRoot(file string) (string, bool) {
+	dir, name := filepath.Dir(file), filepath.Base(file)
+	for _, base := range []string{DirRel, RegressionDirRel} {
+		root := filepath.Clean(strings.TrimSuffix(dir, base))
+		if activeName(base, name) && filepath.Join(root, base) == dir {
+			return root, true
+		}
+	}
+	return "", false
 }

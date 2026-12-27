@@ -229,12 +229,15 @@ func traceScenarios(root, scope string, run qaExecReport) (map[string][]qaCaseRe
 		results[result.key()] = result
 	}
 	byAC := map[string][]qaCaseResult{}
-	docs, err := testscenario.LoadDir(root)
+	files, err := testscenario.ActiveFiles(root)
 	if err != nil {
 		return nil, err
 	}
-	for _, doc := range docs {
-		file := filepath.ToSlash(filepath.Join(testscenario.DirRel, doc.Path))
+	for _, file := range files {
+		doc, err := testscenario.LoadFile(filepath.Join(root, file))
+		if err != nil {
+			return nil, err
+		}
 		for _, c := range doc.Cases {
 			row := qaCaseResult{File: file, ID: c.ID, Spec: doc.Spec, AC: c.Ac, Status: "manual"}
 			if c.Automation.Type == testscenario.AutomationExec {

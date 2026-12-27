@@ -109,7 +109,7 @@ func runStep(ctx context.Context, step verifygate.Step, env []string, se *stepEn
 		run.Error = "exited " + itoa(run.ExitCode)
 		switch {
 		case step.Unavailable(run.ExitCode):
-			run.Skipped, run.Error = true, "a command it runs was not found (exit "+itoa(run.ExitCode)+")"
+			run.Skipped, run.Error = true, step.UnavailableReason(run.ExitCode)
 		case slices.Contains(step.PassExit, run.ExitCode):
 			run.Error = ""
 		}

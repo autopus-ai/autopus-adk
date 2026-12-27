@@ -37,7 +37,11 @@ type Result struct {
 // Verify reruns a finding's repro script runs times from the project root.
 func Verify(ctx context.Context, root, id string, runs int, timeout time.Duration) Result {
 	res := Result{ID: id}
-	script := filepath.Join(FindingDir(root, id), ReproFile)
+	script, err := filepath.Abs(filepath.Join(FindingDir(root, id), ReproFile))
+	if err != nil {
+		res.Status, res.Output = Broken, err.Error()
+		return res
+	}
 	if _, err := os.Stat(script); err != nil {
 		res.Status, res.Output = Broken, "repro.sh is missing"
 		return res

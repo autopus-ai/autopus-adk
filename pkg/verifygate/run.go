@@ -169,9 +169,8 @@ func runSteps(parent context.Context, steps []Step, budget time.Duration, observ
 			}
 			continue
 		}
-		if exitErr != nil && step.Unavailable(exitErr.ExitCode()) {
-			skipped = append(skipped, Skip{Name: step.Name, Reason: fmt.Sprintf("a command it runs was not found (exit %d): %s",
-				exitErr.ExitCode(), lastLine(text))})
+		if !cut && exitErr != nil && step.Unavailable(exitErr.ExitCode()) {
+			skipped = append(skipped, Skip{Name: step.Name, Reason: step.UnavailableReason(exitErr.ExitCode()) + ": " + lastLine(text)})
 			continue
 		}
 		reason := err.Error()

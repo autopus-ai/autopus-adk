@@ -5,6 +5,6 @@
 # never from the script it checks, so a script the move missed still fails.
 # The values are exported because the test git hook reads them, and the gh
 # mocks take the tag as MOCK_RELEASE_PREP_TAG and MOCK_TAP_RELEASE_TAG.
-export coord_phase='A76' coord_tag='v0.67.0' coord_version='0.67.0'
-export coord_prior_phase='A75' coord_prior_tag='v0.66.0' coord_prior_version='0.66.0'
+export coord_phase='A77' coord_tag='v0.68.0' coord_version='0.68.0'
+export coord_prior_phase='A76' coord_prior_tag='v0.67.0' coord_prior_version='0.67.0'
 export MOCK_RELEASE_PREP_TAG="$coord_tag" MOCK_TAP_RELEASE_TAG="$coord_tag"

@@ -30,6 +30,7 @@ func newQAScenarioCmd() *cobra.Command {
 		SilenceErrors: true,
 	}
 	cmd.AddCommand(newQAScenarioInitCmd())
+	cmd.AddCommand(newQAScenarioAutomateCmd())
 	cmd.AddCommand(newQAScenarioCompileCmd())
 	cmd.AddCommand(newQAScenarioGenerateCmd())
 	cmd.AddCommand(newQAScenarioPromoteCmd())

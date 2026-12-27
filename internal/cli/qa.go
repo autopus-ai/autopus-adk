@@ -36,6 +36,7 @@ func newQACmd() *cobra.Command {
 	cmd.AddCommand(newQAReleaseReadinessCmd())
 	cmd.AddCommand(newQAIntentCmd())
 	cmd.AddCommand(newQAExecCmd())
+	cmd.AddCommand(newQAProofCmd())
 	cmd.AddCommand(newQAMutateCmd())
 	cmd.AddCommand(newQAGoCmd())
 	cmd.AddCommand(newQALoopCmd())

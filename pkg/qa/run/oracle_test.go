@@ -1,11 +1,9 @@
 package run
 
 import (
-	"errors"
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 
 	"github.com/insajin/autopus-adk/pkg/qa/journey"
 	"github.com/stretchr/testify/assert"
@@ -145,9 +143,28 @@ func TestRunCommandBlocksEmptyCommandAndRecordsArtifacts(t *testing.T) {
 	assert.FileExists(t, filepath.Join(artifactDir, "stderr.log"))
 }
 
-func TestExitCodeFallback(t *testing.T) {
+// Failing to start a command cannot satisfy a negative test that expects
+// the product to reject its input with exit 1.
+func TestMissingCommandCannotSatisfyExpectedExit(t *testing.T) {
 	t.Parallel()
-
-	assert.Equal(t, 1, exitCode(errors.New("not exit error")))
-	assert.NotEmpty(t, finishCommandResult(commandResult{StartedAt: time.Now().UTC()}, t.TempDir(), nil, nil).StdoutPath)
+	dir := t.TempDir()
+	for _, tc := range []struct {
+		argv []string
+		want string
+	}{
+		{[]string{"go", "list", "./absent"}, "passed"},
+		{[]string{filepath.Join(dir, "absent")}, "blocked"},
+	} {
+		pack := journey.Pack{
+			ID: "negative", Adapter: journey.AdapterRef{ID: "custom-command"},
+			Command: journey.Command{Argv: tc.argv, CWD: "."},
+			Checks:  []journey.Check{{Expected: map[string]any{"exit_code": 1}}},
+		}
+		result := runCommand(dir, pack, filepath.Join(dir, tc.want))
+		var check IndexCheck
+		applyOracle(dir, pack, &result, &check)
+		assert.Equal(t, tc.want, check.Status)
+		assert.Equal(t, tc.want, result.Status)
+		assert.FileExists(t, result.StdoutPath)
+	}
 }

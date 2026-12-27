@@ -66,6 +66,17 @@ jobs:
           fi
           go run ./cmd/auto debt check --tests-only --base "$BASE_SHA"
 
+      - name: Run executable QA regressions
+        shell: bash
+        run: |
+          set -euo pipefail
+          go build -o "$RUNNER_TEMP/auto" ./cmd/auto
+          "$RUNNER_TEMP/auto" qa exec --all --json > "$RUNNER_TEMP/qa-exec.json" || {
+            jq '{passed, failed, broken, cases: [.cases[] | select(.status != "passed")]}' "$RUNNER_TEMP/qa-exec.json"
+            exit 1
+          }
+          jq -e '.complete and .passed > 0 and .failed == 0 and .broken == 0' "$RUNNER_TEMP/qa-exec.json"
+
       - name: Test harness benchmark contracts
         run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/benchmarks/harness -p 'test_*.py'
 

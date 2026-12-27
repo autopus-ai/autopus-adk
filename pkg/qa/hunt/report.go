@@ -1,10 +1,13 @@
 package hunt
 
 import (
+	"errors"
 	"fmt"
-	"os"
+
 	"path/filepath"
 	"strings"
+
+	"github.com/insajin/autopus-adk/pkg/harnessfb"
 )
 
 // WriteReport renders the verified findings to .autopus/qa/hunt/report.md.
@@ -47,6 +50,11 @@ func WriteReport(root string, findings []Finding, bad map[string]error) (string,
 			fmt.Fprintf(&b, "- %s: %v\n", id, err)
 		}
 	}
-	path := filepath.Join(root, Dir, "report.md")
-	return path, os.WriteFile(path, []byte(b.String()), 0o644)
+	rel := Dir + "/report.md"
+	err := harnessfb.WriteOwned(root, rel, b.String())
+	if errors.Is(err, harnessfb.ErrNotOwned) {
+		rel = Dir + "/report.generated.md"
+		err = harnessfb.WriteOwned(root, rel, b.String())
+	}
+	return filepath.Join(root, rel), err
 }

@@ -159,6 +159,9 @@ func TestVerifyStop_HangSuspectedTreeStillGetsTheRoundOnce(t *testing.T) {
 	assert.NotContains(t, second.Reason, "The build and tests pass")
 	assert.Less(t, took, 10*time.Second, "the tree is not run again")
 
+	// Resolve the internal-only follow-up. A QA disposition must never
+	// convert the earlier suspected hang into a passing build.
+	require.NoError(t, runProofCommand(t, "proof", "--project-dir", dir, "--internal", "only arithmetic helpers"))
 	third, _ := runStopWithin(t, dir, session, 30*time.Second)
 	assert.Empty(t, third.Decision, "the round fires once per session: %s", third.Reason)
 	assert.Contains(t, third.SystemMessage, "not verified")

@@ -15,6 +15,8 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+
+	"github.com/insajin/autopus-adk/pkg/harnessfb"
 )
 
 // Dir is the hunt workspace, relative to the project root.
@@ -116,9 +118,12 @@ func readFinding(dir string) (Finding, error) {
 
 // Save writes f back to its finding.json.
 func Save(root string, f Finding) error {
+	if err := f.Validate(); err != nil {
+		return err
+	}
 	data, err := json.MarshalIndent(f, "", "  ")
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(FindingDir(root, f.ID), "finding.json"), append(data, '\n'), 0o644)
+	return harnessfb.WriteFile(root, filepath.ToSlash(filepath.Join(FindingDir("", f.ID), "finding.json")), append(data, '\n'))
 }
