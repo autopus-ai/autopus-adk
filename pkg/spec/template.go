@@ -203,7 +203,7 @@ doc-only 또는 low-risk SPEC도 이 섹션을 유지하고 not-run 한 행과 n
 
 - [ ] 모든 Requirements 구현 완료
 - [ ] 테스트 통과
-- [ ] 커버리지 85%%+
+- [ ] 변경 동작의 정상·오류 경로와 회귀를 탐지하는 단정 확인
 `, specID, title)
 }
 

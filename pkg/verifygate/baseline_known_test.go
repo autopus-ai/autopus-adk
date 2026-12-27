@@ -12,8 +12,9 @@ import (
 // Review M1: RunCharged hands the cached failures to the step. The step
 // is a script that prints go test -json events (no compile, so the timing is
 // the script's own): TestAFails fails at once, which this HEAD's cache
-// file says HEAD failed an hour ago (past the 20-minute TTL), and TestBSlow ends at 24s of a 30s window,
-// past the 20s early cut. Given the known failure the step is not cut, so it
+// file says HEAD failed an hour ago (past the 20-minute TTL). TestBSlow
+// finishes between the 6s early cut and 9s deadline, with 1.5s on each side.
+// Given the known failure the step is not cut, so it
 // ends on its own instead of Partial.
 func TestRunCharged_PassesKnownFailuresToTheStep(t *testing.T) {
 	dir := useBaselineCache(t)
@@ -25,7 +26,7 @@ func TestRunCharged_PassesKnownFailuresToTheStep(t *testing.T) {
 echo '{"Action":"output","Package":"basegate","Test":"TestAFails","Output":"    a_test.go:1: broken"}'
 echo '{"Action":"fail","Package":"basegate","Test":"TestAFails"}'
 echo '{"Action":"run","Package":"basegate","Test":"TestBSlow"}'
-sleep 24
+sleep 7.5
 echo '{"Action":"pass","Package":"basegate","Test":"TestBSlow"}'
 echo '{"Action":"fail","Package":"basegate"}'
 exit 1
@@ -33,7 +34,7 @@ exit 1
 	step := Step{Name: "go test", Argv: []string{"sh", "-c", script}, Dir: root, GoTestJSON: true, BudgetBound: true,
 		GoPackages: []string{"basegate"}}
 
-	res := RunCharged(context.Background(), root, []string{"add.go"}, []Step{step}, 30*time.Second)
+	res := RunCharged(context.Background(), root, []string{"add.go"}, []Step{step}, 9*time.Second)
 	assert.False(t, slices.ContainsFunc(res.Skipped, func(s Skip) bool { return s.Baseline }),
 		"the step was cut early for a failure the cache already knew: %+v", res.Skipped)
 	// No time is left to ask HEAD; the earlier HEAD answer with the same

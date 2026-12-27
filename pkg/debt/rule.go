@@ -26,9 +26,9 @@ func newRule(file, scope, name, signature string, start, end int) ruleFact {
 	return ruleFact{key, name, start, end}
 }
 
-func goRules(file string, set *token.FileSet, tree *ast.File) []ruleFact {
+func goRules(file string, set *token.FileSet, tree *ast.File) ([]ruleFact, []string) {
 	if ast.IsGenerated(tree) {
-		return nil
+		return nil, nil
 	}
 	for _, group := range tree.Comments {
 		if group.Pos() > tree.Package {
@@ -36,16 +36,17 @@ func goRules(file string, set *token.FileSet, tree *ast.File) []ruleFact {
 		}
 		for _, comment := range group.List {
 			if strings.HasPrefix(comment.Text, "//go:build") || strings.HasPrefix(comment.Text, "// +build") {
-				return nil
+				return nil, nil
 			}
 		}
 	}
 	for _, imp := range tree.Imports {
 		if imp.Name != nil && imp.Name.Name == "." {
-			return nil // an unqualified type may refer to an imported definition
+			return nil, nil // an unqualified type may refer to an imported definition
 		}
 	}
 	var out []ruleFact
+	var pure []string
 	for _, d := range tree.Decls {
 		fn, ok := d.(*ast.FuncDecl)
 		if !ok || fn.Recv != nil || fn.Body == nil || fn.Type.TypeParams != nil ||
@@ -56,26 +57,31 @@ func goRules(file string, set *token.FileSet, tree *ast.File) []ruleFact {
 		if id, ok := res.Type.(*ast.Ident); !ok || id.Name != "bool" || len(res.Names) != 0 {
 			continue
 		}
-		if sig := predicate(fn); sig != "" {
+		sig, comparisons := predicate(fn)
+		if sig == "" {
+			continue
+		}
+		pure = append(pure, tree.Name.Name+"."+fn.Name.Name)
+		if comparisons >= 2 {
 			out = append(out, newRule(file, tree.Name.Name, fn.Name.Name, sig, set.PositionFor(fn.Pos(), false).Line, set.PositionFor(fn.End(), false).Line))
 		}
 	}
-	return out
+	return out, pure
 }
 
 // Encode a restricted AST, preserving operand order, grouping, types and
 // literal bytes. No calls, global reads, assignments or shadowed locals.
-func predicate(fn *ast.FuncDecl) string {
+func predicate(fn *ast.FuncDecl) (string, int) {
 	params := map[string]string{}
 	var sig strings.Builder
 	for _, field := range fn.Type.Params.List {
 		typ, ok := field.Type.(*ast.Ident)
 		if !ok || len(field.Names) == 0 {
-			return ""
+			return "", 0
 		}
 		for _, name := range field.Names {
 			if name.Name == "_" {
-				return ""
+				return "", 0
 			}
 			params[name.Name] = strconv.Itoa(len(params))
 			sig.WriteString(typ.Name + ";")
@@ -122,10 +128,10 @@ func predicate(fn *ast.FuncDecl) string {
 		}
 		return valid
 	})
-	if !valid || len(params) == 0 || comparisons < 2 {
-		return ""
+	if !valid || len(params) == 0 {
+		return "", 0
 	}
-	return sig.String()
+	return sig.String(), comparisons
 }
 
 func duplicateRules(files []string, entries map[string]*fileEntry, rustParents map[string]string) []Item {

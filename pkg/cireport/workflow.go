@@ -28,6 +28,8 @@ type concurrency struct {
 }
 
 type wfJob struct {
+	needs            []string
+	matrix           *yaml.Node
 	id, name, ifCond string
 	labels           []string
 	runsOnExpr       bool
@@ -168,6 +170,10 @@ func parseJob(id string, n *yaml.Node) wfJob {
 	j := wfJob{id: id}
 	for key, val := range pairs(n) {
 		switch key {
+		case "needs":
+			j.needs = scalars(val)
+		case "strategy":
+			j.matrix = child(val, "matrix")
 		case "name":
 			j.name = val.Value
 		case "if":

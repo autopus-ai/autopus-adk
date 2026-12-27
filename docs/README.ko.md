@@ -1023,13 +1023,27 @@ auto ci report --repo owner/name --since 30d --workflow ci.yaml --json
 ```
 
 finding은 심각도, 분/일 순서로 정렬되고 근거 수치가 붙습니다. 실행보다 runner 대기가 긴 job, 가장 비싼
-job(중앙값·p90), 실패·취소·재실행 attempt에 쓴 분, 같은 workflow의 성공한 PR run이 이미 시험한 commit tree를
-다시 돈 push run, 새 push 뒤에도 끝까지 돈 PR run, 포화되거나 한쪽으로 몰린 self-hosted runner를 찾습니다.
+job(중앙값·p90), 실패·취소·재실행 attempt에 쓴 분, 같은 workflow에서 PR과 트리가 일치한
+push 재사용 후보, 새 push 뒤에도 끝까지 돈 PR run, 포화되거나 한쪽으로 몰린 self-hosted runner를 찾습니다.
 로컬 `.github/workflows` lint는 `timeout-minutes`가 없는 job, 취소하는 concurrency group이 없는 PR workflow,
 push·release·`workflow_call` run까지 취소하는 group, fork PR이 닿는 public 저장소의 self-hosted PR job, PR head를
 checkout하는 `pull_request_target`, PR lane과 `runs-on` 라벨을 공유하는 release·publish job을 더합니다. `--json`은
 모든 표를 담습니다. 요청은 `--max-requests`(기본 1000, 동시 4개)로 묶이고 실행 동안만 캐시됩니다. run이
 `--limit-runs`보다 많으면 합계에 보고된 보정 비율을 곱합니다.
+
+트리가 같아도 절약할 시간을 단정하지 않습니다. `run_timings`는 큐 대기, 경과 시간, job 실행 시간 합계를
+구분합니다. `duplicates`는 재사용 후보이고 반복 시간을 알 수 없으면 `minutes`는 null입니다.
+[실행 기록을 선택적으로 제공](design/ci-reuse.md)하면 공통 검증 비용, 자원 대기, 재시도에서만 통과한
+테스트를 표시합니다. 이 수치에는 표본 배수를 곱하지 않습니다.
+
+[CI 병목 진단](design/ci-diagnostics.md)은 선행 관계와 마지막 완료 작업, 반복 준비, 샤드 편차와 캐시 실측을 나눕니다.
+[선택 실행](design/ci-select.md)은 변경의 영향을 예측하고 전체 결과에서 놓친 실패를 찾습니다.
+[CI 요청 판단](design/ci-advice.md)은 로컬 검사, 기존 실행과 프로젝트 예산을 확인하고 전후 보고서를 비교합니다.
+
+```sh
+auto ci select --base origin/main --index /tmp/index.json --results /tmp/full.json --json
+auto ci advise --before /tmp/before.json --report /tmp/after.json --json
+```
 
 **공유 기계의 CPU lease.** GitHub Actions에는 job 우선순위가 없어서, runner 여러 개가 도는 self-hosted 기계의
 진짜 문제는 경합입니다. job마다 `GOMAXPROCS`와 `go test -p`를 전체 코어 수로 잡고, macOS에는 이를 막을 cgroup이

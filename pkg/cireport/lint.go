@@ -40,6 +40,11 @@ var (
 // visibility, nil when unknown: the fork exposure rule needs it to be
 // public. Files that do not parse are returned as problems, not findings.
 func LintWorkflows(files map[string][]byte, public *bool) ([]LintFinding, []string) {
+	lint, problems, _ := inspectWorkflows(files, public)
+	return lint, problems
+}
+
+func inspectWorkflows(files map[string][]byte, public *bool) ([]LintFinding, []string, map[string]*workflow) {
 	names := make([]string, 0, len(files))
 	for name := range files {
 		names = append(names, name)
@@ -58,7 +63,7 @@ func LintWorkflows(files map[string][]byte, public *bool) ([]LintFinding, []stri
 		out = append(out, lintWorkflow(name, wf, public != nil && *public)...)
 	}
 	out = append(out, sharedReleaseLabels(names, parsed)...)
-	return out, problems
+	return out, problems, parsed
 }
 
 func lintWorkflow(file string, wf *workflow, public bool) []LintFinding {

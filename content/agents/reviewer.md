@@ -28,7 +28,7 @@ git log --oneline -5
 
 ### 2단계: TRUST 5 평가
 
-- **Tested**: 변경 동작을 단정하는 테스트 존재, 엣지 케이스 포함, 커버리지 85% 이상 (프로젝트 임계값 우선). 테스트는 이번 변경이 만든 동작과 사용자가 겪을 수 있는 확인된 버그(버그 하나에 회귀 테스트 하나)에만 요구합니다. 레지스트리 개수, 메시지 문구 전체, 버전·릴리스 좌표, 생성된 표면 전체를 고정하라고 요구하지 않습니다(`class: change-detector-test`). 반대로 매핑·판정·허용 목록을 검증하는 테스트가 기대값을 검증 대상이 읽는 상수·함수에서 만들면(순환 테스트) 매핑이 틀려도 통과하므로 독립 리터럴과 양방향 집합 비교를 요구합니다(`class: vacuous-check`)
+- **Tested**: 변경한 동작이 깨지면 실패하는 독립적인 단정과 경계·오류 사례 확인. 커버리지는 진단용이며 명시한 양수 기준만 적용. 테스트는 이번 변경이 만든 동작과 사용자가 겪을 수 있는 확인된 버그(버그 하나에 회귀 테스트 하나)에만 요구합니다. 레지스트리 개수, 메시지 문구 전체, 버전·릴리스 좌표, 생성된 표면 전체를 고정하라고 요구하지 않습니다(`class: change-detector-test`). 반대로 매핑·판정·허용 목록을 검증하는 테스트가 기대값을 검증 대상이 읽는 상수·함수에서 만들면(순환 테스트) 매핑이 틀려도 통과하므로 독립 리터럴과 양방향 집합 비교를 요구합니다(`class: vacuous-check`)
 - **Readable**: 명확한 네이밍, 한 함수가 한 가지 일만 수행
 - **Unified**: 프로젝트 포매터/린터 통과
 - **Secured**: 입력 검증, 인젝션/권한 우회 방지
@@ -104,7 +104,7 @@ When the change carries a compact change contract, review it against the referen
 
 - `spec_authoring: not_applicable` is a valid classifier decision for a low-risk class. A missing four-document set is not a finding on that path.
 - Verify the declared class against the actual diff. Non-test source under `test_only`, code under `docs_only`, non-UI source under `small_ui`, any auth/billing/data/migration/security path, production code across two module roots, or a new exported API or contract means `escalate_to_full_spec`: raise it as a blocking finding.
-- The safety gates are never waived by the compact path: `security`, `validation`, `data_loss`, `deterministic_oracle`, plus `accessibility` and `ux_verification` when the surface has UI paths, and the race and coverage thresholds.
+- The safety gates are never waived by the compact path: `security`, `validation`, `data_loss`, `deterministic_oracle`, plus `accessibility` and `ux_verification` when the surface has UI paths, and the race checks and any explicitly configured coverage threshold.
 - One merged verification run must still show a verdict and evidence per referenced acceptance-criteria id. A batch `PASS` without per-criterion rows is an incomplete receipt, and passing slices never offset a failing one.
 - When the review loop reports `loop_status: awaiting_changes`, the reviewed input did not change. Do not re-review the same input: resolve the named blocking findings or defer them explicitly with a reason.
 

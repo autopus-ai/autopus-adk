@@ -53,3 +53,34 @@ func TestProposal_EveryLintRuleHasItsOwn(t *testing.T) {
 		assert.Contains(t, proposals, "lint:"+rule)
 	}
 }
+
+func TestStepTimesSeparateWorkflowIDsWithTheSameName(t *testing.T) {
+	runs := []Run{{ID: 1, WorkflowID: 11, Name: "CI"}, {ID: 2, WorkflowID: 11, Name: "CI"}, {ID: 3, WorkflowID: 12, Name: "CI"}}
+	report := Analyze(Dataset{Runs: runs, Sampled: runs, Jobs: map[int64][]Job{
+		1: {stepJob(1, "success", map[string]int{"integration": 2})},
+		2: {stepJob(2, "success", map[string]int{"integration": 3})},
+		3: {stepJob(3, "success", map[string]int{"integration": 7})},
+	}})
+	var times [][2]float64
+	for _, s := range report.StepStats {
+		times = append(times, [2]float64{s.MedianSec, s.P90Sec})
+	}
+	require.ElementsMatch(t, [][2]float64{{120, 180}, {420, 420}}, times)
+}
+
+func TestShortSetupIsVisibleEvenWhenNotRepeated(t *testing.T) {
+	run := Run{ID: 1, RunAttempt: 1, Conclusion: "success"}
+	start := time.Unix(1, 0)
+	job := Job{Name: "prepare", RunAttempt: 1, StartedAt: start, CompletedAt: start.Add(5 * time.Second), Conclusion: "success",
+		Steps: []Step{{Name: "Install dependencies", Conclusion: "success", StartedAt: start, CompletedAt: start.Add(4 * time.Second)}}}
+	ds := Dataset{Sampled: []Run{run}, Jobs: map[int64][]Job{1: {job}}}
+	report := Analyze(ds)
+	require.Len(t, report.StepStats, 1, "short setup must remain visible")
+	require.Equal(t, 4., report.StepStats[0].MedianSec)
+	require.Empty(t, report.RepeatedSetup)
+	job.Name = "build"
+	ds.Jobs[1] = append(ds.Jobs[1], job)
+	report = Analyze(ds)
+	require.Len(t, report.RepeatedSetup, 1)
+	require.Equal(t, 8., report.RepeatedSetup[0].Seconds)
+}

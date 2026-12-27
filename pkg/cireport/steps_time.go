@@ -8,6 +8,7 @@ import (
 
 // StepStat is one step of one job over the sampled attempts that passed.
 type StepStat struct {
+	WorkflowID    int64   `json:"workflow_id"`
 	Workflow      string  `json:"workflow"`
 	Job           string  `json:"job"`
 	Step          string  `json:"step"`
@@ -21,7 +22,7 @@ type StepStat struct {
 
 // Step finding thresholds.
 const (
-	minStepStatSec     = 30  // shorter steps are left out of the table
+	minStepStatSec     = 30  // short non-setup steps are left out
 	slowStepFindingSec = 300 // a step with a median under 5 minutes is not "slow"
 	slowStepShare      = 0.4 // ... nor one under 40% of its job
 	slowStepFindings   = 3
@@ -30,7 +31,10 @@ const (
 // stepStats measures the steps of jobs that succeeded: a failed job stops
 // early, so its steps would read as faster than they are.
 func stepStats(ds Dataset) []StepStat {
-	type jobKey [2]string
+	type jobKey struct {
+		id            int64
+		workflow, job string
+	}
 	type key struct {
 		job  jobKey
 		step string
@@ -41,7 +45,7 @@ func stepStats(ds Dataset) []StepStat {
 			if j.Conclusion != "success" {
 				continue
 			}
-			job := jobKey{run.Name, j.Name}
+			job := jobKey{run.WorkflowID, run.Name, j.Name}
 			for _, s := range j.Steps {
 				if s.Conclusion == "skipped" || s.StartedAt.IsZero() || !s.CompletedAt.After(s.StartedAt) {
 					continue
@@ -56,17 +60,20 @@ func stepStats(ds Dataset) []StepStat {
 	scale, days := max(ds.Scale, 1), ds.Days()
 	out := []StepStat{}
 	for k, t := range times {
-		if percentile(t, 0.9) < minStepStatSec {
+		if percentile(t, 0.9) < minStepStatSec && !setupName.MatchString(k.step) {
 			continue
 		}
-		out = append(out, StepStat{Workflow: k.job[0], Job: k.job[1], Step: k.step, Count: len(t), MedianSec: percentile(t, 0.5),
+		out = append(out, StepStat{WorkflowID: k.job.id, Workflow: k.job.workflow, Job: k.job.job, Step: k.step, Count: len(t), MedianSec: percentile(t, 0.5),
 			P90Sec: percentile(t, 0.9), MinutesPerDay: round3(sums[k] / 60 * scale / days), JobShare: round3(sums[k] / jobSums[k.job])})
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].MinutesPerDay != out[j].MinutesPerDay {
 			return out[i].MinutesPerDay > out[j].MinutesPerDay
 		}
-		return out[i].label() < out[j].label()
+		if out[i].label() != out[j].label() {
+			return out[i].label() < out[j].label()
+		}
+		return out[i].WorkflowID < out[j].WorkflowID
 	})
 	return out
 }
@@ -90,13 +97,16 @@ func slowSteps(r *Report) []Finding {
 // proposals say what to try for each kind of finding. They are starting
 // points to measure, not edits: the report never changes a workflow.
 var proposals = map[string]string{
-	"slow-step": "Time the parts of this step first (setup, compile, each package). If a database is prepared for every package, " +
-		"load a schema snapshot or clone a template database instead of replaying migrations. Then split the slowest packages into " +
-		"shards, on another machine when the runner shares one with other work.",
-	"slow-job":                              "Move independent steps into jobs that run at the same time, and skip the job when the change cannot affect it.",
-	"queue":                                 "Add a runner for this label or move light jobs to another one; faster steps will not help while the job waits.",
+	"critical-gate":                         "Time this prerequisite before adding parallelism elsewhere. Compare workflow p50/p90 and total runner seconds after the change.",
+	"repeated-setup":                        "Compare inputs and trust boundaries. Benchmark sharing setup against separate jobs, including transfer cost and build-cache warm-up.",
+	"shard-imbalance":                       "Balance by historical test times, preserving coverage of every test exactly once. Compare the slowest shard and total runner time.",
+	"cache-restore":                         "Repeat the restore and cold rebuild on matching inputs and runners. Include cache writes and miss rates before changing policy.",
+	"task-timing":                           "Profile this task on the same runner. Check real waits and fixture setup before changing test isolation or concurrency.",
+	"slow-step":                             "Separate setup, compilation and execution. Add measured package_seconds or test_seconds via --job-evidence to locate the slowest work.",
+	"slow-job":                              "Compare its steps and dependency path before splitting work. Preserve required checks and measure added setup cost.",
+	"queue":                                 "Check runner labels, availability and concurrency limits before adding capacity.",
 	"discarded":                             "Fix the failures that repeat, and cancel runs a newer push replaced.",
-	"duplicate-push":                        "Skip the push run when a pull request run passed the same git tree; compare tree hashes, not commit ids.",
+	"repeated-verification":                 "Review the measured checks individually. Keep required push checks and run the full verification when evidence is missing.",
 	"superseded-pr":                         "Set concurrency with cancel-in-progress for pull_request events.",
 	"runner-imbalance":                      "Spread the labels: let light jobs run on the idle runner.",
 	"runner-saturated":                      "Add a runner, or keep developer sessions and CI on different machines.",

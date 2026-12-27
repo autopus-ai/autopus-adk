@@ -141,4 +141,4 @@ design:
     inject_on_verify: true
     external_imports: false
 workflow:
-    coverage_threshold: 85
+    coverage_threshold: 0

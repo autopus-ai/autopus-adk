@@ -112,18 +112,6 @@ func applyMissingDefaults(cfg *HarnessConfig, data []byte) {
 	if _, ok := raw["design"]; !ok {
 		cfg.Design = defaults.Design
 	}
-	// Backfill the workflow section key by key. An absent (or empty) section
-	// takes the whole default; a present section that omits coverage_threshold
-	// still inherits the floor, because a zero there reaches the runner as
-	// "no gate" and is indistinguishable from an explicit opt-out.
-	section, ok := raw["workflow"].(map[string]any)
-	if !ok {
-		cfg.Workflow = defaults.Workflow
-		return
-	}
-	if _, set := section["coverage_threshold"]; !set {
-		cfg.Workflow.CoverageThreshold = defaults.Workflow.CoverageThreshold
-	}
 }
 
 // Save validates and writes the config to autopus.yaml.

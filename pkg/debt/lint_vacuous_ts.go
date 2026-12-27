@@ -192,7 +192,7 @@ func parenArg(s string) (arg, rest string) {
 }
 
 // testFacts shares input and syntax trees between the two test checks.
-func testFacts(root, f string) (*vacFile, *circFacts) {
+func (e *fileEntry) testFacts(root, f string) (*vacFile, *circFacts) {
 	lang := writeLang(f)
 	if lang != "go" && lang != "js" {
 		return nil, nil
@@ -208,6 +208,7 @@ func testFacts(root, f string) (*vacFile, *circFacts) {
 		if err != nil {
 			return nil, nil
 		}
+		e.ShadowsLen = shadowsLen(tree)
 		return vacuousGo(fset, tree, lines), circularGoFile(f, fset, tree)
 	}
 	return &vacFile{Items: vacuousTS(f, lines)}, circularTSTest(f, string(data), lines)

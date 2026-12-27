@@ -108,6 +108,7 @@ func listRuns(ctx context.Context, api API, opts CollectOptions, ds *Dataset) ([
 			return runs, nil
 		}
 		if page == pages {
+			ds.Truncated = true
 			ds.Notes = append(ds.Notes, fmt.Sprintf("run list stopped at %d pages; older runs in the window are not counted", pages))
 		}
 	}
@@ -141,9 +142,10 @@ func Sample(runs []Run, limit int) ([]Run, float64) {
 // runs, at most maxConcurrency at a time.
 func fetchJobs(ctx context.Context, api API, opts CollectOptions, ds *Dataset) error {
 	type result struct {
-		id   int64
-		jobs []Job
-		err  error
+		id         int64
+		jobs       []Job
+		incomplete bool
+		err        error
 	}
 	workers := min(max(opts.Concurrency, 1), maxConcurrency)
 	if opts.Concurrency <= 0 {
@@ -157,8 +159,8 @@ func fetchJobs(ctx context.Context, api API, opts CollectOptions, ds *Dataset) e
 		go func() {
 			defer wg.Done()
 			for id := range ids {
-				jobs, err := runJobs(ctx, api, opts.Repo, id)
-				results <- result{id: id, jobs: jobs, err: err}
+				jobs, incomplete, err := runJobs(ctx, api, opts.Repo, id)
+				results <- result{id: id, jobs: jobs, incomplete: incomplete, err: err}
 			}
 		}()
 	}
@@ -171,7 +173,12 @@ func fetchJobs(ctx context.Context, api API, opts CollectOptions, ds *Dataset) e
 		close(results)
 	}()
 	var first error
+	ds.incomplete = map[int64]bool{}
 	for r := range results {
+		if r.incomplete {
+			ds.incomplete[r.id] = true
+			ds.Truncated = true
+		}
 		if r.err != nil && (first == nil || errors.Is(first, ErrBudget)) {
 			first = r.err
 		}
@@ -179,27 +186,31 @@ func fetchJobs(ctx context.Context, api API, opts CollectOptions, ds *Dataset) e
 			ds.Jobs[r.id] = r.jobs
 		}
 	}
+	if len(ds.incomplete) > 0 {
+		ds.Notes = append(ds.Notes, "incomplete job lists excluded from scope comparisons")
+	}
 	return first
 }
 
-func runJobs(ctx context.Context, api API, repo string, id int64) ([]Job, error) {
+func runJobs(ctx context.Context, api API, repo string, id int64) ([]Job, bool, error) {
 	var jobs []Job
 	for page := 1; page <= defaultJobPages; page++ {
 		q := url.Values{"filter": {"all"}, "per_page": {fmt.Sprint(pageSize)}, "page": {fmt.Sprint(page)}}
 		data, err := api.Get(ctx, fmt.Sprintf("repos/%s/actions/runs/%d/jobs?%s", repo, id, q.Encode()))
 		if err != nil {
-			return jobs, err
+			return jobs, true, err
 		}
 		var body struct {
-			Jobs []Job `json:"jobs"`
+			Jobs  []Job `json:"jobs"`
+			Total int   `json:"total_count"`
 		}
 		if err := json.Unmarshal(data, &body); err != nil {
-			return jobs, fmt.Errorf("ci report: jobs of run %d: %w", id, err)
+			return jobs, true, fmt.Errorf("ci report: jobs of run %d: %w", id, err)
 		}
 		jobs = append(jobs, body.Jobs...)
-		if len(body.Jobs) < pageSize {
-			break
+		if len(body.Jobs) < pageSize || (body.Total > 0 && len(jobs) >= body.Total) {
+			return jobs, len(jobs) < body.Total, nil
 		}
 	}
-	return jobs, nil
+	return jobs, true, nil
 }

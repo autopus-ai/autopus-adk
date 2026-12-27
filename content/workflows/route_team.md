@@ -58,14 +58,12 @@ if two consecutive gate evaluations produce the same build/test exit-code signat
 
 ### testing
 
-The testing phase runs the `tester` agent to round out coverage beyond the
-initial scaffold and confirm the suite is green.
-
-Once testing completes, the system evaluates the deterministic coverage gate using
-`pkg/workflow.EvaluateCoverageGate` with the schema-declared threshold (default 85).
-It parses the coverage percentage from the stdout of the coverage command (using the
-injectable `CoverageRunner.RunOutput` seam, entirely LLM-free). A measured coverage percentage
-below the threshold yields `verdict: fail` (exit-code style) and runs a fixer remediation loop.
+The testing phase runs the `tester` agent to verify changed behavior against
+independent expectations, including relevant boundaries and failure paths.
+Testing always ends its own segment before review. Coverage is diagnostic by
+default. A positive schema threshold opts into `pkg/workflow.EvaluateCoverageGate`.
+When invoked, it requires a successful command and, for a positive threshold,
+a parseable result that meets it. A high percentage cannot clear a failed test.
 
 ### review
 

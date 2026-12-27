@@ -77,7 +77,9 @@ func TestCIReport_TextAndJSON(t *testing.T) {
 	assert.Contains(t, text.stdout, "ci report: o/r, 2026-10-28..2026-11-11 (14.0 days)\n")
 	assert.Contains(t, text.stdout, "sample: 4 of 4 runs (scale x1.00), 9 jobs, ")
 	assert.Contains(t, text.stdout, "  1. [high] ")
-	assert.Contains(t, text.stdout, "push runs re-test trees a PR run already passed")
+	assert.Contains(t, text.stdout, "reuse candidates")
+	assert.Contains(t, text.stdout, "repeated verification: unknown")
+	assert.NotContains(t, text.stdout, "Skip the push run")
 	assert.Contains(t, text.stdout, "  CI / build: n=5 run median 15.0 p90 20.0, queue median 1.0 p90 10.0")
 	assert.Contains(t, text.stdout, "  mac-1 (self-hosted): 4 jobs")
 
@@ -113,4 +115,45 @@ func TestCIReport_GHFailures(t *testing.T) {
 	out := runDiskCLI(t, "ci", "report", "--repo", "o/r")
 	assert.Equal(t, 1, out.code)
 	assert.Contains(t, out.stderr, "gh CLI not found on PATH")
+}
+
+// The report passed to ci advise must preserve filtering and latest
+// attempt identity. Workflow diagnostics use the same files as lint.
+func TestCIReport_DiagnosticsAndAttemptIdentity(t *testing.T) {
+	withCIFixture(t)
+	dir := t.TempDir()
+	writeFile(t, dir, "ci.yaml", `name: CI
+on: [push, pull_request]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps: [{run: echo build}]
+  lint:
+    runs-on: ubuntu-latest
+    steps: [{run: echo lint}]
+`)
+	writeFile(t, dir, "job.json", `[{"job_id":1021,"package_seconds":{"pkg/orders":63},"test_seconds":{"pkg/orders.TestOrders":37},"cache_trials":[{"name":"deps","restore_sec":8,"rebuild_sec":14}]}]`)
+	args := []string{"ci", "report", "--repo", "o/r", "--workflow", "ci.yaml", "--workflows-dir", dir, "--job-evidence", filepath.Join(dir, "job.json")}
+	text := runDiskCLI(t, args...)
+	require.Equal(t, 0, text.code, text.stderr)
+	require.Contains(t, text.stdout, "pkg/orders.TestOrders")
+	require.Contains(t, text.stdout, "8s restore, 14s rebuild")
+	out := runDiskCLI(t, append(args, "--json")...)
+	require.Equal(t, 0, out.code, out.stderr)
+	var r cireport.Report
+	require.NoError(t, json.Unmarshal(decodeDiskEnvelope(t, out.stdout).Data, &r))
+	require.Equal(t, "ci.yaml", r.WorkflowFilter)
+	require.NotEmpty(t, r.CriticalPaths)
+	require.Equal(t, []string{"build"}, r.CriticalPaths[0].Jobs)
+	require.Equal(t, -6., r.CacheComparisons[0].DeltaSec)
+	var latest cireport.RunTiming
+	for _, row := range r.RunTimings {
+		if row.RunID == 104 {
+			latest = row
+		}
+	}
+	require.Equal(t, int64(1), latest.WorkflowID)
+	require.Equal(t, "ccc", latest.HeadSHA)
+	require.Equal(t, "failure", latest.Conclusion)
+	require.Equal(t, []string{"build"}, latest.FailedJobs)
 }

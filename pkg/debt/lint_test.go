@@ -120,3 +120,55 @@ func TestLint_Ratchet(t *testing.T) {
 	require.Len(t, got, 1)
 	assert.Equal(t, KindUnsafeWrite, got[0].Kind)
 }
+
+func TestVacuousGoIndependentExpectation(t *testing.T) {
+	root := lintRepo(t, map[string]string{
+		"shop.go": `package shop
+func allowed(n int) bool { return n > 3 }
+var count int
+func next(n int) int { count++; return count / n }
+`,
+		"shop_test.go": `package shop
+import ("testing"; "github.com/stretchr/testify/require")
+func TestEqual(t *testing.T) { require.Equal(t, allowed(4), allowed(4)) }
+func TestExpected(t *testing.T) { require.Equal(t, true, allowed(4)) }
+func TestSame(t *testing.T) { t.Parallel(); want := allowed(4); got := allowed(4); if got != want { t.Fatal(got) } }
+func TestFixture(t *testing.T) { ns := []int{3,4}; for _,n := range ns { allowed(n) }; if len(ns)!=2 { t.Fatal() } }
+func TestBoundary(t *testing.T) { if allowed(3) || !allowed(4) { t.Fatal() } }
+func TestTransition(t *testing.T) { if next(3) != next(3) { t.Fatal() } }
+func TestChanged(t *testing.T) { ns := []int{3}; ns=append(ns,4); if len(ns)!=2 { t.Fatal() } }
+func TestDifferent(t *testing.T) { if allowed(3) != allowed(2) { t.Fatal() } }
+`,
+	})
+	items, err := Scan(t.Context(), root, 0)
+	require.NoError(t, err)
+	var findings []string
+	for _, it := range items {
+		if it.Kind == KindVacuous {
+			name, _, _ := strings.Cut(it.Text, ":")
+			findings = append(findings, name)
+		}
+	}
+	assert.ElementsMatch(t, []string{"TestSame", "TestFixture", "TestEqual"}, findings)
+	// A pre-upgrade baseline never measured these failures. Only a changed
+	// test can block until the project records a new baseline.
+	legacy := Baseline{Version: 6}
+	fresh := Unknown(items, legacy, func(it Item) bool { return strings.HasPrefix(it.Text, "TestFixture:") })
+	require.Len(t, fresh, 1)
+	assert.Contains(t, fresh[0].Text, "TestFixture")
+}
+
+func TestVacuousLengthRespectsPackageDeclaration(t *testing.T) {
+	root := lintRepo(t, map[string]string{
+		"app_test.go": `package shop
+import "testing"
+func TestLength(t *testing.T) {
+	xs := []int{1,2}
+	if len(xs)!=2 { t.Fatal("bad measured length") }
+}
+`,
+	})
+	require.Contains(t, lintItems(t, root, KindVacuous), "app_test.go:3")
+	write(t, root, "app.go", "package shop\nfunc len(xs []int) int { return 2 }\n")
+	assert.Empty(t, lintItems(t, root, KindVacuous), "the test now checks the project function")
+}

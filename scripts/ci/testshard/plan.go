@@ -67,23 +67,35 @@ func shardOf(name string, total int) int {
 
 // plan is a complete partition of one package's runnable tests.
 type plan struct {
-	names  []string   // every runnable test, sorted
-	shards [][]string // shards[i] holds the sorted names shard i owns
-	exprs  []string   // exprs[i] is the -run expression for shard i
+	owners map[string]int // planned owner for an explicit time-based assignment; nil for name hashing
+	names  []string       // every runnable test, sorted
+	shards [][]string     // shards[i] holds the sorted names shard i owns
+	exprs  []string       // exprs[i] is the -run expression for shard i
 }
 
 // newPlan partitions names into total shards and rejects any partition that is
 // empty somewhere or whose -run expression would be too long for one argument.
 func newPlan(names []string, total, maxExprBytes int) (*plan, error) {
+	return partition(names, total, maxExprBytes, nil)
+}
+
+func (p *plan) owner(name string) int {
+	if p.owners == nil {
+		return shardOf(name, len(p.shards))
+	}
+	return p.owners[name]
+}
+
+func partition(names []string, total, maxExprBytes int, owners map[string]int) (*plan, error) {
 	if total < 1 {
 		return nil, fmt.Errorf("shard total must be at least 1, got %d", total)
 	}
 	if len(names) < total {
 		return nil, fmt.Errorf("%d tests cannot fill %d shards", len(names), total)
 	}
-	p := &plan{names: names, shards: make([][]string, total), exprs: make([]string, total)}
+	p := &plan{names: names, owners: owners, shards: make([][]string, total), exprs: make([]string, total)}
 	for _, name := range names {
-		index := shardOf(name, total)
+		index := p.owner(name)
 		p.shards[index] = append(p.shards[index], name)
 	}
 	for index, owned := range p.shards {
@@ -111,7 +123,7 @@ func runExpression(names []string) string {
 
 // verify re-derives ownership from the expressions themselves, with the same
 // regexp engine `go test -run` uses, and requires every test to be selected by
-// exactly one shard, the one shardOf names. An unassigned or double-assigned
+// exactly one shard, the planned one. An unassigned or double-assigned
 // test fails here rather than going missing from a green run.
 func (p *plan) verify() error {
 	compiled := make([]*regexp.Regexp, len(p.exprs))
@@ -122,7 +134,6 @@ func (p *plan) verify() error {
 		}
 		compiled[i] = re
 	}
-	total := len(p.exprs)
 	var unassigned, doubled, misplaced []string
 	for _, name := range p.names {
 		var owners []int
@@ -136,7 +147,7 @@ func (p *plan) verify() error {
 			unassigned = append(unassigned, name)
 		case len(owners) > 1:
 			doubled = append(doubled, name)
-		case owners[0] != shardOf(name, total):
+		case owners[0] != p.owner(name):
 			misplaced = append(misplaced, name)
 		}
 	}
@@ -166,10 +177,10 @@ func (p *plan) effective(index int, skip *regexp.Regexp) int {
 	return count
 }
 
-// universeDigest identifies the exact set of tests a plan was cut from, so a
-// later step can prove every shard saw the same universe.
-func (p *plan) universeDigest() string {
-	sum := sha256.Sum256([]byte(strings.Join(p.names, "\n")))
+// Bind each manifest to the exact assignment and skip policy. Identical
+// universes and counts can still hide two incompatible timing histories.
+func (p *plan) assignmentDigest(skip string) string {
+	sum := sha256.Sum256([]byte(skip + "\x00" + strings.Join(p.exprs, "\x00")))
 	return hex.EncodeToString(sum[:])
 }
 

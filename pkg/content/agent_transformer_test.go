@@ -76,14 +76,18 @@ func TestTransformAgentForCodex_RichInstructions(t *testing.T) {
 	src := makeExecutorSource()
 	result := content.TransformAgentForCodex(src)
 
-	// S1: TOML with developer_instructions >= 200 chars
 	assert.Contains(t, result, `name = "executor"`)
 	assert.Contains(t, result, `{{with .CodexAgentModel "executor" "sonnet" "medium"}}model = "{{.}}"{{end}}`)
 	assert.Contains(t, result, `{{with .CodexAgentEffort "executor" "sonnet" "medium"}}model_reasoning_effort = "{{.}}"{{end}}`)
 	assert.Contains(t, result, "developer_instructions =")
 	assert.Contains(t, result, "{{.ProjectName}}")
-	assert.Contains(t, result, "{{if .IsFullMode}}")
-	assert.Greater(t, len(result), 200)
+	// Preserve a supplied target, but never inject one for an agent
+	// whose author specified only a behavior.
+	assert.Contains(t, result, "85%+ coverage")
+	src.Body = "Verify the purchase result."
+	plain := content.TransformAgentForCodex(src)
+	assert.Contains(t, plain, src.Body)
+	assert.NotRegexp(t, `(?i)(coverage[^\n]*%|%[^\n]*coverage)`, plain)
 }
 
 func TestTransformAgentForCodex_FileSizeLimitExemptsSpecMarkdown(t *testing.T) {

@@ -2,6 +2,7 @@ package cli
 
 import (
 	"os/exec"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/require"
@@ -40,6 +41,13 @@ func TestPath(t *testing.T){ if Enqueue()!=1 {t.Fatal()} }
 		out, err := runDebtCheckArgs(t, dir, "--coverprofile", "run.out", "--entrypoint", "example.org/run/run.go:2")
 		require.NoError(t, err, out)
 		require.Contains(t, out, tc.want)
+		cover := exec.Command("go", "tool", "cover", "-func=run.out")
+		cover.Dir = dir
+		report, err := cover.Output()
+		require.NoError(t, err)
+		fields := strings.Fields(string(report))
+		require.NotEmpty(t, fields)
+		require.Contains(t, out, "profile coverage: "+fields[len(fields)-1])
 	}
 	writeFile(t, dir, "run.go", "package stopgate\nfunc Enqueue() int { return restore() }; func restore() int { return 1 }\n")
 	cmd := exec.Command("go", "test", "-run", "TestHelper", "-coverprofile=run.out", ".")

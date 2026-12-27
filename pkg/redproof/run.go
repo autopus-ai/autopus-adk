@@ -13,9 +13,9 @@ import (
 )
 
 type outcome struct {
-	action          string // pass, fail, skip, or "" when the test did not end
-	build, timedOut bool
-	lines           []string
+	action                                 string // pass, fail, skip, or "" when the test did not end
+	build, timedOut, crashed, unsuccessful bool
+	lines                                  []string
 }
 
 func (o outcome) says(phrase string) bool {
@@ -45,7 +45,7 @@ func (o Options) run(ctx context.Context, overlay string) (outcome, error) {
 // read keeps the result and the output of the named test and its subtests.
 // A panic is printed under the test go was running, so it is kept too.
 func (o Options) read(res verifygate.Captured) outcome {
-	out := outcome{timedOut: res.TimedOut}
+	out := outcome{timedOut: res.TimedOut, unsuccessful: res.Exit != 0}
 	var rest []string
 	ended := false
 	sc := bufio.NewScanner(bytes.NewReader(res.Output))
@@ -66,6 +66,9 @@ func (o Options) read(res verifygate.Captured) outcome {
 				rest = append(rest, text)
 			}
 			continue
+		}
+		if strings.HasPrefix(text, "panic:") || strings.HasPrefix(text, "fatal error:") {
+			out.crashed = true
 		}
 		if trimmed := strings.TrimSpace(text); trimmed != "" && !strings.HasPrefix(trimmed, "--- ") && !strings.HasPrefix(trimmed, "=== ") {
 			out.lines = append(out.lines, trimmed)

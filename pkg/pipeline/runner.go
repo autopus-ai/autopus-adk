@@ -23,11 +23,7 @@ type RunConfig struct {
 	// LearnStore is the optional learning store for recording gate failures.
 	// When nil, learning hooks are silently skipped.
 	LearnStore *learn.Store
-	// CoverageThreshold is the minimum coverage percentage for the coverage
-	// gap hook. Zero disables the hook. Callers resolve it from the project's
-	// workflow.coverage_threshold, which defaults to
-	// config.DefaultCoverageThreshold, so zero here means the project opted
-	// out rather than never having been asked.
+	// CoverageThreshold activates gap learning only for positive project thresholds.
 	CoverageThreshold float64
 	// DelegationSafety configures runtime depth and authenticity checks.
 	DelegationSafety DelegationContext

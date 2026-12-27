@@ -104,4 +104,4 @@ def test_add(a: int, b: int, expected: int) -> None:
 - [ ] `mypy .` — zero type errors
 - [ ] `ruff check .` — zero linting issues
 - [ ] `ruff format --check .` — code is formatted
-- [ ] Coverage 85%+
+- [ ] A plausible regression fails the intended assertion. Report gaps and honor explicit project thresholds.

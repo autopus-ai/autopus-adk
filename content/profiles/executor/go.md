@@ -127,5 +127,5 @@ WHEN creating or modifying database migration files (SQL migration scripts):
 - [ ] `go test -race ./...` — all tests pass, no data races
 - [ ] `go vet ./...` — no issues
 - [ ] `golangci-lint run` — no warnings
-- [ ] Coverage 85%+
+- [ ] A plausible regression fails the intended assertion. Report gaps and honor explicit project thresholds.
 - [ ] `go build ./...` — compiles cleanly
