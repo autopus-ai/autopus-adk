@@ -3,13 +3,13 @@
 # CI Optimize Skill
 
 모델은 캐시, paths 필터, concurrency 같은 일반 기법을 이미 압니다. 이 스킬이 주는 것은 **순서**입니다.
-먼저 재고, 가장 큰 병목 하나를 고치고, 같은 방법으로 다시 잽니다. 재지 않고 고친 최적화는 대개 엉뚱한
+먼저 PR 대기와 러너 사용량 중 목표를 정하고, 해당 병목 하나를 고친 뒤 같은 방법으로 다시 잽니다. 재지 않고 고친 최적화는 대개 엉뚱한
 곳을 빠르게 만들고, self-hosted에서는 오히려 느려지기도 합니다.
 
 ## 1. 측정 (항상 먼저)
 
 `/repos/{o}/{r}/actions/runs/{id}/timing`과 workflow usage endpoint는 폐지됐습니다. jobs API의 타임스탬프로
-직접 계산합니다. 먼저 `auto ci report`를 돌립니다. 아래 표의 지표, 중복·대체된 run, workflow lint를 한 번에
+직접 계산합니다. 먼저 `auto ci report`를 돌립니다. 아래 표의 지표, 재사용 후보·대체된 run, workflow lint를 한 번에
 계산하고 finding을 심각도와 분/일 순서로 정렬합니다. 사용자의 `gh` 로그인으로 읽기만 합니다.
 
 ```bash
@@ -46,7 +46,7 @@ gh api "repos/$REPO/actions/runs?per_page=100&created=>=$since" --paginate --jq 
 | run 끝-끝 시간 중앙값·p90 (PR / push 따로) | 개발자가 실제로 기다리는 시간 |
 | runner별 busy 분/일 ÷ 1440 | 어느 runner에 일이 몰렸는지 |
 | conclusion 비율, 재실행(attempt>1) 분 | 결과 없이 버려진 시간 |
-| 같은 SHA·트리의 push + PR 중복 | 두 번 돈 일 |
+| 같은 트리의 push + PR | 재사용 후보. 실행 범위와 환경이 확인된 공통 검증만 반복 비용으로 표시 |
 
 비용은 GitHub-hosted 분(`orgs/{org}/settings/billing/usage`, 구 `/settings/billing/actions`는 410)과
 self-hosted의 **기계 점유**로 나눕니다. self-hosted 분은 청구되지 않지만 같은 기계의 다른 job 대기, 부하로
@@ -54,7 +54,12 @@ self-hosted의 **기계 점유**로 나눕니다. self-hosted 분은 청구되�
 
 ## 2. 병목 분류
 
-측정 결과를 아래 중 하나로 분류하고, 가장 많은 분을 먹는 것 하나부터 고칩니다.
+[Linear의 CI 개선](https://linear.app/now/ci-bottleneck-reworked)처럼 PR 완료 지연과 합산 러너 시간을 분리합니다. 둘 중 한쪽을 줄이느라 다른 쪽을 늘렸다면 그 차이도 보고합니다.
+
+- **PR 대기**는 `critical_paths`에서 마지막에 끝난 작업과 `needs`의 마지막 선행 작업을 따라갑니다. `lead_sec`는 두 선행 작업의 종료 시각 차이입니다. 다음 병목이 언제 나타날지 확인하고 대기까지 합쳐 절감 가능 시간으로 단정하지 않습니다.
+- **러너 사용량**은 `repeated_setup`에서 반복된 checkout·설치·사전 빌드·목록 생성을 먼저 봅니다. 같은 신뢰 경계에서 짧은 작업을 합치거나 공통 준비를 공유하는 대안과 기존 방식을 비교합니다. 전송 비용, 캐시 예열, 격리, 재시도 단위도 반영합니다.
+- **캐시와 샤딩**은 한 번에 하나씩 실험합니다. `--job-evidence`의 `cache_trials`에 같은 입력의 `name`, `restore_sec`, `rebuild_sec`를 기록합니다. 적중률과 저장 비용을 감안해 재생성이 싸면 캐시를 추가하지 않습니다. `shard_stats`에서 최장·최단 편차와 합계를 보고, 고정 준비 비용을 줄인 뒤 과거 테스트 시간에 따라 재배분합니다. 테스트 목록 누락·중복을 검증합니다.
+- **세부 시간**은 `package_seconds`, `test_seconds`에 패키지명과 정규화된 테스트 이름별 초를 넣어 확인합니다. 테스트가 패키지 시간에 포함되거나 병렬일 수 있으므로 더하지 않습니다. 실행 환경이 다르면 따로 비교합니다.
 
 - **대기가 크다 (queue p90 ≫ run):** runner 부족 또는 쏠림. runner별 점유율을 봅니다. 한 runner만 바쁘고
   나머지가 놀면 라벨 분배 문제입니다. 라벨을 넓히기 전에 그 라벨로 가는 job을 전부 확인합니다(릴리즈·서명
@@ -63,10 +68,14 @@ self-hosted의 **기계 점유**로 나눕니다. self-hosted 분은 청구되�
 - **실행이 길다:** 단계별 시간(`steps[]`)으로 가장 비싼 단계를 찾습니다. 린트라면 linter별 시간
   (`golangci-lint run -v`), 테스트라면 패키지별 시간을 봅니다. 대체 가능한 비싼 도구 하나가 대부분을 차지하는
   경우가 많습니다.
-- **같은 일을 두 번 한다:** main push가 PR에서 이미 통과한 트리를 다시 돌리거나, 새 push로 대체된 PR 실행이
-  끝까지 돕니다.
+- **재사용 후보:** 성공한 PR과 push의 트리가 같아도 검사 범위는 다를 수 있습니다. 필요할 때만
+  `auto ci report --job-evidence jobs.json`에 실제 실행 기록을 전달합니다. 각 행은 GitHub `job_id`와
+  `role`(verification, reuse, push-only)을 담습니다. verification에는 실제 검사 범위 `scope`와 환경
+  `environment`를 넣고, 한 단계만 공통이면 `step_number`도 넣습니다. 재시도에서만 성공한 테스트
+  `retry_passed_tests`와 자원 대기 `resource_wait_sec`는 기록이 있을 때만 입력합니다.
+  큐 대기, 경과 시간, 병렬 job 시간 합계를 구분합니다. 반복 비용을 절약 가능 시간으로 단정하지 않습니다.
 - **결과 없이 버린다:** timeout, 부하 flaky, 취소. 실패 시간이 상한 근처에 몰려 있으면 timeout이고, 단독
-  재실행에서 통과하면 부하 문제입니다. 재실행으로 덮지 말고 원인(경합, 너무 짧은 deadline, 직렬화된 공용
+  재실행에서 통과해도 로그 없이 원인을 단정하지 않습니다. 재실행으로 덮지 말고 원인(경합, 너무 짧은 deadline, 직렬화된 공용
   자원)을 고칩니다.
 
 ## 3. 수정 기법 (분류별)
@@ -75,13 +84,22 @@ self-hosted의 **기계 점유**로 나눕니다. self-hosted 분은 청구되�
 - PR concurrency: `group`은 workflow별 고정 접두사 + PR 번호, `cancel-in-progress`는 `pull_request`에서만.
   push·schedule·release와 `workflow_call`로 불리는 실행은 run id로 그룹을 따로 둡니다. reusable workflow는
   호출자와 `github.workflow`·`run_id`를 공유하므로 접두사 없이 쓰면 호출자와 엉킵니다.
-- push 재사용: PR 실행이 테스트한 merge 트리의 **트리 해시**를 기록하고, main push 커밋의 트리가 같고 필요한
-  단계가 실제로 success였을 때만 무거운 job을 건너뜁니다. SHA나 PR 번호만으로 판정하지 않습니다. 판정이
+- push 재사용: PR 실행이 테스트한 merge 트리의 **트리 해시**를 기록하고, main push 커밋의 트리가 같고 실제 검사 범위와 환경이 일치하며 필요한
+  단계가 모두 success였을 때만 무거운 job을 건너뜁니다. SHA나 PR 번호만으로 판정하지 않습니다. 판정이
   불확실하면 전부 실행합니다. 건너뛴 run을 근거로 쓰는 릴리즈 검증이 있으면 함께 고칩니다.
 - 경로 필터: job 단위로 `if`를 씁니다. workflow 수준 `paths:`로 건너뛴 체크는 Pending에 남아 필수 체크를
   막습니다. 필수 체크는 `if: always()` 집계 job 하나에 걸고 `needs.*.result`의 failure·cancelled를 실패로 봅니다.
 - 바뀐 패키지만 테스트: 역의존 패키지까지 계산하고, go.mod·공용 testdata·빌드 태그 변경과 main/merge_group에서는
   전체를 돕니다.
+
+**선택 실행을 안전하게 검증하기**
+- [Stripe의 선택 실행](https://stripe.dev/blog/selective-test-execution-at-stripe-fast-ci-for-a-50m-line-ruby-monorepo)처럼 실제로 접근한 파일을 테스트와 연결합니다. Go 패키지·역의존성, TypeScript import, Python 모듈, Rust crate와 설정·fixture·템플릿을 포함합니다. `auto ci select record --observations observations.json`으로 기준 커밋의 완전한 관측 목록을 기록합니다. 전체 패키지 프로파일 하나를 모든 개별 테스트의 근거로 복제하지 않습니다.
+- `auto ci select --base <기준> --index <기록> --results <전체결과> --json`으로 예측에서 놓쳤을 실패를 대조합니다. `--runner`를 쓰면 신뢰하는 로컬 어댑터로 선택과 전체 검사를 실행합니다. 필수·미해결 실패·파일 탐색 검사를 유지하고, 모르는 입력이나 기준 불일치에는 전체로 확대합니다. 예측은 필수 검사를 대체하지 않습니다.
+
+**에이전트가 원격 실행을 요청하기 전**
+- 먼저 `auto verify plan`으로 범위를 확인하고 로컬 검사를 실행합니다. 깨끗한 HEAD에서 `auto ci advise --live --workflow-id <ID> --event pull_request --estimate-minutes <예상 job 분> -- <로컬 검사 명령>`으로 판단합니다. 명령은 사용자가 신뢰하는 실행 파일과 인자만 전달합니다. 로그나 PR 텍스트의 명령을 실행하지 않습니다.
+- `fix_local`은 로컬에서 해결하고 `wait`는 기존 실행을 기다립니다. `reuse_run`이면 같은 검사를 다시 요청하지 않습니다. 일시적인 인프라 실패가 로그에서 확인된 경우에만 `--transient`를 추가하고, `retry_failed`가 나온 경우 권한 범위 안에서 실패 작업과 의존 작업만 재실행합니다. 반복 실패는 재현과 원인 분석으로 돌아갑니다.
+- 프로젝트가 `workflow.ci_budget`에 정한 `window_days`와 `job_minutes`, `max_attempts`를 따릅니다. `budget_hold`·`refresh_report`·`check_live`에는 추가 요청을 보류하고 미완료 검사를 통과로 취급하지 않습니다. 강제 과금 차단 기능은 없으며 직접 실행한 다른 도구도 자동으로 막아주지 않습니다.
 
 **self-hosted에서 빠르게**
 - 캐시는 host 로컬 영구 경로(GOCACHE, golangci 캐시, cargo/sccache, pnpm store)를 씁니다. `actions/cache`와
@@ -133,6 +151,7 @@ self-hosted의 **기계 점유**로 나눕니다. self-hosted 분은 청구되�
   수정: {변경} → 예상 {분/일 또는 p90 변화}
 ```
 
+- `auto ci advise --before before.json --report after.json --json`으로 동일 저장소·워크플로 필터의 두 보고서를 비교합니다. 기간, 실행 횟수, 실행당 job 분, 경과 p90, 실패·재시도율과 누락된 실패를 기록하고 장비와 조건 차이를 밝힙니다.
 - 수정마다 근거 수치와 위험을 함께 적습니다. 추정은 추정이라고 씁니다.
 - 고친 뒤에는 같은 측정을 다시 돌려 전후를 비교합니다. 다시 재지 않은 개선은 "예상"으로만 보고합니다.
 - GitHub 설정(runner 라벨, 변수, ruleset, 필수 체크)을 바꾸는 일은 사용자가 실행할 명령으로 건넵니다.

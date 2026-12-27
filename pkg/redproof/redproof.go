@@ -17,7 +17,7 @@ import (
 	"time"
 )
 
-// Verdict is what the pair of runs showed.
+// Verdict is the result of the isolated regression check.
 type Verdict string
 
 const (
@@ -109,7 +109,7 @@ func Check(ctx context.Context, o Options) (Report, error) {
 		return r.with(Inconclusive, "the unbroken tree does not build", before.lines...), nil
 	case before.action == "":
 		return r.with(Inconclusive, "no test named "+o.Test+" ran in "+o.Package, before.lines...), nil
-	case before.action != "pass":
+	case before.action != "pass" || before.unsuccessful:
 		return r.with(Inconclusive, "the test does not pass on the unbroken tree ("+before.action+")", before.lines...), nil
 	case before.says(o.Expect):
 		return r.with(Inconclusive, "the passing run prints the expected phrase too, so it does not name the failure"), nil
@@ -123,19 +123,30 @@ func Check(ctx context.Context, o Options) (Report, error) {
 		return r.with(WrongReason, "the broken run did not finish within "+o.Timeout.String(), after.lines...), nil
 	case after.build:
 		return r.with(BuildFailed, "the broken code does not compile, so the test never ran", after.lines...), nil
-	case after.action == "pass":
+	case after.crashed:
+		return r.with(WrongReason, "the broken run crashed", after.lines...), nil
+	case after.action == "pass" && !after.unsuccessful:
 		if unused, err := o.unused(ctx, scratch, overlay); err != nil {
 			return r, err
 		} else if unused != "" {
 			return r.with(Inconclusive, "the test does not build "+unused+", so breaking it shows nothing"), nil
 		}
 		return r.with(Survived, "the test passes on the broken code: it does not check this"), nil
-	case after.action != "fail":
+	case after.action != "fail" || !after.unsuccessful:
 		return r.with(WrongReason, "the test did not fail on the broken code ("+cmpOr(after.action, "it never finished")+")", after.lines...), nil
 	case !after.says(o.Expect):
 		return r.with(WrongReason, "the test failed without the expected phrase", after.lines...), nil
 	}
-	return r.with(Proven, "the test passes on the tree and fails on the broken code with the expected phrase", after.lines...), nil
+	// A change to the fixture or environment can outlive the overlay.
+	// Recheck only a prospective proof, without charging surviving mutants.
+	restored, err := o.run(ctx, "")
+	if err != nil {
+		return r, err
+	}
+	if restored.action != "pass" || restored.unsuccessful || restored.timedOut || restored.build || restored.says(o.Expect) {
+		return r.with(Inconclusive, "the original test did not pass cleanly after the overlay", restored.lines...), nil
+	}
+	return r.with(Proven, "the intended assertion failed on the broken code and the original passed before and after", after.lines...), nil
 }
 
 func writeOverlay(file string, replace map[string]string) error {

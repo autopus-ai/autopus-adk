@@ -35,7 +35,7 @@ jobs:
   #   test-cli        internal/cli shards, race + coverage, then the
   #                   integration-tagged lane for the same shard
   #   test            aggregator: every job above passed, the shards cover
-  #                   internal/cli exactly, merged coverage meets the threshold
+  #                   internal/cli exactly, merged coverage is reported
   #
   # The job named `test` stays the single check that means "unit gate passed".
   build:
@@ -53,6 +53,18 @@ jobs:
 
       - name: Build
         run: go build ./...
+
+      - name: Check for vacuous and skipped tests
+        shell: bash
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -euo pipefail
+          # A new release tag has no previous tip.
+          if [[ -z "$BASE_SHA" || "$BASE_SHA" =~ ^0+$ ]]; then
+            BASE_SHA=HEAD^
+          fi
+          go run ./cmd/auto debt check --tests-only --base "$BASE_SHA"
 
       - name: Test harness benchmark contracts
         run: PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s scripts/benchmarks/harness -p 'test_*.py'
@@ -337,7 +349,7 @@ jobs:
       # internal/cli shard overlap on blocks that more than one lane touches.
       # `go tool cover` adds the counts of identical blocks, so the merged
       # total is the coverage of the union of everything that ran.
-      - name: Merge coverage and enforce the threshold
+      - name: Merge coverage and report gaps
         shell: bash
         run: |
           set -euo pipefail
@@ -350,12 +362,13 @@ jobs:
           cli_profiles=(coverage-artifacts/ci-coverage-cli-*/coverage-cli.out)
           cli_manifests=(coverage-artifacts/ci-coverage-cli-*/manifest-unit.txt)
           # Exactly one profile per reporting unit shard, and at least one shard.
-          ((${#cli_profiles[@]} > 0))
-          ((${#cli_profiles[@]} == ${#cli_manifests[@]}))
+          if ((${#cli_profiles[@]} == 0 || ${#cli_profiles[@]} != ${#cli_manifests[@]})); then
+            echo "::error::Missing CLI shard coverage"
+            exit 1
+          fi
           mode="$(head -n 1 "${profiles[0]}")"
           for profile in "${profiles[@]}"; do
-            [[ -s "$profile" ]]
-            [[ "$(head -n 1 "$profile")" == "$mode" ]]
+            [[ -s "$profile" && "$(head -n 1 "$profile")" == "$mode" ]] || exit 1
           done
           {
             printf '%s\n' "$mode"
@@ -363,15 +376,14 @@ jobs:
               tail -n +2 "$profile"
             done
           } > coverage.out
-          COVERAGE=$(go tool cover -func=coverage.out | grep total | awk '{print $3}' | tr -d '%')
-          echo "Total coverage: ${COVERAGE}%"
-          THRESHOLD=${COVERAGE_THRESHOLD:-85}
-          if [ "$(echo "$COVERAGE < $THRESHOLD" | bc -l)" -eq 1 ]; then
-            echo "::error::Coverage ${COVERAGE}% is below threshold ${THRESHOLD}%"
-            exit 1
-          fi
-        env:
-          COVERAGE_THRESHOLD: "85"
+          go tool cover -func=coverage.out > coverage-functions.txt
+          grep '^total:' coverage-functions.txt
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: coverage-report
+          path: coverage-functions.txt
+          if-no-files-found: error
 
   integration-packages:
     name: integration-packages

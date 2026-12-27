@@ -492,7 +492,7 @@ IMPORTANT: You MUST run automated quality checks via the Bash tool before the TR
 #### [REQUIRED] Step 2: TRUST 5 Analysis
 
 Analyze all changed files against each TRUST dimension:
-- **T**ested: test coverage, edge cases
+- **T**ested: independent assertions for changed behavior, boundaries and errors. Use coverage to find gaps. Honor explicit project thresholds.
 - **R**eadable: naming, complexity, comments
 - **U**nified: style consistency, patterns
 - **S**ecured: input validation, secrets, OWASP

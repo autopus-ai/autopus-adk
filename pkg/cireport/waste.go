@@ -5,15 +5,17 @@ import (
 	"sort"
 )
 
-// Duplicate is a sampled push run whose commit tree a successful PR run of
-// the same workflow had already tested.
+// Duplicate retains the legacy wire key for a same-tree reuse candidate.
+// A nil Minutes means the repeated verification time is unknown.
 type Duplicate struct {
-	Workflow  string  `json:"workflow"`
-	PushRunID int64   `json:"push_run_id"`
-	PRRunID   int64   `json:"pr_run_id"`
-	SHA       string  `json:"sha"`
-	Tree      string  `json:"tree"`
-	Minutes   float64 `json:"minutes"`
+	Workflow  string              `json:"workflow"`
+	PushRunID int64               `json:"push_run_id"`
+	PRRunID   int64               `json:"pr_run_id"`
+	SHA       string              `json:"sha"`
+	Tree      string              `json:"tree"`
+	Minutes   *float64            `json:"minutes"`
+	Estimate  string              `json:"estimate"`
+	Jobs      []PushJobComparison `json:"jobs"`
 }
 
 // Superseded is a PR run that kept running after a newer run of the same
@@ -34,29 +36,24 @@ func duplicates(ds Dataset) []Duplicate {
 	out := []Duplicate{}
 	for _, push := range ds.Sampled {
 		tree, ok := ds.Trees[push.HeadSHA]
-		if push.Event != "push" || !ok {
+		if push.Event != "push" || !ok || tree == "" || push.WorkflowID <= 0 || push.HeadSHA == "" || push.CreatedAt.IsZero() {
 			continue
 		}
 		var match *Run
 		for i := range ds.Runs {
 			pr := ds.Runs[i]
-			if !isPREvent(pr.Event) || pr.Conclusion != "success" || pr.WorkflowID != push.WorkflowID ||
-				!pr.CreatedAt.Before(push.CreatedAt) || ds.Trees[pr.HeadSHA] != tree {
+			if pr.Event != "pull_request" || pr.Conclusion != "success" || pr.WorkflowID != push.WorkflowID ||
+				pr.CreatedAt.IsZero() || pr.UpdatedAt.Before(pr.CreatedAt) || pr.UpdatedAt.After(push.CreatedAt) || !pr.CreatedAt.Before(push.CreatedAt) || ds.Trees[pr.HeadSHA] != tree {
 				continue
 			}
-			if match == nil || pr.CreatedAt.After(match.CreatedAt) {
+			if match == nil || pr.UpdatedAt.After(match.UpdatedAt) || (pr.UpdatedAt.Equal(match.UpdatedAt) && pr.ID > match.ID) {
 				match = &ds.Runs[i]
 			}
 		}
 		if match == nil {
 			continue
 		}
-		var minutes float64
-		for _, j := range ds.Jobs[push.ID] {
-			minutes += j.RunSeconds() / 60
-		}
-		out = append(out, Duplicate{Workflow: push.Name, PushRunID: push.ID, PRRunID: match.ID, SHA: push.HeadSHA,
-			Tree: tree, Minutes: round3(minutes)})
+		out = append(out, ds.compareRuns(*match, push, tree))
 	}
 	return out
 }

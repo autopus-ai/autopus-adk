@@ -14,9 +14,14 @@ Routing never waives applicable gates or changes the user's model preferences.
 
 Reproduce bugs and write meaningful tests before behavior changes. Run the affected
 behavior and applicable checks before declaring completion. Honor explicit project
-quality thresholds; do not invent universal file-size or coverage limits. Keep
+quality thresholds. Use coverage to locate untested changes. Never add tests
+just to raise a percentage. Verify a plausible regression fails the intended
+assertion. Do not invent universal file-size or coverage limits. Keep
 permissions, user-owned files, and security/data-loss boundaries intact. Obtain
 approval for destructive or production actions.
+Before requesting additional CI, run relevant local checks, consult existing
+runs and respect project budgets (see `auto ci advise`). A test selection
+prediction never replaces required checks. Investigate repeated failures.
 For greenfield dependencies or requested migrations, verify versions with primary
 sources. Preserve existing brownfield major versions unless migration is requested.
 

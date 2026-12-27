@@ -1129,7 +1129,7 @@ auto ci report --repo owner/name --since 30d --workflow ci.yaml --json
 
 It ranks findings by severity, then minutes per day, each with its numbers: jobs that wait longer for a
 runner than they run, the most expensive jobs (median and p90), minutes lost to failed, cancelled, and
-rerun attempts, push runs whose commit tree a successful PR run of the same workflow already tested, PR
+rerun attempts, same-tree PR/push pairs to review for potential reuse, PR
 runs that kept running after a newer push, and self-hosted runners that are saturated or unevenly
 loaded. A lint of the local `.github/workflows` adds jobs without `timeout-minutes`, PR workflows without
 a cancelling concurrency group, groups that would also cancel push, release, or `workflow_call` runs,
@@ -1137,6 +1137,21 @@ public-repo PR jobs on self-hosted runners that fork PRs can reach, `pull_reques
 PR head, and release or publish jobs sharing a `runs-on` label with PR lanes. `--json` carries every table.
 Requests are bounded (`--max-requests`, default 1000; at most 4 at a time) and cached for the run only.
 When runs exceed `--limit-runs`, totals are scaled by the reported factor.
+
+A tree match alone carries no savings estimate. `run_timings` separates queue delay, elapsed seconds and
+summed job seconds. The existing `duplicates` array lists candidates. Its `minutes` field is null for unknown
+overlap. Use [optional job evidence](docs/design/ci-reuse.md) to measure repeated checks and report
+observed resource waits and retry-only passes. These observations are never extrapolated.
+
+To reduce merge delay, inspect the last prerequisite at each gate. For runner usage, compare repeated
+setup, shard spread and measured cache restore versus rebuild costs. See [CI diagnostics](docs/design/ci-diagnostics.md).
+Use [auto ci select](docs/design/ci-select.md) to compare predicted tests with a full run, and
+[auto ci advise](docs/design/ci-advice.md) to compare reports or check the project budget before requesting CI.
+
+```sh
+auto ci select --base origin/main --index /tmp/index.json --results /tmp/full.json --json
+auto ci advise --before /tmp/before.json --report /tmp/after.json --json
+```
 
 **CPU leases for shared hosts.** GitHub Actions has no job priority, so on a self-hosted machine with
 several runners the real problem is contention: every job sets `GOMAXPROCS` and `go test -p` to the full

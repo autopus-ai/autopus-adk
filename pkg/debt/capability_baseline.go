@@ -15,8 +15,8 @@ const KindRoleUnit Kind = "role-unit"
 
 // baselineVersion 3 records capability items, role units and the known
 // tables; 4 raw writes and vacuous tests; 5 duplicate Go rules;
-// 6 duplicate Python, Rust and TypeScript rules.
-const baselineVersion = 6
+// 6 duplicate Python, Rust and TypeScript rules; 7 non-independent Go assertions.
+const baselineVersion = 7
 
 // Current reports a baseline that measured every kind. One written before
 // a kind existed knows none of its items: a check against it judges that
@@ -33,7 +33,12 @@ func sinceVersion(it Item) int {
 		return 5
 	case KindCapability, KindTable, KindDeclaration:
 		return 3
-	case KindUnsafeWrite, KindVacuous, KindSafeHelper:
+	case KindVacuous:
+		if strings.HasPrefix(it.Key, independentCheckPrefix) {
+			return 7
+		}
+		return 4
+	case KindUnsafeWrite, KindSafeHelper:
 		return 4
 	}
 	return 0
@@ -82,7 +87,7 @@ func knownUnit(it Item, known map[string]bool) bool {
 
 // ErrUnjudged refuses to record previously unmeasured items
 // when nothing says which of them the change added.
-var ErrUnjudged = errors.New("the baseline predates some measured kinds (roles, tables, raw writes, vacuous tests, duplicate rules), and no base to compare the change with was found: " +
+var ErrUnjudged = errors.New("the baseline predates some measured kinds (roles, tables, raw writes, vacuous tests, duplicate rules, non-independent assertions), and no base to compare the change with was found: " +
 	"pass --base <ref> (the branch the change started from) so new ones are refused, or --force to record them all")
 
 func (b Baseline) hasUnmeasured(items []Item) bool {

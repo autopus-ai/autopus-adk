@@ -37,6 +37,8 @@ type fileEntry struct {
 	Physical     int
 	Counted      int // the size-limit line count, -1 until measured
 	Rules        []ruleFact
+	Predicates   []string
+	ShadowsLen   string
 	Lists        []shape     // value lists, for parallel implementations
 	Types        []shape     // record types and their fields
 	Caps         []capHit    // role evidence in code (capability items)
@@ -61,7 +63,7 @@ type index struct {
 }
 
 // indexVersion changes whenever what an entry holds changes.
-const indexVersion = 32
+const indexVersion = 34
 
 // minScanPerCall is how many changed files a scan reads past its deadline.
 var minScanPerCall = 64
@@ -199,7 +201,7 @@ func scanFile(root, f string, fi os.FileInfo, custom []customRole) *fileEntry {
 	if !product && !verifygate.IsMaintainedCode(root, f) {
 		e.GeneratedExports = generatedTSExports(root, f)
 		if verifygate.IsTest(f) && !strings.Contains("/"+f, "/testdata/") {
-			e.Vac, e.Circ = testFacts(root, f)
+			e.Vac, e.Circ = e.testFacts(root, f)
 		}
 		return e
 	}
@@ -246,7 +248,8 @@ func (e *fileEntry) productSyntax(f string, data []byte, lines []string, custom 
 			e.Circ = circularGoFile(f, set, tree)
 			e.ContextFacts = contextFacts(set, tree, custom)
 			e.Types = goTypes(set, tree)
-			e.Rules = goRules(f, set, tree)
+			e.Rules, e.Predicates = goRules(f, set, tree)
+			e.ShadowsLen = shadowsLen(tree)
 		}
 	} else {
 		if len(data) <= maxScanBytes {

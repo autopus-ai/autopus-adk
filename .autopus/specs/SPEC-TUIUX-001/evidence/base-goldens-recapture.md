@@ -676,3 +676,9 @@ RC에 TUIUX 밖의 생성 내용 변경이 더 들어오면 golden은 다시 깨
 - 기록: `UPDATE_GOLDEN=1 go test ./internal/cli -run '^(TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput|TestInitReview_S6ShowsTheSettingsBeforeAnyWrite)$'`.
 - 차이: NPD 다섯 개의 checksum만 바뀐다. 더해지거나 사라진 경로는 없다.
 - 검증: 기록 뒤 두 테스트가 env 없이 통과한다.
+
+## 2026-12-27 · CI 진단과 동작 중심 테스트 (#504, #505, #506)
+
+- 커버리지 기준을 명시하지 않은 프로젝트에 85를 기록하지 않는다. 생성된 에이전트와 검토·테스트 스킬은 독립적인 기대값과 실패 경로를 요구한다. 공통 지침은 CI 요청 전에 기존 실행과 예산을 확인한다.
+- `UPDATE_GOLDEN=1 go test -count=1 ./internal/cli -run '^(TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput|TestPanermS16_SpecReviewReceiptMatchesBGolden)$'`로 기록한다. 이후 기록 모드를 끄고 `TestInitReview_S6ShowsTheSettingsBeforeAnyWrite`까지 포함해 검증한다. 이 검사는 기록 대상인 init-in.npd를 읽는다.
+- NPD 7개의 바뀐 해시 133개가 Linux CI의 실제 출력과 일치했다. 파일 경로 목록과 stdout은 유지됐다. SPEC 검토 영수증은 계획 템플릿에서 커버리지 목표를 바꿔 plan.md 해시 두 곳과 전체 지문만 달라졌다.

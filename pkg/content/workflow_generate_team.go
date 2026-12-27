@@ -52,8 +52,7 @@ const planSchemaJS = `const PLAN_SCHEMA = {
 // deterministic dispatcher interposition point. A segment ENDS after every
 // phase that requires a Go-side barrier before the next phase runs:
 //   - gate_build_test: the build/test exit-code gate.
-//   - the coverage-gated phase (CoverageThreshold > 0, i.e. testing): the
-//     coverage gate runs after it.
+//   - testing, even without a percentage target, and any custom coverage gate.
 //   - the review phase (VerifyVotes > 0, i.e. review): the review barrier runs
 //     after it.
 //
@@ -93,9 +92,9 @@ func deriveTeamWorkflowJS(schema workflow.Schema) string {
 
 	// Partition phases into N segments. A segment ends after any phase that
 	// needs a deterministic dispatcher interposition before the next phase:
-	// gate_build_test, the coverage-gated phase, or the review phase.
+	// gate_build_test, testing, an optional coverage gate, or the review phase.
 	isSegmentBoundary := func(p workflow.PhaseDef) bool {
-		return p.ID == gateBuildTestID || p.CoverageThreshold > 0 || p.VerifyVotes > 0
+		return p.ID == gateBuildTestID || p.ID == "testing" || p.CoverageThreshold > 0 || p.VerifyVotes > 0
 	}
 	var segments [][]workflow.PhaseDef
 	var cur []workflow.PhaseDef
@@ -161,7 +160,7 @@ func writeTeamPhaseBlock(sb *strings.Builder, p workflow.PhaseDef, model, effort
 		case "annotation":
 			prompt = "Scan and apply @AX annotations for SPEC ${ctx.spec || ''} in ${ctx.workingDir || ''}"
 		case "testing":
-			prompt = "Run and verify tests for SPEC ${ctx.spec || ''} in ${ctx.workingDir || ''}"
+			prompt = "Run and verify tests for SPEC ${ctx.spec || ''} in ${ctx.workingDir || ''}. Check that broken behavior fails the relevant assertion. Never add tests just to increase coverage."
 		default:
 			prompt = fmt.Sprintf("Execute %s agent for SPEC ${ctx.spec || ''} in ${ctx.workingDir || ''}", role)
 		}

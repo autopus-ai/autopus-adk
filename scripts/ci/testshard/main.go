@@ -32,13 +32,13 @@ func main() {
 
 func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	if len(args) == 0 {
-		fmt.Fprintln(stderr, "usage: testshard plan|verify [flags]")
+		fmt.Fprintln(stderr, "usage: testshard plan|compare|verify [flags]")
 		return 2
 	}
 	var err error
 	switch args[0] {
-	case "plan":
-		err = runPlan(args[1:], stdin, stdout, stderr)
+	case "plan", "compare":
+		err = runPlan(args[0], args[1:], stdin, stdout, stderr)
 	case "verify":
 		err = runVerify(args[1:], stdout, stderr)
 	default:
@@ -52,9 +52,11 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	return 0
 }
 
-func runPlan(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
-	flags := flag.NewFlagSet("plan", flag.ContinueOnError)
+func runPlan(action string, args []string, stdin io.Reader, stdout, stderr io.Writer) error {
+	flags := flag.NewFlagSet(action, flag.ContinueOnError)
 	flags.SetOutput(stderr)
+	timings := flags.String("timings", "", "successful go test -json history for this lane")
+	pkg := flags.String("package", "", "exact import path to read from -timings")
 	total := flags.Int("total", 0, "number of shards")
 	index := flags.Int("index", -1, "zero-based shard to print")
 	lane := flags.String("lane", "default", "lane label recorded in the manifest")
@@ -65,7 +67,13 @@ func runPlan(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
-	if *total < 1 || *index < 0 || *index >= *total {
+	if flags.NArg() != 0 || (*timings == "") != (*pkg == "") {
+		return fmt.Errorf("supply -timings and -package together and no positional arguments")
+	}
+	if action == "compare" && (*timings == "" || *index != -1 || *manifestPath != "" || *namesPath != "") {
+		return fmt.Errorf("compare requires -timings and -package and prints all shards without -index, -names or -manifest")
+	}
+	if *total < 1 || (action == "plan" && (*index < 0 || *index >= *total)) {
 		return fmt.Errorf("shard index %d is outside 0..%d", *index, *total-1)
 	}
 	var skipRE *regexp.Regexp
@@ -79,22 +87,21 @@ func runPlan(args []string, stdin io.Reader, stdout, stderr io.Writer) error {
 	if err != nil {
 		return err
 	}
-	p, err := newPlan(names, *total, *maxBytes)
+	if len(names) < *total {
+		return fmt.Errorf("%d tests cannot fill %d shards", len(names), *total)
+	}
+	opts := planInputs{names: names, total: *total, maxBytes: *maxBytes, skip: skipRE}
+	if action == "compare" {
+		return opts.compare(*timings, *pkg, stdout)
+	}
+	p, err := opts.selectPlan(*timings, *pkg, stderr)
 	if err != nil {
 		return err
-	}
-	if err := p.verify(); err != nil {
-		return err
-	}
-	for i := range p.shards {
-		if p.effective(i, skipRE) == 0 {
-			return fmt.Errorf("shard %d of %d has nothing left to run after -skip", i, *total)
-		}
 	}
 	m := manifest{
 		Lane: *lane, Shard: *index, Total: *total, Tests: len(p.names),
 		Assigned: len(p.shards[*index]), Effective: p.effective(*index, skipRE),
-		Universe: p.universeDigest(),
+		Universe: p.assignmentDigest(*skip),
 	}
 	if *manifestPath != "" {
 		if err := os.WriteFile(*manifestPath, []byte(m.String()), 0o644); err != nil {

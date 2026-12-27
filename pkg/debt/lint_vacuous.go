@@ -16,6 +16,8 @@ import (
 // something. A check of "none" passes just as well when the code is broken.
 const KindVacuous Kind = "vacuous-test"
 
+const independentCheckPrefix = string(KindVacuous) + "\x00expectation\x00"
+
 var allowVacuousRe = regexp.MustCompile(`^[\s/*#!-]*autopus:allow\s+vacuous-test\s+\S`)
 
 // negativeAsserts pass on an empty, zero or missing result.
@@ -44,10 +46,12 @@ type goAssertion struct {
 // Subjects. Whether another test of the package shows one of them
 // returning something is settled when the package's files are joined.
 type vacTest struct {
-	Name      string
-	Line, End int
-	Subjects  []string
-	Allowed   bool // `autopus:allow vacuous-test <reason>` above it
+	Name              string
+	Line, End         int
+	Subjects          []string
+	Reason, Predicate string
+	BuiltinLen        string
+	Allowed           bool // `autopus:allow vacuous-test <reason>` above it
 }
 
 // helperArg is a call handing t to a helper, with the functions whose
@@ -74,6 +78,7 @@ func vacuousGo(fset *token.FileSet, f *ast.File, lines []string) *vacFile {
 	_, comments := maskSource("go", lines)
 	out := &vacFile{}
 	positive := map[string]bool{}
+	imports := goImportNames(f)
 	for _, d := range f.Decls {
 		fn, ok := d.(*ast.FuncDecl)
 		if !ok || fn.Recv != nil || fn.Body == nil {
@@ -84,11 +89,30 @@ func vacuousGo(fset *token.FileSet, f *ast.File, lines []string) *vacFile {
 			continue
 		}
 		r := readGoTest(fn, tv)
+		isTest := strings.HasPrefix(fn.Name.Name, "Test") && fn.Name.Name != "TestMain"
+		if isTest && !r.other && !r.fails && len(r.asserts) == 1 {
+			if reason, pred := uninformativeCheck(fn.Body, tv); reason != "" {
+				line := fset.Position(fn.Pos()).Line
+				test := vacTest{
+					Name: fn.Name.Name, Line: line, End: fset.Position(fn.End()).Line,
+					Reason: reason, Allowed: allowVacuous(comments, line),
+				}
+				if pred == "len" {
+					if imports["len"] {
+						continue
+					}
+					test.BuiltinLen = f.Name.Name
+				} else if pred != "" {
+					test.Predicate = f.Name.Name + "." + pred
+				}
+				out.Tests = append(out.Tests, test)
+				continue
+			}
+		}
 		for _, s := range r.positive {
 			positive[s] = true
 		}
 		out.HelperArgs = append(out.HelperArgs, r.helperArgs...)
-		isTest := strings.HasPrefix(fn.Name.Name, "Test") && fn.Name.Name != "TestMain"
 		if !isTest {
 			if r.checksSomething() {
 				out.PosHelpers = append(out.PosHelpers, fn.Name.Name)
@@ -137,7 +161,15 @@ func vacuousItems(files []string, entries map[string]*fileEntry) []Item {
 		args     []helperArg
 	}
 	pkgs := map[string]*pkg{}
+	pure := map[string]bool{}
+	shadowed := map[string]bool{}
 	for _, f := range files {
+		if name := entries[f].ShadowsLen; name != "" {
+			shadowed[path.Join(path.Dir(f), name)] = true
+		}
+		for _, name := range entries[f].Predicates {
+			pure[path.Join(path.Dir(f), name)] = true
+		}
 		v := entries[f].Vac
 		if v == nil {
 			continue
@@ -173,7 +205,18 @@ func vacuousItems(files []string, entries map[string]*fileEntry) []Item {
 		out = append(out, v.Items...)
 		p := pkgs[path.Dir(f)]
 		for _, t := range v.Tests {
+			if t.BuiltinLen != "" && shadowed[path.Join(path.Dir(f), t.BuiltinLen)] {
+				continue
+			}
+			if t.Predicate != "" && !pure[path.Join(path.Dir(f), t.Predicate)] {
+				continue
+			}
+			prefix := string(KindVacuous) + "\x00"
 			reason := "asserts nothing"
+			if t.Reason != "" {
+				reason = t.Reason
+				prefix = independentCheckPrefix
+			}
 			if len(t.Subjects) > 0 {
 				hit := false
 				for _, s := range t.Subjects {
@@ -190,7 +233,7 @@ func vacuousItems(files []string, entries map[string]*fileEntry) []Item {
 			if t.Allowed {
 				continue
 			}
-			out = append(out, Item{Kind: KindVacuous, Key: string(KindVacuous) + "\x00" + f + "\x00" + t.Name,
+			out = append(out, Item{Kind: KindVacuous, Key: prefix + f + "\x00" + t.Name,
 				File: f, Line: t.Line, Lines: t.End - t.Line + 1, Text: t.Name + ": " + reason, Ends: []int{t.End}})
 		}
 	}

@@ -1,6 +1,7 @@
 package companionmanifest
 
 import (
+	"os/exec"
 	"regexp"
 	"sort"
 	"strconv"
@@ -78,21 +79,13 @@ func TestCIWorkflow_UnitGateKeepsProcessHeavyIsolationAndSplitCoverage(t *testin
 	}
 
 	// Each lane writes its own profile and the aggregator merges all of them.
-	merge := ciStepRun(t, workflow.Jobs["test"], "Merge coverage and enforce the threshold")
+	merge := ciStepRun(t, workflow.Jobs["test"], "Merge coverage and report gaps")
 	for lane, profile := range map[string]string{
 		isolated: "coverage-isolated.out", packages: "coverage-packages.out", shard: "coverage-cli.out",
 	} {
 		if !strings.Contains(lane, "-coverprofile="+profile) || !strings.Contains(merge, profile) {
 			t.Fatalf("coverage profile %s must be written by its lane and merged by the aggregator", profile)
 		}
-	}
-	for _, required := range []string{`head -n 1`, "tail -n +2", "go tool cover -func=coverage.out", `"$COVERAGE < $THRESHOLD"`} {
-		if !strings.Contains(merge, required) {
-			t.Fatalf("coverage merge missing %q", required)
-		}
-	}
-	if !strings.Contains(readReleaseFile(t, ".github/workflows/ci.yaml"), "COVERAGE_THRESHOLD: \"85\"") {
-		t.Fatal("coverage threshold is not pinned")
 	}
 	download := ciUsesStep(t, workflow.Jobs["test"], "actions/download-artifact@")
 	if download.With["pattern"] != "ci-coverage-*" {
@@ -200,7 +193,7 @@ func TestCIWorkflow_CLIShardsCoverEveryTestAndTheTestCheckGatesThem(t *testing.T
 		t.Fatalf("test must verify the manifests of both shard lanes:\n%s", verify)
 	}
 	if ciStepIndex(t, test, "Verify internal/cli shards cover every test") >=
-		ciStepIndex(t, test, "Merge coverage and enforce the threshold") {
+		ciStepIndex(t, test, "Merge coverage and report gaps") {
 		t.Fatal("shard coverage must be proven before coverage is merged")
 	}
 	if e2e := workflow.Jobs["e2e"]; strings.Join(e2e.Needs, ",") != "test" {
@@ -246,4 +239,37 @@ func mapKeys(m map[string]any) []string {
 	}
 	sort.Strings(keys)
 	return keys
+}
+
+func TestCICoverageReportsGapsAndRequiresEveryShard(t *testing.T) {
+	w := readCIStabilityWorkflow(t, ".github/workflows/ci.yaml")
+	merge := ciStepRun(t, w.Jobs["test"], "Merge coverage and report gaps")
+	dir := t.TempDir()
+	run := func(script string) (string, error) {
+		cmd := exec.Command("bash", "-ec", script)
+		cmd.Dir = dir
+		b, err := cmd.CombinedOutput()
+		return string(b), err
+	}
+	out, err := run(`
+mkdir -p coverage-artifacts/ci-coverage-{cli-0,isolated,packages}
+echo 'package sample
+func price() int { return 9 }
+func unused() int { return 0 }' > sample.go
+cd coverage-artifacts
+touch ci-coverage-cli-0/manifest-unit.txt
+for lane in isolated packages; do
+  printf 'mode: count\n./sample.go:2.18,2.30 1 1\n' > "ci-coverage-$lane/coverage-$lane.out"
+done`)
+	if err != nil {
+		t.Fatal(out, err)
+	}
+	if out, err = run(merge); err == nil {
+		t.Fatalf("accepted missing shard: %s", out)
+	}
+	out, err = run(`printf 'mode: count\n./sample.go:3.19,3.31 1 0\n' > coverage-artifacts/ci-coverage-cli-0/coverage-cli.out
+` + merge)
+	if err != nil || !strings.Contains(out, "50.0%") {
+		t.Fatalf("expected merged coverage of 50.0%% to be reported: %s (%v)", out, err)
+	}
 }

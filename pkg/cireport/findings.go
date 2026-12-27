@@ -49,7 +49,6 @@ func rankFindings(r *Report) []Finding {
 	if days <= 0 {
 		days = 1
 	}
-	scale := max(r.Scale, 1)
 	var out []Finding
 	slow := 0
 	for _, j := range r.JobStats {
@@ -67,6 +66,7 @@ func rankFindings(r *Report) []Finding {
 		}
 	}
 	out = append(out, slowSteps(r)...)
+	out = append(out, diagnosticFindings(r)...)
 	w := r.Waste
 	if discarded := w.DiscardedMinutes; discarded > 0 && w.TotalMinutes > 0 {
 		sev := SeverityLow
@@ -78,14 +78,15 @@ func rankFindings(r *Report) []Finding {
 				w.FailedMinutes, w.CancelledMinutes, w.RerunMinutes, discarded, w.TotalMinutes, 100*discarded/w.TotalMinutes),
 			MinutesPerDay: discarded / days})
 	}
-	if len(r.Duplicates) > 0 {
-		var minutes float64
-		for _, d := range r.Duplicates {
-			minutes += d.Minutes
+	var repeated float64
+	for _, d := range r.Duplicates {
+		if d.Minutes != nil {
+			repeated += *d.Minutes
 		}
-		out = append(out, Finding{Severity: SeverityMedium, Kind: "duplicate-push", Title: "push runs re-test trees a PR run already passed",
-			Evidence:      fmt.Sprintf("%d push runs, %.1f min sampled, same tree as a successful PR run of the same workflow", len(r.Duplicates), minutes),
-			MinutesPerDay: minutes * scale / days})
+	}
+	if repeated > 0 {
+		out = append(out, Finding{Severity: SeverityLow, Kind: "repeated-verification", Title: "Verification repeated on the same tree",
+			Evidence: fmt.Sprintf("%.3f sampled job minutes with matching scope and environment. Savings unknown.", repeated)})
 	}
 	if len(r.Superseded) > 0 {
 		var minutes float64

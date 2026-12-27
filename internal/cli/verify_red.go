@@ -38,7 +38,7 @@ func newVerifyRedCmd() *cobra.Command {
 		Short: "Prove that a Go test fails on broken code for the expected reason, not from its setup or a build error",
 		Long: "Runs one Go test on the work tree, where it must pass, then again with each broken copy laid over its file " +
 			"(go test -overlay; the work tree is never written). The broken run counts only when that test itself fails and " +
-			"prints --expect, one literal line of the message that names the broken rule.\n\n" +
+			"prints --expect, one literal line naming the broken rule, and the original passes again without the overlay.\n\n" +
 			"Exit status: 0 proven, 2 usage error, 3 the test still passes on the broken code, 4 it failed for another reason " +
 			"(setup, a panic, a timeout), 5 the broken code does not compile, 6 inconclusive (the test does not pass on the " +
 			"unbroken tree, did not run, or prints the phrase while passing).",
@@ -88,7 +88,7 @@ func newVerifyRedCmd() *cobra.Command {
 	f.StringArrayVar(&o.Overlays, "overlay", nil, "<file>=<broken copy> (repeatable)")
 	f.StringVar(&o.Expect, "expect", "", "Literal phrase of one line the failing test must print")
 	f.StringVar(&o.Tags, "tags", "", "Build tags")
-	f.DurationVar(&o.Timeout, "timeout", 2*time.Minute, "Limit for each of the two runs")
+	f.DurationVar(&o.Timeout, "timeout", 2*time.Minute, "Time limit per run, including the final recheck")
 	f.BoolVar(&asJSON, "json", false, "Print the report as JSON")
 	return cmd
 }

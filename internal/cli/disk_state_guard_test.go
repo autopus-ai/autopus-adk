@@ -28,6 +28,7 @@ func init() {
 	}
 	// A spawned reclaim would start the test binary itself.
 	diskSpawnAutoReclaim = func(string) error { return nil }
-	// A spawned harness observation would start the test binary too.
+	// Both providers re-exec os.Executable, which would recursively run this suite.
 	harnessSpawn = func(string, string, string) error { return nil }
+	harnessSpawnCodex = harnessSpawn
 }

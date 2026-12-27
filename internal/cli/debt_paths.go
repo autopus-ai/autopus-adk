@@ -64,6 +64,9 @@ func checkPathCoverage(ctx context.Context, out io.Writer, root, profile string,
 	hits := map[string]string{}
 	for _, line := range strings.Split(string(data), "\n") {
 		f := strings.Fields(line)
+		if len(f) == 3 && f[0] == "total:" && f[1] == "(statements)" {
+			fmt.Fprintf(out, "profile coverage: %s (diagnostic)\n", f[2])
+		}
 		if len(f) == 3 && strings.Contains(f[0], ".go:") {
 			loc := strings.TrimSuffix(f[0], ":")
 			if _, exists := hits[loc]; exists {

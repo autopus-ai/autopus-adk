@@ -178,7 +178,7 @@
     "schema": "spec_review_fingerprint.v1",
     "documents": {
       "acceptance.md": "c1048e8252884f7441e3629fd8d302ec60a8970064ab55dde2ccb1f870552ea5",
-      "plan.md": "b6092f1ae2a7a14aa87e3633b176c4410290bfee3dbebbd5db592da6e03ef1b7",
+      "plan.md": "9113331dd5f293627b7a236715b2a4750e9256767fa36553404dae40db1ae84f",
       "research.md": "449b6b6c22ae18de69d06d6ef868b4ab759e50ee75c7ca4c176eb0bad02a2802",
       "spec.md": "d9aa60c7338bf4b08a2b6b577bc2af1367bdb4dcd0f2bf3c623094a7a4075660"
     },
@@ -205,7 +205,7 @@
       "aux_budget_lines": 4000,
       "excerpts": {
         "acceptance.md": "c1048e8252884f7441e3629fd8d302ec60a8970064ab55dde2ccb1f870552ea5",
-        "plan.md": "b6092f1ae2a7a14aa87e3633b176c4410290bfee3dbebbd5db592da6e03ef1b7",
+        "plan.md": "9113331dd5f293627b7a236715b2a4750e9256767fa36553404dae40db1ae84f",
         "research.md": "449b6b6c22ae18de69d06d6ef868b4ab759e50ee75c7ca4c176eb0bad02a2802"
       }
     },
@@ -246,6 +246,6 @@
       "code: not a git work tree"
     ]
   },
-  "spec_fingerprint": "sha256:c18029d80f83c362c7032b3ba5e1b259d112160c8b0aedffa25fe3b907ebf70f"
+  "spec_fingerprint": "sha256:b78c373a471d01463639090944fc64060530085a0dcf783a6cec01c135a142ac"
 }
 

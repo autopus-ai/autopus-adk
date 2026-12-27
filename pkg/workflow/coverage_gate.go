@@ -47,7 +47,7 @@ func EvaluateCoverageGate(ctx context.Context, runner CoverageRunner, coverageCm
 	}
 
 	stdout, exitCode, err := runner.RunOutput(ctx, coverageCmd[0], coverageCmd[1:]...)
-	if err != nil {
+	if err != nil || exitCode != 0 {
 		if exitCode == 0 {
 			exitCode = 1
 		}
@@ -59,27 +59,13 @@ func EvaluateCoverageGate(ctx context.Context, runner CoverageRunner, coverageCm
 		}
 	}
 
+	// A successful test command need not produce a percentage in diagnostic mode.
+	if threshold == 0 {
+		return GateResult{Verdict: "pass", VerdictSource: VerdictSourceExitCode}
+	}
 	cov, ok := ParseCoverage(stdout)
-	if !ok {
-		return GateResult{
-			Verdict:       "fail",
-			VerdictSource: VerdictSourceExitCode,
-			BuildExit:     0,
-			TestExit:      1,
-		}
+	if !ok || cov < float64(threshold) {
+		return GateResult{Verdict: "fail", VerdictSource: VerdictSourceExitCode, TestExit: 1}
 	}
-
-	verdict := "fail"
-	testExit := 1
-	if cov >= float64(threshold) {
-		verdict = "pass"
-		testExit = 0
-	}
-
-	return GateResult{
-		Verdict:       verdict,
-		VerdictSource: VerdictSourceExitCode,
-		BuildExit:     0,
-		TestExit:      testExit,
-	}
+	return GateResult{Verdict: "pass", VerdictSource: VerdictSourceExitCode}
 }

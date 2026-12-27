@@ -4,6 +4,21 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **CI 대기 시간과 러너 사용량을 나누고, 전체 검사로 선택 실행의 누락을 확인한다.**
+  - `auto ci report`는 관측된 선행 경로, 반복 준비, 샤드 편차, 캐시 복원·재생성 비교와 패키지·테스트별 시간을 표시한다.
+  - `auto ci select`는 기준 커밋과 실제 의존성으로 테스트를 예측하고 전체 검사와 대조한다. 필수 검사와 이전 실패를 유지하며 누락된 실패를 보고한다.
+  - `auto ci advise`는 로컬 검사를 먼저 실행하고 동일한 변경의 기존 실행, 재시도 여부와 프로젝트별 시간 예산을 확인한다. 원격 작업을 직접 실행하지 않는다.
+  - ADK의 테스트 샤드 도구에서 과거 실행 시간에 따른 배분을 기존 배분과 비교할 수 있다.
+
+- **같은 트리의 push 전체를 중복 시간으로 계산하던 문제를 수정했다** ([#504](https://github.com/autopus-ai/autopus-adk/issues/504), [사용 예](docs/design/ci-reuse.md)).
+  - `auto ci report`는 재사용 후보, 실행 전 대기, 실제 경과 시간, job 실행 시간 합계를 구분한다. `--job-evidence`로 확인된 공통 검증 시간만 제시한다.
+  - 검사 범위나 환경을 확인하지 못하면 반복 시간은 미상으로 남기고 전체 push 생략을 권하지 않는다.
+
+- **기본 커버리지 목표를 없애고 변경한 동작의 회귀를 확인한다** ([#505](https://github.com/autopus-ai/autopus-adk/issues/505), [근거와 이행 방법](docs/design/test-effectiveness.md)).
+  - `workflow.coverage_threshold` 생략과 0은 진단 전용이다. 기존 양수는 유지한다. ADK CI는 함수별 커버리지를 보고하고 `auto debt check --tests-only`로 새 무단정·상시 skip 테스트를 차단한다.
+  - Go에서는 같은 단순 판정 호출을 정답으로 쓰거나 고정 입력 길이만 확인하는 테스트도 찾는다. 수치와 무관하게 실패한 테스트 명령은 실패로 판정한다.
+  - `auto verify red`는 의도한 단정이 실패한 뒤 원본 테스트를 다시 실행한다. 패닉과 원본 재실행 실패를 탐지 성공으로 인정하지 않는다.
+
 - **디자인 원칙이 에이전트에게 전달되고, 화면은 설명보다 보여 주기를 따른다** (#502). [설계](docs/design/show-dont-tell.md)
   - `source_of_truth`가 있으면 `auto design context`에서 `DESIGN.md` 본문이 빠지던 오류를 고쳤다. `DESIGN.md`가 항상 먼저 나오고,
     `First Principle`·`원칙` 절은 분량 제한과 관계없이 모두 나온다. 빠진 절은 이름을 알려 주며, `auto design pack`도 원칙을 보여 준다.

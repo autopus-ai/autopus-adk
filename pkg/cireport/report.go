@@ -9,27 +9,35 @@ import (
 // Report is the computed view of a Dataset. Per-day and total minutes are
 // scaled by the sampling factor; medians and percentiles are not.
 type Report struct {
-	Repo        string           `json:"repo"`
-	Since       time.Time        `json:"since"`
-	Until       time.Time        `json:"until"`
-	Days        float64          `json:"days"`
-	RunsListed  int              `json:"runs_listed"`
-	RunsSampled int              `json:"runs_sampled"`
-	Jobs        int              `json:"jobs"`
-	Scale       float64          `json:"scale"`
-	Requests    int              `json:"requests"`
-	Truncated   bool             `json:"truncated"`
-	Notes       []string         `json:"notes"`
-	Findings    []Finding        `json:"findings"`
-	JobStats    []JobStat        `json:"job_stats"`
-	StepStats   []StepStat       `json:"step_stats"`
-	EventStats  []EventStat      `json:"event_stats"`
-	Runners     []RunnerStat     `json:"runners"`
-	Conclusions []ConclusionStat `json:"conclusions"`
-	Waste       Waste            `json:"waste"`
-	Duplicates  []Duplicate      `json:"duplicates"`
-	Superseded  []Superseded     `json:"superseded"`
-	Lint        []LintFinding    `json:"lint"`
+	CriticalPaths    []ObservedPath    `json:"critical_paths"`
+	ShardStats       []ShardTiming     `json:"shard_stats"`
+	WorkflowFilter   string            `json:"workflow_filter"`
+	CacheComparisons []CacheComparison `json:"cache_comparisons"`
+	TaskTimings      []TaskTiming      `json:"task_timings"`
+	RepeatedSetup    []RepeatedSetup   `json:"repeated_setup"`
+	Repo             string            `json:"repo"`
+	Since            time.Time         `json:"since"`
+	Until            time.Time         `json:"until"`
+	Days             float64           `json:"days"`
+	RunsListed       int               `json:"runs_listed"`
+	RunsSampled      int               `json:"runs_sampled"`
+	Jobs             int               `json:"jobs"`
+	Scale            float64           `json:"scale"`
+	Requests         int               `json:"requests"`
+	Truncated        bool              `json:"truncated"`
+	Notes            []string          `json:"notes"`
+	Findings         []Finding         `json:"findings"`
+	JobStats         []JobStat         `json:"job_stats"`
+	StepStats        []StepStat        `json:"step_stats"`
+	EventStats       []EventStat       `json:"event_stats"`
+	Runners          []RunnerStat      `json:"runners"`
+	Conclusions      []ConclusionStat  `json:"conclusions"`
+	Waste            Waste             `json:"waste"`
+	RunTimings       []RunTiming       `json:"run_timings"`
+	Observations     []JobEvidence     `json:"job_evidence"`
+	Duplicates       []Duplicate       `json:"duplicates"`
+	Superseded       []Superseded      `json:"superseded"`
+	Lint             []LintFinding     `json:"lint"`
 }
 
 // JobStat is one workflow/job pair over every attempt sampled.
@@ -89,6 +97,10 @@ func Analyze(ds Dataset) Report {
 	}
 	r := Report{Repo: ds.Repo, Since: ds.Since, Until: ds.Until, Days: ds.Days(), RunsListed: len(ds.Runs),
 		RunsSampled: len(ds.Sampled), Scale: scale, Requests: ds.Requests, Truncated: ds.Truncated, Notes: ds.Notes}
+	r.Observations = []JobEvidence{}
+	r.CriticalPaths = []ObservedPath{}
+	r.ShardStats = []ShardTiming{}
+	r.RunTimings = []RunTiming{}
 	byJob := map[[2]string]*jobAcc{}
 	byRunner := map[string]*RunnerStat{}
 	byConclusion := map[string]*ConclusionStat{}
@@ -96,10 +108,14 @@ func Analyze(ds Dataset) Report {
 	for _, run := range ds.Sampled {
 		jobs := ds.Jobs[run.ID]
 		r.Jobs += len(jobs)
+		r.RunTimings = append(r.RunTimings, runTiming(run, jobs, ds.incomplete[run.ID]))
 		if e2e, ok := endToEnd(run, jobs); ok {
 			byEvent[run.Event] = append(byEvent[run.Event], e2e)
 		}
 		for _, j := range jobs {
+			if row, ok := ds.evidence[j.ID]; ok {
+				r.Observations = append(r.Observations, row)
+			}
 			minutes := j.RunSeconds() / 60
 			acc := byJob[[2]string{run.Name, j.Name}]
 			if acc == nil {
@@ -125,6 +141,8 @@ func Analyze(ds Dataset) Report {
 			r.Waste.add(j, run, minutes)
 		}
 	}
+	r.workloadTimings()
+	r.RepeatedSetup = setupRows(ds)
 	r.JobStats = jobStats(byJob, scale, r.Days)
 	r.StepStats = stepStats(ds)
 	r.EventStats = eventStats(byEvent)
@@ -146,7 +164,7 @@ func endToEnd(run Run, jobs []Job) (float64, bool) {
 	}
 	var end time.Time
 	for _, j := range jobs {
-		if (j.RunAttempt == run.RunAttempt || run.RunAttempt == 0) && j.CompletedAt.After(end) {
+		if j.Conclusion != "skipped" && (j.RunAttempt == run.RunAttempt || run.RunAttempt == 0) && j.CompletedAt.After(end) {
 			end = j.CompletedAt
 		}
 	}

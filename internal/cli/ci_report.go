@@ -43,21 +43,25 @@ var (
 )
 
 type ciReportOptions struct {
-	repo, since, workflow, workflowsDir string
-	limitRuns, maxRequests              int
-	jsonOut                             bool
-	format                              string
+	repo, since, workflow, workflowsDir, evidence string
+	limitRuns, maxRequests                        int
+	jsonOut                                       bool
+	format                                        string
 }
 
 const ciReportLong = "Measures a GitHub Actions repository from the jobs API timestamps (filter=all, so reruns count) " +
 	"through your own `gh` login, and lints the workflow files of the local checkout. It reports per-job median and " +
 	"p90 run and queue time, end-to-end run time per event, busy minutes per runner, minutes lost to failed, " +
-	"cancelled, and rerun attempts, push runs that re-test a tree a PR run already passed, and PR runs that kept " +
+	"cancelled, and rerun attempts, same-tree PR/push reuse candidates, and PR runs that kept " +
 	"running after a newer push. Findings are ranked by severity, then by minutes per day; the " +
 	"slowest steps inside the jobs are named, and every finding carries a proposal. Nothing is changed.\n\n" +
 	"It only reads. Requests are bounded by --max-requests, at most 4 run at a time, and responses are cached in a " +
 	"temporary directory for the run. With more runs than --limit-runs, an evenly spaced sample is measured and " +
-	"totals are scaled by the reported factor.\n\n" +
+	"totals are scaled by the reported factor. Repeated verification uses observed costs only.\n\n" +
+	"With --job-evidence, supply a JSON array of job_id records. Verification requires role=verification, scope " +
+	"and environment. Use step_number for a check inside a larger job. Other roles: reuse and push-only. " +
+	"Optional resource_wait_sec, retry_passed_tests, package_seconds, test_seconds and paired cache_trials " +
+	"come from your records. Without evidence these are unknown. Critical paths and shard spreads require a matching workflow definition.\n\n" +
 	"Exit status: 0 with a report, 1 a usage, gh, or API failure."
 
 func newCICmd() *cobra.Command {
@@ -67,7 +71,7 @@ func newCICmd() *cobra.Command {
 		SilenceUsage:  true,
 		SilenceErrors: true,
 	}
-	cmd.AddCommand(newCIReportCmd())
+	cmd.AddCommand(newCIReportCmd(), newCISelectCmd(), newCIAdviseCmd())
 	return cmd
 }
 
@@ -89,6 +93,7 @@ func newCIReportCmd() *cobra.Command {
 	f.StringVar(&opts.workflow, "workflow", "", "only runs of this workflow name or file (ci.yaml or ci)")
 	f.IntVar(&opts.maxRequests, "max-requests", 1000, "API request budget for the run")
 	f.StringVar(&opts.workflowsDir, "workflows-dir", "", "workflow files to lint (default: .github/workflows of the checkout)")
+	f.StringVar(&opts.evidence, "job-evidence", "", "JSON file of observed scopes, environments, waits and retries by job ID")
 	addJSONFlags(cmd, &opts.jsonOut, &opts.format)
 	return cmd
 }
@@ -140,8 +145,19 @@ func runCIReport(cmd *cobra.Command, opts ciReportOptions) error {
 		return fail("ci_report_api", err.Error())
 	}
 	ds.Requests = api.Requests()
+	if opts.evidence != "" {
+		file, err := os.Open(opts.evidence)
+		if err != nil {
+			return fail("ci_report_evidence", err.Error())
+		}
+		defer file.Close()
+		if err = ds.ReadEvidence(file); err != nil {
+			return fail("ci_report_evidence", err.Error())
+		}
+	}
 	report := cireport.Analyze(ds)
-	report.WithLint(lintCheckout(&report, opts.workflowsDir, top, origin, repo, ds.Public))
+	report.WorkflowFilter = opts.workflow
+	lintCheckout(&report, opts.workflowsDir, top, origin, repo, ds.Public, ds)
 	if jsonMode {
 		return writeJSONResult(cmd, jsonStatusOK, report, nil, nil)
 	}
@@ -152,7 +168,8 @@ func runCIReport(cmd *cobra.Command, opts ciReportOptions) error {
 // lintCheckout lints the local workflow files, noting when they are missing,
 // belong to another repository than the one measured, or lag the remote
 // default branch (see remoteWorkflows).
-func lintCheckout(r *cireport.Report, dir, top, origin, repo string, public *bool) []cireport.LintFinding {
+func lintCheckout(r *cireport.Report, dir, top, origin, repo string, public *bool, datasets ...cireport.Dataset) []cireport.LintFinding {
+	explicit := dir != ""
 	var files map[string][]byte
 	var err error
 	if dir == "" {
@@ -186,9 +203,10 @@ func lintCheckout(r *cireport.Report, dir, top, origin, repo string, public *boo
 	if public == nil {
 		r.Notes = append(r.Notes, "repository visibility unknown; the fork PR exposure rule was skipped")
 	}
-	findings, problems := cireport.LintWorkflows(files, public)
-	for _, p := range problems {
-		r.Notes = append(r.Notes, "workflow not parsed: "+p)
+	var ds cireport.Dataset
+	if len(datasets) > 0 && (explicit || strings.EqualFold(origin, repo)) {
+		ds = datasets[0]
 	}
-	return findings
+	r.InspectWorkflows(ds, files, public)
+	return r.Lint
 }

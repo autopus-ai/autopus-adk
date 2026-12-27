@@ -54,6 +54,7 @@ type Job struct {
 
 // Step is one step of a job attempt.
 type Step struct {
+	Number      int       `json:"number"`
 	Name        string    `json:"name"`
 	Conclusion  string    `json:"conclusion"`
 	StartedAt   time.Time `json:"started_at"`
@@ -98,7 +99,9 @@ type Dataset struct {
 	Scale   float64
 	Jobs    map[int64][]Job
 	// Trees maps a commit SHA to its tree SHA, for the commits looked up.
-	Trees map[string]string
+	Trees      map[string]string
+	evidence   map[int64]JobEvidence
+	incomplete map[int64]bool
 	// Public is the repo visibility, nil when it could not be read.
 	Public    *bool
 	Requests  int

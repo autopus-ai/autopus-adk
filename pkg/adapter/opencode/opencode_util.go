@@ -106,7 +106,7 @@ func rewriteOpenCodeWorkflowExamples(body, subcommand string) string {
 		"```\ntask executor \\\n  --task \"Implement {task description}\" \\\n  --spec \"{SPEC_PATH}\" \\\n  --plan \"{SPEC_DIR}/plan.md\" \\\n  --constraint \"File size limit applies only to source code files; SPEC Markdown under .autopus/specs/** is exempt\"\n```",
 		"```text\ntask(\n  subagent_type = \"executor\",\n  prompt = \"Implement {task description}. Use {SPEC_PATH} and {SPEC_DIR}/plan.md as context. Respect the 300-line source-code file limit; SPEC Markdown under .autopus/specs/** is exempt.\"\n)\n```",
 		"```\ntask tester \\\n  --task \"Write tests for {scope}\" \\\n  --spec \".autopus/specs/{SPEC-ID}/acceptance.md\" \\\n  --coverage-target 85\n```",
-		"```text\ntask(\n  subagent_type = \"tester\",\n  prompt = \"Write tests for {scope}. Use .autopus/specs/{SPEC-ID}/acceptance.md as context and target 85%% coverage.\"\n)\n```",
+		"```text\ntask(\n  subagent_type = \"tester\",\n  prompt = \"Write tests for {scope}. Use .autopus/specs/{SPEC-ID}/acceptance.md as context. Assert observable behavior against independent expectations and check that regressions fail.\"\n)\n```",
 		"```\ntask reviewer \\\n  --task \"Review implementation for {SPEC-ID}\" \\\n  --criteria \"TRUST-5\"\n```",
 		"```text\ntask(\n  subagent_type = \"reviewer\",\n  prompt = \"Review implementation for {SPEC-ID} using TRUST-5 criteria.\"\n)\n```",
 	)

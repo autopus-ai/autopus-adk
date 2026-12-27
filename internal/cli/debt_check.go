@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -45,7 +46,7 @@ func changeJudge(ctx context.Context, root, ref string, base debt.Baseline) (deb
 		if ref != "" {
 			return nil, "", err
 		}
-		return nil, "warning: " + debt.BaselinePath + " predates some measured kinds (roles, tables, raw writes, vacuous tests, safe write helpers, duplicate rules), and " + err.Error() +
+		return nil, "warning: " + debt.BaselinePath + " predates some measured kinds (roles, tables, raw writes, vacuous tests, safe write helpers, duplicate rules, non-independent assertions), and " + err.Error() +
 			": new items of those kinds are not checked (exit 0); pass --base <ref> for the commit the change started from, or record a current baseline with `auto debt baseline --base <ref>`", nil
 	}
 	added := verifygate.AddedLinesSince(ctx, root, commit)
@@ -55,7 +56,7 @@ func changeJudge(ctx context.Context, root, ref string, base debt.Baseline) (deb
 func newDebtCheckCmd() *cobra.Command {
 	var baseRef, profile, before, after, testLog string
 	var entrypoints []string
-	var keys bool
+	var keys, testsOnly bool
 	cmd := &cobra.Command{
 		Use:   "check",
 		Short: "Exit 1 when the work tree has debt items the baseline lacks (for CI)",
@@ -90,6 +91,9 @@ func newDebtCheckCmd() *cobra.Command {
 				fmt.Fprintln(out, warning)
 			}
 			for _, it := range items {
+				if testsOnly && (it.Kind != debt.KindCircular || (judge != nil && !judge(it))) {
+					continue
+				}
 				if it.Kind == debt.KindCircular || it.Kind == debt.KindContextRisk {
 					fmt.Fprintln(out, "report only: "+it.String())
 				}
@@ -100,6 +104,12 @@ func newDebtCheckCmd() *cobra.Command {
 				return err
 			}
 			blocking = append(blocking, own...)
+			if testsOnly {
+				blocking = slices.DeleteFunc(blocking, func(it debt.Item) bool {
+					return it.Kind != debt.KindVacuous && it.Kind != debt.KindSkippedTest
+				})
+				warn = nil
+			}
 			for _, it := range warn {
 				fmt.Fprintln(out, "warning: "+it.String())
 			}
@@ -115,7 +125,11 @@ func newDebtCheckCmd() *cobra.Command {
 				}
 				return fmt.Errorf("%d new technical-debt item(s)", len(blocking))
 			}
-			fmt.Fprintln(out, "no new technical debt")
+			if testsOnly {
+				fmt.Fprintln(out, "no new vacuous or skipped tests detected")
+			} else {
+				fmt.Fprintln(out, "no new technical debt")
+			}
 			return nil
 		},
 	}
@@ -125,6 +139,7 @@ func newDebtCheckCmd() *cobra.Command {
 	cmd.Flags().StringVar(&profile, "coverprofile", "", "Go coverage profile for the isolated regression test")
 	cmd.Flags().StringArrayVar(&entrypoints, "entrypoint", nil, "Expected function location from go tool cover -func (module/file.go:line, repeatable)")
 	cmd.Flags().StringVar(&baseRef, "base", "", "The branch or commit the change started from (default: merge base with origin/HEAD)")
+	cmd.Flags().BoolVar(&testsOnly, "tests-only", false, "Limit debt findings to new vacuous and skipped tests, with circular tests reported for review")
 	cmd.Flags().BoolVar(&keys, "keys", false, "Also print each new item that can be declared a false positive as a row of "+debt.FalsePositivesPath)
 	return cmd
 }

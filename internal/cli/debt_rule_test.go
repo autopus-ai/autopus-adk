@@ -49,3 +49,27 @@ func TestDebtCopiedRule(t *testing.T) {
 	require.Error(t, err, out)
 	assert.Contains(t, out, "duplicate-rule")
 }
+
+func TestDebtCheckTestsOnly(t *testing.T) {
+	isolateStop(t)
+	dir := capabilityRepo(t)
+	writeFile(t, dir, "chat/send.go", secondPath)
+	const header = "package shop\nimport \"testing\"\nfunc price() int { return 9 }\nfunc TestPrice(t *testing.T) { "
+	check := func(body string) (string, error) {
+		writeFile(t, dir, "shop_test.go", header+body+" }\n")
+		gitRun(t, dir, "add", ".")
+		return runDebtCheckArgs(t, dir, "--base", "HEAD", "--tests-only")
+	}
+	out, err := check("price()")
+	require.Error(t, err)
+	require.Contains(t, out, "vacuous-test")
+	assert.Contains(t, out, "TestPrice")
+	out, err = check(`t.Skip("later")`)
+	require.Error(t, err)
+	assert.Contains(t, out, "skipped-test")
+	out, err = check(`if price() != 9 { t.Fatal("wrong price") }`)
+	require.NoError(t, err, out)
+	out, err = runDebtCheckArgs(t, dir, "--base", "HEAD")
+	require.Error(t, err)
+	assert.Contains(t, out, "chat/send.go")
+}

@@ -96,3 +96,22 @@ func TestEvaluateCoverageGate_S4(t *testing.T) {
 		t.Errorf("expected TestExit 2, got %d", resErr.TestExit)
 	}
 }
+
+func TestCoverageDoesNotOverrideTestExit(t *testing.T) {
+	for _, tc := range []struct {
+		output          string
+		exit, threshold int
+		want            string
+	}{
+		{"ok", 0, 0, "pass"},
+		{"ok", 0, 70, "fail"},
+		{"coverage: 100% of statements", 1, 0, "fail"},
+		{"coverage: 100% of statements", 1, 70, "fail"},
+	} {
+		r := &mockCoverageRunner{stdout: tc.output, exitCode: tc.exit}
+		got := EvaluateCoverageGate(t.Context(), r, []string{"go", "test"}, tc.threshold)
+		if got.Verdict != tc.want {
+			t.Errorf("exit %d, threshold %d, stdout %q: want %s, got %s", tc.exit, tc.threshold, tc.output, tc.want, got.Verdict)
+		}
+	}
+}

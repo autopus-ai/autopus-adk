@@ -77,8 +77,8 @@ log('gate', 'gate_build_test');
 
 if (SEGMENT === 'B') {
 await phase('testing');
-// route_team baseline testing: model=claude-sonnet-5-5 effort=medium retry: 0 budget: 60000 coverage_threshold=85
-await agent(`Run and verify tests for SPEC ${ctx.spec || ''} in ${ctx.workingDir || ''}`, { agentType: 'tester', model: (RT.testing && RT.testing.model) || 'claude-sonnet-5-5', effort: (RT.testing && RT.testing.effort) || 'medium' });
+// route_team baseline testing: model=claude-sonnet-5-5 effort=medium retry: 0 budget: 60000
+await agent(`Run and verify tests for SPEC ${ctx.spec || ''} in ${ctx.workingDir || ''}. Check that broken behavior fails the relevant assertion. Never add tests just to increase coverage.`, { agentType: 'tester', model: (RT.testing && RT.testing.model) || 'claude-sonnet-5-5', effort: (RT.testing && RT.testing.effort) || 'medium' });
 
 }
 

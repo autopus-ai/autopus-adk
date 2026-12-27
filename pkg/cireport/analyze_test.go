@@ -98,7 +98,9 @@ func TestAnalyze_FixtureTables(t *testing.T) {
 	assert.Equal(t, Waste{FailedMinutes: 40, CancelledMinutes: 1, RerunMinutes: 20, DiscardedMinutes: 41, TotalMinutes: 91}, r.Waste)
 
 	require.Len(t, r.Duplicates, 1)
-	assert.Equal(t, Duplicate{Workflow: "CI", PushRunID: 103, PRRunID: 102, SHA: "ccc", Tree: "t2", Minutes: 15}, r.Duplicates[0])
+	assert.Equal(t, int64(103), r.Duplicates[0].PushRunID)
+	assert.Equal(t, int64(102), r.Duplicates[0].PRRunID)
+	assert.Nil(t, r.Duplicates[0].Minutes, "no verification scope was recorded")
 	require.Len(t, r.Superseded, 1)
 	assert.Equal(t, Superseded{Workflow: "CI", RunID: 101, NewerRunID: 102, PR: 7, Branch: "feat/x", WastedMinutes: 10}, r.Superseded[0])
 
@@ -107,7 +109,7 @@ func TestAnalyze_FixtureTables(t *testing.T) {
 		assert.Equal(t, i+1, f.Rank)
 		kinds[f.Kind] = f
 	}
-	assert.Contains(t, kinds["duplicate-push"].Evidence, "1 push runs")
+	assert.NotContains(t, kinds, "duplicate-push")
 	assert.Contains(t, kinds["superseded-pr"].Evidence, "10.0 min")
 	assert.Contains(t, kinds["discarded"].Evidence, "failed 40.0 min, cancelled 1.0 min, earlier attempts 20.0 min; 41.0 of 91.0 min discarded (45.1%)")
 }

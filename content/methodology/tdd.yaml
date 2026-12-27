@@ -3,7 +3,7 @@ review_gate: true
 enforce_rules:
   - "테스트 없이 코드 작성 금지"
   - "RED → GREEN → REFACTOR 순서 준수"
-  - "테스트 커버리지 85% 이상 유지"
+  - "변경 동작이 깨지면 독립적인 기대값을 검증하는 단정이 실패해야 함"
 stages:
   - name: red
     description: 실패하는 테스트를 먼저 작성한다

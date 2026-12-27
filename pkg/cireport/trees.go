@@ -18,7 +18,7 @@ func fetchTrees(ctx context.Context, api API, opts CollectOptions, ds *Dataset) 
 	}
 	shas := treeCandidates(ds.Sampled, ds.Runs)
 	if len(shas) > limit {
-		ds.Notes = append(ds.Notes, fmt.Sprintf("looked up %d of %d commit trees; duplicate work may be undercounted", limit, len(shas)))
+		ds.Notes = append(ds.Notes, fmt.Sprintf("looked up %d of %d commit trees; some reuse candidates may be missing", limit, len(shas)))
 		shas = shas[:limit]
 	}
 	for _, sha := range shas {
@@ -61,7 +61,7 @@ func treeCandidates(sampled, all []Run) []string {
 	prs := append([]Run(nil), all...)
 	sort.SliceStable(prs, func(i, j int) bool { return prs[i].CreatedAt.After(prs[j].CreatedAt) })
 	for _, r := range prs {
-		if isPREvent(r.Event) && r.Conclusion == "success" && workflows[r.WorkflowID] {
+		if r.Event == "pull_request" && r.Conclusion == "success" && workflows[r.WorkflowID] {
 			add(r.HeadSHA)
 		}
 	}

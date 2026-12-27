@@ -25,12 +25,12 @@ func TestPipelineCoverageThreshold_DeclaredValueReachesRun(t *testing.T) {
 	assert.Equal(t, 70.0, got)
 }
 
-func TestPipelineCoverageThreshold_UndeclaredUsesFloor(t *testing.T) {
+func TestPipelineCoverageThreshold_UndeclaredDoesNotReportGaps(t *testing.T) {
 	t.Parallel()
 
 	got := pipelineCoverageThreshold(writeCoverageProject(t, ""))
 
-	assert.Equal(t, 85.0, got)
+	assert.Equal(t, 0.0, got)
 }
 
 // Zero is the project's opt-out and must survive the resolver, otherwise the
@@ -43,9 +43,7 @@ func TestPipelineCoverageThreshold_ExplicitZeroStaysOff(t *testing.T) {
 	assert.Equal(t, 0.0, got)
 }
 
-// An unreadable config must not silently drop the gate: "could not tell" is
-// not the same statement as "no gate".
-func TestPipelineCoverageThreshold_UnreadableConfigKeepsFloor(t *testing.T) {
+func TestPipelineCoverageThreshold_UnreadableConfigDoesNotInventFloor(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()
@@ -57,5 +55,5 @@ func TestPipelineCoverageThreshold_UnreadableConfigKeepsFloor(t *testing.T) {
 
 	got := pipelineCoverageThreshold(dir)
 
-	assert.Equal(t, 85.0, got)
+	assert.Equal(t, 0.0, got)
 }
