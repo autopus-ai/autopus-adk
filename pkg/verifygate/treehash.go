@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"hash"
 	"io"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -15,6 +16,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/insajin/autopus-adk/pkg/qa/testscenario"
 )
 
 // TreeHash identifies what the gate judged: the HEAD commit, every entry of
@@ -22,7 +25,8 @@ import (
 // directories the plan leaves out, which tests may still read), each
 // present path's mode, symlink target and contents (untracked files under the
 // harness directories excepted), the Go environment, and
-// extra (the hook's budget). Files git ignores are not included: hashing
+// extra (the hook's budget). Active exec inputs are always hashed. Other
+// files git ignores are not included: hashing
 // them would mean walking build output, so a stop that reuses a result says
 // they were not compared. When git cannot list the tree the hash is unique
 // to this call, so nothing recorded under it is ever reused.
@@ -35,6 +39,9 @@ func TreeHash(ctx context.Context, root, extra string) string {
 	field(h, headCommit(ctx, root))
 	field(h, EnvDigest(ctx, root))
 	field(h, extra)
+	if err := hashQAInputs(h, root); err != nil {
+		return "unlisted-" + strconv.FormatInt(time.Now().UnixNano(), 10)
+	}
 	fields := bytes.Split(out, []byte{0})
 	for i := 0; i < len(fields); i++ {
 		entry := fields[i]
@@ -128,4 +135,27 @@ func headCommit(ctx context.Context, root string) string {
 		return ""
 	}
 	return strings.TrimSpace(string(out))
+}
+
+// Active cases and their automation affect what runs even before they are
+// tracked. A fresh candidate or report alone must not invalidate a pass.
+func hashQAInputs(h hash.Hash, root string) error {
+	files, err := testscenario.ActiveFiles(root)
+	if err != nil {
+		return err
+	}
+	for _, file := range files {
+		field(h, file)
+		pathState(h, filepath.Join(root, file))
+		mappings, err := testscenario.MappingFiles(root, filepath.Base(file))
+		if err != nil {
+			return err
+		}
+		for _, key := range slices.Sorted(maps.Keys(mappings)) {
+			field(h, key)
+			sum := sha256.Sum256(mappings[key])
+			field(h, hex.EncodeToString(sum[:]))
+		}
+	}
+	return nil
 }

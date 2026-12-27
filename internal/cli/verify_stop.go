@@ -66,16 +66,16 @@ func newVerifyStopCmd() *cobra.Command {
 			"(AUTOPUS_VERSION_STOP=off or hooks.version_stop: false turns that off). " + uxStopHelp + " Once the build passes (or when no build toolchain covers the changed files), a change that alters product code " +
 			"in any language the file-size limit counts is sent on to verification, once per session " +
 			"(AUTOPUS_FOLLOWUP=off turns it off). Tests, comments, docs, configuration and generated files alone get no round. " +
-			"Fewer than 40 changed product code lines get the light round: one foreground reviewer that checks by executing. " +
-			"40 or more lines or a new product file get the full round: the same review, plus auto qa intent, auto qa go --no-loop, " +
+			"Except for risk-sensitive paths, fewer than 40 changed product code lines get the light round: one foreground reviewer that checks by executing. " +
+			"Sensitive paths, 40 or more lines or a new product file get the full round: the same review, plus auto qa intent, auto qa go --no-loop, " +
 			"auto qa exec --all and the qa-explorer hunt when it has a user-runnable, security or data-loss surface or the user asks. " +
 			"Every Claude Code stop also records the background tasks and scheduled wakeups still in flight (for `auto statusline inflight`) " +
-			"and, unless the stop is blocked, names them in one line of the systemMessage (AUTOPUS_INFLIGHT=off turns both off).",
+			"and, unless the stop is blocked, names them in one line of the systemMessage (AUTOPUS_INFLIGHT=off turns both off). " + workspaceVerifyHelp,
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if last {
 				dir, _ := os.Getwd()
-				return printLastRun(cmd, cmd.OutOrStdout(), dir)
+				return printVerifyResults(cmd, dir)
 			}
 			if dialect == "agy" {
 				return runVerifyStopAgy(cmd, budget, followup)
@@ -128,22 +128,25 @@ func verifyStopInput(cmd *cobra.Command, in stopHookInput, budget time.Duration,
 	if block := waiterGate(in); block != nil {
 		return *block
 	}
-	root, changed, ok := verifygate.ChangedFiles(cmd.Context(), dir)
+	root, changed, ok := verifygate.StopChanges(cmd.Context(), dir)
+	if !ok && root == "" {
+		return stopWorkspace(cmd, in, dir, stopBudget(cmd, dir, budget), followup)
+	}
 	if !ok || len(changed) == 0 {
 		return stopHookOutput{}
 	}
-	block, warning := preBuildGates(cmd.Context(), in, root, changed)
-	if block != nil {
-		return *block
-	}
-	budget = stopBudget(cmd, root, budget)
-	return withSecretWarning(verifyChanged(cmd, in, root, changed, budget, followup), warning)
+	return stopRepository(cmd, in, root, changed, budget, followup)
 }
 
 // verifyChanged builds and tests the changed files, then applies the
 // test-first and follow-up rounds.
-func verifyChanged(cmd *cobra.Command, in stopHookInput, root string, changed []string, budget time.Duration, followup bool) stopHookOutput {
-	steps := verifygate.Plan(root, changed)
+func verifyChanged(cmd *cobra.Command, in stopHookInput, root string, changed []string, budget time.Duration, followup bool) (out stopHookOutput) {
+	defer func() {
+		if out.Decision == "" && followupEnabled(followup) && backgroundWriters(in) == 0 {
+			out = checkPendingQA(cmd, in, root, out)
+		}
+	}()
+	steps := verifygate.StopPlan(root, changed)
 	if n := backgroundWriters(in); n > 0 {
 		if len(steps) == 0 {
 			return stopHookOutput{}
@@ -183,7 +186,7 @@ func verifyChanged(cmd *cobra.Command, in stopHookInput, root string, changed []
 	// Go test failures that HEAD has too are not charged to the change; the
 	// note says which, or why they could not be checked.
 	run := runChargedNotingFlakes(cmd.Context(), root, changed, steps, budget)
-	out := judgeRun(cmd, in, root, changed, fingerprint, run, started, budget, followup)
+	out = judgeRun(cmd, in, root, changed, fingerprint, run, started, budget, followup)
 	if note := run.Note(); note != "" {
 		out = withBudgetNote(out, note)
 	}
@@ -320,20 +323,4 @@ func resetStopState(session string) {
 	_ = os.Remove(stopStateFile(session, "budget"))
 	_ = os.Remove(stopStateFile(session, "hang"))
 	_ = os.Remove(stopStateFile(session, "baseline"))
-}
-
-func firstLine(s string) string {
-	line, _, _ := strings.Cut(s, "\n")
-	return line
-}
-
-// shortCommand renders argv for a message, eliding a long middle such as a
-// -run pattern of many test names.
-func shortCommand(argv []string) string {
-	const max = 300
-	line := strings.Join(argv, " ")
-	if len(line) <= max {
-		return line
-	}
-	return strings.ToValidUTF8(line[:max/2], "") + " … " + strings.ToValidUTF8(line[len(line)-max/2:], "")
 }

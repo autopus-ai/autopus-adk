@@ -25,24 +25,29 @@ func BuildPlan(opts Options) (Plan, error) {
 	}
 	journeyRows, redactionStatus := journeyPackRows(packs)
 	policy = adaptPolicyToProject(opts.ProjectDir, policy, journeyRows)
+	required, err := requiredJourneys(policy, journeyRows, opts.RequiredJourneys)
+	if err != nil {
+		return Plan{}, err
+	}
 	blockerRules := blockerRulesForPolicy(opts.Profile, policy)
 	setupGaps := releaseSetupGaps(opts.ProjectDir, policy, journeyRows)
 	redactionStatus = setupGapRedactionStatus(setupGaps, redactionStatus)
 	return Plan{
-		SchemaVersion:   PlanSchemaVersion,
-		Command:         opts.Command,
-		DryRun:          true,
-		Profile:         opts.Profile,
-		LaneCatalog:     LaneCatalog(),
-		SelectedLanes:   ReleaseLanes(),
-		JourneyPacks:    journeyRows,
-		SetupGaps:       setupGaps,
-		BlockerRules:    blockerRules,
-		OutputPaths:     publicOutputPaths(opts.ProjectDir, planOutputPaths(opts)),
-		SiblingSpecs:    SiblingSpecs(),
-		RedactionStatus: redactionStatus,
-		RedactionRules:  RedactionRules(),
-		SideEffects:     []string{},
+		RequiredJourneys: required,
+		SchemaVersion:    PlanSchemaVersion,
+		Command:          opts.Command,
+		DryRun:           true,
+		Profile:          opts.Profile,
+		LaneCatalog:      LaneCatalog(),
+		SelectedLanes:    ReleaseLanes(),
+		JourneyPacks:     journeyRows,
+		SetupGaps:        setupGaps,
+		BlockerRules:     blockerRules,
+		OutputPaths:      publicOutputPaths(opts.ProjectDir, planOutputPaths(opts)),
+		SiblingSpecs:     SiblingSpecs(),
+		RedactionStatus:  redactionStatus,
+		RedactionRules:   RedactionRules(),
+		SideEffects:      []string{},
 	}, nil
 }
 

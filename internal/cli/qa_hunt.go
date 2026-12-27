@@ -27,7 +27,7 @@ func newQAHuntCmd() *cobra.Command {
 func newQAHuntVerifyCmd() *cobra.Command {
 	var (
 		dir             string
-		only            string
+		only, explored  string
 		runs            int
 		timeout         time.Duration
 		asJSON          bool
@@ -57,12 +57,18 @@ func newQAHuntVerifyCmd() *cobra.Command {
 					return err
 				}
 				if res.Status == hunt.Confirmed {
+					if err := hunt.CaptureRegression(dir, findings[i]); err != nil {
+						return err
+					}
 					confirmed++
 				}
 				results = append(results, res)
 			}
 			report, err := hunt.WriteReport(dir, findings, bad)
 			if err != nil {
+				return err
+			}
+			if err := recordHunt(cmd.Context(), dir, only, explored, results, len(bad)); err != nil {
 				return err
 			}
 			if asJSON {
@@ -84,6 +90,7 @@ func newQAHuntVerifyCmd() *cobra.Command {
 		},
 	}
 	cmd.Flags().StringVar(&dir, "dir", ".", "Project root")
+	cmd.Flags().StringVar(&explored, "explored", "", "Actions and observations when exploration found no bugs (only a digest is stored)")
 	cmd.Flags().StringVar(&only, "id", "", "Verify only this finding")
 	cmd.Flags().IntVar(&runs, "runs", 2, "Times to run each repro; a confirmed finding fails every time")
 	cmd.Flags().DurationVar(&timeout, "timeout", 2*time.Minute, "Time limit per repro run")

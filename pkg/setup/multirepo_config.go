@@ -23,14 +23,9 @@ func ConfiguredWorkspaceRepositories(dir string) ([]RepoComponent, error) {
 	if err != nil {
 		return nil, err
 	}
-	handle, err := os.OpenRoot(root)
+	paths, err := DeclaredWorkspacePaths(root)
 	if err != nil {
 		return nil, err
-	}
-	defer func() { _ = handle.Close() }()
-	paths, err := readWorkspaceRepositories(handle)
-	if err != nil {
-		return nil, fmt.Errorf("%s: %w", workspaceConfigPath, err)
 	}
 	repos := collectRepoComponents(root)
 	seen := map[string]bool{}
@@ -38,12 +33,6 @@ func ConfiguredWorkspaceRepositories(dir string) ([]RepoComponent, error) {
 		seen[repo.Path] = true
 	}
 	for _, rel := range paths {
-		if !fs.ValidPath(rel) || !filepath.IsLocal(rel) || strings.ContainsAny(rel, "\\,:\r\n") || strings.TrimSpace(rel) != rel {
-			return nil, fmt.Errorf("%s: invalid repository path %q", workspaceConfigPath, rel)
-		}
-		if err := checkWorkspaceComponents(handle, rel); err != nil {
-			return nil, fmt.Errorf("%s: repository %q: %w", workspaceConfigPath, rel, err)
-		}
 		if seen[rel] {
 			continue
 		}
@@ -56,6 +45,30 @@ func ConfiguredWorkspaceRepositories(dir string) ([]RepoComponent, error) {
 	}
 	sort.Slice(repos, func(i, j int) bool { return repos[i].Path < repos[j].Path })
 	return repos, nil
+}
+
+// DeclaredWorkspacePaths returns only the validated paths explicitly listed
+// in .autopus/workspace.yaml. A shallow scan is unsuitable for callers that
+// run commands in the repositories they discover.
+func DeclaredWorkspacePaths(root string) ([]string, error) {
+	handle, err := os.OpenRoot(root)
+	if err != nil {
+		return nil, err
+	}
+	defer func() { _ = handle.Close() }()
+	paths, err := readWorkspaceRepositories(handle)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", workspaceConfigPath, err)
+	}
+	for _, rel := range paths {
+		if !fs.ValidPath(rel) || !filepath.IsLocal(rel) || strings.ContainsAny(rel, "\\,:\r\n") || strings.TrimSpace(rel) != rel {
+			return nil, fmt.Errorf("%s: invalid repository path %q", workspaceConfigPath, rel)
+		}
+		if err := checkWorkspaceComponents(handle, rel); err != nil {
+			return nil, fmt.Errorf("%s: repository %q: %w", workspaceConfigPath, rel, err)
+		}
+	}
+	return paths, nil
 }
 
 func checkWorkspaceComponents(root *os.Root, rel string) error {

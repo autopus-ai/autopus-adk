@@ -50,6 +50,9 @@ func sanitizeIndex(index Index) (Index, RedactionState) {
 }
 
 func sanitizeLaneRow(row LaneRow, redact func(string) string) LaneRow {
+	for i := range row.Journeys {
+		row.Journeys[i].ID = redact(row.Journeys[i].ID)
+	}
 	row.Lane = redact(row.Lane)
 	row.OwnerSpec = redact(row.OwnerSpec)
 	row.OwnerRepo = redact(row.OwnerRepo)

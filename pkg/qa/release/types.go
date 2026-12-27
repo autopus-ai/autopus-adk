@@ -2,9 +2,7 @@ package release
 
 import (
 	"errors"
-	"time"
 
-	"github.com/insajin/autopus-adk/pkg/qa/desktopobserve"
 	qarun "github.com/insajin/autopus-adk/pkg/qa/run"
 )
 
@@ -21,20 +19,6 @@ var (
 	ErrReleaseBlocked = errors.New("qa release blocked")
 )
 
-type Options struct {
-	ProjectDir      string
-	Profile         string
-	Output          string
-	RunOutputRoot   string
-	Command         string
-	DryRun          bool
-	Roadmap         bool
-	RuntimeProvider desktopobserve.RuntimeProvider
-	Runner          LaneRunner
-	Now             func() time.Time
-	NewID           func() string
-}
-
 type LaneRunner interface {
 	RunLane(opts Options, lane string) (LaneRunResult, error)
 }
@@ -46,6 +30,7 @@ func (fn LaneRunnerFunc) RunLane(opts Options, lane string) (LaneRunResult, erro
 }
 
 type LaneRunResult struct {
+	Journeys        []JourneyResult `json:"journeys,omitempty"`
 	Status          LaneStatus      `json:"status"`
 	RunIndexPath    string          `json:"run_index_path,omitempty"`
 	ManifestPaths   []string        `json:"manifest_paths,omitempty"`
@@ -129,6 +114,8 @@ const (
 // @AX:ANCHOR [AUTO] @AX:SPEC: SPEC-QAMESH-004: release payload structs form the CLI JSON output contract.
 // @AX:REASON: auto qa release, tests, prompt guidance, and downstream evidence tooling consume these field names and versioned envelopes.
 type Plan struct {
+	RequiredJourneys []string `json:"required_journeys,omitempty"`
+
 	SchemaVersion   string           `json:"schema_version"`
 	Command         string           `json:"command"`
 	DryRun          bool             `json:"dry_run"`
@@ -218,6 +205,8 @@ type SiblingSpec struct {
 type WorkspaceRef = qarun.WorkspaceRef
 
 type Index struct {
+	Verification           string          `json:"verification,omitempty"`
+	ExecVerification       string          `json:"exec_verification,omitempty"`
 	SchemaVersion          string          `json:"schema_version"`
 	ReleaseID              string          `json:"release_id"`
 	Workspace              WorkspaceRef    `json:"workspace"`
@@ -244,6 +233,8 @@ type ExecutionPayload struct {
 }
 
 type LaneRow struct {
+	Journeys []JourneyResult `json:"journeys,omitempty"`
+
 	Lane                   string        `json:"lane"`
 	LanePolicy             LanePolicy    `json:"lane_policy"`
 	OwnerSpec              string        `json:"owner_spec"`

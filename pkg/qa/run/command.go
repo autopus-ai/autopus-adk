@@ -111,8 +111,15 @@ func runCommandWithEnv(projectDir string, pack journey.Pack, artifactDir string,
 		return finishCommandResult(result, artifactDir, []byte(stdout.String()), []byte(stderr.String()))
 	}
 	if err != nil {
-		result.Status = "failed"
-		result.ExitCode = exitCode(err)
+		var exitErr *exec.ExitError
+		if errors.As(err, &exitErr) {
+			result.Status = "failed"
+			result.ExitCode = exitErr.ExitCode()
+		} else {
+			// No product exit code exists if the process could not start.
+			result.Status = "blocked"
+			result.ExitCode = -1
+		}
 		result.FailureSummary = err.Error()
 	}
 	return finishCommandResult(result, artifactDir, []byte(stdout.String()), []byte(stderr.String()))
@@ -249,12 +256,4 @@ func defaultCommand(id string) journey.Command {
 	default:
 		return journey.Command{CWD: ".", Timeout: "60s"}
 	}
-}
-
-func exitCode(err error) int {
-	var exitErr *exec.ExitError
-	if errors.As(err, &exitErr) {
-		return exitErr.ExitCode()
-	}
-	return 1
 }

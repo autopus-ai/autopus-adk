@@ -14,11 +14,12 @@ import (
 
 	"github.com/insajin/autopus-adk/pkg/qa/execcheck"
 	"github.com/insajin/autopus-adk/pkg/qa/testscenario"
+	"github.com/insajin/autopus-adk/pkg/verifygate"
 )
 
 type qaExecOptions struct {
-	json, failed, resume bool
-	junit                string
+	json, failed, resume, changed bool
+	junit                         string
 }
 
 type qaCaseResult struct {
@@ -35,17 +36,20 @@ type qaCaseResult struct {
 func (r qaCaseResult) key() string { return r.File + "\x00" + r.ID }
 
 type qaExecReport struct {
-	Schema   string         `json:"schema"`
-	Scope    string         `json:"scope"`
-	Complete bool           `json:"complete"`
-	Passed   int            `json:"passed"`
-	Failed   int            `json:"failed"`
-	Broken   int            `json:"broken"`
-	NotExec  int            `json:"not_exec"`
-	Resumed  int            `json:"resumed"`
-	Builds   int            `json:"builds"`
-	Reused   int            `json:"reused"`
-	Cases    []qaCaseResult `json:"cases"`
+	StartedAt time.Time               `json:"started_at,omitzero"`
+	EndedAt   time.Time               `json:"ended_at,omitzero"`
+	Selection *verifygate.QASelection `json:"selection,omitempty"`
+	Schema    string                  `json:"schema"`
+	Scope     string                  `json:"scope"`
+	Complete  bool                    `json:"complete"`
+	Passed    int                     `json:"passed"`
+	Failed    int                     `json:"failed"`
+	Broken    int                     `json:"broken"`
+	NotExec   int                     `json:"not_exec"`
+	Resumed   int                     `json:"resumed"`
+	Builds    int                     `json:"builds"`
+	Reused    int                     `json:"reused"`
+	Cases     []qaCaseResult          `json:"cases"`
 }
 
 func (r *qaExecReport) add(result qaCaseResult) {
@@ -61,13 +65,14 @@ func (r *qaExecReport) add(result qaCaseResult) {
 }
 
 type qaExecJob struct {
+	paths   []string
 	result  qaCaseResult
 	script  *testscenario.Exec
 	loadErr error
 }
 
 func qaExecJobs(root string) ([]qaExecJob, int, error) {
-	files, err := qaScenarioFiles(root)
+	files, err := testscenario.ActiveFiles(root)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -84,7 +89,7 @@ func qaExecJobs(root string) ([]qaExecJob, int, error) {
 				notExec++
 				continue
 			}
-			jobs = append(jobs, qaExecJob{result: qaCaseResult{File: file, Spec: doc.Spec, AC: c.Ac, ID: c.ID}, script: c.Automation.Exec})
+			jobs = append(jobs, qaExecJob{result: qaCaseResult{File: file, Spec: doc.Spec, AC: c.Ac, ID: c.ID}, script: c.Automation.Exec, paths: c.Paths})
 		}
 	}
 	return jobs, notExec, nil
@@ -147,11 +152,18 @@ func runQAExecAll(cmd *cobra.Command, projectDir string, opts qaExecOptions) (in
 	if err != nil {
 		return qaExecExitError, err
 	}
+	file, schema := opts.state()
+	report := qaExecReport{Schema: schema, Scope: scope, NotExec: notExec, Cases: []qaCaseResult{}}
+	if !opts.resume && !opts.failed {
+		report.StartedAt = time.Now().UTC()
+	}
+	if opts.changed {
+		jobs, report.Selection = changedQAJobs(ctx, root, jobs)
+	}
 	previous, err := priorQACases(root, scope, opts)
 	if err != nil {
 		return qaExecExitError, err
 	}
-	report := qaExecReport{Schema: qaRunSchema, Scope: scope, NotExec: notExec, Cases: []qaCaseResult{}}
 	out := cmd.OutOrStdout()
 	if opts.json {
 		out = io.Discard
@@ -159,7 +171,7 @@ func runQAExecAll(cmd *cobra.Command, projectDir string, opts qaExecOptions) (in
 	verbose, _ := cmd.Flags().GetBool("verbose")
 	var suite execcheck.Suite
 	if !opts.resume && !opts.failed {
-		if err := saveQAState(root, qaRunFile, report); err != nil {
+		if err := saveQAState(root, file, report); err != nil {
 			return qaExecExitError, err
 		}
 	}
@@ -183,7 +195,7 @@ func runQAExecAll(cmd *cobra.Command, projectDir string, opts qaExecOptions) (in
 		}
 		report.add(result)
 		previous[key] = result
-		if err := saveQAProgress(root, scope, jobs, previous, false); err != nil {
+		if err := opts.saveProgress(root, report, jobs, previous); err != nil {
 			return qaExecExitError, err
 		}
 	}
@@ -192,7 +204,10 @@ func runQAExecAll(cmd *cobra.Command, projectDir string, opts qaExecOptions) (in
 	}
 	report.Complete = true
 	report.Builds, report.Reused = suite.BuildCounts()
-	if err := saveQAProgress(root, scope, jobs, previous, true); err != nil {
+	if !report.StartedAt.IsZero() {
+		report.EndedAt = time.Now().UTC()
+	}
+	if err := opts.saveProgress(root, report, jobs, previous); err != nil {
 		return qaExecExitError, err
 	}
 	if opts.junit != "" {
@@ -205,8 +220,9 @@ func runQAExecAll(cmd *cobra.Command, projectDir string, opts qaExecOptions) (in
 
 func priorQACases(root, scope string, opts qaExecOptions) (map[string]qaCaseResult, error) {
 	rows := map[string]qaCaseResult{}
+	file, schema := opts.state()
 	var previous qaExecReport
-	if err := readQAState(root, qaRunFile, qaRunSchema, &previous); err != nil {
+	if err := readQAState(root, file, schema, &previous); err != nil {
 		if os.IsNotExist(err) {
 			if !opts.resume && !opts.failed {
 				return rows, nil
@@ -229,14 +245,18 @@ func priorQACases(root, scope string, opts qaExecOptions) (map[string]qaCaseResu
 	return rows, nil
 }
 
-func saveQAProgress(root, scope string, jobs []qaExecJob, rows map[string]qaCaseResult, finished bool) error {
-	r := qaExecReport{Schema: qaRunSchema, Scope: scope}
+func (opts qaExecOptions) saveProgress(root string, report qaExecReport, jobs []qaExecJob, rows map[string]qaCaseResult) error {
+	if !opts.failed && !opts.resume {
+		file, _ := opts.state()
+		return saveQAState(root, file, report)
+	}
+	r := qaExecReport{Schema: qaRunSchema, Scope: report.Scope, NotExec: report.NotExec}
 	for _, job := range jobs {
 		if row, ok := rows[job.result.key()]; ok {
 			r.add(row)
 		}
 	}
-	r.Complete = finished && len(r.Cases) == len(jobs)
+	r.Complete = report.Complete && len(r.Cases) == len(jobs)
 	return saveQAState(root, qaRunFile, r)
 }
 
@@ -247,21 +267,26 @@ func (r qaExecReport) print(cmd *cobra.Command, jsonOut bool) (int, error) {
 			return qaExecExitError, err
 		}
 	} else {
+		name := "qa exec --all"
+		if r.Selection != nil {
+			name = "qa exec --changed"
+			printQASelection(out, *r.Selection, r.Cases)
+		}
 		if r.Builds > 0 {
-			fmt.Fprintf(out, "qa exec --all: %d Go builds, %d reused\n", r.Builds, r.Reused)
+			fmt.Fprintf(out, "%s: %d Go builds, %d reused\n", name, r.Builds, r.Reused)
 		}
 		if r.Resumed > 0 {
 			fmt.Fprintf(out, "qa exec --resume: %d completed results restored\n", r.Resumed)
 		}
-		fmt.Fprintf(out, "qa exec --all: %d passed, %d failed, %d could not run\n", r.Passed, r.Failed, r.Broken)
+		fmt.Fprintf(out, "%s: %d passed, %d failed, %d could not run\n", name, r.Passed, r.Failed, r.Broken)
 		if len(r.Cases) == 0 && r.NotExec > 0 {
-			fmt.Fprintf(out, "qa exec --all: no exec cases ran, so nothing was checked; %d command or manual case(s) are not run by this command\n", r.NotExec)
+			fmt.Fprintf(out, "%s: no exec cases ran, so nothing was checked; %d command or manual case(s) are not run by this command\n", name, r.NotExec)
 		}
 	}
 	if r.Failed > 0 {
 		return qaExecExitMismatch, nil
 	}
-	if r.Broken > 0 {
+	if r.Broken > 0 || (r.Selection != nil && !r.Selection.Mapped) {
 		return qaExecExitError, nil
 	}
 	return 0, nil

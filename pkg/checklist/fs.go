@@ -145,3 +145,15 @@ func readSmallFile(root, rel string, limit int64) ([]byte, bool) {
 	data, err := r.ReadFile(rel)
 	return data, err == nil
 }
+
+// CreateFile writes a new project file exclusively. A competing creator,
+// existing human-authored content or any symlink must never be replaced.
+func CreateFile(root, rel string, data []byte) error {
+	if info, err := os.Lstat(root); err != nil || !info.IsDir() {
+		return fmt.Errorf("%w: %s", ErrUnsafePath, root)
+	}
+	return withSafeFile(root, rel, os.O_WRONLY|os.O_CREATE|os.O_EXCL, func(f *os.File) error {
+		_, err := f.Write(data)
+		return err
+	})
+}

@@ -32,14 +32,19 @@ func newQAExecCmd() *cobra.Command {
 			"directory holding only the case's files, and checks the exit code, stdout, stderr, and files the " +
 			"case expects. A failed expectation, or a build whose errors name a product source file, prints " +
 			"Expected:/Received: lines and exits 1; a case that cannot run exits 2. 'auto qa run' and 'auto qa loop' call this for every exec case. " +
-			"With --all it runs every exec case in the project, as a regression check for CI and the `auto verify stop` gate.",
+			"With --all it runs every exec case in the project, as a regression check for CI. " +
+			"With --changed, select exec cases whose paths (literal files or slash-terminated directories) cover the Git work tree change. " +
+			"Cases without paths always run. Risky, shared or unmapped changes run the full suite. " +
+			"Unverified coverage exits 2 unless a case failed. The result goes to changed.json, separate from --all and --resume.",
 		Args:          cobra.NoArgs,
 		SilenceUsage:  true,
 		SilenceErrors: true,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			var code int
 			var err error
-			if all || opts.failed || opts.resume || opts.junit != "" {
+			if opts.changed && (all || opts.failed || opts.resume || file != "" || caseID != "") {
+				code, err = qaExecExitError, fmt.Errorf("--changed cannot be combined with --all, --failed, --resume, --file or --case")
+			} else if all || opts.failed || opts.resume || opts.changed || opts.junit != "" {
 				if file != "" || caseID != "" || (opts.failed && opts.resume) {
 					code, err = qaExecExitError, fmt.Errorf("choose --all, --failed or --resume without --file/--case; --failed and --resume are mutually exclusive")
 				} else {
@@ -58,12 +63,13 @@ func newQAExecCmd() *cobra.Command {
 			return nil
 		},
 	}
-	cmd.Flags().StringVar(&file, "file", "", "Test-scenarios file, relative to the project (required unless --all)")
-	cmd.Flags().StringVar(&caseID, "case", "", "Case id inside the file (required unless --all)")
+	cmd.Flags().StringVar(&file, "file", "", "Test-scenarios file, relative to the project (single case only)")
+	cmd.Flags().StringVar(&caseID, "case", "", "Case id inside the file (single case only)")
 	cmd.Flags().StringVar(&projectDir, "project-dir", ".", "Project directory")
 	cmd.Flags().BoolVar(&jsonOut, "json", false, "Print the observed result as JSON")
 	cmd.Flags().BoolVar(&all, "all", false, "Run every exec case in the project's test-scenarios files")
 	cmd.Flags().StringVar(&opts.junit, "junit", "", "Write a project-relative JUnit XML report for the suite")
+	cmd.Flags().BoolVar(&opts.changed, "changed", false, "Select exec cases for changes against HEAD and report uncovered paths")
 	cmd.Flags().BoolVar(&opts.failed, "failed", false, "Rerun only previously failed or broken cases")
 	cmd.Flags().BoolVar(&opts.resume, "resume", false, "Continue the previous suite, including completed results")
 	return cmd

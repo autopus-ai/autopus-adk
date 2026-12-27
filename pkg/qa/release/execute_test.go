@@ -84,7 +84,11 @@ func TestExecuteAggregatesOptionalSetupGapAsWarn(t *testing.T) {
 		Profile:    "prelaunch",
 		Output:     filepath.Join(dir, ".autopus", "qa", "releases"),
 		Runner: LaneRunnerFunc(func(_ Options, lane string) (LaneRunResult, error) {
-			return LaneRunResult{Status: LaneStatusPassed, RunIndexPath: ".autopus/qa/runs/" + lane + "/run-index.json"}, nil
+			id := lane
+			if lane == "gui-explore" {
+				id = "local-gui"
+			}
+			return passedLane(lane, id), nil
 		}),
 	})
 	require.NoError(t, err)
@@ -123,7 +127,7 @@ func TestExecuteKeepsDeferredLaneGapsVisibleWithoutBlocking(t *testing.T) {
 		Profile:    "prelaunch",
 		Output:     filepath.Join(dir, ".autopus", "qa", "releases"),
 		Runner: LaneRunnerFunc(func(_ Options, lane string) (LaneRunResult, error) {
-			return LaneRunResult{Status: LaneStatusPassed, RunIndexPath: ".autopus/qa/runs/" + lane + "/run-index.json"}, nil
+			return passedLane(lane, lane), nil
 		}),
 	})
 	require.NoError(t, err)
@@ -162,7 +166,7 @@ func TestExecuteKeepsAIAnalysisUntrustedForVerdict(t *testing.T) {
 					AIAnalysisRefs: []AIAnalysisRef{{Ref: "ai://browser-ok", TrustedForVerdict: true}},
 				}, nil
 			}
-			return LaneRunResult{Status: LaneStatusPassed, RunIndexPath: ".autopus/qa/runs/" + lane + "/run-index.json"}, nil
+			return passedLane(lane, "unit"), nil
 		}),
 	})
 	require.ErrorIs(t, err, ErrReleaseBlocked)
@@ -257,4 +261,12 @@ func TestExecuteDefaultRunnerRedactsRetainedRunArtifacts(t *testing.T) {
 		assert.NotContains(t, text, secret)
 	}
 	assert.Contains(t, text, "[REDACTED_SECRET]")
+}
+
+func passedLane(lane, id string) LaneRunResult {
+	return LaneRunResult{
+		Status:       LaneStatusPassed,
+		RunIndexPath: ".autopus/qa/runs/" + lane + "/run-index.json",
+		Journeys:     []JourneyResult{{ID: id, Status: "passed"}},
+	}
 }

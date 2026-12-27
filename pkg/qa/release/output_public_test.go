@@ -29,6 +29,7 @@ func TestExecuteKeepsEvidenceChainForAbsoluteProjectDir(t *testing.T) {
 		Runner: LaneRunnerFunc(func(opts Options, lane string) (LaneRunResult, error) {
 			// Mirror what the real runner returns now: project-relative refs.
 			return LaneRunResult{
+				Journeys:      []JourneyResult{{ID: "unit", Status: "passed"}},
 				Status:        LaneStatusPassed,
 				RunIndexPath:  ".autopus/qa/runs/" + lane + "/run-index.json",
 				ManifestPaths: []string{".autopus/qa/runs/" + lane + "/unit/manifest.json"},

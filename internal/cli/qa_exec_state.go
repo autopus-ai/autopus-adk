@@ -88,31 +88,6 @@ func saveQAState(root, name string, value any) error {
 	return privatedir.WriteFile(filepath.Dir(path), name, body)
 }
 
-func qaScenarioFiles(root string) ([]string, error) {
-	dir, err := adapter.SafeWorkspacePath(root, testscenario.DirRel)
-	if err != nil {
-		return nil, err
-	}
-	entries, err := os.ReadDir(dir)
-	if os.IsNotExist(err) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	var names []string
-	for _, e := range entries {
-		if !strings.HasSuffix(e.Name(), ".yaml") {
-			continue
-		}
-		if !e.Type().IsRegular() {
-			return nil, errors.New("scenario must be a regular file")
-		}
-		names = append(names, filepath.ToSlash(filepath.Join(testscenario.DirRel, e.Name())))
-	}
-	return names, nil
-}
-
 // Hash the project and active scenario/acceptance inputs. Harness outputs and
 // generated XML must not invalidate the run that just created them.
 func qaScope(ctx context.Context, root string) (string, error) {
@@ -152,7 +127,7 @@ func qaScope(ctx context.Context, root string) (string, error) {
 			delete(paths, rel)
 		}
 	}
-	files, err := qaScenarioFiles(root)
+	files, err := testscenario.ActiveFiles(root)
 	if err != nil {
 		return "", err
 	}
@@ -162,6 +137,13 @@ func qaScope(ctx context.Context, root string) (string, error) {
 			return "", err
 		}
 		paths[file] = digestBytes(body)
+		mappings, err := testscenario.MappingFiles(root, filepath.Base(file))
+		if err != nil {
+			return "", err
+		}
+		for rel, data := range mappings {
+			paths[rel] = digestBytes(data)
+		}
 	}
 	specs, err := adapter.SafeWorkspacePath(root, ".autopus/specs")
 	if err != nil {
@@ -189,7 +171,12 @@ func qaScope(ctx context.Context, root string) (string, error) {
 		}
 		paths[rel] = digestBytes(data)
 	}
-	return digestBytes([]byte(root + "\x00" + head + "\x00" + verifygate.EnvDigest(ctx, root) + "\x00" + treeFingerprint(paths))), nil
+	// Git reports the physical path even when macOS spells a temp dir /var.
+	canonical, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return "", err
+	}
+	return digestBytes([]byte(canonical + "\x00" + head + "\x00" + verifygate.EnvDigest(ctx, root) + "\x00" + treeFingerprint(paths))), nil
 }
 
 func isGeneratedQAReport(file string) bool {

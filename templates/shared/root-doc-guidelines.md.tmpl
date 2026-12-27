@@ -42,7 +42,11 @@ with `auto review record --verdict pass|changes --evidence "..."` and run
 `auto review check` before merging. Run user-scenario QA (`auto qa
 intent`, `auto qa go <id> --auto --no-loop`, `auto qa exec --all`) and the QA
 hunt only for a large change (40+ product code lines or a new product file)
-that a user can run, a security or data-loss change, or when asked. Ask only when the
+that a user can run, a security or data-loss change, or when asked.
+Before committing a Full change, run `auto qa hunt verify --explored '<observations>'`
+after exploration and `auto qa proof <id>`. Report missing evidence as unverified.
+Use `auto qa proof --internal '<reason>'` only for changes without a runnable
+or risk-sensitive surface. Ask only when the
 answer changes what gets built and nothing settles it, and then ask a
 multiple-choice question (the platform's question tool, or numbered options)
 with the recommendation first. Say in one line what you found that makes the

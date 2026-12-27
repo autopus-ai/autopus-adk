@@ -24,17 +24,23 @@ type qaCoverageOptions struct {
 }
 
 type qaCoveragePayload struct {
-	SchemaVersion   string                `json:"schema_version"`
-	ProjectDir      string                `json:"project_dir"`
-	Status          string                `json:"status"`
-	RunIndexRef     string                `json:"run_index_ref,omitempty"`
-	ReleaseIndexRef string                `json:"release_index_ref,omitempty"`
-	Summary         qaCoverageSummary     `json:"summary"`
-	Lanes           []qaCoverageLane      `json:"lanes,omitempty"`
-	Journeys        []qaCoverageJourney   `json:"journeys,omitempty"`
-	DomainReadiness qaFullDomainReadiness `json:"domain_readiness"`
-	NextCommands    []string              `json:"next_commands"`
-	manifestSeen    map[string]bool       `json:"-"`
+	ManualCases         []string              `json:"manual_cases"`
+	ExecStatistics      *qaStatistics         `json:"exec_statistics,omitempty"`
+	ChangedStatistics   *qaStatistics         `json:"changed_statistics,omitempty"`
+	RunStatistics       *qaStatistics         `json:"run_statistics,omitempty"`
+	ReleaseStatistics   *qaStatistics         `json:"release_statistics,omitempty"`
+	ReleaseVerification string                `json:"release_verification,omitempty"`
+	SchemaVersion       string                `json:"schema_version"`
+	ProjectDir          string                `json:"project_dir"`
+	Status              string                `json:"status"`
+	RunIndexRef         string                `json:"run_index_ref,omitempty"`
+	ReleaseIndexRef     string                `json:"release_index_ref,omitempty"`
+	Summary             qaCoverageSummary     `json:"summary"`
+	Lanes               []qaCoverageLane      `json:"lanes,omitempty"`
+	Journeys            []qaCoverageJourney   `json:"journeys,omitempty"`
+	DomainReadiness     qaFullDomainReadiness `json:"domain_readiness"`
+	NextCommands        []string              `json:"next_commands"`
+	manifestSeen        map[string]bool       `json:"-"`
 }
 
 type qaCoverageSummary struct {
@@ -97,6 +103,16 @@ func runQACoverage(cmd *cobra.Command, opts qaCoverageOptions) error {
 		return writeJSONResult(cmd, status, payload, nil, nil)
 	}
 	fmt.Fprintf(cmd.OutOrStdout(), "qa coverage %s project=%s lanes=%d journeys=%d manifests=%d setup_gaps=%d failed_checks=%d\n", payload.Status, payload.ProjectDir, payload.Summary.LaneCount, payload.Summary.JourneyCount, payload.Summary.ManifestCount, payload.Summary.SetupGapCount, payload.Summary.FailedCheckCount)
+	for _, id := range payload.ManualCases {
+		fmt.Fprintf(cmd.OutOrStdout(), "manual: %s\n", id)
+	}
+	writeQAStats(cmd.OutOrStdout(), "exec", payload.ExecStatistics)
+	writeQAStats(cmd.OutOrStdout(), "changed", payload.ChangedStatistics)
+	writeQAStats(cmd.OutOrStdout(), "run", payload.RunStatistics)
+	writeQAStats(cmd.OutOrStdout(), "release", payload.ReleaseStatistics)
+	if payload.ReleaseVerification != "" {
+		fmt.Fprintf(cmd.OutOrStdout(), "release verification=%s\n", payload.ReleaseVerification)
+	}
 	for _, next := range payload.NextCommands {
 		fmt.Fprintf(cmd.OutOrStdout(), "next: %s\n", next)
 	}
@@ -131,11 +147,20 @@ func buildQACoveragePayload(opts qaCoverageOptions) (qaCoveragePayload, error) {
 		DomainReadiness: domain,
 		manifestSeen:    map[string]bool{},
 	}
+	payload.ManualCases, err = manualInventory(opts.ProjectDir)
+	if err != nil {
+		return qaCoveragePayload{}, err
+	}
+	payload.ExecStatistics = execStatistics(opts.ProjectDir, qaExecOptions{})
+	payload.ChangedStatistics = execStatistics(opts.ProjectDir, qaExecOptions{changed: true})
 	if hasRun {
 		addRunCoverage(&payload, runIndex)
+		payload.RunStatistics = runStatistics(runIndex)
 	}
 	if hasRelease {
 		addReleaseCoverage(&payload, releaseIndex)
+		payload.ReleaseStatistics = releaseStatistics(releaseIndex)
+		payload.ReleaseVerification = releaseIndex.Verification
 	}
 	payload.Summary.LaneCount = len(payload.Lanes)
 	payload.Summary.JourneyCount = len(payload.Journeys)
@@ -170,7 +195,7 @@ func addRunCoverage(payload *qaCoveragePayload, index qarun.Index) {
 	addCoverageManifests(payload, index.ManifestPaths)
 	payload.Summary.SetupGapCount += len(index.SetupGaps)
 	for _, check := range index.Checks {
-		if check.Status != "" && check.Status != "passed" && check.Status != "skipped" {
+		if check.Status == "failed" {
 			payload.Summary.FailedCheckCount++
 		}
 		if check.JourneyID != "" {
@@ -180,22 +205,6 @@ func addRunCoverage(payload *qaCoveragePayload, index qarun.Index) {
 	for _, result := range index.AdapterResults {
 		addCoverageManifests(payload, []string{result.QAMESHManifestPath})
 		payload.Journeys = upsertCoverageJourney(payload.Journeys, qaCoverageJourney{JourneyID: result.JourneyID, Lane: index.Lane, Adapter: result.Adapter, Status: result.Status, ManifestPath: result.QAMESHManifestPath, Source: "run"})
-	}
-}
-
-func addReleaseCoverage(payload *qaCoveragePayload, index qarelease.Index) {
-	payload.Summary.SetupGapCount += len(index.SetupGaps)
-	for _, row := range index.LaneRows {
-		manifestCount := addCoverageManifests(payload, row.ManifestPaths)
-		payload.Lanes = append(payload.Lanes, qaCoverageLane{
-			Lane:          row.Lane,
-			Policy:        string(row.LanePolicy),
-			Status:        string(row.Status),
-			Verdict:       string(row.LaneVerdict),
-			RunIndexPath:  row.RunIndexPath,
-			ManifestCount: manifestCount,
-		})
-		addReleaseJourneyCoverage(payload, row)
 	}
 }
 
@@ -217,7 +226,13 @@ func qaCoverageStatus(payload qaCoveragePayload, hasRun, hasRelease bool) string
 	if !hasRun && !hasRelease {
 		return "setup_gap"
 	}
-	if payload.Summary.FailedCheckCount > 0 || coverageHasFailedLane(payload.Lanes) {
+	if payload.ReleaseVerification == qarelease.Failed || payload.Summary.FailedCheckCount > 0 || (payload.RunStatistics != nil && payload.RunStatistics.Failed > 0) {
+		return "failed"
+	}
+	if payload.ReleaseVerification == qarelease.Unverified || (payload.RunStatistics != nil && payload.RunStatistics.Unexecuted > 0) {
+		return "unverified"
+	}
+	if coverageHasFailedLane(payload.Lanes) {
 		return "failed"
 	}
 	if payload.Summary.JourneyCount > 0 && payload.Summary.ManifestCount == 0 {
@@ -244,7 +259,7 @@ func qaCoverageNextCommands(opts qaCoverageOptions, payload qaCoveragePayload) [
 	if payload.Status == "setup_gap" {
 		commands = append(commands, qaFullCommandString(qaFullOptions{ProjectDir: opts.ProjectDir, Bootstrap: true}, true))
 	}
-	if payload.Status == "missing_evidence" || payload.Status == "failed" {
+	if payload.Status == "missing_evidence" || payload.Status == "failed" || payload.Status == "unverified" {
 		commands = append(commands, qaFullCommandString(qaFullOptions{ProjectDir: opts.ProjectDir, Run: true}, true))
 	}
 	// A renderable report needs at least one ingested manifest; suggesting it
@@ -260,7 +275,7 @@ func upsertCoverageJourney(values []qaCoverageJourney, next qaCoverageJourney) [
 		return values
 	}
 	for i, existing := range values {
-		if existing.JourneyID == next.JourneyID {
+		if existing.JourneyID == next.JourneyID && (existing.Lane == next.Lane || next.Lane == "" || existing.Lane == "") {
 			if next.Lane != "" {
 				values[i].Lane = next.Lane
 			}

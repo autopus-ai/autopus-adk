@@ -3,6 +3,7 @@ package verifygate
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"io/fs"
 	"os/exec"
@@ -75,8 +76,7 @@ func (p *Proc) ExitCode() int {
 	return p.cmd.ProcessState.ExitCode()
 }
 
-// Unavailable reports an exit status the step declares as "a command
-// inside it was not found", not a failure of the code.
+// Unavailable reports an exit status for which the step has no verdict.
 func (s Step) Unavailable(code int) bool {
 	for _, c := range s.UnavailableExit {
 		if c == code {
@@ -84,6 +84,15 @@ func (s Step) Unavailable(code int) bool {
 		}
 	}
 	return false
+}
+
+// UnavailableReason keeps the probe and Stop hook consistent about a
+// missing tool (127) versus an incomplete QA run (2).
+func (s Step) UnavailableReason(code int) string {
+	if code == 2 {
+		return "QA unverified (exit 2)"
+	}
+	return fmt.Sprintf("a command it runs was not found (exit %d)", code)
 }
 
 // lookPathSkip is the skip of a step whose command LookPath refused. Only a

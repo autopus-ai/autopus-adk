@@ -7,38 +7,43 @@ import (
 	"github.com/insajin/autopus-adk/pkg/qa/testscenario"
 )
 
-// qaStep runs the project's exec test cases after its build and tests, so a
-// behaviour a QA run once confirmed is checked again on every product change.
+// qaStep selects a local subset only when all affected paths are mapped.
+// Missing or ambiguous coverage keeps the full regression run.
 // It is planned only when another step was: those are what a source change
 // asks for, and an edited README or scenario file is not a product change.
 // Exit 2, a case that could not run, does not block: it is the case's or the
 // machine's problem, not the change's.
-func qaStep(root string) (Step, bool) {
-	if !hasExecCases(root) {
-		return Step{}, false
-	}
-	return Step{
-		Name:     "qa exec --all",
-		Argv:     []string{autoProgram(), "qa", "exec", "--all", "--project-dir", root},
-		Dir:      root,
-		PassExit: []int{2},
-	}, true
-}
-
-func hasExecCases(root string) bool {
-	paths, _ := filepath.Glob(filepath.Join(root, testscenario.DirRel, "*.yaml"))
-	for _, path := range paths {
-		doc, err := testscenario.LoadFile(path)
+func qaStep(root string, changed []string, local bool) (Step, bool) {
+	files, err := testscenario.ActiveFiles(root)
+	var mappings [][]string
+	mapped, invalid := false, err != nil
+	for _, file := range files {
+		doc, err := testscenario.LoadFile(filepath.Join(root, file))
 		if err != nil {
+			invalid = true
 			continue
 		}
 		for _, c := range doc.Cases {
-			if c.Automation.Type == testscenario.AutomationExec && c.Automation.Exec != nil {
-				return true
+			if c.Automation.Type != testscenario.AutomationExec || c.Automation.Exec == nil {
+				continue
 			}
+			mappings = append(mappings, c.Paths)
+			mapped = mapped || len(c.Paths) > 0
 		}
 	}
-	return false
+	if len(mappings) == 0 && !invalid {
+		return Step{}, false
+	}
+	mode := "--all"
+	if local && mapped && !invalid && selectQA(root, changed, mappings).Include != nil {
+		mode = "--changed"
+	}
+	return Step{
+		Name:            "qa exec " + mode,
+		Argv:            []string{autoProgram(), "qa", "exec", mode, "--project-dir", root},
+		Dir:             root,
+		UnavailableExit: []int{2},
+	}, true
 }
 
 // autoProgram is the running auto binary, which knows `qa exec --all`; an

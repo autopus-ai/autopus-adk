@@ -81,7 +81,7 @@ func TestQAScenarioCmd_IsRegisteredUnderQA(t *testing.T) {
 	for _, sub := range newQAScenarioCmd().Commands() {
 		leaves = append(leaves, sub.Name())
 	}
-	assert.ElementsMatch(t, []string{"init", "compile", "generate", "promote"}, leaves)
+	assert.ElementsMatch(t, []string{"init", "compile", "generate", "promote", "automate"}, leaves)
 }
 
 func TestQAScenarioInit_InheritsJourneyAndNeverOverwrites(t *testing.T) {

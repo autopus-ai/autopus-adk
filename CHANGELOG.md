@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **워크스페이스에서 변경한 저장소별로 QA를 실행하고, Full 검증 증거를 확인한다.** [설정과 명령](docs/design/qa-automation.md)
+  - 위험 경로는 작은 변경도 Full로 올리고, 명시적으로 연결한 회귀 시나리오는 변경 범위에 맞춰 선택한다.
+  - 수동 항목을 실행형·GUI 검사에 연결하고 확인한 버그를 회귀 항목으로 남긴다.
+  - 릴리즈 필수 여정과 전체 실행 증거를 확인하고 실행률, 실패 비율, 경과 시간을 구분해 보고한다.
+
 - **혼합 프로젝트에서 실행하지 않은 웹 테스트를 이전 코드에서도 통과했다고 보고하던 오류를 고쳤다** ([#507](https://github.com/autopus-ai/autopus-adk/issues/507), [판정 기준](docs/design/verify-workspace.md)).
   - 루트에 테스트가 없으면 변경 파일이 속한 워크스페이스 패키지에서 실행한다. Go 테스트 결과와 Vitest 파일별 실행 증거를 분리하고, 환경 오류와 미실행은 미검증으로 표시한다.
 

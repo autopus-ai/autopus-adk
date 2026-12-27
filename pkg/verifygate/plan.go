@@ -48,6 +48,16 @@ type Step struct {
 // only runs a toolchain whose own sources changed: an edited README asks for
 // nothing, an edited Go file asks for the build and the tests of its package.
 func Plan(root string, changed []string) []Step {
+	return plan(root, changed, false)
+}
+
+// StopPlan can select mapped regressions for a local work tree. Explicit
+// verification and CI may compare a different base, so Plan stays exhaustive.
+func StopPlan(root string, changed []string) []Step {
+	return plan(root, changed, true)
+}
+
+func plan(root string, changed []string, local bool) []Step {
 	var steps, goWhole []Step
 	if fileExists(filepath.Join(root, "go.mod")) {
 		var goFirst []Step
@@ -64,7 +74,7 @@ func Plan(root string, changed []string) []Step {
 		steps = append(steps, Step{Name: "cargo test", Argv: []string{"cargo", "test", "--quiet"}, Dir: root})
 	}
 	if len(steps) > 0 || len(goWhole) > 0 {
-		if step, ok := qaStep(root); ok {
+		if step, ok := qaStep(root, changed, local); ok {
 			steps = append(steps, step)
 		}
 	}
@@ -80,7 +90,7 @@ func goPackages(root string, changed []string) []string {
 	var pkgs []string
 	seen := map[string]bool{} // a full plan names thousands of files in few directories
 	for _, f := range changed {
-		if path.Ext(f) != ".go" || strings.Contains("/"+f, "/testdata/") || strings.HasPrefix(f, "vendor/") {
+		if !goSourcePath(f) {
 			continue
 		}
 		dir := path.Dir(f)

@@ -129,7 +129,7 @@ func runQAFull(cmd *cobra.Command, opts qaFullOptions) error {
 }
 
 func runQAFullExecution(cmd *cobra.Command, releaseOpts qarelease.Options, opts qaFullOptions, domain qaFullDomainReadiness, bootstrap *qascaffold.Result, jsonMode bool) error {
-	result, err := qarelease.Execute(releaseOpts)
+	result, err := executeQARelease(cmd, releaseOpts)
 	payload := buildQAFullRunPayload(opts, result, domain, bootstrap)
 	if err != nil {
 		code := "qa_full_failed"
@@ -182,6 +182,9 @@ func resolveQAFullProjectSelection(cmd *cobra.Command, opts qaFullOptions) (*qaF
 func writeQAFullText(cmd *cobra.Command, payload qaFullPayload) {
 	fmt.Fprintf(cmd.OutOrStdout(), "full qa %s profile=%s project=%s\n", payload.Summary.Status, payload.Profile, payload.ProjectDir)
 	fmt.Fprintf(cmd.OutOrStdout(), "mode=%s action=%s lanes=%d journeys=%d setup_gaps=%d domain_scenarios=%d\n", payload.Mode, payload.Summary.Action, len(payload.Summary.SelectedLanes), payload.Summary.JourneyPackCount, payload.Summary.SetupGapCount, payload.Summary.DomainScenarioCount)
+	if payload.ReleaseResult != nil && payload.ReleaseResult.Verification != "" {
+		writeReleaseVerification(cmd, *payload.ReleaseResult)
+	}
 	if payload.QAPolicy.Orchestrator != "" {
 		fmt.Fprintf(cmd.OutOrStdout(), "qa_policy=%s adapters=%s choices=%s\n", payload.QAPolicy.Orchestrator, strings.Join(payload.QAPolicy.RunnerAdapters, ","), strings.Join(payload.QAPolicy.UserChoiceRequiredFor, ","))
 	}

@@ -41,13 +41,16 @@ type Document struct {
 
 // Case ties one acceptance criterion to one verification.
 type Case struct {
-	ID         string     `yaml:"id" json:"id"`
-	Ac         string     `yaml:"ac" json:"ac"`
-	Kind       string     `yaml:"kind" json:"kind"`
-	Title      string     `yaml:"title" json:"title"`
-	Given      string     `yaml:"given" json:"given"`
-	When       string     `yaml:"when" json:"when"`
-	Then       string     `yaml:"then" json:"then"`
+	ID    string `yaml:"id" json:"id"`
+	Ac    string `yaml:"ac" json:"ac"`
+	Kind  string `yaml:"kind" json:"kind"`
+	Title string `yaml:"title" json:"title"`
+	Given string `yaml:"given" json:"given"`
+	When  string `yaml:"when" json:"when"`
+	Then  string `yaml:"then" json:"then"`
+	// Paths lists the files or slash-terminated subtrees an exec case
+	// covers. A case without paths is always run.
+	Paths      []string   `yaml:"paths,omitempty" json:"paths,omitempty"`
 	Automation Automation `yaml:"automation" json:"automation"`
 }
 

@@ -57,6 +57,7 @@ func TestReleaseGateReportsMobileReadinessGapWithoutBlocking(t *testing.T) {
 				Output:     t.TempDir(),
 				Runner: LaneRunnerFunc(func(_ Options, lane string) (LaneRunResult, error) {
 					return LaneRunResult{
+						Journeys:     []JourneyResult{{ID: lane, Status: "passed"}},
 						Status:       LaneStatusPassed,
 						RunIndexPath: ".autopus/qa/runs/" + lane + "/run-index.json",
 					}, nil

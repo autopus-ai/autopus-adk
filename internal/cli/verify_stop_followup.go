@@ -44,7 +44,7 @@ func followupTierFor(b verifygate.Behavior) followupTier {
 	switch {
 	case b.None():
 		return followupNone
-	case b.Unmeasured || len(b.NewFiles) > 0 || b.Lines >= followupFullLines:
+	case verifygate.QARisk(b.Paths) || b.Unmeasured || len(b.NewFiles) > 0 || b.Lines >= followupFullLines:
 		return followupFull
 	}
 	return followupLight
@@ -163,7 +163,7 @@ func (r sessionRound) String() string {
 // lines, or a product file it did not have.
 func (r sessionRound) escalates(b verifygate.Behavior) bool {
 	return followupTierFor(b) == followupFull &&
-		(b.Unmeasured || b.Lines >= r.lines+followupFullLines || len(b.NewFiles) > r.newFiles)
+		(verifygate.QARisk(b.Paths) || b.Unmeasured || b.Lines >= r.lines+followupFullLines || len(b.NewFiles) > r.newFiles)
 }
 
 // readSessionRound reads the session's last round. A record from the
@@ -223,6 +223,10 @@ func followupRound(cmd *cobra.Command, in stopHookInput, root string, flag bool,
 			need = reviewGrown // escalated: the change grew past what was reviewed
 		}
 		out.Reason = roundReason(out.Reason, need) + reviewModelNote(need, st, root) + parallelHint(cmd.Context(), root)
+		if tier == followupFull {
+			writeStopState(in.SessionID, "qa-pending", followupTreeKey(root))
+			out.Reason += "\n" + proofInstructions
+		}
 		return out
 	}
 	if prev.tier != followupNone {

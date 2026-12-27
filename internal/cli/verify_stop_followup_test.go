@@ -64,9 +64,11 @@ func TestVerifyStop_LargePassingChangeGetsTheFullRoundOnce(t *testing.T) {
 	assert.Contains(t, first.Reason, "Only if the change touches something a user can run", "scenario QA and the hunt are conditional")
 	assert.Less(t, strings.Index(first.Reason, "reviewer"), strings.Index(first.Reason, "auto qa intent"), "the review comes first")
 
+	require.NoError(t, runProofCommand(t, "proof", "--project-dir", dir, "--internal", "only arithmetic helpers"))
 	assert.Equal(t, stopHookOutput{}, runStop(t, dir, session), "the same tree is not sent round again")
 
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "add.go"), []byte(body+"\nvar more = 1\n"), 0o644))
+	require.NoError(t, runProofCommand(t, "proof", "--project-dir", dir, "--internal", "only arithmetic helpers"))
 	assert.Equal(t, stopHookOutput{}, runStop(t, dir, session), "a fix after the round does not start another")
 }
 
@@ -214,6 +216,7 @@ func TestVerifyStop_FixedTreeIsNotSentRoundAgainByTheNextSession(t *testing.T) {
 	assert.Equal(t, "block", runStop(t, dir, "fix-a").Decision)
 
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "add.go"), []byte(body+"\nvar fixed = 1\n"), 0o644))
+	require.NoError(t, runProofCommand(t, "proof", "--project-dir", dir, "--internal", "only arithmetic helpers"))
 	assert.Equal(t, stopHookOutput{}, runStop(t, dir, "fix-a"), "the fix does not start a second round")
 	assert.Equal(t, stopHookOutput{}, runStop(t, dir, "fix-b"), "nor does the next session on the fixed tree")
 }
@@ -233,5 +236,6 @@ func TestVerifyStop_InteractiveSessionIsEscalatedToTheFullRound(t *testing.T) {
 	assert.Contains(t, grown.Reason, "grown since this session's light round")
 
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "add.go"), []byte(body+"\nvar fixed = 1\n"), 0o644))
+	require.NoError(t, runProofCommand(t, "proof", "--project-dir", dir, "--internal", "only arithmetic helpers"))
 	assert.Equal(t, stopHookOutput{}, runStop(t, dir, "interactive"))
 }

@@ -84,12 +84,12 @@ func stopHookCovers(ctx context.Context, root string) []testgate.Cover {
 		return nil
 	}
 	// root stays as the command named it; git would resolve a symlink in it.
-	_, changed, ok := verifygate.ChangedFiles(ctx, root)
+	_, changed, ok := verifygate.StopChanges(ctx, root)
 	if !ok || len(changed) == 0 {
 		return nil
 	}
 	var covers []testgate.Cover
-	for _, step := range verifygate.Plan(root, changed) {
+	for _, step := range verifygate.StopPlan(root, changed) {
 		if planScope(step) == "whole" {
 			covers = append(covers, testgate.Planned(step.Argv, step.Dir, "the Stop hook (at the end of this turn)")...)
 		}

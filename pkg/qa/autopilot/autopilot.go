@@ -240,7 +240,7 @@ func restoreSeed(projectDir string, deps Deps, progress func(stage, line string)
 }
 
 func hasTestScenarios(projectDir string) bool {
-	matches, _ := filepath.Glob(filepath.Join(projectDir, testscenario.DirRel, "*.yaml"))
+	matches, _ := testscenario.ActiveFiles(projectDir)
 	return len(matches) > 0
 }
 
