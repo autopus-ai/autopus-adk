@@ -64,7 +64,7 @@ func TestVitestFileEvidence(t *testing.T) {
 			if tc.status != "absent" {
 				results += "," + entry(files[1], tc.status, tc.message)
 			}
-			report := fmt.Sprintf("pnpm run test\n"+`{"success":%t,"testResults":[%s]}`, tc.exit == 0, results)
+			report := fmt.Sprintf(`{"success":%t,"testResults":[%s]}`, tc.exit == 0, results)
 			got, detail := vitestEvidence(root, files, Captured{Output: []byte(report), Exit: tc.exit})
 			require.Equal(t, tc.want, got, detail)
 		})

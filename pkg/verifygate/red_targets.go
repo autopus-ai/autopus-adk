@@ -102,6 +102,16 @@ func (g *redTarget) replay(ctx context.Context, current, old nodeProject, budget
 		if _, ok := current.step(g.owner, "test"); !ok {
 			return RedUnavailable, "unverified: no test script for " + g.owner
 		}
+		for _, file := range g.tests {
+			if old.owner(file) != g.owner {
+				return RedUnavailable, "unverified: package owner changed"
+			}
+		}
+		before, _ := old.nativeSuite(g.owner, g.tests)
+		after, _ := current.nativeSuite(g.owner, g.tests)
+		if !slices.Equal(before.files, after.files) {
+			return RedUnavailable, "unverified: test runner changed"
+		}
 		return g.vitest(ctx, old, budget)
 	}
 	steps := redSteps(old.root, g.tests)

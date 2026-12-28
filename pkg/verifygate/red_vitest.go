@@ -1,14 +1,14 @@
 package verifygate
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
 	"path/filepath"
 	"slices"
-	"strings"
 	"time"
+
+	"github.com/insajin/autopus-adk/pkg/harnessfb"
 )
 
 type vitestReport struct {
@@ -24,30 +24,35 @@ type vitestReport struct {
 }
 
 func (g *redTarget) vitest(ctx context.Context, old nodeProject, budget time.Duration) (RedVerdict, string) {
-	for _, file := range g.tests {
-		if old.owner(file) != g.owner {
-			return RedUnavailable, "unverified: package owner changed"
-		}
-	}
 	step, ok := old.step(g.owner, "test")
 	if !ok {
 		return RedUnavailable, "unverified: no test script for " + g.owner
 	}
-	script := strings.Fields(old.packages[g.owner].Scripts["test"])
-	if len(script) == 0 || filepath.Base(script[0]) != "vitest" {
+	script, ok := vitestCommand(old.packages[g.owner].Scripts["test"])
+	if !ok {
 		return RedUnavailable, "unverified: no supported Vitest script for " + g.owner
 	}
 	if _, skip := Precheck(step); skip {
 		return RedUnavailable, "unverified: Vitest runner or dependencies unavailable"
 	}
+	native, files := old.nativeSuite(g.owner, g.tests)
+	if len(files) == 0 {
+		return native.replay(ctx, budget)
+	}
+	deadline := time.Now().Add(budget)
 	if step.Argv[0] == "npm" {
 		step.Argv = append(step.Argv, "--")
 	}
 	if !slices.Contains(script, "run") && !slices.Contains(script, "--run") {
 		step.Argv = append(step.Argv, "--run")
 	}
-	step.Argv = append(step.Argv, "--reporter=json")
-	for _, f := range g.tests {
+	// Keep npm and setup output (even valid JSON) out of the reporter channel.
+	guard, err := newVitestGuard(old.root)
+	if err != nil {
+		return RedUnavailable, "unverified: Vitest report directory unavailable"
+	}
+	step.Argv = append(step.Argv, "--reporter=json", "--reporter="+guard.module, "--outputFile="+guard.report)
+	for _, f := range files {
 		rel, err := filepath.Rel(step.Dir, filepath.Join(old.root, filepath.FromSlash(f)))
 		if err != nil || !filepath.IsLocal(rel) {
 			return RedUnavailable, "unverified: invalid test location"
@@ -58,25 +63,30 @@ func (g *redTarget) vitest(ctx context.Context, old nodeProject, budget time.Dur
 	if err != nil || result.TimedOut {
 		return RedUnavailable, "unverified: Vitest did not complete"
 	}
-	return vitestEvidence(old.root, g.tests, result)
+	if !guard.clean(result.Output) {
+		return RedUnavailable, "unverified: incomplete Vitest run or unhandled runtime error"
+	}
+	body, err := harnessfb.ReadFile(old.root, filepath.Base(filepath.Dir(guard.report))+"/report.json")
+	if err != nil {
+		return RedUnavailable, "unverified: invalid or missing Vitest report"
+	}
+	result.Output = body
+	verdict, detail := vitestEvidence(old.root, files, result)
+	if verdict == RedUnavailable || len(native.files) == 0 {
+		return verdict, detail
+	}
+	other, reason := native.replay(ctx, time.Until(deadline))
+	if other == RedUnavailable || other == RedProven {
+		verdict = other
+	}
+	return verdict, detail + "; " + reason
 }
 
-// Package managers may print banners before JSON and diagnostics after it.
+// Only the dedicated reporter file is passed here.
 // Accept only the reporter's file-level evidence for the requested targets.
 func vitestEvidence(root string, tests []string, run Captured) (RedVerdict, string) {
 	var report vitestReport
-	found := false
-	for _, line := range bytes.Split(run.Output, []byte("\n")) {
-		var candidate vitestReport
-		if json.Unmarshal(line, &candidate) == nil && candidate.Success != nil && candidate.Results != nil {
-			if found {
-				return RedUnavailable, "unverified: ambiguous Vitest output"
-			}
-			found = true
-			report = candidate
-		}
-	}
-	if !found {
+	if json.Unmarshal(run.Output, &report) != nil || report.Success == nil || report.Results == nil {
 		return RedUnavailable, "unverified: invalid or missing Vitest report"
 	}
 	real, err := filepath.EvalSymlinks(root)
@@ -103,9 +113,7 @@ func vitestEvidence(root string, tests []string, run Captured) (RedVerdict, stri
 					return RedUnavailable, "unverified: no assertion message"
 				}
 				for _, m := range a.Messages {
-					m = strings.TrimSpace(m)
-					if !strings.HasPrefix(m, "AssertionError:") && !strings.HasPrefix(m, "AssertionError [") &&
-						!strings.HasPrefix(m, "TestingLibraryElementError:") {
+					if !vitestAssertion(m) {
 						return RedUnavailable, "unverified: Vitest runtime or setup error"
 					}
 				}

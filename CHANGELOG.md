@@ -4,6 +4,9 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **Vitest 변경 전 검증에서 npm 준비 단계와 jest-dom 단정 실패를 인식한다.** [검증 범위](docs/design/verify-workspace.md)
+  - 준비 명령이 의존성을 수정할 때는 복사본을 사용한다. 종료 코드와 별도의 JSON 보고서를 대조하며 명시적으로 분리한 Node 테스트도 파일별로 검증한다.
+
 - **워크스페이스에서 변경한 저장소별로 QA를 실행하고, Full 검증 증거를 확인한다.** [설정과 명령](docs/design/qa-automation.md)
   - 위험 경로는 작은 변경도 Full로 올리고, 명시적으로 연결한 회귀 시나리오는 변경 범위에 맞춰 선택한다.
   - 수동 항목을 실행형·GUI 검사에 연결하고 확인한 버그를 회귀 항목으로 남긴다.
