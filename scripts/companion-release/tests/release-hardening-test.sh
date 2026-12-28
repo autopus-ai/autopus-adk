@@ -178,6 +178,7 @@ contains "$producer_receipt" 'v0.65.0 0.65.0 A74'
 contains "$producer_receipt" 'v0.66.0 0.66.0 A75'
 contains "$producer_receipt" 'v0.67.0 0.67.0 A76'
 contains "$producer_receipt" 'v0.68.0 0.68.0 A77'
+contains "$producer_receipt" 'v0.68.1 0.68.1 A78'
 contains "$producer_receipt" "fail 'public_key_receipt_release_identity_mismatch'"
 contains "$homebrew_bridge" "readonly RELEASE_TAG='${coord_tag}'"
 contains "$homebrew_bridge" "readonly RELEASE_VERSION='${coord_version}'"

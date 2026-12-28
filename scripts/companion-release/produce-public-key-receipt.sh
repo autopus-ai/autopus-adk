@@ -88,6 +88,7 @@ v0.65.0 0.65.0 A74
 v0.66.0 0.66.0 A75
 v0.67.0 0.67.0 A76
 v0.68.0 0.68.0 A77
+v0.68.1 0.68.1 A78
 '
 
 resolve_public_key_receipt_release_phase() {
