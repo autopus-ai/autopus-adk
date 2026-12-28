@@ -18,16 +18,20 @@ import (
 	"github.com/insajin/autopus-adk/pkg/telemetry"
 )
 
+func recentTranscriptClock() func(int) string {
+	// Keep all events in the report window, with a single clock reading so
+	// the elapsed seconds stay exact across a wall-clock second boundary.
+	start := harnessNow().UTC().Add(-time.Hour).Truncate(time.Second)
+	return func(s int) string {
+		return start.Add(time.Duration(s) * time.Second).Format(time.RFC3339)
+	}
+}
+
 // reviewHeavyTranscript is a session that spends two thirds of its time in
 // one review.
 func reviewHeavyTranscript(t *testing.T, dir, name string) string {
 	t.Helper()
-	// Keep all events in the report window, with a single clock reading so
-	// the elapsed seconds stay exact across a wall-clock second boundary.
-	start := harnessNow().UTC().Add(-time.Hour).Truncate(time.Second)
-	at := func(s int) string {
-		return start.Add(time.Duration(s) * time.Second).Format(time.RFC3339)
-	}
+	at := recentTranscriptClock()
 	lines := []string{
 		fmt.Sprintf(`{"type":"user","timestamp":%q,"message":{"role":"user","content":"fix it"}}`, at(0)),
 		fmt.Sprintf(`{"type":"assistant","timestamp":%q,"message":{"content":[{"type":"tool_use","id":"r1","name":"Agent","input":{"subagent_type":"reviewer"}}]}}`, at(1)),

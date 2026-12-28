@@ -28,12 +28,12 @@ func prepareNodeModules(ctx context.Context, root, scratch string, tests []strin
 	return stageNodeModules(ctx, root, scratch, tests, isolate)
 }
 
-func copyModules(ctx context.Context, srcDir string, dst *os.Root, rel string) error {
+func copyModules(ctx context.Context, srcDir string, dst *os.Root, rel string) (err error) {
 	src, err := os.OpenRoot(srcDir)
 	if err != nil {
 		return err
 	}
-	defer src.Close()
+	defer func() { err = errors.Join(err, src.Close()) }()
 	if _, err := dst.Lstat(rel); !errors.Is(err, fs.ErrNotExist) {
 		return errors.New("dependency destination already exists or is unsafe")
 	}
@@ -44,7 +44,7 @@ func copyModules(ctx context.Context, srcDir string, dst *os.Root, rel string) e
 	if err != nil {
 		return err
 	}
-	defer out.Close()
+	defer func() { err = errors.Join(err, out.Close()) }()
 	return fs.WalkDir(src.FS(), ".", func(name string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
