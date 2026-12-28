@@ -109,15 +109,23 @@ func nodeSteps(root string, changed []string) []Step {
 		steps = append(steps, step)
 	}
 	var owners []string
+	tests := map[string][]string{}
 	for _, file := range changed {
 		if slices.Contains(nodeExts, path.Ext(file)) {
-			owners = append(owners, p.owner(file))
+			owner := p.owner(file)
+			owners = append(owners, owner)
+			if IsTest(file) && fileExists(filepath.Join(root, file)) {
+				tests[owner] = append(tests[owner], file)
+			}
 		}
 	}
 	slices.Sort(owners)
 	for _, dir := range slices.Compact(owners) {
 		if step, ok := p.step(dir, "test"); ok {
 			steps = append(steps, step)
+			if suite, _ := p.nativeSuite(dir, tests[dir]); len(suite.files) > 0 {
+				steps = append(steps, suite.step(false))
+			}
 		}
 	}
 	return steps

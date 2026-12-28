@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -19,9 +18,7 @@ import (
 // findingsTranscript is a session whose reviewer flags one file in pkg/store.
 func findingsTranscript(t *testing.T, dir, name, file string) string {
 	t.Helper()
-	at := func(s int) string {
-		return time.Date(2026, 11, 28, 9, 0, 0, 0, time.UTC).Add(time.Duration(s) * time.Second).Format(time.RFC3339)
-	}
+	at := recentTranscriptClock()
 	lines := []string{
 		fmt.Sprintf(`{"type":"user","timestamp":%q,"cwd":"/work/proj","message":{"role":"user","content":"fix it"}}`, at(0)),
 		fmt.Sprintf(`{"type":"assistant","timestamp":%q,"message":{"content":[{"type":"tool_use","id":"r1","name":"Agent","input":{"subagent_type":"reviewer"}}]}}`, at(1)),

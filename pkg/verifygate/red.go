@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/insajin/autopus-adk/pkg/adapter"
 	"github.com/insajin/autopus-adk/pkg/harnessfb"
 )
 
@@ -81,7 +82,9 @@ func CheckRed(ctx context.Context, root string, changed []string, budget time.Du
 		}
 	}
 	if hasExt(res.Tests, nodeExts...) {
-		linkNodeModules(root, scratch, res.Tests)
+		if err := prepareNodeModules(ctx, root, scratch, res.Tests); err != nil {
+			return RedResult{Verdict: RedUnavailable, Sources: res.Sources, Tests: res.Tests, Detail: "unverified: cannot isolate dependencies: " + err.Error()}
+		}
 	}
 	return evaluateRed(ctx, root, scratch, res, budget)
 }
@@ -130,12 +133,10 @@ func exportHead(ctx context.Context, root, dir string) error {
 	return extract.Wait()
 }
 
-// linkNodeModules points the scratch copy at the installed dependencies, so
-// node tests run there without a second install.
-func linkNodeModules(root, scratch string, tests []string) {
+func stageNodeModules(ctx context.Context, root, scratch string, tests []string, isolate bool) error {
 	dst, err := os.OpenRoot(scratch)
 	if err != nil {
-		return
+		return err
 	}
 	defer func() { _ = dst.Close() }()
 	seen := map[string]bool{}
@@ -147,10 +148,20 @@ func linkNodeModules(root, scratch string, tests []string) {
 			seen[dir] = true
 			rel := filepath.Join(filepath.FromSlash(dir), "node_modules")
 			if source := filepath.Join(root, rel); fileExists(source) {
-				_ = dst.Symlink(source, rel)
+				if isolate {
+					if err := adapter.RejectSymlinkComponents(root, filepath.ToSlash(rel)); err != nil {
+						return err
+					}
+					if err := copyModules(ctx, source, dst, rel); err != nil {
+						return err
+					}
+				} else if err := dst.Symlink(source, rel); err != nil {
+					return err
+				}
 			}
 		}
 	}
+	return nil
 }
 
 func copyFile(root, scratch, file string) error {
