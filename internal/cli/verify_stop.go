@@ -25,6 +25,7 @@ const verifyStopMaxBlocks = 3
 
 // stopHookOutput is the Stop hook decision. An empty object lets the session end.
 type stopHookOutput struct {
+	testFirstGap  string // Internal proof metadata, never read from the hook payload.
 	Decision      string `json:"decision,omitempty"`
 	Reason        string `json:"reason,omitempty"`
 	SystemMessage string `json:"systemMessage,omitempty"`
@@ -41,7 +42,8 @@ func newVerifyStopCmd() *cobra.Command {
 	cmd := &cobra.Command{
 		Use:   "stop",
 		Short: "Stop hook: build and test the changed files before the session ends",
-		Long: "Reads the Claude Code or Codex Stop hook payload on stdin. When the work tree has changes, runs the " +
+		Long: "Reads one Stop hook JSON payload on stdin. A terminal, EOF or one second without input runs the gate in the current directory. " +
+			"An incomplete payload is an error after two seconds. When the work tree has changes, runs the " +
 			"build and tests that cover them and blocks the stop with the failure output. Go runs the tests the change " +
 			"edited first (with at most half the budget), then the changed packages whole; a suite that outlasts the " +
 			"budget with tests finishing and nothing failed does not block, and that tree is not run again (its note is repeated); " +
@@ -77,16 +79,20 @@ func newVerifyStopCmd() *cobra.Command {
 				dir, _ := os.Getwd()
 				return printVerifyResults(cmd, dir)
 			}
-			if dialect == "agy" {
-				return runVerifyStopAgy(cmd, budget, followup)
-			}
-			if dialect != "" {
+			if dialect != "" && dialect != "agy" {
 				return fmt.Errorf("--dialect takes agy, not %q", dialect)
 			}
-			if subagent != "" {
-				return recordSubagent(cmd.InOrStdin(), cmd.OutOrStdout(), subagent)
+			stdin, err := stopStdin(cmd.Context(), cmd.InOrStdin(), cmd.ErrOrStderr())
+			if err != nil {
+				return err
 			}
-			out := runVerifyStop(cmd, cmd.InOrStdin(), budget, followup)
+			if dialect == "agy" {
+				return runVerifyStopAgy(cmd, stdin, budget, followup)
+			}
+			if subagent != "" {
+				return recordSubagent(stdin, cmd.OutOrStdout(), subagent)
+			}
+			out := runVerifyStop(cmd, stdin, budget, followup)
 			data, err := json.Marshal(out)
 			if err != nil {
 				return err
@@ -228,6 +234,13 @@ func judgeRun(cmd *cobra.Command, in stopHookInput, root string, changed []strin
 	if failure == nil {
 		red, evidence := redGate(cmd.Context(), in, root, changed, budget-time.Since(started))
 		if red != nil {
+			if red.testFirstGap != "" && len(run.SkippedTests) == 0 {
+				// The alternative evidence path must owe the same QA as a pass.
+				if followupEnabled(followup) && followupTierFor(verifygate.BehaviorChange(cmd.Context(), root)) == followupFull {
+					writeStopState(in.SessionID, "qa-pending", followupTreeKey(root))
+				}
+				return withBudgetNote(*red, testFirstHint)
+			}
 			return *red
 		}
 		resetStopBlocks(in.SessionID)

@@ -39,11 +39,13 @@ type reviewRecord struct {
 
 // reviewVerification identifies a recorded `auto verify stop` run (see lastRun).
 type reviewVerification struct {
-	TreeHash    string    `json:"tree_hash"`
-	ContentTree string    `json:"content_tree"`
-	Kind        string    `json:"kind"`
-	At          time.Time `json:"at"`
-	Session     string    `json:"session,omitempty"`
+	TestFirstGap      string    `json:"test_first_gap,omitempty"`
+	TestFirstEvidence string    `json:"test_first_evidence,omitempty"`
+	TreeHash          string    `json:"tree_hash"`
+	ContentTree       string    `json:"content_tree"`
+	Kind              string    `json:"kind"`
+	At                time.Time `json:"at"`
+	Session           string    `json:"session,omitempty"`
 }
 
 const (

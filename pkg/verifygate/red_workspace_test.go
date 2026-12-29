@@ -80,3 +80,15 @@ func TestVitestSuiteErrorWithAssertion(t *testing.T) {
 	got, _ := vitestEvidence(root, []string{"a.test.ts"}, Captured{Exit: 1, Output: []byte(report)})
 	require.Equal(t, RedUnavailable, got)
 }
+
+func TestWeakTargetDoesNotMakeAnotherRunnerReviewable(t *testing.T) {
+	root := redRepo(t, map[string]string{
+		"go.mod": redModule, "add.go": redAddFix,
+		"package.json": `{"scripts":{"typecheck":"tsc"}}`,
+		"page.ts":      "export const amount=10",
+	}, map[string]string{"add.go": redAddBase, "add_test.go": redTestWeak, "page.ts": "export const amount=21", "a.test.ts": "import './page'"})
+	result := checkRed(t, root)
+	require.Equal(t, RedPassesBefore, result.Verdict)
+	require.Contains(t, result.Detail, "no test script")
+	require.False(t, result.Reviewable)
+}

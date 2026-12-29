@@ -179,6 +179,8 @@ func runSteps(parent context.Context, steps []Step, budget time.Duration, observ
 			reason = fmt.Sprintf("%s failed before its %s window ran out", strings.Join(failedTests, ", "), ran)
 		case timedOut:
 			reason = fmt.Sprintf("did not finish within the %s it had of the %s budget", ran, budget)
+		default:
+			reason += failedTestHint(step, failedTests, text)
 		}
 		return &Failure{Step: step, Output: tail(text, tailLines), Reason: reason,
 			TimedOut: timedOut && len(failedTests) == 0, FailedTests: withoutLatePackageFails(failedTests, out.Bytes(), deadline, timedOut),

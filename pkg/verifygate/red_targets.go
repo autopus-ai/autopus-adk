@@ -62,6 +62,7 @@ func evaluateRed(ctx context.Context, root, scratch string, change RedResult, bu
 	groups := redTargets(current, change)
 	deadline := time.Now().Add(budget)
 	overall := RedProven
+	reviewable := true
 	var notes []string
 	var weak, missing RedResult
 	for _, g := range groups {
@@ -69,12 +70,13 @@ func evaluateRed(ctx context.Context, root, scratch string, change RedResult, bu
 			missing.Sources = append(missing.Sources, g.sources...)
 			continue
 		}
-		verdict, reason := g.replay(ctx, current, previous, time.Until(deadline))
+		verdict, reason, knownGap := g.replay(ctx, current, previous, time.Until(deadline))
 		if g.language == "web" || len(groups) > 1 || verdict == RedUnavailable {
 			notes = append(notes, fmt.Sprintf("%s [%s]: %s", g.language, strings.Join(g.tests, ", "), reason))
 		}
 		if verdict == RedUnavailable {
 			overall = RedUnavailable
+			reviewable = reviewable && knownGap
 		}
 		if len(g.sources) > 0 && verdict == RedPassesBefore {
 			weak.Tests = append(weak.Tests, g.tests...)
@@ -88,35 +90,37 @@ func evaluateRed(ctx context.Context, root, scratch string, change RedResult, bu
 	}
 	if len(weak.Sources) > 0 {
 		weak.Verdict, weak.Detail = RedPassesBefore, detail
+		weak.Reviewable = reviewable
 		return weak
 	}
 	change.Verdict, change.Detail = overall, detail
+	change.Reviewable = overall == RedUnavailable && reviewable
 	return change
 }
 
-func (g *redTarget) replay(ctx context.Context, current, old nodeProject, budget time.Duration) (RedVerdict, string) {
+func (g *redTarget) replay(ctx context.Context, current, old nodeProject, budget time.Duration) (RedVerdict, string, bool) {
 	if budget <= 0 || ctx.Err() != nil {
-		return RedUnavailable, "unverified: time exhausted or interrupted"
+		return RedUnavailable, "unverified: time exhausted or interrupted", false
 	}
 	if g.language == "web" {
 		if _, ok := current.step(g.owner, "test"); !ok {
-			return RedUnavailable, "unverified: no test script for " + g.owner
+			return RedUnavailable, "unverified: no test script for " + g.owner, false
 		}
 		for _, file := range g.tests {
 			if old.owner(file) != g.owner {
-				return RedUnavailable, "unverified: package owner changed"
+				return RedUnavailable, "unverified: package owner changed", false
 			}
 		}
 		before, _ := old.nativeSuite(g.owner, g.tests)
 		after, _ := current.nativeSuite(g.owner, g.tests)
 		if !slices.Equal(before.files, after.files) {
-			return RedUnavailable, "unverified: test runner changed"
+			return RedUnavailable, "unverified: test runner changed", false
 		}
 		return g.vitest(ctx, old, budget)
 	}
 	steps := redSteps(old.root, g.tests)
 	if len(steps) != 1 {
-		return RedUnavailable, "unverified: no targeted test command"
+		return RedUnavailable, "unverified: no targeted test command", false
 	}
 	step := steps[0]
 	if g.language == "Go" {
@@ -124,7 +128,7 @@ func (g *redTarget) replay(ctx context.Context, current, old nodeProject, budget
 	}
 	run, err := RunCaptured(ctx, step, nil, budget)
 	if err != nil || run.TimedOut || run.Exit < 0 || run.Exit > 1 {
-		return RedUnavailable, "unverified: runner unavailable, interrupted or timed out"
+		return RedUnavailable, "unverified: runner unavailable, interrupted or timed out", false
 	}
 	if g.language == "Go" {
 		outcomes := GoTestOutcomes(run.Output)
@@ -139,15 +143,15 @@ func (g *redTarget) replay(ctx context.Context, current, old nodeProject, budget
 					}
 				}
 				if !seen {
-					return RedUnavailable, "unverified: missing or skipped " + name
+					return RedUnavailable, "unverified: missing or skipped " + name, false
 				}
 			}
 		} else if len(outcomes) == 0 && !strings.Contains(string(run.Output), "undefined:") {
-			return RedUnavailable, "unverified: Go test did not start"
+			return RedUnavailable, "unverified: Go test did not start", false
 		}
 	}
 	if run.Exit == 1 {
-		return RedProven, "failed on HEAD"
+		return RedProven, "failed on HEAD", false
 	}
-	return RedPassesBefore, "passed on HEAD"
+	return RedPassesBefore, "passed on HEAD", false
 }

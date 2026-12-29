@@ -23,21 +23,21 @@ type vitestReport struct {
 	} `json:"testResults"`
 }
 
-func (g *redTarget) vitest(ctx context.Context, old nodeProject, budget time.Duration) (RedVerdict, string) {
+func (g *redTarget) vitest(ctx context.Context, old nodeProject, budget time.Duration) (RedVerdict, string, bool) {
 	step, ok := old.step(g.owner, "test")
 	if !ok {
-		return RedUnavailable, "unverified: no test script for " + g.owner
+		return RedUnavailable, "unverified: no test script for " + g.owner, false
 	}
 	script, ok := vitestCommand(old.packages[g.owner].Scripts["test"])
 	if !ok {
-		return RedUnavailable, "unverified: no supported Vitest script for " + g.owner
+		return RedUnavailable, "unverified: no supported Vitest script for " + g.owner, false
 	}
 	if _, skip := Precheck(step); skip {
-		return RedUnavailable, "unverified: Vitest runner or dependencies unavailable"
+		return RedUnavailable, "unverified: Vitest runner or dependencies unavailable", false
 	}
 	native, files := old.nativeSuite(g.owner, g.tests)
 	if len(files) == 0 {
-		return native.replay(ctx, budget)
+		return native.replayEvidence(ctx, budget)
 	}
 	deadline := time.Now().Add(budget)
 	if step.Argv[0] == "npm" {
@@ -49,37 +49,37 @@ func (g *redTarget) vitest(ctx context.Context, old nodeProject, budget time.Dur
 	// Keep npm and setup output (even valid JSON) out of the reporter channel.
 	guard, err := newVitestGuard(old.root)
 	if err != nil {
-		return RedUnavailable, "unverified: Vitest report directory unavailable"
+		return RedUnavailable, "unverified: Vitest report directory unavailable", false
 	}
 	step.Argv = append(step.Argv, "--reporter=json", "--reporter="+guard.module, "--outputFile="+guard.report)
 	for _, f := range files {
 		rel, err := filepath.Rel(step.Dir, filepath.Join(old.root, filepath.FromSlash(f)))
 		if err != nil || !filepath.IsLocal(rel) {
-			return RedUnavailable, "unverified: invalid test location"
+			return RedUnavailable, "unverified: invalid test location", false
 		}
 		step.Argv = append(step.Argv, "./"+filepath.ToSlash(rel))
 	}
 	result, err := RunCaptured(ctx, step, nil, budget)
 	if err != nil || result.TimedOut {
-		return RedUnavailable, "unverified: Vitest did not complete"
+		return RedUnavailable, "unverified: Vitest did not complete", false
 	}
 	if !guard.clean(result.Output) {
-		return RedUnavailable, "unverified: incomplete Vitest run or unhandled runtime error"
+		return RedUnavailable, "unverified: incomplete Vitest run or unhandled runtime error", false
 	}
 	body, err := harnessfb.ReadFile(old.root, filepath.Base(filepath.Dir(guard.report))+"/report.json")
 	if err != nil {
-		return RedUnavailable, "unverified: invalid or missing Vitest report"
+		return RedUnavailable, "unverified: invalid or missing Vitest report", false
 	}
 	result.Output = body
 	verdict, detail := vitestEvidence(old.root, files, result)
 	if verdict == RedUnavailable || len(native.files) == 0 {
-		return verdict, detail
+		return verdict, detail, false
 	}
-	other, reason := native.replay(ctx, time.Until(deadline))
+	other, reason, knownGap := native.replayEvidence(ctx, time.Until(deadline))
 	if other == RedUnavailable || other == RedProven {
 		verdict = other
 	}
-	return verdict, detail + "; " + reason
+	return verdict, detail + "; " + reason, knownGap
 }
 
 // Only the dedicated reporter file is passed here.

@@ -51,9 +51,9 @@ func currentQAProof(ctx context.Context, root string) error {
 // Keep the build cache separate from the verdict consumed by review record.
 // Revalidate on a cached build too: receipt writes do not change its tree hash.
 func persistStopResult(root string, r lastRun) {
-	if r.Kind == lastPass && readStopState(followupTreeKey(root), "qa-required") == r.ContentTree && r.ContentTree != "" {
+	if (r.Kind == lastPass || r.TestFirstGap != "") && readStopState(followupTreeKey(root), "qa-required") == r.ContentTree && r.ContentTree != "" {
 		if err := currentQAProof(context.Background(), root); err != nil {
-			r.Kind = lastUnverified
+			r.Kind, r.TestFirstGap = lastUnverified, ""
 			r.Result = "Full QA unverified: " + err.Error() + ". " + proofInstructions
 		}
 	}

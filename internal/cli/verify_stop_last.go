@@ -30,8 +30,9 @@ type lastRun struct {
 	// Kind is pass, unverified (budget, baseline or hang: not run again,
 	// not passed), block, testfirst (tests ran, test-first was not shown),
 	// or partial (owed another run, never reused).
-	Kind   string `json:"kind"`
-	Result string `json:"result"`
+	TestFirstGap string `json:"test_first_gap,omitempty"`
+	Kind         string `json:"kind"`
+	Result       string `json:"result"`
 	// Run is the run behind a testfirst block, judged again without
 	// running anything once the reply carries a TDD-exempt line.
 	Run *verifygate.ChargedRun `json:"run,omitempty"`
@@ -43,11 +44,13 @@ type lastRun struct {
 }
 
 const (
-	lastPass       = "pass"
-	lastUnverified = "unverified"
-	lastBlock      = "block"
-	lastTestFirst  = "testfirst"
-	lastPartial    = "partial"
+	gapPassedBefore = "passed_before"
+	gapNodeReplay   = "node_replay"
+	lastPass        = "pass"
+	lastUnverified  = "unverified"
+	lastBlock       = "block"
+	lastTestFirst   = "testfirst"
+	lastPartial     = "partial"
 )
 
 // lastHint goes under every block the gate's own run produced.
@@ -145,7 +148,13 @@ func saveLastRun(session, root, tree string, budget time.Duration, run verifygat
 		// even on this tree; any other block is the tree's one block.
 		r.Kind = lastBlock
 	}
-	if readStopState(session, "qa-pending") == followupTreeKey(root) && r.Kind == lastPass {
+	// Keep the original verdict. Only a completed current run may supply
+	// a reviewable gap; baseline and budget paths also call redGate.
+	if out.testFirstGap != "" && (r.Kind == lastPartial || r.Kind == lastTestFirst) &&
+		run.Failure == nil && len(run.Skipped)+len(run.SkippedTests)+len(run.Preexisting) == 0 {
+		r.TestFirstGap = out.testFirstGap
+	}
+	if readStopState(session, "qa-pending") == followupTreeKey(root) && (r.Kind == lastPass || r.TestFirstGap != "") {
 		writeStopState(followupTreeKey(root), "qa-required", r.ContentTree)
 	}
 	persistStopResult(root, r)

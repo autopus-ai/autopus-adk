@@ -46,6 +46,7 @@ func TestVerifyStop_AnUnchangedTreeIsBlockedOnce(t *testing.T) {
 	assert.Contains(t, again.SystemMessage, "not blocked again")
 	assert.Contains(t, again.SystemMessage, "not verified")
 	assert.Contains(t, again.SystemMessage, "Verification failed", "the earlier result is repeated")
+	assert.Contains(t, again.SystemMessage, "stopgate.TestAdd")
 	assert.NotContains(t, again.SystemMessage, "not installed", "the tests were not run again")
 }
 

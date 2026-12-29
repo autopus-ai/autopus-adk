@@ -47,7 +47,7 @@ func TestPreparedVitestKeepsDependenciesPrivate(t *testing.T) {
 	writeFiles(t, scratch, map[string]string{"package.json": pkg, "prepare.cjs": `require("node:fs").writeFileSync("node_modules/example/state","patched");console.log('{"success":true,"testResults":[]}');process.exitCode=1`})
 	require.NoError(t, prepareNodeModules(t.Context(), root, scratch, []string{"sample.test.js"}))
 	g := redTarget{language: "web", owner: ".", tests: []string{"sample.test.js"}}
-	got, _ := g.vitest(context.Background(), nodeProjectAt(scratch), time.Minute)
+	got, _, _ := g.vitest(context.Background(), nodeProjectAt(scratch), time.Minute)
 	require.Equal(t, RedUnavailable, got)
 	for dir, want := range map[string]string{root: "original", scratch: "patched"} {
 		b, err := os.ReadFile(filepath.Join(dir, "node_modules/example/state"))
