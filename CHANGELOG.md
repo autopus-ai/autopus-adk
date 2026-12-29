@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **변경 전 테스트를 직접 확인한 근거를 리뷰에 남길 수 있다.** [허용 조건과 사용법](docs/design/verify-workspace.md)
+  - Node의 명시적 건너뛰기, 이름 있는 export 로드 오류, 변경 전에도 통과한 테스트를 구분한다. 필수 QA와 동일 트리 검증은 유지한다.
+  - `auto verify stop`이 열린 입력을 무한정 기다리던 문제를 고쳤다. 재시도 한도에 도달해도 `--last`에 실패한 시험 이름을 표시한다.
+
 - **Vitest 변경 전 검증에서 npm 준비 단계와 jest-dom 단정 실패를 인식한다.** [검증 범위](docs/design/verify-workspace.md)
   - 준비 명령이 의존성을 수정할 때는 복사본을 사용한다. 종료 코드와 별도의 JSON 보고서를 대조하며 명시적으로 분리한 Node 테스트도 파일별로 검증한다.
 

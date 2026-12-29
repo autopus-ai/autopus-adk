@@ -59,7 +59,7 @@ func (p releasePhase) priorPhase(t *testing.T) string {
 }
 
 var releasePhases = slices.Concat(frozenReleasePhases, settledReleasePhases, publishedReleasePhases,
-	releasedReleasePhases, shippedReleasePhases)
+	releasedReleasePhases, releasePhasesA60ToA73, shippedReleasePhases)
 
 var frozenReleasePhases = []releasePhase{
 	{

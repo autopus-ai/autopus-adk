@@ -47,11 +47,19 @@ func redGate(ctx context.Context, in stopHookInput, root string, changed []strin
 	}
 	var reason string
 	evidence := terminalSafe(res.Detail)
+	var gap string
+	if res.Reviewable {
+		if res.Verdict == verifygate.RedPassesBefore {
+			gap = gapPassedBefore
+		} else if res.Verdict == verifygate.RedUnavailable {
+			gap = gapNodeReplay
+		}
+	}
 	switch res.Verdict {
 	case verifygate.RedNotApplicable, verifygate.RedProven:
 		return nil, evidence
 	case verifygate.RedUnavailable:
-		return &stopHookOutput{SystemMessage: "auto verify stop: could not run the changed tests against the code before the change (" +
+		return &stopHookOutput{testFirstGap: gap, SystemMessage: "auto verify stop: could not run the changed tests against the code before the change (" +
 			evidence + "); test-first was not checked"}, ""
 	case verifygate.RedNoTest:
 		reason = fmt.Sprintf("Test-first (methodology: tdd): product source changed (%s) but no test changed for that target. "+
@@ -63,9 +71,9 @@ func redGate(ctx context.Context, in stopHookInput, root string, changed []strin
 	}
 	reason = joinWarnings(reason, evidence)
 	if countStopBlock(in.SessionID) > verifyStopMaxBlocks {
-		return &stopHookOutput{SystemMessage: "auto verify stop: test-first still not shown after several attempts; ending anyway. " + reason}, ""
+		return &stopHookOutput{testFirstGap: gap, SystemMessage: "auto verify stop: test-first still not shown after several attempts; ending anyway. " + reason}, ""
 	}
-	return &stopHookOutput{Decision: "block", Reason: reason +
+	return &stopHookOutput{testFirstGap: gap, Decision: "block", Reason: reason +
 		"\n\nIf the change has no behavior to test (a pure refactor, a rename, generated output), end your reply with a line " +
 		"`TDD-exempt: <reason>` instead."}, ""
 }

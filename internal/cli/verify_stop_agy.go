@@ -56,9 +56,9 @@ func agyFinished(reason string) bool {
 // transcript is handed on to the harness feedback loop, which reads Claude
 // Code's. agy's reply has no field for a note, so a gate note that does not
 // block (unverified, given up after three blocks) is not shown there.
-func runVerifyStopAgy(cmd *cobra.Command, budget time.Duration, followup bool) error {
+func runVerifyStopAgy(cmd *cobra.Command, stdin io.Reader, budget time.Duration, followup bool) error {
 	var in agyStopInput
-	_ = json.NewDecoder(cmd.InOrStdin()).Decode(&in)
+	_ = json.NewDecoder(stdin).Decode(&in)
 	out := agyStopOutput{Decision: "stop"}
 	if (in.FullyIdle == nil || *in.FullyIdle) && in.Error == "" && agyFinished(in.TerminationReason) &&
 		(in.LastUserInput == nil || *in.LastUserInput != "") {

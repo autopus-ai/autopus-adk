@@ -165,3 +165,71 @@ func TestReviewRecord_ARevertedTreeKeepsItsPass(t *testing.T) {
 	_, errOut, code := runReview(t, dir, "record", "--verdict", "pass", "--evidence", "ok")
 	assert.Equal(t, 0, code, errOut)
 }
+
+func TestReviewRecordTestFirstEvidence(t *testing.T) {
+	dir := newStopRepo(t, "package stopgate\n\nfunc Add(a,b int) int { return b+a }\n")
+	tddProject(t, dir, "tdd", true)
+	base := reviewGitT(t, dir, "rev-parse", "HEAD")
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "wait_test.go"), []byte("package stopgate\nimport \"testing\"\nfunc TestWait(t *testing.T){if Add(1,2)!=3{t.Fatal(\"sum\")}}\n"), 0644))
+	got := runStopReply(t, dir, "manual-replay", "")
+	require.Contains(t, got.Reason, "also pass")
+	head := reviewCommit(t, dir, "wait for the sum")
+	pass := []string{"record", "--verdict", "pass", "--evidence", "repeated the timing case"}
+	const reason = "the wait stabilizes the existing assertion, reproduced under load"
+	manual := append(pass, "--test-first-evidence", reason)
+	_, msg, code := runReview(t, dir, pass...)
+	require.Equal(t, 3, code)
+	require.Contains(t, msg, "--test-first-evidence")
+	for _, s := range []string{"", "   ", "first\nsecond"} {
+		_, msg, code = runReview(t, dir, append(pass, "--test-first-evidence", s)...)
+		require.NotZero(t, code, msg)
+	}
+	_, msg, code = runReview(t, dir, append(manual, "--head", base)...)
+	require.Equal(t, 3, code)
+	require.Contains(t, msg, "other_tree")
+	require.NoFileExists(t, reviewRecordPath(t, dir, head))
+	_, msg, code = runReview(t, dir, manual...)
+	require.Zero(t, code, msg)
+	out, msg, code := runReview(t, dir, "check", "--base", base, "--json")
+	require.Zero(t, code, msg)
+	require.Contains(t, out, reason)
+	require.Contains(t, out, "test_first_evidence")
+	last, ok := readLastRun(reviewGitT(t, dir, "rev-parse", "--show-toplevel"))
+	require.True(t, ok)
+	require.Equal(t, "testfirst", last.Kind)
+}
+
+func TestReviewRecordCannotOverrideIncompleteVerification(t *testing.T) {
+	isolateStop(t)
+	dir := newStopRepo(t, "")
+	dir = reviewGitT(t, dir, "rev-parse", "--show-toplevel")
+	tree := reviewGitT(t, dir, "rev-parse", "HEAD^{tree}")
+	args := []string{"record", "--verdict", "pass", "--evidence", "checked", "--test-first-evidence", "reviewed the skip"}
+	for _, kind := range []string{"block", "testfirst", "partial", "unverified"} {
+		persistStopResult(dir, lastRun{Tree: "fingerprint", ContentTree: tree, Kind: kind, Result: "test-first was not checked"})
+		_, msg, code := runReview(t, dir, args...)
+		require.Equal(t, 3, code, msg)
+		require.Contains(t, msg, "not_passed")
+	}
+	persistStopResult(dir, lastRun{Tree: "fingerprint", ContentTree: tree, Kind: "pass"})
+	_, msg, code := runReview(t, dir, args[:5]...)
+	require.Zero(t, code, msg)
+}
+
+func TestReviewTestFirstGapStillRequiresQA(t *testing.T) {
+	isolateStop(t)
+	dir := newStopRepo(t, "")
+	dir = reviewGitT(t, dir, "rev-parse", "--show-toplevel")
+	tree := reviewGitT(t, dir, "rev-parse", "HEAD^{tree}")
+	run := lastRun{Tree: "fingerprint", ContentTree: tree, Kind: "partial", TestFirstGap: "node_replay"}
+	pass := []string{"record", "--verdict", "pass", "--evidence", "reviewed", "--test-first-evidence", "ran live cases separately"}
+	writeStopState(followupTreeKey(dir), "qa-required", tree)
+	persistStopResult(dir, run)
+	_, msg, code := runReview(t, dir, pass...)
+	require.Equal(t, 3, code, msg)
+	require.Contains(t, msg, "Full QA unverified")
+	writeStopState(followupTreeKey(dir), "qa-required", "different-tree")
+	persistStopResult(dir, run)
+	_, msg, code = runReview(t, dir, pass...)
+	require.Zero(t, code, msg)
+}

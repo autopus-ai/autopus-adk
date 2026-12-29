@@ -1,5 +1,20 @@
 # Release v0.68.1 (A78)
 
+**Published 2026-12-28.** Immutable release `500902446` (15 assets, Latest: yes),
+published 2026-12-28T13:43:45Z, tag object
+`0f4f0716427cf913e6d966c0541ef00a703825aa`, source commit
+`baf8ce2b87b75a579b6a213ccba057eb733c9f0c`, tree
+`3b5c6a5209c1df24a9d93046dec063c9f9e88d3c`.
+
+Release run `52303130379` concluded `success`. The Homebrew tap head is
+`98f7e12b` ("Publish signed Cask for v0.68.1", parent `793195f5`), and its Cask
+carries the four `checksums.txt` archive digests. Upgrade Canary
+`52307736460` (0.68.0 -> 0.68.1) concluded `success`. Ruleset
+`30695005` is sealed (no bypass actor), tag policy `72984751`.
+
+The next coordinate is A79 = `v0.68.2`; see
+[release-v0.68.2.md](release-v0.68.2.md).
+
 Status: prepared 2026-12-28, not published. A78 is `v0.68.1`. A77 is
 `v0.68.0`, immutable release `499586171`; see
 [release-v0.68.0.md](release-v0.68.0.md).

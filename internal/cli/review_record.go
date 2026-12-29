@@ -14,9 +14,9 @@ import (
 )
 
 type reviewRecordOptions struct {
-	head, verdict, evidence, reviewer string
-	structure, class, cause           string
-	resolves                          []string
+	head, verdict, evidence, reviewer          string
+	structure, class, cause, testFirstEvidence string
+	resolves                                   []string
 }
 
 func newReviewRecordCmd() *cobra.Command {
@@ -26,7 +26,7 @@ func newReviewRecordCmd() *cobra.Command {
 		Short: "Record the verdict of a change's one independent review against the commit it reviewed",
 		Long: "Writes one record per commit into the repository's git common dir (autopus/reviews/<sha>.json), " +
 			"seen by every worktree. A pass is refused (exit 3, nothing written) unless the Stop hook's last run in this " +
-			"work tree judged exactly the tree of --head and passed; a changes verdict needs no run. " +
+			"work tree judged exactly the tree of --head and passed, or the only gap is a reviewable test-first replay with explicit --test-first-evidence. A changes verdict needs no run. " +
 			"`auto review check` reads the records before a merge.",
 		Args:         cobra.NoArgs,
 		SilenceUsage: true,
@@ -37,6 +37,7 @@ func newReviewRecordCmd() *cobra.Command {
 	cmd.Flags().StringVar(&opts.head, "head", "HEAD", "The reviewed commit (any revision git resolves)")
 	cmd.Flags().StringVar(&opts.verdict, "verdict", "", "pass or changes")
 	cmd.Flags().StringVar(&opts.evidence, "evidence", "", "One line: what the review checked and found")
+	cmd.Flags().StringVar(&opts.testFirstEvidence, "test-first-evidence", "", "One line explaining manual test-first verification for an explicit Node skip, missing named export or tests already passing before the change")
 	cmd.Flags().StringVar(&opts.reviewer, "reviewer", "", "Who reviewed: agent name or model")
 	cmd.Flags().StringVar(&opts.structure, "structure", "", "Record a structural failure (fail) with --verdict changes and --cause")
 	cmd.Flags().StringVar(&opts.class, "class", "", "Finding class (symptom-fix implies --structure fail)")
@@ -54,6 +55,10 @@ func runReviewRecord(cmd *cobra.Command, opts reviewRecordOptions) error {
 	evidence := strings.TrimSpace(opts.evidence)
 	if evidence == "" || strings.ContainsAny(evidence, "\r\n") {
 		return fmt.Errorf("--evidence must be one non-empty line")
+	}
+	manual := strings.TrimSpace(opts.testFirstEvidence)
+	if cmd.Flags().Changed("test-first-evidence") && (opts.verdict != verdictPass || !validTestFirstEvidence(manual) || strings.ContainsAny(opts.testFirstEvidence, "\r\n")) {
+		return fmt.Errorf("--test-first-evidence requires --verdict pass and a non-empty single-line reason")
 	}
 	dir, _ := os.Getwd()
 	ctx := cmd.Context()
@@ -73,12 +78,12 @@ func runReviewRecord(cmd *cobra.Command, opts reviewRecordOptions) error {
 		Reviewer: strings.TrimSpace(opts.reviewer), RecordedAt: time.Now().UTC()}
 	if opts.verdict == verdictPass {
 		last, found := readLastRun(repo.root)
-		if refusal := passRefusal(last, found, tree, head); refusal != "" {
+		if refusal := passRefusal(last, found, tree, head, manual); refusal != "" {
 			fmt.Fprintln(cmd.ErrOrStderr(), "auto review record: "+refusal)
 			return &reviewExit{msg: refusal}
 		}
 		rec.Verification = &reviewVerification{TreeHash: last.Tree, ContentTree: last.ContentTree, Kind: last.Kind,
-			At: last.At, Session: last.Session}
+			At: last.At, Session: last.Session, TestFirstGap: last.TestFirstGap, TestFirstEvidence: manual}
 	}
 	if err := repo.recordStructure(&rec, opts); err != nil {
 		return err
@@ -93,12 +98,20 @@ func runReviewRecord(cmd *cobra.Command, opts reviewRecordOptions) error {
 	return nil
 }
 
-// passRefusal says why a pass cannot be recorded for the commit whose tree
-// is tree, or "" when the Stop hook's last run judged that tree and passed.
-// A run that was not recorded, judged another tree, or did not pass (a
-// block, or a budget, baseline or hang result that was never run to a pass)
-// is never a pass.
-func passRefusal(last lastRun, found bool, tree, head string) string {
+const testFirstHint = "After independent verification, use auto review record --verdict pass --evidence <review> --test-first-evidence <reason> for this test-first gap."
+
+func validTestFirstEvidence(reason string) bool {
+	return strings.TrimSpace(reason) != "" && !strings.ContainsAny(reason, "\r\n") && terminalSafe(reason) == reason
+}
+
+// Record and check use the same closed set of verdicts. Never infer
+// eligibility from runner output or a legacy partial result.
+func reviewableGap(kind, gap string) bool {
+	return (kind == lastPartial && gap == gapNodeReplay) ||
+		((kind == lastTestFirst || kind == lastPartial) && gap == gapPassedBefore)
+}
+
+func passRefusal(last lastRun, found bool, tree, head, manual string) string {
 	const need = "; `auto verify stop` (the Stop hook) must pass on that tree first: let it run on the change while it " +
 		"is uncommitted (it runs nothing on a clean tree), check with `auto verify stop --last`, commit exactly that tree, then record again"
 	short := shortSHA(head)
@@ -108,9 +121,15 @@ func passRefusal(last lastRun, found bool, tree, head string) string {
 	case last.ContentTree != tree:
 		return fmt.Sprintf("pass refused for %s: other_tree, the last verification run (%s at %s) judged another tree than %s's%s",
 			short, last.Kind, last.At.Format(time.RFC3339), short, need)
-	case last.Kind != lastPass:
-		return fmt.Sprintf("pass refused for %s: not_passed, the last verification run on this tree ended %s, not pass%s",
-			short, last.Kind, need)
+	case reviewableGap(last.Kind, last.TestFirstGap):
+		if !validTestFirstEvidence(manual) {
+			return fmt.Sprintf("pass refused for %s: not_passed, %s. %s", short, last.TestFirstGap, testFirstHint)
+		}
+	case last.Kind != lastPass || last.TestFirstGap != "":
+		return fmt.Sprintf("pass refused for %s: not_passed, the last verification run on this tree ended %s (%s)%s",
+			short, last.Kind, clip(terminalSafe(firstLine(last.Result)), 400), need)
+	case manual != "":
+		return "--test-first-evidence is only accepted for a recorded test-first gap"
 	}
 	return ""
 }

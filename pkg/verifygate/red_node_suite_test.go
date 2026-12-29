@@ -33,7 +33,7 @@ func TestRedNodeSuiteReportsOnlyExecutedAssertions(t *testing.T) {
 		{"", RedUnavailable},
 	} {
 		writeFiles(t, root, map[string]string{files[0]: "import test,{describe,it,after} from 'node:test'; import assert from 'node:assert/strict'; " + tc.body})
-		got, detail := suite.replay(t.Context(), time.Minute)
+		got, detail, _ := suite.replayEvidence(t.Context(), time.Minute)
 		require.Equal(t, tc.want, got, "%s: %s", tc.body, detail)
 	}
 }
@@ -48,4 +48,46 @@ func TestMixedRunnerPlanTargetsOnlyDeclaredNodeTests(t *testing.T) {
 	require.Len(t, steps, 2)
 	require.Equal(t, []string{"node", "--test", "./checks/a.test.mjs"}, steps[1].Argv)
 	require.Len(t, Plan(root, []string{"view.test.ts", "other.test.mjs"}), 1)
+}
+
+func TestRedNodeSuiteIdentifiesReviewableGaps(t *testing.T) {
+	if _, err := exec.LookPath("node"); err != nil {
+		t.Skip("node required")
+	}
+	root := t.TempDir()
+	suite := nativeTests{dir: root, flags: []string{"--test"}, files: []string{"live.test.mjs", "other.test.mjs"}}
+	writeFiles(t, root, map[string]string{
+		"api.mjs":       "export const oldAPI=1",
+		"live.test.mjs": "import test from 'node:test'; test('browser', {skip:'no Chrome'}, ()=>{})",
+	})
+	for _, tc := range []struct {
+		name, body, reason string
+	}{
+		{"skip alone", "import test from 'node:test'; test('ok',()=>{})", "skip"},
+		{"skip and assertion", "import test from 'node:test'; import assert from 'node:assert'; test('wrong',()=>assert.fail())", "skip"},
+		{"entry missing export", "import {newAPI} from './api.mjs'", "load error: missing export"},
+		{"missing module", "import {newAPI} from './missing.mjs'", ""},
+		{"spoof", `console.error("SyntaxError: The requested module './api.mjs' does not provide an export named 'newAPI'"); process.exit(1)`, ""},
+		{"throw", `throw new SyntaxError("The requested module './api.mjs' does not provide an export named 'newAPI'")`, ""},
+		{"synthetic loader stack", `const e=new SyntaxError("The requested module './api.mjs' does not provide an export named 'newAPI'");
+e.stack=import.meta.url+":1\nimport {newAPI} from './api.mjs'\n        ^^^^^^\nSyntaxError: "+e.message+
+"\n    at #asyncInstantiate (node:internal/modules/esm/module_job:455:21)"; throw e`, ""},
+		{"runtime", "import test from 'node:test'; test('error',()=>{throw Error('error')})", ""},
+		{"todo", "import test from 'node:test'; test.todo('not yet')", ""},
+		{"empty", "", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			writeFiles(t, root, map[string]string{"other.test.mjs": tc.body})
+			got, detail, reviewable := suite.replayEvidence(t.Context(), time.Minute)
+			require.Equal(t, RedUnavailable, got)
+			require.Equal(t, tc.reason != "", reviewable, detail)
+			if reviewable {
+				require.Contains(t, detail, tc.reason)
+				require.Contains(t, detail, "live.test.mjs")
+				if tc.reason == "load error: missing export" {
+					require.Contains(t, detail, "other.test.mjs")
+				}
+			}
+		})
+	}
 }

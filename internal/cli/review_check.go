@@ -13,18 +13,19 @@ import (
 
 // reviewCheckResult is what `auto review check` decided and why.
 type reviewCheckResult struct {
-	OK             bool   `json:"ok"`
-	Reason         string `json:"reason,omitempty"` // no_review, changes, unverified, grown, unmeasured, repeated_cause, unreviewed_merge
-	Message        string `json:"message"`
-	Head           string `json:"head"`
-	Base           string `json:"base"`
-	ReviewedCommit string `json:"reviewed_commit,omitempty"`
-	Verdict        string `json:"verdict,omitempty"`
-	Evidence       string `json:"evidence,omitempty"`
-	Reviewer       string `json:"reviewer,omitempty"`
-	Cause          string `json:"cause,omitempty"`
-	LinesSince     int    `json:"code_lines_since_review"`
-	Limit          int    `json:"limit"`
+	TestFirstEvidence string `json:"test_first_evidence,omitempty"`
+	OK                bool   `json:"ok"`
+	Reason            string `json:"reason,omitempty"` // no_review, changes, unverified, grown, unmeasured, repeated_cause, unreviewed_merge
+	Message           string `json:"message"`
+	Head              string `json:"head"`
+	Base              string `json:"base"`
+	ReviewedCommit    string `json:"reviewed_commit,omitempty"`
+	Verdict           string `json:"verdict,omitempty"`
+	Evidence          string `json:"evidence,omitempty"`
+	Reviewer          string `json:"reviewer,omitempty"`
+	Cause             string `json:"cause,omitempty"`
+	LinesSince        int    `json:"code_lines_since_review"`
+	Limit             int    `json:"limit"`
 }
 
 func newReviewCheckCmd() *cobra.Command {
@@ -154,7 +155,12 @@ func reviewCheck(cmd *cobra.Command, dir, headRev, baseRev string) (reviewCheckR
 }
 
 func verifiedReviewPass(cmd *cobra.Command, repo reviewRepo, rec reviewRecord) bool {
-	if rec.Verdict != verdictPass || rec.Verification == nil || rec.Verification.Kind != lastPass {
+	v := rec.Verification
+	if rec.Verdict != verdictPass || v == nil {
+		return false
+	}
+	automatic := v.Kind == lastPass && v.TestFirstGap == "" && v.TestFirstEvidence == ""
+	if !automatic && !(reviewableGap(v.Kind, v.TestFirstGap) && validTestFirstEvidence(v.TestFirstEvidence)) {
 		return false
 	}
 	tree, err := repo.tree(cmd.Context(), rec.Head)
@@ -196,6 +202,10 @@ func judgeReviewed(cmd *cobra.Command, repo reviewRepo, res reviewCheckResult, r
 	}
 	res.OK = true
 	res.Message = fmt.Sprintf("pass: reviewed commit %s, %d code lines since (limit %d)", short, res.LinesSince, followupFullLines)
+	if reason := rec.Verification.TestFirstEvidence; reason != "" {
+		res.TestFirstEvidence = reason
+		res.Message += "; manual test-first evidence: " + reason
+	}
 	return res
 }
 

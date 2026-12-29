@@ -40,6 +40,8 @@ type RedResult struct {
 	Sources []string
 	Tests   []string
 	Detail  string
+	// Reviewable is true only when every gap in a completed replay can be explained by a reviewer.
+	Reviewable bool
 }
 
 // redLanguages are the source kinds whose tests live in their own files.
@@ -68,22 +70,27 @@ func CheckRed(ctx context.Context, root string, changed []string, budget time.Du
 	if decided {
 		return res
 	}
+	unavailable := func(detail string) RedResult {
+		result := res
+		result.Verdict, result.Detail = RedUnavailable, detail
+		return result
+	}
 	scratch, err := os.MkdirTemp("", "autopus-red-")
 	if err != nil {
-		return RedResult{Verdict: RedUnavailable, Sources: res.Sources, Tests: res.Tests, Detail: err.Error()}
+		return unavailable(err.Error())
 	}
 	defer func() { _ = os.RemoveAll(scratch) }()
 	if err := exportHead(ctx, root, scratch); err != nil {
-		return RedResult{Verdict: RedUnavailable, Sources: res.Sources, Tests: res.Tests, Detail: "exporting HEAD: " + err.Error()}
+		return unavailable("exporting HEAD: " + err.Error())
 	}
 	for _, f := range res.Tests {
 		if err := copyFile(root, scratch, f); err != nil {
-			return RedResult{Verdict: RedUnavailable, Sources: res.Sources, Tests: res.Tests, Detail: err.Error()}
+			return unavailable(err.Error())
 		}
 	}
 	if hasExt(res.Tests, nodeExts...) {
 		if err := prepareNodeModules(ctx, root, scratch, res.Tests); err != nil {
-			return RedResult{Verdict: RedUnavailable, Sources: res.Sources, Tests: res.Tests, Detail: "unverified: cannot isolate dependencies: " + err.Error()}
+			return unavailable("unverified: cannot isolate dependencies: " + err.Error())
 		}
 	}
 	return evaluateRed(ctx, root, scratch, res, budget)

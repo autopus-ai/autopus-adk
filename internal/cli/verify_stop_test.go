@@ -107,6 +107,15 @@ func TestVerifyStop_BlocksOnFailingTestThenGivesUp(t *testing.T) {
 	last := runStop(t, dir, session)
 	assert.Empty(t, last.Decision, "the session may end after the block limit")
 	assert.Contains(t, last.SystemMessage, "still failing")
+	assert.Contains(t, last.SystemMessage, "stopgate.TestAdd")
+	t.Chdir(dir)
+	cmd := newVerifyStopCmd()
+	var out bytes.Buffer
+	cmd.SetOut(&out)
+	cmd.SetArgs([]string{"--last"})
+	require.NoError(t, cmd.Execute())
+	assert.Contains(t, out.String(), "still failing")
+	assert.Contains(t, out.String(), "stopgate.TestAdd")
 }
 
 func TestVerifyStop_AllowsPassingAndUnchangedTrees(t *testing.T) {
