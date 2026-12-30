@@ -85,7 +85,7 @@ func TestRun_S2_UnpinnedCodexProbe_IsTheOnlyReason(t *testing.T) {
 
 	assert.Equal(t, []string{ReasonHostProbeUnpinned}, result.FailureReasons)
 	assert.Equal(t, []string{"codex"}, result.Details)
-	assert.Contains(t, result.SentinelLog, "codex debug models")
+	assert.Equal(t, []string{"codex --version"}, result.SentinelLog)
 	assert.Empty(t, result.Transitions)
 	assert.Empty(t, result.SurfaceDigest)
 }

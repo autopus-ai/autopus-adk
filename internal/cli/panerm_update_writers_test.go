@@ -52,9 +52,13 @@ func TestPanermS7_UpdatePrunesGroupKAndKeepsTheRest(t *testing.T) {
 			// The update also drops the plan and brainstorm defaults these
 			// fixtures still hold as shipped.
 			removed := append(pruned, "orchestra.commands.brainstorm", "orchestra.commands.plan")
-			assert.Equal(t, yamlShape(t, input, removed), yamlShape(t, written, nil),
+			// The old quality-managed Codex tuple is retired, but the
+			// provider's sandbox and every user-owned line must survive.
+			expected := strings.Replace(string(input), `, -m, gpt-6-astra, -c, model_reasoning_effort="max"]`, "]", 1)
+			require.NotEqual(t, string(input), expected)
+			assert.Equal(t, yamlShape(t, []byte(expected), removed), yamlShape(t, written, nil),
 				"the written tree must equal the input tree minus exactly the pruned group K entries "+
-					"and the retired command defaults")
+					"and the retired command and model defaults")
 			for _, line := range panermKeptLines {
 				if strings.Contains(string(input), line) {
 					assert.Contains(t, string(written), line, "kept byte for byte")

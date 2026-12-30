@@ -12,12 +12,15 @@ import (
 
 const (
 	adapterName = "codex"
-	cliBinary   = "codex"
+	cliBinary   = adapterName
 	adapterVer  = "1.0.0"
 )
 
+var codexCLI = adapter.NewHookCLI(cliBinary, adapterVer)
+
 // Adapter is the Codex platform adapter.
 type Adapter struct {
+	adapter.HookCLI
 	root   string
 	engine *tmpl.Engine
 
@@ -61,21 +64,9 @@ func New() *Adapter {
 
 // NewWithRoot creates an adapter rooted at the specified path.
 func NewWithRoot(root string, options ...Option) *Adapter {
-	a := &Adapter{root: root, engine: tmpl.New()}
+	a := &Adapter{HookCLI: codexCLI, root: root, engine: tmpl.New()}
 	adapter.ApplyOptions(a, options)
 	return a
-}
-
-func (a *Adapter) Name() string      { return adapterName }
-func (a *Adapter) Version() string   { return adapterVer }
-func (a *Adapter) CLIBinary() string { return cliBinary }
-
-// SupportsHooks returns true. Codex supports hooks via .codex/hooks.json.
-func (a *Adapter) SupportsHooks() bool { return true }
-
-// Detect checks whether the codex binary is installed in PATH.
-func (a *Adapter) Detect(_ context.Context) (bool, error) {
-	return adapter.DetectBinary(cliBinary)
 }
 
 // Update and Generate use one transaction, including user-owned settings.

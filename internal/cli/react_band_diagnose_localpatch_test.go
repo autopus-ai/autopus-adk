@@ -37,7 +37,9 @@ func TestReactBandDiagnoseLocalPatch_TierThreeDiagnosisThenLocalPatch(t *testing
 	for n := 1; n <= 2; n++ {
 		assert.Equal(t, worktree+"\n", w.fake.record(t, "cwd", n), "call %d runs in the band worktree", n)
 		argv := w.fake.argv(t, n)
-		assert.Equal(t, []string{"--print", "--model", "claude-opus-5-5", "--effort", "max"}, argv[:5])
+		assert.Equal(t, "--print", argv[0])
+		assert.Equal(t, []string{"claude-opus-5-5"}, bandFlagValues(argv, "--model"))
+		assert.NotContains(t, argv, "--effort")
 		assert.Equal(t, "--tools=Read,Grep,Glob", argv[len(argv)-1])
 		for _, flag := range []string{"--restricted", "--verbose", "--strict-mcp-config", "--safe-mode"} {
 			assert.Contains(t, argv, flag, "call %d", n)

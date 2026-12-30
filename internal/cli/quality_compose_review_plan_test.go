@@ -239,7 +239,9 @@ func TestPlanReviewComposition_EqualToTheBaselineIsNoChange(t *testing.T) {
 // them through terminalSafe.
 func TestPlanReviewComposition_CLIBackendCellsAndTerminalSafety(t *testing.T) {
 	cfg := reviewR3Config()
-	cfg.Orchestra.Providers["claude"] = config.DefaultClaudeProviderEntry()
+	entry := config.DefaultClaudeProviderEntry()
+	entry.Args = append(entry.Args, "--model", "manual-choice", "--effort", "max")
+	cfg.Orchestra.Providers["claude"] = entry
 	cfg.Orchestra.Providers["gem\x1b[2Jini"] = reviewOMPEntry("google-antigravity/gemini-3.8-flash:high")
 	delete(cfg.Orchestra.Providers, "gemini")
 	cfg.Spec.ReviewGate.Providers = []string{"claude", "codex"}
@@ -251,7 +253,7 @@ func TestPlanReviewComposition_CLIBackendCellsAndTerminalSafety(t *testing.T) {
 
 	require.NoError(t, err)
 	assert.Equal(t, []string{"claude", "codex", "gem\x1b[2Jini"}, baseline.Visible)
-	assert.Equal(t, "claude claude-opus-5-5 · max", plan.Table.rows[0][2])
+	assert.Equal(t, "claude manual-choice · max", plan.Table.rows[0][2])
 	assert.Equal(t, `gem\x1b[2Jini`, plan.Table.rows[2][0])
 	assert.Equal(t, "켜짐 *", plan.Table.rows[2][1])
 	require.Len(t, plan.Changes, 1)

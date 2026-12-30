@@ -54,10 +54,6 @@
         "command": [
           "claude",
           "--print",
-          "--model",
-          "claude-opus-5-5",
-          "--effort",
-          "max",
           "--output-format",
           "json"
         ],
@@ -82,10 +78,6 @@
           "--json",
           "--sandbox",
           "workspace-write",
-          "-m",
-          "gpt-6-astra",
-          "-c",
-          "model_reasoning_effort=\"max\"",
           "--output-schema",
           "<tmpdir>/schema-debater_r1-<n>.json",
           "--output-last-message",
@@ -109,10 +101,6 @@
         "command": [
           "claude",
           "--print",
-          "--model",
-          "claude-opus-5-5",
-          "--effort",
-          "max",
           "--output-format",
           "json"
         ],

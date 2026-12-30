@@ -49,7 +49,7 @@ func verifyReviewLineEdit(original, edited []byte, targets []reviewTarget) error
 	want.Orchestra.Providers = maps.Clone(want.Orchestra.Providers)
 	for _, target := range targets {
 		switch {
-		case target.isList:
+		case target.isList && target.path[0] == "spec":
 			want.Spec.ReviewGate.Providers = slices.Clone(target.list)
 		case target.path[0] == "spec":
 			setReviewGateTarget(&want.Spec.ReviewGate, target)
@@ -71,7 +71,7 @@ func verifyReviewLineEdit(original, edited []byte, targets []reviewTarget) error
 				// The expanded list has the raw list's shape, so the same edit
 				// planned on it is what the edited file loads to.
 				planned, ok := slices.Clone(target.list), true
-				if len(entry.Args) > 0 {
+				if target.args != nil && len(entry.Args) > 0 {
 					planned, ok = target.args.planned(entry.Args)
 				}
 				if !ok {

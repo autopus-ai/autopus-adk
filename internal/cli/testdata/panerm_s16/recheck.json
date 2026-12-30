@@ -48,10 +48,6 @@
         "command": [
           "claude",
           "--print",
-          "--model",
-          "claude-opus-5-5",
-          "--effort",
-          "max",
           "--output-format",
           "json"
         ],
@@ -73,10 +69,6 @@
         "command": [
           "claude",
           "--print",
-          "--model",
-          "claude-opus-5-5",
-          "--effort",
-          "max",
           "--output-format",
           "json"
         ],

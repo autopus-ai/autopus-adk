@@ -245,6 +245,7 @@ func TestReadReviewRaw_NoViewForAnEntryFromElsewhere(t *testing.T) {
 // A deliberate selection can exactly match an old ADK default. A later
 // migration must keep it even though the flags alone are indistinguishable.
 func TestReviewClaudeModelSelectionPersistsExplicitPin(t *testing.T) {
+	useReviewPath(t, "claude")
 	dir := writeReviewRL(t, func(cfg *config.HarnessConfig) {
 		cfg.Orchestra.Providers["claude"] = config.DefaultClaudeProviderEntry()
 	})
