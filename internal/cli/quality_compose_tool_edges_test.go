@@ -29,7 +29,7 @@ func TestComposeLabels_AgentEntryWithoutToolColumnsNamesTheTier(t *testing.T) {
 // R binds ultra with supervisor_model_policy quality: a Codex tab edit
 // rebinds Codex to codex-custom, which moves the managed default session off
 // the ultra effort, and the preview says so.
-func TestComposeToolPlanner_LeavingUltraNamesTheCodexDefaultSessionMove(t *testing.T) {
+func TestComposeToolPlanner_LeavingUltraKeepsCodexSession(t *testing.T) {
 	dir, _ := composeSessionProject(t, "R")
 	planner := composeToolPlanner{run: newComposeToolRun(t, dir, composeSessionFile), tool: composeToolNamed(t, "codex")}
 	edited := planner.Start()
@@ -40,7 +40,10 @@ func TestComposeToolPlanner_LeavingUltraNamesTheCodexDefaultSessionMove(t *testi
 	plan, err := planner.PlanEdit(edited)
 
 	require.NoError(t, err)
-	assert.Contains(t, plan.Changes, "Codex 기본 세션: 6-astra · ultra → 6-astra · xhigh")
+	require.NotEmpty(t, plan.Changes)
+	for _, line := range plan.Changes {
+		assert.NotContains(t, line, "Codex 기본 세션:")
+	}
 }
 
 // A line break YAML reads but the splice cannot locate makes every writer

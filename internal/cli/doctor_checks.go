@@ -17,7 +17,7 @@ func checkQualityGate(out io.Writer, cfg *config.HarnessConfig) bool {
 
 	// Check quality preset
 	if cfg.Quality.Default != "" {
-		if _, ok := cfg.Quality.Presets[cfg.Quality.Default]; ok {
+		if cfg.Quality.IsKnownQualityMode(cfg.Quality.Default) {
 			tui.OK(out, fmt.Sprintf("quality preset: %s", cfg.Quality.Default))
 		} else {
 			tui.FAIL(out, fmt.Sprintf("quality preset %q not found in presets", cfg.Quality.Default))

@@ -102,6 +102,9 @@ func applyReadOnlyProviderPolicy(providers []orchestra.ProviderConfig, opts read
 		case "claude":
 			provider.Args = projectClaudeReadOnlyArgs(provider.Args, opts.Confined)
 		case "codex":
+			if provider.ModelPolicy == config.ProviderModelPolicyQuality || provider.ModelPolicy == config.ProviderModelPolicyPinned {
+				provider.Args = inheritReadOnlyCodexArgs(provider.Args)
+			}
 			provider.Args = projectCodexReadOnlyArgs(provider.Args, opts.OutsideRepo)
 		case "gemini":
 			provider.Args = projectGeminiReadOnlyArgs(provider.Args)

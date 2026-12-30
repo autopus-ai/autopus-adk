@@ -1,7 +1,6 @@
-Group                Agent                Tier             Claude Code    Codex            OMP               OpenCode          Antigravity
-Implementation       frontend-specialist  default(sonnet)  sonnet · high  6.1-sol · xhigh  platform default  platform default  platform default
-Verification·Review  reviewer             opus             opus · max     6.1-sol · xhigh  platform default  platform default  platform default
-Verification·Review  qa-explorer          default(opus)    opus · max     6.1-sol · xhigh  platform default  platform default  platform default
-Verification·Review  ux-validator         default(sonnet)  sonnet · high  6.1-sol · xhigh  platform default  platform default  platform default
-Codex catalog: read · 0 substituted
-Codex default session: 6-astra · ultra
+Group                Agent                Tier             Claude Code    Codex          OMP               OpenCode          Antigravity
+Frontend QA          frontend-specialist  default(sonnet)  session model  session model  platform default  platform default  platform default
+Verification·Review  reviewer             opus             session model  session model  platform default  platform default  platform default
+Verification·Review  qa-explorer          default(opus)    session model  session model  platform default  platform default  platform default
+Verification·Review  ux-validator         default(sonnet)  session model  session model  platform default  platform default  platform default
+Roles use the session model and effort. Tiers and efforts are legacy preset values. Explicit review models appear separately.

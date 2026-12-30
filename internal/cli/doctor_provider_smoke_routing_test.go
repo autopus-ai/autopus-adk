@@ -47,7 +47,7 @@ func smokeReviewGateConfig(extra ...string) *config.HarnessConfig {
 // backend and never as a plain omp subprocess.
 func TestRunProviderTransportSmoke_UsesSpecReviewAssemblyAndRouting(t *testing.T) {
 	evidence := installReadOnlyArgvRecorders(t, "claude", "codex", "agy", "omp")
-	countCodexCatalogProbes(t)
+	countCodexDefaultsReads(t)
 	cfg := smokeReviewGateConfig("opus")
 	cfg.Orchestra.Providers["opus"] = config.ProviderEntry{Backend: config.ProviderBackendOMP, Model: ompAnthropicModel}
 	recorder := &smokeRouteRecorder{args: map[string][]string{}, routes: map[string]string{}}
@@ -123,7 +123,7 @@ func (r sandboxModeRecorder) Name() string { return r.routed.Name() }
 // because RFP-3 showed agy writes are blocked by headless auto-deny, not plan mode.
 func TestRunProviderTransportSmoke_RecordsAgyLaunchUnverified(t *testing.T) {
 	installReadOnlyArgvRecorders(t, "claude", "codex", "agy")
-	countCodexCatalogProbes(t)
+	countCodexDefaultsReads(t)
 	modes := map[string]string{}
 	original := providerSmokeBackendFactory
 	providerSmokeBackendFactory = func(runCfg orchestra.OrchestraConfig) orchestra.ExecutionBackend {

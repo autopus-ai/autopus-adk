@@ -37,7 +37,7 @@ func TestComposeRoleGroups_ContractOrder_CoversEveryCanonicalAgentOnce(t *testin
 		ko, en string
 		agents []string
 	}{
-		{"구현", "Implementation", []string{"frontend-specialist"}},
+		{"프론트엔드 QA", "Frontend QA", []string{"frontend-specialist"}},
 		{"검증·리뷰", "Verification·Review", []string{"reviewer", "qa-explorer", "ux-validator"}},
 	}
 	require.Len(t, composeRoleGroups, len(want))
@@ -132,7 +132,7 @@ func TestComposeSessionGroups_EditsRecomputeTheGroupDisplay(t *testing.T) {
 	}
 	groups := composeSessionGroups{lang: "ko"}
 
-	// g, haiku for Implementation, sonnet for Verification·Review.
+	// g, haiku for Frontend QA, sonnet for Verification·Review.
 	groups.SetGroupTier(composition, 0, "haiku")
 	groups.SetGroupTier(composition, 1, "sonnet")
 	assert.Equal(t, []string{"haiku", "sonnet"}, displays("ko"))

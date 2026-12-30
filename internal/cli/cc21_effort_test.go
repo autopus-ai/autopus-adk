@@ -113,12 +113,13 @@ func TestCC21_TC1_AllAgentsHaveEffort(t *testing.T) {
 
 // --- TC2: ResolveEffort balanced mode (S3-1) ----------------------------------------
 
-// TestCC21_TC2_ResolveEffort_Balanced verifies that the default Opus model in
+// TestCC21_TC2_ResolveEffort_Balanced verifies that an explicit Opus model in
 // Balanced mode resolves to effort=high even with medium task complexity.
 // Violation → S3-1.
 func TestCC21_TC2_ResolveEffort_Balanced(t *testing.T) {
 	result, err := cli.ResolveEffort(cli.EffortResolveInput{
 		FlagQuality:    "balanced",
+		Model:          "opus",
 		FlagComplexity: "medium",
 	})
 	require.NoError(t, err, "S3-1: ResolveEffort returned unexpected error")

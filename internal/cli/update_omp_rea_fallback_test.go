@@ -67,7 +67,8 @@ func TestUpdateOMP_AnalysisRungFallbackKeepsEveryOtherRoute(t *testing.T) {
 	assert.Equal(t, served, fallback)
 	definition, readErr := os.ReadFile(filepath.Join(dir, ".omp", "agents", "qa-explorer.md"))
 	require.NoError(t, readErr)
-	assert.Contains(t, string(definition), "\nthinkingLevel: high\n")
+	assert.Contains(t, string(definition), "\nname: qa-explorer\n")
+	assert.NotContains(t, string(definition), "\nthinkingLevel:")
 	assert.NotContains(t, string(definition), "\nmodel:")
 }
 

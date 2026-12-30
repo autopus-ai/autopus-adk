@@ -90,9 +90,9 @@ func TestRunReactApply_ForcePrintsSummaryAndSkipsPrompt(t *testing.T) {
 	text := out.String()
 	assert.Contains(t, text, "Report for run 909:")
 	assert.Contains(t, text, "- **Run ID**: 909")
-	assert.NotContains(t, text, "Proceed with applying fix?")
+	assert.NotContains(t, text, "[y/N]")
 	assert.NotContains(t, text, "Aborted.")
-	assert.Contains(t, text, "Delegate to debugger agent")
+	assert.Contains(t, text, "909.md")
 }
 
 // Declining the prompt must abort before any repository mutation or handoff message.
@@ -104,13 +104,13 @@ func TestRunReactApply_DeclinedPromptAborts(t *testing.T) {
 	require.NoError(t, runReactApply(reactCheckCmd(&out), "909", false))
 
 	text := out.String()
-	assert.Contains(t, text, "Proceed with applying fix?")
+	assert.Contains(t, text, "[y/N]")
 	assert.Contains(t, text, "Aborted.")
-	assert.NotContains(t, text, "Delegate to debugger agent", "abort must not continue to the fix handoff")
+	assert.NotContains(t, text, "909.md", "abort must not continue to the fix handoff")
 	assert.NotContains(t, text, "stashed")
 }
 
-// Accepting the prompt must continue into the stash/handoff sequence.
+// Accepting the prompt must identify the report even outside a repository.
 func TestRunReactApply_AcceptedPromptContinuesToHandoff(t *testing.T) {
 	seedReactReport(t, "909")
 	stdinScript(t, "YES\n")
@@ -120,9 +120,8 @@ func TestRunReactApply_AcceptedPromptContinuesToHandoff(t *testing.T) {
 
 	text := out.String()
 	assert.NotContains(t, text, "Aborted.")
-	assert.Contains(t, text, "Delegate to debugger agent")
-	// Scratch dir is not a repository, so stash must degrade to a warning.
-	assert.Contains(t, text, "git stash failed")
+	assert.Contains(t, text, "909.md")
+	assert.NotContains(t, text, "debugger")
 }
 
 // The printed summary must keep only report headers and stay bounded.
@@ -146,4 +145,23 @@ func TestExtractReportSummary_NoHeadersYieldsEmpty(t *testing.T) {
 	t.Parallel()
 
 	assert.Empty(t, extractReportSummary("plain text\nanother line\n"))
+}
+
+func TestRunReactApplyPreservesExistingStash(t *testing.T) {
+	dir := seedReactReport(t, "909")
+	initTestGitRepo(t, dir)
+	writeTestFile(t, dir, "tracked", "base")
+	runGitCommand(t, dir, "add", "tracked")
+	runGitCommand(t, dir, "commit", "-qm", "base")
+	writeTestFile(t, dir, "tracked", "unrelated")
+	runGitCommand(t, dir, "stash", "push", "-qm", "pending")
+	before := runGitCommand(t, dir, "stash", "list", "--format=%H")
+	require.NotEmpty(t, before)
+	out, err := executeReact(t, "apply", "909", "--force")
+	require.NoError(t, err)
+	assert.Equal(t, before, runGitCommand(t, dir, "stash", "list", "--format=%H"))
+	data, err := os.ReadFile(filepath.Join(dir, "tracked"))
+	require.NoError(t, err)
+	assert.Equal(t, "base", string(data))
+	assert.Contains(t, out, "909.md")
 }

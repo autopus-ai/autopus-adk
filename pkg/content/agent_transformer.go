@@ -90,14 +90,10 @@ func (t *AgentTransformer) Sources() []AgentSource {
 func TransformAgentForCodex(src AgentSource) string {
 	var sb strings.Builder
 
-	effort := MapEffort(src.Meta.Effort, "codex")
 	body := NormalizeAgentReferences(src.Body, "codex")
 
 	fmt.Fprintf(&sb, "name = %q\n", src.Meta.Name)
 	fmt.Fprintf(&sb, "description = %q\n", src.Meta.Description)
-	fmt.Fprintf(&sb, "{{with .CodexAgentModel %q %q %q}}model = \"{{.}}\"{{end}}\n", src.Meta.Name, src.Meta.Model, effort)
-	sb.WriteString(formatCodexAgentEffortLine(src.Meta.Name, src.Meta.Model, effort))
-	sb.WriteString("\n")
 	if src.Meta.Name == config.ReverseEngineerAgent {
 		// Codex agent roles take no tool list, so the analysis agent gets the
 		// read-only sandbox its role file accepts (SPEC-REA-001 M1). MCP tool
@@ -112,15 +108,6 @@ func TransformAgentForCodex(src AgentSource) string {
 	sb.WriteString("\n")
 
 	return sb.String()
-}
-
-func formatCodexAgentEffortLine(agentName, sourceTier, effort string) string {
-	return fmt.Sprintf(
-		`{{with .CodexAgentEffort %q %q %q}}model_reasoning_effort = "{{.}}"{{end}}`,
-		agentName,
-		sourceTier,
-		effort,
-	)
 }
 
 // parseAgentSource parses an agent source .md file into AgentSource.
@@ -172,9 +159,6 @@ func buildCodexInstructions(meta AgentSourceMeta, body string) string {
 	}
 	if meta.Tools != "" {
 		ops = append(ops, fmt.Sprintf("- Source tool contract: %s", meta.Tools))
-	}
-	if meta.Effort != "" {
-		ops = append(ops, fmt.Sprintf("- Source effort default: %s", meta.Effort))
 	}
 	if meta.PermissionMode != "" {
 		ops = append(ops, fmt.Sprintf("- Source permission intent: %s", meta.PermissionMode))

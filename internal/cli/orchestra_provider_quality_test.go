@@ -29,7 +29,7 @@ func TestLoadHarnessConfigForDirUsesPersistedCodexProviderQuality(t *testing.T) 
 	require.NoError(t, err)
 	assert.Equal(t, "balanced", effective.Quality.Default)
 	assert.Equal(t, "ultra", effective.Quality.EffectiveMode(config.QualityProviderCodex))
-	assertCodexProfileInArgs(t, effective.Orchestra.Providers["codex"].Args, config.CodexAstraModel, config.CodexEffortMax)
+	assert.Equal(t, []string{"exec", "--json", "--sandbox", "workspace-write"}, effective.Orchestra.Providers["codex"].Args)
 }
 
 func TestRuntimeGlobalQualityOverridesPersistedProviderModes(t *testing.T) {
@@ -52,7 +52,7 @@ func TestRuntimeGlobalQualityOverridesPersistedProviderModes(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "balanced", effective.Quality.Default)
 	assert.Empty(t, effective.Quality.Providers)
-	assertCodexProfileInArgs(t, effective.Orchestra.Providers["codex"].Args, config.CodexAstraModel, config.CodexEffortMax)
+	assert.Equal(t, []string{"exec", "--json", "--sandbox", "workspace-write"}, effective.Orchestra.Providers["codex"].Args)
 
 	disk, err := os.ReadFile(filepath.Join(dir, "autopus.yaml"))
 	require.NoError(t, err)

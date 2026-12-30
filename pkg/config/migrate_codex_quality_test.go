@@ -11,7 +11,7 @@ import (
 func TestMigrateOrchestraConfig_MarksExactHistoricalCodexDefaultsQualityManaged(t *testing.T) {
 	t.Parallel()
 
-	// Both modes project onto Astra/max; what varies is only whether the
+	// Both modes inherit user choices; what varies is only whether the
 	// migration recognizes the historical argv as quality-managed at all.
 	tests := []struct {
 		name    string
@@ -44,7 +44,7 @@ func TestMigrateOrchestraConfig_MarksExactHistoricalCodexDefaultsQualityManaged(
 
 			got := cfg.Orchestra.Providers["codex"]
 			assert.Equal(t, ProviderModelPolicyQuality, got.ModelPolicy)
-			assert.Equal(t, []string{"exec", "--json", "--sandbox", "workspace-write", "-m", CodexAstraModel, "-c", `model_reasoning_effort="max"`}, got.Args)
+			assert.Equal(t, []string{"exec", "--json", "--sandbox", "workspace-write"}, got.Args)
 		})
 	}
 }

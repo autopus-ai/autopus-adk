@@ -4,8 +4,6 @@ import (
 	"fmt"
 	"io"
 	"strings"
-
-	"github.com/insajin/autopus-adk/pkg/config"
 )
 
 // composeTableLayout is the table as text cells before padding. Every cell is
@@ -24,8 +22,19 @@ func (t composeTable) render(w io.Writer, lang string, before *composeTable) err
 }
 
 func (t composeTable) layout(lang string, before *composeTable) composeTableLayout {
+	return t.roleLayout(lang, before, true)
+}
+
+// Only the legacy editor can change tiers. Keep them out of the active
+// role list so users see just the model that each tool will actually use.
+func (t composeTable) roleLayout(lang string, before *composeTable, legacy bool) composeTableLayout {
 	labels := composeTableLabelsFor(lang)
-	layout := composeTableLayout{header: []string{labels.group, labels.agent, labels.tier}}
+	layout := composeTableLayout{header: []string{labels.group, labels.agent}}
+	if legacy {
+		layout.header = append(layout.header, labels.tier)
+	} else {
+		t.claudeOverride, t.codexOverride = "", ""
+	}
 	for _, platform := range t.platforms {
 		layout.header = append(layout.header, t.platformHeader(platform, labels))
 	}
@@ -44,13 +53,18 @@ func (t composeTable) layout(lang string, before *composeTable) composeTableLayo
 			}
 			return text
 		}
-		cells := []string{label, row.agent, mark(composeTableTierText(row.tier, labels), row.tier.tier != old.tier.tier)}
+		cells := []string{label, row.agent}
+		if legacy {
+			cells = append(cells, mark(composeTableTierText(row.tier, labels), row.tier.tier != old.tier.tier))
+		}
 		for _, platform := range t.platforms {
 			cells = append(cells, mark(composeTableCellText(row, platform, labels), composeTableCellChanged(row, old, platform)))
 		}
 		layout.rows = append(layout.rows, cells)
 	}
-	layout.footer = t.footer(labels, lang, before != nil)
+	if legacy {
+		layout.footer = t.footer(labels, before != nil)
+	}
 	return escapeComposeTableLayout(layout)
 }
 
@@ -79,24 +93,11 @@ func composeTableOverrideHeader(name, override string, labels composeTableLabels
 	return name + " (" + fmt.Sprintf(labels.override, override) + ")"
 }
 
-func (t composeTable) footer(labels composeTableLabels, lang string, marked bool) []string {
+func (t composeTable) footer(labels composeTableLabels, marked bool) []string {
 	var footer []string
-	if t.shows("codex") {
-		if t.catalogRead {
-			footer = append(footer, fmt.Sprintf(labels.catalogRead, t.codexFallbacks()))
-		} else {
-			footer = append(footer, labels.catalogUnread)
-		}
-		if t.supervisorManaged {
-			footer = append(footer, fmt.Sprintf(labels.supervisor,
-				composeTableCodexText(composeTableCodexCell{resolution: t.supervisor}, labels)))
-		}
-		if t.codexRefused() {
-			footer = append(footer, labels.codexFails)
-		}
-		footer = append(footer, t.codexReaFallbackLines(lang)...)
-	}
-	if !t.usesAgentModels() {
+	if t.shows("claude-code") || t.shows("codex") {
+		footer = append(footer, labels.legacyPreset)
+	} else if !t.ompRoutes || !t.shows("omp") {
 		footer = append(footer, labels.noAgentModels)
 	}
 	if marked {
@@ -108,9 +109,15 @@ func (t composeTable) footer(labels composeTableLabels, lang string, marked bool
 func composeTableCellText(row composeTableRow, platform string, labels composeTableLabels) string {
 	switch platform {
 	case "claude-code":
-		return strings.TrimPrefix(row.claude.model, "claude-") + " · " + composeTableEffortText(row.claude.effort)
+		if row.claude.model != "" && row.claude.model != "inherit" {
+			return row.claude.model
+		}
+		return labels.sessionModel
 	case "codex":
-		return composeTableCodexText(row.codex, labels)
+		if model := row.codex.Model; model != "" {
+			return model
+		}
+		return labels.sessionModel
 	case "omp":
 		return composeTableOMPText(row.omp, labels)
 	default:
@@ -125,10 +132,7 @@ func composeTableCellChanged(row, old composeTableRow, platform string) bool {
 	case "claude-code":
 		return row.claude != old.claude
 	case "codex":
-		if row.codex.refused || old.codex.refused {
-			return row.codex.refused != old.codex.refused
-		}
-		return row.codex.resolution.Effective != old.codex.resolution.Effective
+		return row.codex != old.codex
 	case "omp":
 		return row.omp != old.omp
 	default:
@@ -144,33 +148,6 @@ func composeTableTierText(cell composeTableTierCell, labels composeTableLabels) 
 		return fmt.Sprintf(labels.tierInvalid, cell.tier)
 	default:
 		return cell.tier
-	}
-}
-
-// composeTableCodexText applies the Codex notation of the Table Cell Contract to
-// one resolution.
-func composeTableCodexText(cell composeTableCodexCell, labels composeTableLabels) string {
-	if cell.refused {
-		return labels.refused
-	}
-	resolution := cell.resolution
-	if resolution.Reason == config.CodexResolutionSessionModel {
-		return labels.sessionModel
-	}
-	if resolution.Effective.Model == "" {
-		return labels.codexDefault
-	}
-	text := strings.TrimPrefix(resolution.Effective.Model, "gpt-") + " · " + composeTableEffortText(resolution.Effective.Effort)
-	switch resolution.Reason {
-	case config.CodexResolutionCatalogUnknown:
-		if resolution.Fallback {
-			return text + " " + labels.noCatalog
-		}
-		return text + " " + labels.unverified
-	case config.CodexResolutionModelUnavailable, config.CodexResolutionEffortUnavailable:
-		return text + " " + labels.substituted
-	default:
-		return text
 	}
 }
 
@@ -190,13 +167,6 @@ func composeTableOMPText(cell composeTableOMPCell, labels composeTableLabels) st
 		return cell.native + " · " + model
 	}
 	return cell.native + " · " + model + ":" + cell.thinking
-}
-
-func composeTableEffortText(effort string) string {
-	if effort == "" {
-		return "-"
-	}
-	return effort
 }
 
 // escapeComposeTableLayout makes every cell terminal-safe. Preset names,

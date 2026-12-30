@@ -55,87 +55,19 @@ func TestValidateAgentFrontmatter_NoDelimiter(t *testing.T) {
 	require.Error(t, err)
 }
 
-// TestDefaultEffortForRole verifies that known Opus-class roles return "max",
-// reviewer returns "high", and all other roles return "medium".
-func TestDefaultEffortForRole(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name     string
-		role     string
-		expected string
-	}{
-		// TC1: planner → max
-		{name: "planner is max effort", role: "planner", expected: "max"},
-		// TC2: executor → medium
-		{name: "executor is medium effort", role: "executor", expected: "medium"},
-		// TC3: unknown role → medium (safe fallback)
-		{name: "unknown role defaults to medium", role: "new-unknown", expected: "medium"},
-		// Additional max-effort roles from spec R9
-		{name: "spec-writer is max effort", role: "spec-writer", expected: "max"},
-		{name: "reviewer is high effort", role: "reviewer", expected: "high"},
-		{name: "security-auditor is max effort", role: "security-auditor", expected: "max"},
-		{name: "architect is max effort", role: "architect", expected: "max"},
-		{name: "deep-worker is max effort", role: "deep-worker", expected: "max"},
-		// Additional medium-effort roles
-		{name: "tester is medium effort", role: "tester", expected: "medium"},
-		{name: "validator is medium effort", role: "validator", expected: "medium"},
-	}
-
-	for _, tt := range tests {
-		tt := tt
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			got := defaultEffortForRole(tt.role)
-			assert.Equal(t, tt.expected, got)
-		})
-	}
-}
-
-// TestAgentTemplate_RendersEffortField verifies that the rendered agent template
-// contains the expected effort value and that other frontmatter fields remain intact.
-func TestAgentTemplate_RendersEffortField(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name           string
-		agentName      string
-		description    string
-		expectedEffort string
-	}{
-		// TC1: planner → effort: max
-		{name: "planner gets max effort", agentName: "planner", description: "Plans tasks", expectedEffort: "max"},
-		// TC2: executor → effort: medium
-		{name: "executor gets medium effort", agentName: "executor", description: "Executes code", expectedEffort: "medium"},
-		// TC3: unknown role → effort: medium (safe fallback)
-		{name: "unknown role gets medium effort", agentName: "new-unknown", description: "Some agent", expectedEffort: "medium"},
-	}
-
-	for _, tt := range tests {
-		tt := tt
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			data := agentTemplateData{
-				Name:        tt.agentName,
-				Description: tt.description,
-				Effort:      defaultEffortForRole(tt.agentName),
-				Tools:       []string{"Read", "Write", "Bash"},
-			}
-
-			// TC4 coverage: verify that other frontmatter fields render correctly too.
-			tmplParsed, err := template.New("agent").Parse(agentTemplate)
-			require.NoError(t, err)
-
-			var buf bytes.Buffer
-			require.NoError(t, tmplParsed.Execute(&buf, data))
-
-			rendered := buf.String()
-			assert.Contains(t, rendered, "name: "+tt.agentName, "name field must be present")
-			assert.Contains(t, rendered, "description: "+tt.description, "description field must be present")
-			assert.Contains(t, rendered, "effort: "+tt.expectedEffort, "effort field must match expected value")
-			assert.Contains(t, rendered, "- Read", "tools must be listed")
-		})
+// A role name must not pick a model or effort for a new user agent.
+func TestAgentTemplateInheritsSession(t *testing.T) {
+	tmpl, err := template.New("agent").Parse(agentTemplate)
+	require.NoError(t, err)
+	for _, role := range []string{"reviewer", "frontend-specialist", "architect", "planner", "personal"} {
+		var buf bytes.Buffer
+		require.NoError(t, tmpl.Execute(&buf, agentTemplateData{Name: role, Description: "user agent", Tools: []string{"Read", "Bash"}}))
+		require.NoError(t, validateAgentFrontmatter(buf.Bytes()))
+		assert.Contains(t, buf.String(), "name: "+role)
+		assert.Contains(t, buf.String(), "description: user agent")
+		assert.Contains(t, buf.String(), "- Bash")
+		assert.NotContains(t, buf.String(), "\neffort:")
+		assert.NotContains(t, buf.String(), "\nmodel:")
 	}
 }
 

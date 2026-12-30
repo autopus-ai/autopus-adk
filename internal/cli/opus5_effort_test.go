@@ -62,26 +62,23 @@ func TestResolveEffort_UltraOpus48RemainsMaxCapable(t *testing.T) {
 	}
 }
 
-func TestResolveEffort_UltraWithoutModelDefaultsToOpus5Max(t *testing.T) {
+func TestResolveEffort_UltraWithoutModelIsNotOpus(t *testing.T) {
 	t.Setenv(modelEnvKey, "")
 
 	result, err := ResolveEffort(EffortResolveInput{FlagQuality: "ultra"})
 	if err != nil {
 		t.Fatalf("ResolveEffort: %v", err)
 	}
-	if result.Model != "claude-opus-5-5" {
-		t.Errorf("model = %q, want claude-opus-5-5", result.Model)
-	}
-	if result.Effort != EffortMax {
-		t.Errorf("effort = %q, want %q", result.Effort, EffortMax)
+	if result.Model != "" || result.Effort != EffortHigh {
+		t.Fatalf("unexpected model or effort: %#v", result)
 	}
 }
 
-func TestEffortDetectHelp_DescribesOpus5VersionBoundary(t *testing.T) {
+func TestEffortDetectHelp_DescribesUserModelSources(t *testing.T) {
 	t.Parallel()
 
 	help := newEffortDetectCmd().Long
-	for _, want := range []string{"claude-opus-5-5", "claude-opus-5", "opus", "2.1.280", "2.1.219"} {
+	for _, want := range []string{"--model", "CLAUDE_MODEL"} {
 		if !strings.Contains(help, want) {
 			t.Errorf("help missing %q:\n%s", want, help)
 		}

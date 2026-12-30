@@ -51,8 +51,8 @@ func TestComposeNavPass_S10RoleGroups(t *testing.T) {
 		out, npd, dir := tuiuxQualityD(t, tuiuxLines(start, []string{"2\n", "2\n", "b\n", "\n"}, rest, apply)...)
 		_, control, _ := tuiuxQualityD(t, tuiuxLines(start, []string{"2\n", "2\n"}, rest, apply)...)
 
-		assert.Equal(t, []string{"지금까지 고른 값", "  구현: fable", "  구현 effort: low"}, tuiuxBlockBefore(t, out, tuiuxVerifyGroup, 1))
-		assert.Equal(t, []string{"지금까지 고른 값", "  구현: fable"}, tuiuxBlockBefore(t, out, "구현 effort", 2))
+		assert.Equal(t, []string{"지금까지 고른 값", "  프론트엔드 QA: fable", "  프론트엔드 QA effort: low"}, tuiuxBlockBefore(t, out, tuiuxVerifyGroup, 1))
+		assert.Equal(t, []string{"지금까지 고른 값", "  프론트엔드 QA: fable"}, tuiuxBlockBefore(t, out, "프론트엔드 QA effort", 2))
 		saved := composeBindLoad(t, dir).Quality.Presets["claude-custom"]
 		assert.Equal(t, "fable", saved.Agents["frontend-specialist"])
 		assert.Equal(t, "low", saved.Efforts["frontend-specialist"])

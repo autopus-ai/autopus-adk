@@ -61,13 +61,12 @@ func TestOMPModelIntegration_PinsOnlyRoutesOnlyThePinnedAgents(t *testing.T) {
 			var receipt OMPModelResolutionReceipt
 			require.NoError(t, json.Unmarshal([]byte(receiptData), &receipt))
 			assert.Equal(t, config.PinsOnlyRoleModelProfileName, receipt.Profile)
-			for agent, routed := range map[string]bool{"frontend-specialist": true, "qa-explorer": false, "reviewer": false, "ux-validator": false} {
-				body, _ := p.read(OMPAgentDefinitionPath(agent))
-				if routed {
-					assert.NotContains(t, body, "\nthinkingLevel: ", agent)
-				} else {
-					assert.Contains(t, body, "\nthinkingLevel: ", agent)
-				}
+			for _, agent := range config.CanonicalAgentNames() {
+				body, ok := p.read(OMPAgentDefinitionPath(agent))
+				require.True(t, ok)
+				assert.Contains(t, body, "name: "+agent)
+				assert.NotContains(t, body, "\nthinkingLevel: ", agent)
+				assert.NotContains(t, body, "\nmodel: ", agent)
 			}
 		})
 	}

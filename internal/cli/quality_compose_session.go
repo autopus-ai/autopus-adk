@@ -1,7 +1,6 @@
 package cli
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -58,16 +57,6 @@ func newComposeSession(
 	}
 }
 
-// withReaFallbackNotice binds the session's tables to the run's fallback
-// notice ctx carries, so a line a table printed is not printed again by the
-// generation of the same run.
-func (s composeDriverSession) withReaFallbackNotice(ctx context.Context) composeDriverSession {
-	if s.shared != nil {
-		s.shared.reaNotice = reaFallbackNoticeFrom(ctx)
-	}
-	return s
-}
-
 // withDetected adds the platforms an update detected to the session's
 // display view (SPEC-MODELUX-002 REQ-MUX2-12): the table, the run's Codex
 // snapshot, and every plan see them, while every write and sync still
@@ -101,18 +90,11 @@ type composeSessionRun struct {
 	// snapshot is the catalog snapshot of the last table drawn. The driver
 	// draws the table before it plans anything.
 	snapshot driftGenerationSnapshot
-	// reaNotice is the run's fallback notice: a table that prints an
-	// analysis-rung fallback line claims it, so the run prints it once.
-	reaNotice *reaFallbackNotice
 }
 
-// table builds the table of cfg under the run's fallback notice.
+// table reads the effective platform list without changing persisted settings.
 func (r *composeSessionRun) table(cfg *config.HarnessConfig, snapshot driftGenerationSnapshot) composeTable {
-	table := buildComposeTable(r.viewOf(cfg), snapshot, r.sources)
-	if r.reaNotice != nil {
-		table.reaFallbackFilter = r.reaNotice.fresh
-	}
-	return table
+	return buildComposeTable(r.viewOf(cfg), snapshot, r.sources)
 }
 
 // view is the run's display view (Platform View Contract): a fresh shallow

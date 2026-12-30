@@ -118,40 +118,63 @@ func (g *redTarget) replay(ctx context.Context, current, old nodeProject, budget
 		}
 		return g.vitest(ctx, old, budget)
 	}
+	deadline := time.Now().Add(budget)
 	steps := redSteps(old.root, g.tests)
-	if len(steps) != 1 {
+	if len(steps) == 0 {
 		return RedUnavailable, "unverified: no targeted test command", false
 	}
-	step := steps[0]
-	if g.language == "Go" {
-		step.Argv = slices.Insert(step.Argv, 2, "-json")
-	}
-	run, err := RunCaptured(ctx, step, nil, budget)
-	if err != nil || run.TimedOut || run.Exit < 0 || run.Exit > 1 {
-		return RedUnavailable, "unverified: runner unavailable, interrupted or timed out", false
-	}
-	if g.language == "Go" {
-		outcomes := GoTestOutcomes(run.Output)
-		if run.Exit == 0 {
-			names, _ := ChangedGoTests(old.root, g.tests)
-			for _, name := range names {
-				seen := false
-				for key, outcome := range outcomes {
-					if strings.HasSuffix(key, "."+name) && outcome.Action == "pass" {
-						seen = true
-						break
-					}
-				}
-				if !seen {
-					return RedUnavailable, "unverified: missing or skipped " + name, false
-				}
-			}
-		} else if len(outcomes) == 0 && !strings.Contains(string(run.Output), "undefined:") {
-			return RedUnavailable, "unverified: Go test did not start", false
+	failed := false
+	for _, batch := range steps {
+		left := time.Until(deadline)
+		if left <= 0 || ctx.Err() != nil {
+			return RedUnavailable, "unverified: time exhausted or interrupted", false
 		}
+		if g.language == "Go" {
+			batch.Argv = slices.Insert(batch.Argv, 2, "-json")
+		}
+		run, err := RunCaptured(ctx, batch.Step, nil, left)
+		if err != nil || run.TimedOut || run.Exit < 0 || run.Exit > 1 {
+			return RedUnavailable, "unverified: runner unavailable, interrupted or timed out", false
+		}
+		if g.language == "Go" {
+			if problem := batch.goEvidence(run); problem != "" {
+				return RedUnavailable, "unverified: " + problem, false
+			}
+		}
+		failed = failed || run.Exit == 1
 	}
-	if run.Exit == 1 {
+	if failed {
 		return RedProven, "failed on HEAD", false
 	}
 	return RedPassesBefore, "passed on HEAD", false
+}
+
+// A failing batch cannot turn a later missing or skipped batch into proof.
+func (batch redStep) goEvidence(run Captured) string {
+	outcomes := GoTestOutcomes(run.Output)
+	if run.Exit == 1 && len(outcomes) == 0 {
+		if strings.Contains(string(run.Output), "undefined:") {
+			return ""
+		}
+		return "Go test did not start"
+	}
+	for _, name := range batch.tests {
+		passed := false
+		for key, outcome := range outcomes {
+			if !strings.HasSuffix(key, "."+name) {
+				continue
+			}
+			if outcome.Action == "fail" && run.Exit == 1 {
+				return ""
+			}
+			passed = outcome.Action == "pass"
+		}
+		if !passed && run.Exit == 0 {
+			return "missing or skipped " + name
+		}
+	}
+	if run.Exit == 1 {
+		return "Go failed without a failing test"
+	}
+	return ""
 }

@@ -20,14 +20,14 @@ func TestComposeFormLocale_TextFollowsTheLocaleAndValuesDoNot(t *testing.T) {
 			"Change the composition? \n1. keep\n2. edit the composition\n3. choose the default preset\n",
 			"Which tool? \n1. same for all tools\n2. Claude Code\n3. Codex\n",
 			"How? \n1. role groups\n2. per agent\n",
-			"3. 6-sol · xhigh (substitute)  [opus]\n",
+			"3. session model  [opus]\n",
 			"Apply? \n1. cancel\n2. apply\n3. keep editing\n",
 		}},
 		{"ko", []string{
 			"구성을 바꿀까요? \n1. 유지\n2. 구성 편집\n3. 기본 프리셋 고르기\n",
 			"어느 도구를 바꿀까요? \n1. 모든 도구 같게\n2. Claude Code\n3. Codex\n",
 			"어떻게 고칠까요? \n1. 역할 그룹\n2. 에이전트별\n",
-			"3. 6-sol · xhigh (대체)  [opus]\n",
+			"3. 세션 모델  [opus]\n",
 			"적용할까요? \n1. 취소\n2. 적용\n3. 계속 편집\n",
 		}},
 	}

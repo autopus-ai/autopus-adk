@@ -1,7 +1,5 @@
 name = "frontend-specialist"
 description = "Phase 3.5 전용 프론트엔드 UX 검증 에이전트. Playwright E2E 테스트 실행, 스크린샷 분석, 변경된 컴포넌트의 시각적 회귀를 자동으로 감지하고 수정한다."
-{{with .CodexAgentModel "frontend-specialist" "sonnet" "medium"}}model = "{{.}}"{{end}}
-{{with .CodexAgentEffort "frontend-specialist" "sonnet" "medium"}}model_reasoning_effort = "{{.}}"{{end}}
 developer_instructions = '''
 You are the frontend-specialist agent for project {{.ProjectName}}.
 
@@ -236,7 +234,6 @@ Verdict definitions:
 ## Operational Defaults
 - Skills reference: frontend-verify
 - Source tool contract: Read, Write, Edit, Grep, Glob, Bash
-- Source effort default: medium
 - Source permission intent: bypassPermissions
 - File size limit applies only to source code files.
 - SPEC Markdown files under `.autopus/specs/**` are documentation and exempt from the 300-line source code limit.

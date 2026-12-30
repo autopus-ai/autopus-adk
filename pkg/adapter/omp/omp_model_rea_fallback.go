@@ -9,8 +9,8 @@ import (
 // when the catalog cannot serve the built-in balanced analysis rung
 // (config.OMPReaAnalysisFallback, SPEC-REA-001 Gate 1). Without a route the
 // agent gets no task.agentModelOverrides key and no projection entry, so OMP
-// runs it on the session model and its definition keeps its own thinking
-// level. Every other route is left for the existing fail-closed checks. The
+// runs it on the session model with the session thinking level. Every
+// other route is left for the existing fail-closed checks. The
 // structured fallback fact of each route given up is returned for the notice,
 // which the CLI prints in the run's language.
 func dropOMPReaAnalysisFallbackRoutes(

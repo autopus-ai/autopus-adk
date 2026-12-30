@@ -12,7 +12,6 @@ import (
 
 	"github.com/spf13/cobra"
 
-	"github.com/insajin/autopus-adk/pkg/config"
 	"github.com/insajin/autopus-adk/pkg/content"
 )
 
@@ -20,7 +19,6 @@ import (
 const agentTemplate = `---
 name: {{.Name}}
 description: {{.Description}}
-effort: {{.Effort}}
 tools:
 {{- range .Tools}}
   - {{.}}
@@ -47,9 +45,7 @@ TODO: 작업 처리 지침을 작성하세요.
 type agentTemplateData struct {
 	Name        string
 	Description string
-	// Effort is the default effort tier for this agent role (e.g. "medium", "max").
-	Effort string
-	Tools  []string
+	Tools       []string
 }
 
 // agentFrontmatter mirrors the required fields of an agent .md frontmatter block.
@@ -117,7 +113,6 @@ func runAgentCreate(cmd *cobra.Command, name, description, tools string, write b
 	data := agentTemplateData{
 		Name:        name,
 		Description: description,
-		Effort:      defaultEffortForRole(name),
 		Tools:       toolList,
 	}
 
@@ -187,31 +182,4 @@ func parseTools(tools string) []string {
 		}
 	}
 	return result
-}
-
-// maxEffortRoles lists Opus-class roles that require max reasoning effort by default.
-// Roles not in a special set default to "medium" (safe fallback).
-var maxEffortRoles = map[string]bool{
-	config.AgentSpecWriter:      true,
-	config.AgentPlanner:         true,
-	config.AgentSecurityAuditor: true,
-	config.AgentArchitect:       true,
-	config.AgentDeepWorker:      true,
-}
-
-// highEffortRoles lists Sonnet-class roles that still need higher reasoning effort.
-var highEffortRoles = map[string]bool{
-	config.AgentReviewer: true,
-}
-
-// defaultEffortForRole returns the default effort tier string for a given agent role name.
-// Returns "max" for Opus-class roles, "high" for review roles, and "medium" for all others.
-func defaultEffortForRole(role string) string {
-	if maxEffortRoles[role] {
-		return "max"
-	}
-	if highEffortRoles[role] {
-		return "high"
-	}
-	return "medium"
 }

@@ -125,7 +125,7 @@ func TestRunSpecReview_ExplicitPolicyViolationFailsBeforeAnyExecution(t *testing
 			require.Error(t, err)
 			assert.Equal(t, `spec review: provider "claude" rejected by the read-only policy: contains unsupported argv "--verbose" (config key: orchestra.providers.claude.args; remedy: remove "--verbose" from orchestra.providers.claude.args)`, err.Error())
 			assert.Zero(t, backend.total())
-			assert.Zero(t, fixture.catalogProbes.Load())
+			assert.Zero(t, fixture.codexDefaultsReads.Load())
 			assert.Empty(t, spy.argvs())
 			recorded, globErr := filepath.Glob(filepath.Join(fixture.evidence, "*.argv"))
 			require.NoError(t, globErr)

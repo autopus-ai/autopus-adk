@@ -1,6 +1,6 @@
-그룹       에이전트             등급    Claude Code      Codex
-구현       frontend-specialist  haiku   haiku · -        6-luna · medium
-검증·리뷰  reviewer             opus    opus-5-5 · max   6-astra · max
-검증·리뷰  qa-explorer          opus    opus · high      6.1-sol · xhigh
-검증·리뷰  ux-validator         sonnet  sonnet · medium  6-luna · max
-Codex catalog: 읽음 · 대체 0칸
+그룹           에이전트             등급    Claude Code  Codex
+프론트엔드 QA  frontend-specialist  haiku   세션 모델    세션 모델
+검증·리뷰      reviewer             opus    opus         세션 모델
+검증·리뷰      qa-explorer          opus    세션 모델    세션 모델
+검증·리뷰      ux-validator         sonnet  세션 모델    세션 모델
+모델과 추론 강도는 도구의 세션 설정을 따릅니다. 등급과 effort는 이전 프리셋 값이며 명시한 리뷰 모델은 따로 표시합니다.

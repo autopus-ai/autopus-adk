@@ -44,7 +44,7 @@ var (
 		"validator": "sonnet", "explorer": "sonnet",
 	}
 	// composeTableK is the custom preset S6 saves from D with `g`, `4`, Enter,
-	// `y`: Implementation to haiku, Verification·Review kept.
+	// `y`: Frontend QA to haiku, Verification·Review kept.
 	composeTableK = map[string]string{
 		"frontend-specialist": "haiku", "reviewer": "opus", "qa-explorer": "opus", "ux-validator": "sonnet",
 	}

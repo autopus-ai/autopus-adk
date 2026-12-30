@@ -36,7 +36,7 @@ const composeOMPCatalogML = `{"models":[
 ]}`
 
 const (
-	composeOMPBuildGroup  = "구현 — frontend-specialist"
+	composeOMPBuildGroup  = "프론트엔드 QA — frontend-specialist"
 	composeOMPVerifyGroup = "검증·리뷰 — reviewer, qa-explorer, ux-validator"
 )
 

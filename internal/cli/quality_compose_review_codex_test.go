@@ -6,17 +6,14 @@ package cli
 // -m and model_reasoning_effort only, which no profile overrides afterwards.
 
 import (
-	"bytes"
-	"context"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/insajin/autopus-adk/pkg/config"
-	"github.com/insajin/autopus-adk/pkg/orchestra"
 )
 
 const reviewRLCodexArgs = `            args: [exec, --json, --sandbox, workspace-write, -m, gpt-6-astra, -c, model_reasoning_effort="max"]`
@@ -42,7 +39,11 @@ func reviewRuntimeArgs(t *testing.T, dir string) []string {
 // S20: the catalog's models by name, the model's levels only, pinned, and an
 // argv no quality profile rewrites.
 func TestReviewTab_S20CodexCLIModelIsPinned(t *testing.T) {
+	t.Setenv("CODEX_HOME", t.TempDir())
 	dir, b1 := writeReviewRL(t), writeReviewRL(t)
+	for _, project := range []string{dir, b1} {
+		replaceReviewFile(t, project, reviewRLCodexArgs+"\n            model_policy: pinned", reviewRLCodexArgs+"\n            model_policy: quality")
+	}
 	before := readReviewFile(t, dir)
 
 	// participation Enter ×3, claude Enter, codex gpt-6.1-sol → high, judge Enter, check Enter, 적용, 유지.
@@ -50,7 +51,7 @@ func TestReviewTab_S20CodexCLIModelIsPinned(t *testing.T) {
 		[]string{"\n", "\n", "\n", "\n", "4\n", "3\n", "\n", "\n", "2\n", "\n"})...)
 
 	require.NoError(t, run.err, run.out)
-	assert.Contains(t, run.out, "codex model \n1. 그대로 — gpt-6-astra · max\n2. gpt-6-astra\n3. gpt-6-luna\n4. gpt-6.1-sol\nEnter")
+	assert.Contains(t, run.out, "codex model \n1. 그대로 — codex\n2. gpt-6-astra\n3. gpt-6-luna\n4. gpt-6.1-sol\nEnter")
 	assert.Contains(t, run.out, "codex effort \n1. low\n2. medium\n3. high\n4. xhigh\nEnter")
 	assert.Equal(t, [][2]string{
 		{reviewRLCodexArgs, `            args: [exec, --json, --sandbox, workspace-write, -m, gpt-6.1-sol, -c, model_reasoning_effort="high"]`},
@@ -60,7 +61,7 @@ func TestReviewTab_S20CodexCLIModelIsPinned(t *testing.T) {
 	assert.True(t, reviewArgsHasRun(pinned, "-m", "gpt-6.1-sol"), "%v", pinned)
 	assert.Contains(t, pinned, `model_reasoning_effort="high"`)
 	quality := reviewRuntimeArgs(t, b1)
-	assert.True(t, reviewArgsHasRun(quality, "-m", "gpt-6-astra"), "%v", quality)
+	assert.NotContains(t, quality, "-m", "quality inherits the user model")
 	assert.Contains(t, quality, `model_reasoning_effort="low"`)
 }
 
@@ -86,7 +87,7 @@ func TestQualityComposeReview_S24MigratedBaselineAndRawArgs(t *testing.T) {
 	composeSessionCatalog(t, "CAT-E")
 	useReviewPath(t, "claude", "codex")
 	deps := ompPlatformDependencies{}
-	codexBlock := "        codex:\n            binary: codex\n" + reviewRLCodexArgs + "\n            model_policy: quality\n" +
+	codexBlock := "        codex:\n            binary: codex\n" + reviewRLCodexArgs + "\n            model_policy: pinned\n" +
 		"            subprocess:\n                schema_flag: --output-schema\n                timeout: 420\n"
 
 	rq := writeReviewRL(t)
@@ -98,7 +99,7 @@ func TestQualityComposeReview_S24MigratedBaselineAndRawArgs(t *testing.T) {
 		[]string{"\n", "\n", "\n", "3\n", "3\n", "3\n", "3\n", "\n", "\n", "2\n", "\n"})...))
 
 	require.NoError(t, err, out)
-	assert.Contains(t, out, "codex model \n1. 그대로 — gpt-6-astra · max\n")
+	assert.Contains(t, out, "codex model \n1. 그대로 — codex\n")
 	want := strings.Replace(before, "        codex:\n            binary: codex\n", "        codex:\n            binary: codex\n"+
 		"            model_policy: pinned\n"+
 		`            args: [exec, --json, --sandbox, workspace-write, -m, gpt-6-luna, -c, model_reasoning_effort="high"]`+"\n", 1)
@@ -108,7 +109,7 @@ func TestQualityComposeReview_S24MigratedBaselineAndRawArgs(t *testing.T) {
 
 	rp := writeReviewRL(t)
 	rpArgs := `            args: [exec, --json, --json, --sandbox, workspace-write, -m, gpt-6-astra, -c, model_reasoning_effort="max", --skip-git-repo-check]`
-	replaceReviewFile(t, rp, reviewRLCodexArgs+"\n            model_policy: quality\n", rpArgs+"\n            model_policy: pinned\n")
+	replaceReviewFile(t, rp, reviewRLCodexArgs+"\n            model_policy: pinned\n", rpArgs+"\n            model_policy: pinned\n")
 	before = readReviewFile(t, rp)
 	out, err = runQualityForms(t, rp, &deps, formInput(reviewLines([]string{"2\n", "5\n"},
 		[]string{"\n", "\n", "\n", "\n", "3\n", "3\n", "\n", "\n", "2\n", "\n"})...))
@@ -163,17 +164,13 @@ func TestReviewTab_S27CodexPlaceholderModelIsRefused(t *testing.T) {
 	assert.Equal(t, sum, reviewFileSum(t, dir))
 }
 
-// S16: the codex fallback line passes config values through terminalSafe.
-func TestReportCodexRuntimeFallback_ValuesAreTerminalSafe(t *testing.T) {
-	var out bytes.Buffer
-	provider := orchestra.ProviderConfig{Name: "codex", Binary: "codex", ModelPolicy: config.ProviderModelPolicyQuality,
-		Args: []string{"exec", "-m", "gpt\x1b[2J", "-c", "model_reasoning_effort=\"hi\x1b[0mgh\""}}
-	probe := func(context.Context, string) ([]byte, error) { return nil, nil }
-
-	resolveCodexProviderCapabilitiesWith(context.Background(), []orchestra.ProviderConfig{provider}, probe, &out)
-
-	assert.NotContains(t, out.String(), "\x1b")
-	assert.Contains(t, out.String(), `requested=gpt\x1b[2J/hi\x1b[0mgh`)
+// Read-only projection must not copy control characters from user settings.
+func TestReviewCodexDefaultsOmitUnsafeModel(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("CODEX_HOME", home)
+	require.NoError(t, os.WriteFile(filepath.Join(home, "config.toml"), []byte("model=\"gpt\\u001b[2J\"\nmodel_reasoning_effort='high'\n"), 0600))
+	got := inheritReadOnlyCodexArgs([]string{"exec"})
+	assert.Equal(t, []string{"exec", "-c", `model_reasoning_effort="high"`}, got)
 }
 
 // L1: a Codex catalog slug is offered only when it reads as a model name; a

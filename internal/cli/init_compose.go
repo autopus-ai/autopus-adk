@@ -79,8 +79,7 @@ func runInitComposeStage(
 		warnUpdateCompose(cmd.OutOrStdout(), lang, err)
 		return initStage{}
 	}
-	session := newComposeSession(dir, cfg, sources, lang, composeSessionMemory, nil).
-		withReaFallbackNotice(cmd.Context())
+	session := newComposeSession(dir, cfg, sources, lang, composeSessionMemory, nil)
 	var stage initStage
 	if composing {
 		var result composeDriverResult

@@ -22,19 +22,16 @@ func TestClaudeProviderQualityFeedsRouteTeamBinding(t *testing.T) {
 		quality.EffectiveMode(config.QualityProviderClaude),
 		"",
 	)
-	assert.Equal(t, "claude-opus-5-5", persisted.Phases["planning"].Model)
-	assert.Equal(t, "max", persisted.Phases["planning"].Effort)
-	assert.Equal(t, "claude-sonnet-5-5", persisted.Phases["implementation"].Model)
-	assert.Equal(t, "max", persisted.Phases["implementation"].Effort)
+	assert.Equal(t, 1, persisted.Phases["review"].VerifyVotes)
+	assert.Empty(t, persisted.Phases["planning"].Model)
+	assert.Empty(t, persisted.Phases["implementation"].Effort)
 
 	explicitGlobal := quality.WithGlobalOverride("ultra")
 	overrideBinding := resolveTeamQualityBinding(
 		explicitGlobal.EffectiveMode(config.QualityProviderClaude),
 		"",
 	)
-	assert.Len(t, overrideBinding.Phases, 6)
-	assert.Equal(t, "claude-fable-5-1", overrideBinding.Phases["planning"].Model)
-	assert.Equal(t, "max", overrideBinding.Phases["planning"].Effort)
-	assert.Equal(t, "claude-opus-5-5", overrideBinding.Phases["implementation"].Model)
-	assert.Equal(t, "max", overrideBinding.Phases["implementation"].Effort)
+	assert.Equal(t, 3, overrideBinding.Phases["review"].VerifyVotes)
+	assert.Empty(t, overrideBinding.Phases["planning"].Model)
+	assert.Empty(t, overrideBinding.Phases["implementation"].Effort)
 }

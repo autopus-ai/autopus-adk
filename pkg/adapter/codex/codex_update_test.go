@@ -112,7 +112,6 @@ func TestUpdate_PreservesUserCodexModelSettings(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	a := NewWithRoot(dir)
-	useFullCodexCatalogForTest(a)
 	cfg := config.DefaultFullConfig("test-project")
 	cfg.Quality.SupervisorModelPolicy = "quality"
 
@@ -122,7 +121,9 @@ func TestUpdate_PreservesUserCodexModelSettings(t *testing.T) {
 	configPath := filepath.Join(dir, ".codex", "config.toml")
 	data, err := os.ReadFile(configPath)
 	require.NoError(t, err)
-	userConfig := strings.Replace(string(data), `model = "gpt-6-astra"`, `model = "gpt-5.4"`, 1)
+	userConfig := `model = "gpt-5.4"
+model_reasoning_effort = "xhigh"
+` + string(data)
 	userConfig = strings.Replace(userConfig, `model_reasoning_effort = "xhigh"`, `model_reasoning_effort = "ultra"`, 1)
 	require.Contains(t, userConfig, `model = "gpt-5.4"`)
 	require.Contains(t, userConfig, `model_reasoning_effort = "ultra"`)
@@ -139,11 +140,10 @@ func TestUpdate_PreservesUserCodexModelSettings(t *testing.T) {
 	assert.NotContains(t, string(updated), "[profiles.")
 }
 
-func TestUpdate_RefreshesManagedBalancedEffortWhenQualityBecomesUltra(t *testing.T) {
+func TestUpdate_QualityChangeKeepsSessionEffort(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	a := NewWithRoot(dir)
-	useFullCodexCatalogForTest(a)
 	cfg := config.DefaultFullConfig("test-project")
 	cfg.Quality.SupervisorModelPolicy = "quality"
 
@@ -157,14 +157,14 @@ func TestUpdate_RefreshesManagedBalancedEffortWhenQualityBecomesUltra(t *testing
 	updated, err := os.ReadFile(filepath.Join(dir, ".codex", "config.toml"))
 	require.NoError(t, err)
 	rootSection := strings.SplitN(string(updated), "[agents]", 2)[0]
-	assert.Contains(t, rootSection, `model_reasoning_effort = "ultra"`)
+	assert.Contains(t, rootSection, "approval_policy")
+	assert.NotContains(t, rootSection, "model_reasoning_effort =")
 }
 
 func TestUpdate_UnrelatedConfigEditDoesNotFreezeManagedModel(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	a := NewWithRoot(dir)
-	useFullCodexCatalogForTest(a)
 	cfg := config.DefaultFullConfig("test-project")
 	cfg.Quality.SupervisorModelPolicy = "quality"
 
@@ -184,8 +184,9 @@ func TestUpdate_UnrelatedConfigEditDoesNotFreezeManagedModel(t *testing.T) {
 	updated, err := os.ReadFile(configPath)
 	require.NoError(t, err)
 	rootSection := strings.SplitN(string(updated), "[agents]", 2)[0]
-	assert.Contains(t, rootSection, `model = "gpt-6-astra"`)
-	assert.Contains(t, rootSection, `model_reasoning_effort = "ultra"`)
+	assert.NotContains(t, rootSection, "model =")
+	assert.Contains(t, rootSection, "approval_policy")
+	assert.NotContains(t, rootSection, "model_reasoning_effort =")
 	assert.Contains(t, rootSection, `approval_policy = "on-request"`)
 	assert.NotContains(t, rootSection, codexUserModelMarker)
 }
@@ -194,7 +195,6 @@ func TestUpdate_LegacyManagedManifestPreservesAmbiguousUserTuple(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	a := NewWithRoot(dir)
-	useFullCodexCatalogForTest(a)
 	cfg := config.DefaultFullConfig("test-project")
 	cfg.Quality.SupervisorModelPolicy = "quality"
 
@@ -203,7 +203,9 @@ func TestUpdate_LegacyManagedManifestPreservesAmbiguousUserTuple(t *testing.T) {
 	configPath := filepath.Join(dir, ".codex", "config.toml")
 	data, err := os.ReadFile(configPath)
 	require.NoError(t, err)
-	legacyUserConfig := strings.Replace(string(data), `model = "gpt-6-astra"`, `model = "gpt-5.5"`, 1)
+	legacyUserConfig := `model = "gpt-5.5"
+model_reasoning_effort = "xhigh"
+` + string(data)
 	legacyUserConfig = strings.Replace(legacyUserConfig, `model_reasoning_effort = "xhigh"`, `model_reasoning_effort = "medium"`, 1)
 	require.NoError(t, os.WriteFile(configPath, []byte(legacyUserConfig), 0o644))
 
@@ -240,7 +242,6 @@ func TestUpdate_InheritPolicyRemovesUnmodifiedManagedRootModel(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	a := NewWithRoot(dir)
-	useFullCodexCatalogForTest(a)
 	cfg := config.DefaultFullConfig("test-project")
 	cfg.Quality.SupervisorModelPolicy = "quality"
 
@@ -262,7 +263,6 @@ func TestUpdate_RefreshesHistoricalManagedLegacyProfile(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	a := NewWithRoot(dir)
-	useFullCodexCatalogForTest(a)
 	cfg := config.DefaultFullConfig("test-project")
 	cfg.Quality.SupervisorModelPolicy = "quality"
 
@@ -271,7 +271,9 @@ func TestUpdate_RefreshesHistoricalManagedLegacyProfile(t *testing.T) {
 	configPath := filepath.Join(dir, ".codex", "config.toml")
 	data, err := os.ReadFile(configPath)
 	require.NoError(t, err)
-	legacy := strings.Replace(string(data), `model = "gpt-6-astra"`, `model = "gpt-5.5"`, 1)
+	legacy := `model = "gpt-5.5"
+model_reasoning_effort = "xhigh"
+` + string(data)
 	require.NoError(t, os.WriteFile(configPath, []byte(legacy), 0644))
 
 	manifest, err := adapter.LoadManifest(dir, adapterName)
@@ -287,6 +289,7 @@ func TestUpdate_RefreshesHistoricalManagedLegacyProfile(t *testing.T) {
 	updated, err := os.ReadFile(configPath)
 	require.NoError(t, err)
 	rootSection := strings.SplitN(string(updated), "[agents]", 2)[0]
-	assert.Contains(t, rootSection, `model = "gpt-6-astra"`)
-	assert.Contains(t, rootSection, `model_reasoning_effort = "ultra"`)
+	assert.NotContains(t, rootSection, "model =")
+	assert.Contains(t, rootSection, "approval_policy")
+	assert.NotContains(t, rootSection, "model_reasoning_effort =")
 }

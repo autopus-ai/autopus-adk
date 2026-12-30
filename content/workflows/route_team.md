@@ -12,9 +12,13 @@ Route Team reuses Route A's deterministic gate and release-hygiene bridges while
 adding test scaffolding, testing, and review phases. Annotation requires an explicit request.
 
 A parity gate compares the phase-id, retry, budget, result-type, and per-phase
-model/effort/depth tokens across this markdown, `route_team.schema.json`, and the
+depth and optional override tokens across this markdown, `route_team.schema.json`, and the
 derived JS. Any divergence fails generation closed and names the diverging
 element.
+
+Agent calls inherit the session model and effort. The quality mode still selects
+fan-out, review votes, and synthesis. Explicit per-phase overrides are forwarded
+only when supplied by the caller.
 
 ## Phases (in execution order)
 

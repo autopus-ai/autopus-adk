@@ -24,13 +24,13 @@ import (
 // stubSpecReviewAssembly replaces the read-only reviewer assembly with a fixed
 // reviewer set for the selected names, as the retired specReviewConfigProviders
 // stubs did: the set skips the gate, installed filter, and projection but gets
-// the capability, configure, and timeout steps. Readiness stays off the host.
+// the configure and timeout steps. Readiness stays off the host.
 func stubSpecReviewAssembly(t *testing.T, build func(cfg *config.HarnessConfig, names []string) []orchestra.ProviderConfig) {
 	t.Helper()
 	original := specReviewProviderAssembly
 	specReviewProviderAssembly = func(ctx context.Context, req specReviewProviderRequest) (specReviewProviderSet, error) {
 		names, _ := selectSpecReviewProviderNames(req.Config, req.FlagProviders, req.Multi)
-		providers := configureSpecReviewProviders(resolveCodexProviderCapabilities(ctx, build(req.Config, names)))
+		providers := configureSpecReviewProviders(build(req.Config, names))
 		return specReviewProviderSet{Names: names, Providers: applySpecReviewExecutionTimeout(providers, req.RequestedTimeout)}, nil
 	}
 	t.Cleanup(func() { specReviewProviderAssembly = original })
@@ -167,7 +167,7 @@ func (b *recordingReviewBackend) request(t *testing.T, provider, role string) or
 type readOnlyReviewFixture struct {
 	root, specID, specDir string
 	evidence              string
-	catalogProbes         *atomic.Int32
+	codexDefaultsReads    *atomic.Int32
 }
 
 func newReadOnlyReviewFixture(t *testing.T, edit func(*config.HarnessConfig)) *readOnlyReviewFixture {
@@ -187,10 +187,10 @@ func newReadOnlyReviewFixture(t *testing.T, edit func(*config.HarnessConfig)) *r
 	}
 	require.NoError(t, config.Save(root, cfg))
 	evidence := installReviewJSONRecorders(t, "claude", "codex", "agy")
-	probes := countCodexCatalogProbes(t)
+	probes := countCodexDefaultsReads(t)
 	clearProviderCredentialEnv(t)
 	chdirForTest(t, root)
-	return &readOnlyReviewFixture{root: root, specID: specID, specDir: specDir, evidence: evidence, catalogProbes: probes}
+	return &readOnlyReviewFixture{root: root, specID: specID, specDir: specDir, evidence: evidence, codexDefaultsReads: probes}
 }
 
 // useFakeBackend routes every provider request to the recording fake.

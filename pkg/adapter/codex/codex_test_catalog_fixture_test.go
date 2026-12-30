@@ -11,9 +11,3 @@ const fullCodexCatalogForTest = `{
     {"slug":"gpt-5.5","supported_reasoning_levels":[{"effort":"low"},{"effort":"medium"},{"effort":"high"},{"effort":"xhigh"}]}
   ]
 }`
-
-func useFullCodexCatalogForTest(a *Adapter) {
-	a.codexCatalogProbed = true
-	a.codexCatalogJSON = []byte(fullCodexCatalogForTest)
-	a.codexFallbackWriter = nil
-}

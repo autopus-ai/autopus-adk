@@ -72,7 +72,7 @@ func composeBindHB2(t *testing.T) map[string]string {
 	return rawQualityOf(t, blockRepoQuality).Presets["balanced"].Agents
 }
 
-// composeBindS6 is acceptance S6's group edit on D: 구현 = haiku,
+// composeBindS6 is acceptance S6's group edit on D: 프론트엔드 QA = haiku,
 // 검증·리뷰 kept.
 func composeBindS6(t *testing.T, start qualityComposition) qualityComposition {
 	t.Helper()

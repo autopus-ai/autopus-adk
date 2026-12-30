@@ -40,11 +40,7 @@ func runComposeEffortSession(t *testing.T, dir, catalog string, lines ...string)
 	return out
 }
 
-// The Claude effort select covers a haiku member too, since Haiku 5.5 takes
-// low through max: 검증·리뷰 with ux-validator on haiku offers each level for
-// all three, and qa-explorer's automatic high stores nothing. The whole
-// select is a golden file (UPDATE_GOLDEN=1 re-records it): its rows follow the
-// group's members and their models.
+// All selected members retain the explicit metadata in the saved preset.
 func TestComposeEffortOptions_GoldenClaudeIncludesHaiku(t *testing.T) {
 	dir := writeComposeToolPresetFixture(t, "claude", map[string]string{"ux-validator": "haiku"})
 
@@ -52,9 +48,9 @@ func TestComposeEffortOptions_GoldenClaudeIncludesHaiku(t *testing.T) {
 		"2\n", "2\n", "\n", "\n", "\n", "\n", "4\n", "2\n", "\n")
 
 	menu := composeSelectBlock(t, out, "검증·리뷰 effort ")
-	assert.Contains(t, menu, "haiku-5-5 · max\n", "the haiku member is offered every level")
+	assert.Contains(t, menu, "6. max\n", "the haiku member is offered every level")
 	assertComposeTableGolden(t, "effort-claude-haiku.golden", []byte(menu))
-	assert.Equal(t, map[string]string{"reviewer": "high", "ux-validator": "high"}, composeBindLoad(t, dir).Quality.Presets["claude-custom"].Efforts)
+	assert.Equal(t, composeEfforts("high", "reviewer", "qa-explorer", "ux-validator"), composeBindLoad(t, dir).Quality.Presets["claude-custom"].Efforts)
 }
 
 // A group whose every member is haiku still asks its Claude effort.
@@ -64,14 +60,12 @@ func TestComposeEffortOptions_AllHaikuGroupAsksEffort(t *testing.T) {
 	out := runComposeEffortSession(t, dir, "CAT-A", "2\n", "2\n", "\n", "5\n", "\n", "\n", "\n", "\n")
 
 	assert.Contains(t, out, "검증·리뷰 effort \n")
-	assert.Contains(t, out, "구현 effort \n1. 그대로 — haiku-5-5 · -\n2. haiku-5-5 · low\n")
+	assert.Contains(t, out, "프론트엔드 QA effort \n1. 그대로 — -\n2. low\n")
 	assert.Contains(t, out, "적용할까요? \n")
 }
 
-// Codex offers the levels every member's model reports: Sol's four for
-// 검증·리뷰, which mixes Astra, Luna, and the analysis rung's Sol. Each member
-// at the chosen level stores it unless that level is its automatic one.
-func TestComposeEffortOptions_CodexIntersectsTheMembersLevels(t *testing.T) {
+// Codex preset metadata remains editable without inventing a model.
+func TestComposeEffortOptions_CodexKeepsStoredLevelsWithoutBinding(t *testing.T) {
 	dir := writeComposeToolPresetFixture(t, "codex", nil)
 
 	// 구성 편집, Codex, 역할 그룹, every tier and effort kept up to 검증·리뷰
@@ -79,57 +73,36 @@ func TestComposeEffortOptions_CodexIntersectsTheMembersLevels(t *testing.T) {
 	out := runComposeEffortSession(t, dir, "CAT-E",
 		"2\n", "3\n", "\n", "\n", "\n", "\n", "5\n", "2\n", "\n")
 
-	assert.Contains(t, out, "검증·리뷰 effort \n"+
-		"1. 그대로 — 6-astra · max / 6.1-sol · xhigh / 6-luna · max\n"+
-		"2. 6-astra · low / 6.1-sol · low / 6-luna · low\n"+
-		"3. 6-astra · medium / 6.1-sol · medium / 6-luna · medium\n"+
-		"4. 6-astra · high / 6.1-sol · high / 6-luna · high\n"+
-		"5. 6-astra · xhigh / 6.1-sol · xhigh / 6-luna · xhigh\n"+
-		"Enter")
-	assert.Equal(t, composeEfforts("xhigh", "reviewer", "ux-validator"),
-		composeBindLoad(t, dir).Quality.Presets["codex-custom"].Efforts)
+	assert.Contains(t, out, "검증·리뷰 effort \n1. 그대로 — -\n2. low\n3. medium\n4. high\n5. xhigh\n6. max\n7. 이전 프리셋의 effort 지우기\n")
+	assert.Equal(t, composeEfforts("xhigh", "reviewer", "qa-explorer", "ux-validator"), composeBindLoad(t, dir).Quality.Presets["codex-custom"].Efforts)
 }
 
-// A level is stored where the custom binding's automatic effort differs
-// from it (reviewer and qa-explorer, on opus) and not where it is the
-// binding's automatic one (ux-validator, on the sonnet ladder), which lands
-// every member on the chosen level, so the choice is what the operator gets.
-func TestComposeEffortOptions_AutomaticIsJudgedWhereTheChoiceLands(t *testing.T) {
+// Saving metadata preserves explicit Claude aliases and omits inherited effort.
+func TestComposeEffortOptions_EffortMetadataIsSeparateFromGeneration(t *testing.T) {
 	dir := writeComposeFixture(t, "claude-code", "codex")
 
 	out := runComposeEffortSession(t, dir, "CAT-A",
 		"2\n", "2\n", "\n", "\n", "\n", "\n", "3\n", "2\n", "\n")
 
-	assert.Contains(t, out, "검증·리뷰 effort \n"+
-		"1. 그대로 — opus-5-5 · max / opus-5-5 · high / sonnet-5-5 · high\n"+
-		"2. opus-5-5 · low / sonnet-5-5 · low\n"+
-		"3. opus-5-5 · medium / sonnet-5-5 · medium\n"+
-		"4. opus-5-5 · high / sonnet-5-5 · high\n"+
-		"5. opus-5-5 · xhigh / sonnet-5-5 · xhigh\n"+
-		"6. opus-5-5 · max / sonnet-5-5 · max\n")
+	assert.Contains(t, out, "검증·리뷰 effort \n1. 그대로 — -\n2. low\n3. medium\n4. high\n5. xhigh\n6. max\n")
 	saved := composeBindLoad(t, dir).Quality
-	assert.Equal(t, composeEfforts("medium", "reviewer", "qa-explorer"), saved.Presets["claude-custom"].Efforts)
-	for agent, model := range map[string]string{"qa-explorer": "opus", "ux-validator": "sonnet"} {
-		got, effort := saved.ClaudeAgentProfile(agent, "sonnet")
-		assert.Equal(t, []string{model, "medium"}, []string{got, effort}, agent)
+	assert.Equal(t, composeEfforts("medium", "reviewer", "qa-explorer", "ux-validator"), saved.Presets["claude-custom"].Efforts)
+	for _, agent := range []string{"qa-explorer", "ux-validator"} {
+		_, effort := saved.ClaudeAgentProfile(agent, "sonnet")
+		assert.Empty(t, effort)
 	}
 }
 
-// Choosing the automatic level of the start stores nothing, so the edit is
-// no change.
-func TestComposeEffortOptions_AutomaticChoiceOnTheStartIsNoChange(t *testing.T) {
+// Clearing an already empty legacy value keeps the file unchanged.
+func TestComposeEffortOptions_ClearWithoutOverrideIsNoChange(t *testing.T) {
 	dir := writeComposeFixture(t, "claude-code", "codex")
 	before := composeSessionHash(t, dir)
-
-	// 구현 effort 6 is sonnet-5-5 · max (자동), the start's own level.
-	out := runComposeEffortSession(t, dir, "CAT-A", "2\n", "2\n", "\n", "\n", "6\n", "\n", "\n", "\n")
-
-	assert.Contains(t, out, "구현 effort \n1. 그대로 — sonnet-5-5 · max\n")
+	out := runComposeEffortSession(t, dir, "CAT-A", "2\n", "2\n", "\n", "\n", "7\n", "\n", "\n", "\n")
+	assert.Contains(t, out, "프론트엔드 QA effort \n1. 그대로 — -\n")
 	assert.Contains(t, out, "변경 없음\n")
 	assert.Equal(t, before, composeSessionHash(t, dir))
 }
 
-// 모든 도구 같게 asks no effort: its edit binds every tool alike.
 func TestComposeEffortOptions_AllToolsTabAsksNoEffort(t *testing.T) {
 	dir := writeComposeFixture(t, "claude-code", "codex")
 

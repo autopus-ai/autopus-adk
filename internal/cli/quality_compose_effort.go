@@ -2,9 +2,7 @@ package cli
 
 import (
 	"maps"
-	"slices"
 
-	"github.com/insajin/autopus-adk/pkg/adapter/codex"
 	"github.com/insajin/autopus-adk/pkg/config"
 )
 
@@ -20,8 +18,6 @@ type composeEffortTab struct {
 	startTiers map[string]string
 	start      map[string]string
 	working    map[string]string
-	// unreadNoted reports that the unreadable-catalog notice was printed.
-	unreadNoted bool
 }
 
 // newComposeToolTab wires tool's tab: a planner and a labeler over one
@@ -52,98 +48,16 @@ func (e *composeEffortTab) custom(tiers, efforts map[string]string) *config.Harn
 	return withQualityToolPresetEfforts(e.run.view(), e.tool, qualityToolPresetName(e.tool), tiers, efforts)
 }
 
-// affected lists the members an effort select covers: every member, haiku
-// included, since Haiku 5.5 takes low through max (Effort Option Contract).
-func (e *composeEffortTab) affected(_ map[string]string, members []string) []string {
-	return slices.Clone(members)
-}
-
-// levels are the Effort Option Contract levels for agents: Claude's five,
-// or for Codex those every agent's effective model reports in the run's
-// snapshot. readable is false when that snapshot is unreadable, whose
-// notice the form prints instead of a select.
-func (e *composeEffortTab) levels(tiers map[string]string, agents []string) (levels []string, readable bool) {
-	levels = config.QualityEfforts()
-	if e.tool.provider == config.QualityProviderClaude {
-		return levels, true
-	}
-	catalog, err := config.ParseCodexModelCatalog(e.run.snapshot.codexCatalog)
-	if err != nil {
-		return nil, false
-	}
-	cfg := e.candidate(tiers, e.working)
-	for _, agent := range agents {
-		resolution, err := e.codexResolution(cfg, agent)
-		model := resolution.Effective.Model
-		if err != nil || model == "" {
-			return nil, true
-		}
-		levels = slices.DeleteFunc(levels, func(level string) bool { return !catalog.Supports(model, level) })
-	}
-	return levels, true
-}
-
-// option returns the efforts the working composition holds once level is
-// chosen for agents, and whether level is their automatic effort. An agent
-// whose automatic effort is level stores nothing (REQ-MUX3-03), judged in
-// the binding the choice lands in: nothing when every agent shows level
-// without its stored effort; otherwise the agents whose effort under
-// <provider>-custom differs; and every agent when storing those alone
-// would land back on the start binding, which shows something else.
-func (e *composeEffortTab) option(tiers map[string]string, agents []string, level string) (map[string]string, bool) {
-	bare := maps.Clone(e.working)
-	for _, agent := range agents {
-		delete(bare, agent)
-	}
-	if e.shows(e.candidate(tiers, bare), agents, level) {
-		return bare, true
-	}
-	custom := e.custom(tiers, bare)
-	stored := composeEffortsWith(bare, slices.DeleteFunc(slices.Clone(agents), func(agent string) bool {
-		return e.effort(custom, agent) == level
-	}), level)
-	if e.shows(e.candidate(tiers, stored), agents, level) {
-		return stored, false
-	}
-	return composeEffortsWith(bare, agents, level), false
-}
-
-// shows reports whether every agent's effort cell under cfg is level.
-func (e *composeEffortTab) shows(cfg *config.HarnessConfig, agents []string, level string) bool {
-	for _, agent := range agents {
-		if e.effort(cfg, agent) != level {
-			return false
-		}
-	}
-	return true
-}
-
-// effort is agent's effort cell under cfg through the resolvers the table
-// and the generators call: the Claude frontmatter effort, or the Codex
-// effort the run's snapshot resolves.
-func (e *composeEffortTab) effort(cfg *config.HarnessConfig, agent string) string {
-	if e.tool.provider == config.QualityProviderClaude {
-		_, effort := cfg.Quality.ClaudeAgentProfile(agent, e.run.sources[agent].FallbackTier)
-		return effort
-	}
-	resolution, err := e.codexResolution(cfg, agent)
-	if err != nil {
-		return ""
-	}
-	return resolution.Effective.Effort
-}
-
-func (e *composeEffortTab) codexResolution(cfg *config.HarnessConfig, agent string) (config.CodexProfileResolution, error) {
-	source := e.run.sources[agent]
-	return codex.ResolveAgentProfile(cfg.Quality, e.run.snapshot.codexCatalog, agent, source.FallbackTier, source.CodexEffort)
-}
-
 // composeEffortsWith returns a copy of base with every agent at level.
 func composeEffortsWith(base map[string]string, agents []string, level string) map[string]string {
 	efforts := make(map[string]string, len(base)+len(agents))
 	maps.Copy(efforts, base)
 	for _, agent := range agents {
-		efforts[agent] = level
+		if level == "" {
+			delete(efforts, agent)
+		} else {
+			efforts[agent] = level
+		}
 	}
 	return efforts
 }

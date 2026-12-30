@@ -1,84 +1,73 @@
 package cli
 
 import (
-	"context"
-	"fmt"
-	"io"
 	"os"
-	"strings"
+	"path/filepath"
+	"strconv"
 	"time"
 
-	"github.com/insajin/autopus-adk/pkg/codexruntime"
+	"github.com/pelletier/go-toml/v2"
+
 	"github.com/insajin/autopus-adk/pkg/config"
-	"github.com/insajin/autopus-adk/pkg/orchestra"
+	"github.com/insajin/autopus-adk/pkg/privatedir"
 )
 
+// This timeout applies only to the execution-account integrity check.
+// Reviews do not run an external binary to select the user's model.
 const codexRuntimeCatalogTimeout = 5 * time.Second
 
-type codexCatalogProbeFunc func(context.Context, string) ([]byte, error)
-
-var (
-	runtimeCodexCatalogProbe   codexCatalogProbeFunc = probeCodexModelCatalog
-	runtimeCodexFallbackWriter io.Writer             = os.Stderr
-)
-
-func probeCodexModelCatalog(ctx context.Context, binary string) ([]byte, error) {
-	return codexruntime.ProbeModelCatalog(ctx, binary, codexRuntimeCatalogTimeout)
-}
-
-func resolveCodexProviderCapabilities(ctx context.Context, providers []orchestra.ProviderConfig) []orchestra.ProviderConfig {
-	return resolveCodexProviderCapabilitiesWith(ctx, providers, runtimeCodexCatalogProbe, runtimeCodexFallbackWriter)
-}
-
-func resolveCodexProviderCapabilitiesWith(
-	ctx context.Context,
-	providers []orchestra.ProviderConfig,
-	probe codexCatalogProbeFunc,
-	writer io.Writer,
-) []orchestra.ProviderConfig {
-	resolved := append([]orchestra.ProviderConfig(nil), providers...)
-	for i := range resolved {
-		provider := &resolved[i]
-		provider.Args = append([]string(nil), provider.Args...)
-		if provider.Backend == config.ProviderBackendOMP || provider.Name != "codex" || provider.ModelPolicy != config.ProviderModelPolicyQuality {
-			continue
-		}
-
-		catalogJSON, err := probe(ctx, provider.Binary)
+// The read-only sandbox ignores user config, including any tools it would
+// enable. Carry over only these two scalar preferences from the active home.
+func codexUserProfile() config.CodexProfile {
+	home := os.Getenv("CODEX_HOME")
+	if home == "" {
+		root, err := os.UserHomeDir()
 		if err != nil {
-			catalogJSON = nil
+			return config.CodexProfile{}
 		}
-		entry := config.ProviderEntry{
-			Binary:      provider.Binary,
-			Args:        provider.Args,
-			ModelPolicy: provider.ModelPolicy,
-		}
-		entry, resolution := config.ResolveCodexProviderProfile(entry, catalogJSON)
-		provider.Args = entry.Args
-		reportCodexRuntimeFallback(writer, resolution)
+		home = filepath.Join(root, ".codex")
 	}
-	return resolved
+	if !filepath.IsAbs(home) {
+		return config.CodexProfile{}
+	}
+	info, err := os.Lstat(filepath.Join(home, "config.toml"))
+	if err != nil || !info.Mode().IsRegular() || info.Size() > 1<<20 {
+		return config.CodexProfile{}
+	}
+	body, err := privatedir.ReadFile(home, "config.toml")
+	var pref struct {
+		Profile string `toml:"profile"`
+		Model   string `toml:"model"`
+		Effort  string `toml:"model_reasoning_effort"`
+	}
+	if err != nil || toml.Unmarshal(body, &pref) != nil || pref.Profile != "" {
+		return config.CodexProfile{}
+	}
+	var profile config.CodexProfile
+	if len(pref.Model) <= config.MaxCodexCatalogSlugBytes && reviewCodexSlug.MatchString(pref.Model) && !dangerousProviderArg(pref.Model) {
+		profile.Model = pref.Model
+	}
+	switch pref.Effort {
+	case "none", "minimal", "low", "medium", "high", "xhigh", "max", "ultra", "persistent":
+		profile.Effort = pref.Effort
+	}
+	return profile
 }
 
-func reportCodexRuntimeFallback(writer io.Writer, resolution config.CodexProfileResolution) {
-	if writer == nil || !resolution.Fallback {
-		return
+var readCodexUserProfile = codexUserProfile
+
+func inheritReadOnlyCodexArgs(args []string) []string {
+	hasModel := findReviewArg(args, reviewCodexRow.model).found
+	hasEffort := findReviewCodexEffort(args).found
+	if hasModel && hasEffort {
+		return args
 	}
-	selected := "runtime-default"
-	if resolution.Effective.Model != "" {
-		selected = resolution.Effective.Model
-		if resolution.Effective.Effort != "" {
-			selected += "/" + resolution.Effective.Effort
-		}
+	pref := readCodexUserProfile()
+	if !hasModel && pref.Model != "" {
+		args = append(args, "-m", pref.Model)
 	}
-	// Model and effort come from autopus.yaml args and the codex catalog, so
-	// they reach the terminal through terminalSafe (SPEC-REVMODEL-001
-	// REQ-RVM-20); printable text is unchanged.
-	fmt.Fprintf(writer,
-		"Codex model fallback: requested=%s/%s selected=%s reason=%s\n",
-		terminalSafe(strings.TrimSpace(resolution.Requested.Model)),
-		terminalSafe(strings.TrimSpace(resolution.Requested.Effort)),
-		terminalSafe(selected),
-		terminalSafe(string(resolution.Reason)),
-	)
+	if !hasEffort && pref.Effort != "" {
+		args = append(args, "-c", "model_reasoning_effort="+strconv.Quote(pref.Effort))
+	}
+	return args
 }

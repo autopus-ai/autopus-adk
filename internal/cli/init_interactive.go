@@ -79,9 +79,6 @@ func (r *initInteractive) run() (driftGenerationSnapshot, bool, error) {
 				place = initAtWizard
 				continue
 			}
-			// The claude review model follows the chosen preset's reviewer
-			// before the reviewer step shows it.
-			config.ApplyClaudeReviewFollow(r.cfg)
 			if initReviewerWanted(r.cmd, r.cfg) {
 				err := runInitReviewerStep(r.cmd, r.dir, r.cfg, stage.snapshot)
 				switch initReviewerOutcome(err) {

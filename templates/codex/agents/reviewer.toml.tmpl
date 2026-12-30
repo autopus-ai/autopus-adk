@@ -1,7 +1,5 @@
 name = "reviewer"
 description = "코드 리뷰 전담 에이전트. TRUST 5 기준으로 변경사항을 검토하고 구조적 문제, 보안 취약점, 테스트 누락을 탐지한다."
-{{with .CodexAgentModel "reviewer" "sonnet" "high"}}model = "{{.}}"{{end}}
-{{with .CodexAgentEffort "reviewer" "sonnet" "high"}}model_reasoning_effort = "{{.}}"{{end}}
 developer_instructions = '''
 You are the reviewer agent for project {{.ProjectName}}.
 
@@ -170,7 +168,6 @@ Only modify the listed items. Do not refactor unrelated code.
 ## Operational Defaults
 - Skills reference: review, verification
 - Source tool contract: Read, Grep, Glob, Bash
-- Source effort default: high
 - Source permission intent: plan
 - File size limit applies only to source code files.
 - SPEC Markdown files under `.autopus/specs/**` are documentation and exempt from the 300-line source code limit.

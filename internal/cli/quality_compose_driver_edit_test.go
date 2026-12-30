@@ -17,7 +17,7 @@ const (
 	driverNoChange    = "변경 없음\n"
 )
 
-// driverS6Edit is the start after `g`, `4`, Enter: Implementation becomes
+// driverS6Edit is the start after `g`, `4`, Enter: Frontend QA becomes
 // haiku and Verification·Review keeps its mixed tiers.
 func driverS6Edit() map[string]string {
 	edited := driverStart()
@@ -36,7 +36,7 @@ func TestComposeDriverSession_GroupsWithoutEditWriteNothing(t *testing.T) {
 	assert.Equal(t, composeDriverKept, result.Outcome)
 	assert.Equal(t, []map[string]string{driverStart()}, planner.edits)
 	assert.Contains(t, out, "역할 그룹마다 등급을 고르세요 (Enter = 그대로)\n"+
-		"구현  frontend-specialist  현재: sonnet\n"+driverTierChoices)
+		"프론트엔드 QA  frontend-specialist  현재: sonnet\n"+driverTierChoices)
 	assert.Contains(t, out, "검증·리뷰  reviewer, qa-explorer, ux-validator  현재: fable+sonnet\n")
 	assert.Equal(t, 2, strings.Count(out, driverTierChoices))
 	assert.True(t, strings.HasSuffix(out, driverNoChange), out)
@@ -102,7 +102,7 @@ func TestComposeDriverSession_AdvancedKeepsEditsAcrossRejectedLine(t *testing.T)
 	assert.Contains(t, out, "고급: 에이전트별 등급 (agent=tier, 빈 줄로 끝)\n")
 	assert.Contains(t, out, "  qa-explorer = opus   검증·리뷰: fable+opus+sonnet\n")
 	assert.Contains(t, out, "  unknown tier \"gpt\" (choose one of: fable, opus, sonnet, haiku)\n")
-	assert.Contains(t, out, "  frontend-specialist = haiku   구현: haiku\n")
+	assert.Contains(t, out, "  frontend-specialist = haiku   프론트엔드 QA: haiku\n")
 	want := driverStart()
 	want["qa-explorer"], want["frontend-specialist"] = "opus", "haiku"
 	assert.Equal(t, []map[string]string{want}, planner.applied)

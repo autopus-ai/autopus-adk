@@ -24,9 +24,8 @@ var updateComposeStep = runUpdateComposeStep
 // An interactive run draws the table from one catalog probe and asks once;
 // every keep path leaves autopus.yaml byte-identical. A non-interactive run
 // reads no stdin, probes nothing, and prints at most the historical notice
-// and the review hint, since it has no review tab; any non-preview run also
-// names a claude review model left on a former default; its zero snapshot makes
-// each adapter probe for itself as before. The step never fails the update:
+// and the review hint. A zero snapshot makes each adapter probe for itself.
+// The step never fails the update:
 // a refused or failed write keeps the file and leaves one warning line, and
 // the run's snapshot still feeds generation.
 func runUpdateComposeStep(
@@ -42,7 +41,7 @@ func runUpdateComposeStep(
 		return driftGenerationSnapshot{}
 	}
 	session := newComposeSession(dir, cfg, sources, lang, composeSessionFile, nil).
-		withDetected(gate.Detected).withReaFallbackNotice(cmd.Context())
+		withDetected(gate.Detected)
 	// REQ-MUX-20 applies to every editing entry point, not only `auto quality`.
 	session = withComposeOverrideQuestion(cmd, session)
 	var result composeDriverResult
@@ -57,22 +56,8 @@ func runUpdateComposeStep(
 	if hint := reviewHint(cfg, lang); hint != "" && gate.mode() == composeModeNotice {
 		fmt.Fprintln(cmd.OutOrStdout(), hint)
 	}
-	// A model change ADK owns is named, and moved only on a confirm; a
-	// former default the change step does not cover is reported, never
-	// moved (see config.ClaudeProviderFormerDefault). A preview never
-	// reaches this step.
-	former := func() {
-		if _, moves := config.ClaudeReviewFollowFor(cfg); !moves {
-			writeClaudeReviewFormerDefaultNotice(cmd.OutOrStdout(), dir, cfg, composeTextFor(lang))
-		}
-	}
-	switch {
-	case gate.mode() == composeModeNotice:
-		if !writeUpdateModelNotice(cmd.OutOrStdout(), dir, cfg, lang) {
-			former()
-		}
-	case gate.mode() == composeModeAsk && gate.ConfigureModels:
-		former()
+	if gate.mode() == composeModeNotice {
+		writeUpdateModelNotice(cmd.OutOrStdout(), dir, cfg, lang)
 	}
 	// A run-ending error goes to the gate's Abort slot; a caller without one
 	// still gets the warning line instead of losing the error.

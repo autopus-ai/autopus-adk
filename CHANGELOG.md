@@ -4,6 +4,11 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **모델과 추론 강도는 사용자의 도구 설정을 따릅니다.** [리뷰 설정](docs/quality.ko.md)
+  - 코드 리뷰, 탐색 QA, 프론트엔드 QA(frontend-specialist), UX 판정에 모델을 강제로 배정하지 않습니다. 새 프로젝트에는 역할별 모델표를 쓰지 않습니다.
+  - `auto quality review code`와 `auto quality review spec`으로 코드와 설계 문서 리뷰에만 각각 모델을 지정할 수 있습니다. `inherit`로 되돌립니다.
+  - 실제 배정이 없는 역할 6개를 실행 계획과 비용 추정에서 제외했습니다. `auto react apply`는 사용자의 기존 Git stash를 꺼내지 않습니다.
+
 - **변경 전 테스트를 직접 확인한 근거를 리뷰에 남길 수 있다.** [허용 조건과 사용법](docs/design/verify-workspace.md)
   - Node의 명시적 건너뛰기, 이름 있는 export 로드 오류, 변경 전에도 통과한 테스트를 구분한다. 필수 QA와 동일 트리 검증은 유지한다.
   - `auto verify stop`이 열린 입력을 무한정 기다리던 문제를 고쳤다. 재시도 한도에 도달해도 `--last`에 실패한 시험 이름을 표시한다.

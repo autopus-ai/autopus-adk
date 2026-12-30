@@ -23,9 +23,6 @@ type EffortResolveInput struct {
 	Model string
 }
 
-// defaultModel is the fallback model when no model can be detected.
-const defaultModel = "claude-opus-5-5"
-
 // envEffortKey is the environment variable name for effort override.
 const envEffortKey = "CLAUDE_CODE_EFFORT_LEVEL"
 
@@ -112,15 +109,12 @@ func ReadEnvModel() string {
 	return strings.TrimSpace(os.Getenv(modelEnvKey))
 }
 
-// resolveModel returns the effective model, falling back to the default.
+// Do not claim a specific account model when none was provided.
 func resolveModel(model string) string {
 	if model != "" {
 		return model
 	}
-	if env := ReadEnvModel(); env != "" {
-		return env
-	}
-	return defaultModel
+	return ReadEnvModel()
 }
 
 // resolveQualityMode maps quality + complexity + model to an effort value.

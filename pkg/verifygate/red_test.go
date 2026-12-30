@@ -2,6 +2,7 @@ package verifygate
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"os/exec"
 	"strings"
@@ -97,5 +98,34 @@ func TestIsTest(t *testing.T) {
 	}
 	for _, f := range []string{"a/b.go", "web/x.tsx", "py/x.py", "py/testing.py", "README.md"} {
 		assert.False(t, IsTest(f), f)
+	}
+}
+
+// A long selector must still replay the final test, without running tests
+// from unchanged files or granting another batch a fresh time budget.
+func TestCheckRed_LongGoSelection(t *testing.T) {
+	var body strings.Builder
+	body.WriteString("package redgate\nimport \"testing\"\n")
+	for i := 0; i < 120; i++ {
+		fmt.Fprintf(&body, "func TestChangedWorkflowPreservesTheExistingAmount%03d(t *testing.T) { if Add(3,0)!=3 { t.Fatal(\"amount\") } }\n", i)
+	}
+	root := redRepo(t, map[string]string{
+		"go.mod":            redModule,
+		"add.go":            redAddBase,
+		"untouched_test.go": "package redgate\nimport \"testing\"\nfunc TestChangedWorkflowPreservesTheExistingAmountExtra(t *testing.T) { t.Fatal(\"unrelated\") }\n",
+	}, map[string]string{"add.go": redAddFix})
+	for _, tc := range []struct {
+		name, check string
+		want        RedVerdict
+	}{
+		{"last batch fails", "if Add(1,2)!=3 {t.Fatal(\"regression\")}", RedProven},
+		{"all changed tests pass", "if Add(1,0)!=1 {t.Fatal(\"regression\")}", RedPassesBefore},
+		{"last batch skipped", "t.Skip(\"unavailable\")", RedUnavailable},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			writeFiles(t, root, map[string]string{"add_test.go": body.String() + "func TestZFinal(t *testing.T) {" + tc.check + "}\n"})
+			result := checkRed(t, root)
+			require.Equal(t, tc.want, result.Verdict, result.Detail)
+		})
 	}
 }

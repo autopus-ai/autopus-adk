@@ -10,19 +10,14 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// Both modes persist an orchestra provider at Astra/max. Ultra keeps the tier
-// ladder for agents (fable-tier reviewer Astra/max, opus-tier frontend-specialist
-// Sol/xhigh); balanced routes both through the native placement (reviewer
-// Astra/max, frontend-specialist Luna/max).
-func TestInitCmd_QualityUltraInheritsCodexSupervisorAndSetsManagedAgents(t *testing.T) {
-	assertInitCodexQualityProfile(t, "ultra", "max", "gpt-6.1-sol", "xhigh", "max")
+// Both modes leave native and subprocess model settings to the account.
+func TestInitCmd_QualityUltraInheritsCodexSupervisorAndAgents(t *testing.T) {
+	assertInitCodexQualityProfile(t, "ultra")
 }
-
-func TestInitCmd_QualityBalancedInheritsCodexSupervisorAndSetsManagedAgents(t *testing.T) {
-	assertInitCodexQualityProfile(t, "balanced", "max", "gpt-6-luna", "max", "max")
+func TestInitCmd_QualityBalancedInheritsCodexSupervisorAndAgents(t *testing.T) {
+	assertInitCodexQualityProfile(t, "balanced")
 }
-
-func assertInitCodexQualityProfile(t *testing.T, quality, orchestraEffort, executorModel, executorEffort, plannerEffort string) {
+func assertInitCodexQualityProfile(t *testing.T, quality string) {
 	t.Helper()
 	installCodex56CatalogFixture(t)
 	dir := t.TempDir()
@@ -37,24 +32,21 @@ func assertInitCodexQualityProfile(t *testing.T, quality, orchestraEffort, execu
 	assert.NotContains(t, rootSection, "\nmodel =")
 	assert.NotContains(t, rootSection, "model_reasoning_effort")
 
-	executor, err := os.ReadFile(filepath.Join(dir, ".codex", "agents", "frontend-specialist.toml"))
-	require.NoError(t, err)
-	assert.Contains(t, string(executor), `model = "`+executorModel+`"`)
-	assert.Contains(t, string(executor), `model_reasoning_effort = "`+executorEffort+`"`)
-	planner, err := os.ReadFile(filepath.Join(dir, ".codex", "agents", "reviewer.toml"))
-	require.NoError(t, err)
-	assert.Contains(t, string(planner), `model = "gpt-6-astra"`)
-	assert.Contains(t, string(planner), `model_reasoning_effort = "`+plannerEffort+`"`)
-
+	for _, role := range []string{"frontend-specialist", "reviewer", "qa-explorer", "ux-validator"} {
+		data, err := os.ReadFile(filepath.Join(dir, ".codex", "agents", role+".toml"))
+		require.NoError(t, err)
+		assert.Contains(t, string(data), `name = "`+role+`"`)
+		assert.NotContains(t, string(data), "model =")
+		assert.NotContains(t, string(data), "model_reasoning_effort")
+	}
 	harnessData, err := os.ReadFile(filepath.Join(dir, "autopus.yaml"))
 	require.NoError(t, err)
 	harness := string(harnessData)
 	assert.Contains(t, harness, "supervisor_model_policy: inherit")
 	assert.Contains(t, harness, "model_policy: quality")
-	assert.Contains(t, harness, "gpt-6-astra")
-	// The codex orchestra provider carries the effort once in args; pane_args
-	// was retired with the pane backend (SPEC-PANERM-001).
-	assert.Equal(t, 1, strings.Count(harness, `model_reasoning_effort="`+orchestraEffort+`"`))
+	assert.NotContains(t, harness, "gpt-")
+	assert.NotContains(t, harness, "model_reasoning_effort=")
+	assert.NotContains(t, harness, "reviewer:")
 	assert.NotContains(t, harness, "pane_args")
 }
 

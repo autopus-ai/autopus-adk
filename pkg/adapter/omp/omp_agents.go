@@ -13,12 +13,9 @@ import (
 	pkgcontent "github.com/insajin/autopus-adk/pkg/content"
 )
 
-// prepareOMPAgentMappings renders one .omp/agents definition per canonical
-// agent. routed names the agents this generation's
-// task.agentModelOverrides binds: their files declare no thinkingLevel, so
-// the override's thinking is the only one OMP can see. Every other agent
-// declares its source effort and inherits the parent session model.
-func prepareOMPAgentMappings(routed map[string]bool) ([]adapter.FileMapping, error) {
+// Model and thinking belong to the OMP session or its explicit overrides.
+// Never copy an ADK source effort into a generated agent definition.
+func prepareOMPAgentMappings() ([]adapter.FileMapping, error) {
 	sources, err := pkgcontent.LoadAgentSourcesFromFS(contentfs.FS, "agents")
 	if err != nil {
 		return nil, fmt.Errorf("agent source 로드 실패: %w", err)
@@ -33,11 +30,7 @@ func prepareOMPAgentMappings(routed map[string]bool) ([]adapter.FileMapping, err
 		if !ok {
 			return nil, fmt.Errorf("agent source %s 없음", agent)
 		}
-		options := pkgcontent.OMPAgentDefinitionOptions{}
-		if !routed[agent] {
-			options.ThinkingLevel = src.Meta.Effort
-		}
-		rendered, err := pkgcontent.RenderOMPAgentDefinition(src, options)
+		rendered, err := pkgcontent.RenderOMPAgentDefinition(src, pkgcontent.OMPAgentDefinitionOptions{})
 		if err != nil {
 			return nil, err
 		}
@@ -62,18 +55,6 @@ func isOMPAgentDefinitionPath(path string) bool {
 	path = filepath.ToSlash(path)
 	return strings.HasPrefix(path, ompAgentDir+"/") && strings.HasSuffix(path, ".md") &&
 		!strings.Contains(strings.TrimPrefix(path, ompAgentDir+"/"), "/")
-}
-
-// ompRoutedAgentNames lists the agents the generation's overrides bind.
-func ompRoutedAgentNames(integration *ompModelIntegration) map[string]bool {
-	if integration == nil {
-		return nil
-	}
-	routed := make(map[string]bool, len(integration.projection.Agents))
-	for _, agent := range integration.projection.Agents {
-		routed[agent.Agent] = true
-	}
-	return routed
 }
 
 // ompUserAgentFileAt reports whether an agent definition exists on disk
@@ -103,8 +84,8 @@ func ompUserAgentFileAt(
 // expectedOMPAgentMappings is the agent surface Validate expects: every
 // generated definition except one the user owns, which an unrecorded file on
 // disk is. A recorded definition that went missing stays expected.
-func (a *Adapter) expectedOMPAgentMappings(integration *ompModelIntegration) ([]adapter.FileMapping, error) {
-	mappings, err := prepareOMPAgentMappings(ompRoutedAgentNames(integration))
+func (a *Adapter) expectedOMPAgentMappings() ([]adapter.FileMapping, error) {
+	mappings, err := prepareOMPAgentMappings()
 	if err != nil {
 		return nil, err
 	}

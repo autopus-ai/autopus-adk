@@ -74,114 +74,18 @@ type CodexCatalogReasoningLevel struct {
 	Description string `json:"description,omitempty"`
 }
 
-// CodexSupervisorProfile returns the managed root Codex profile for this quality mode.
-func (q QualityConf) CodexSupervisorProfile() CodexProfile {
-	if q.codexQualityMode() == "ultra" {
-		return CodexProfile{Model: CodexAstraModel, Effort: CodexEffortUltra}
-	}
-	return CodexProfile{Model: CodexAstraModel, Effort: CodexEffortXHigh}
-}
-
-func (q QualityConf) CodexSupervisorModel() string { return q.CodexSupervisorProfile().Model }
-
-func (q QualityConf) CodexSupervisorEffort() string { return q.CodexSupervisorProfile().Effort }
-
-// CodexOrchestraProfile returns the managed Codex subprocess profile. Both
-// quality modes run the anchor model at max: the subprocess never auto-
-// delegates, so ultra's delegation effort has nothing to drive, and balanced's
-// xhigh left the orchestra reasoning below the agents it coordinates.
-func (q QualityConf) CodexOrchestraProfile() CodexProfile {
-	return CodexProfile{Model: CodexAstraModel, Effort: CodexEffortMax}
-}
-
-func (q QualityConf) CodexOrchestraModel() string { return q.CodexOrchestraProfile().Model }
-
-func (q QualityConf) CodexOrchestraEffort() string { return q.CodexOrchestraProfile().Effort }
-
-// CodexAgentProfile maps an agent onto its managed Codex model and effort. A
-// canonical agent under the standard native balanced placement takes both from
-// the shared role matrix; everyone else keeps the relative tier ladder that
-// Ultra, custom presets, and non-canonical agents resolve through, whose
-// effort slot an explicit preset effort replaces (SPEC-MODELUX-003
-// REQ-MUX3-02); a top-rung agent on the top tier keeps the top-rung model
-// (topRungLadderCandidate). The generator resolves the result against the
-// run's catalog.
-func (q QualityConf) CodexAgentProfile(agentName, fallbackTier, declaredEffort string) CodexProfile {
-	if profile, ok := q.nativeBalancedCodexProfile(agentName); ok {
-		return profile
-	}
-	profile := q.codexLadderProfile(agentName, fallbackTier, declaredEffort)
-	tier := q.codexAgentTier(agentName, fallbackTier)
-	if candidate, ok := q.topRungLadderCandidate(QualityProviderCodex, agentName, tier); ok {
-		_, model, _ := strings.Cut(candidate.Selector, "/")
-		profile = CodexProfile{Model: model, Effort: normalizeManagedCodexEffort(candidate.Thinking)}
-	}
-	if explicit, ok := q.AgentEffort(QualityProviderCodex, agentName); ok {
-		profile.Effort = explicit
-	}
-	return profile
-}
-
-// codexLadderProfile is the relative tier ladder: the model of the agent's
-// tier, Ultra raising every tier below opus to opus, with the rung's effort.
-func (q QualityConf) codexLadderProfile(agentName, fallbackTier, declaredEffort string) CodexProfile {
-	tier := q.codexAgentTier(agentName, fallbackTier)
-	if q.codexQualityMode() == "ultra" && tier != "fable" && tier != "opus" {
-		tier = "opus"
-	}
-
-	switch tier {
-	case "fable":
-		return CodexProfile{Model: CodexAstraModel, Effort: CodexEffortMax}
-	case "opus":
-		return CodexProfile{Model: CodexSolModel, Effort: CodexEffortXHigh}
-	case "sonnet":
-		return CodexProfile{Model: CodexLunaModel, Effort: CodexEffortMax}
-	default:
-		return CodexProfile{Model: CodexModelForTier(tier), Effort: normalizeManagedCodexEffort(declaredEffort)}
-	}
-}
-
-// nativeBalancedCodexProfile projects the shared native balanced candidate for
-// one agent onto Codex's own vocabulary. The candidate selector carries its
-// provider prefix ("openai-codex/gpt-6-astra") while Codex names the model
-// alone. A candidate whose selector or thinking level does not translate is
-// declined rather than approximated, so a malformed matrix entry falls back to
-// the tier ladder instead of emitting an unusable model.
-func (q QualityConf) nativeBalancedCodexProfile(agentName string) (CodexProfile, bool) {
-	candidate, ok := q.NativeBalancedAgentCandidate(QualityProviderCodex, agentName)
-	if !ok {
-		return CodexProfile{}, false
-	}
-	model := candidate.Selector
-	if _, bare, split := strings.Cut(model, "/"); split {
-		model = bare
-	}
-	effort := strings.ToLower(strings.TrimSpace(candidate.Thinking))
-	if model == "" || codexEffortRank(effort) < 0 {
-		return CodexProfile{}, false
-	}
-	return CodexProfile{Model: model, Effort: normalizeManagedCodexEffort(effort)}, true
-}
-
-func (q QualityConf) CodexAgentModel(agentName, fallbackTier string) string {
-	return q.CodexAgentProfile(agentName, fallbackTier, CodexEffortMedium).Model
-}
-
-func (q QualityConf) CodexAgentEffort(agentName, fallbackTier, declaredEffort string) string {
-	return q.CodexAgentProfile(agentName, fallbackTier, declaredEffort).Effort
-}
-
-func (q QualityConf) codexQualityMode() string {
-	if q.ForProvider(QualityProviderCodex).Default == "ultra" {
-		return "ultra"
-	}
-	return "balanced"
-}
-
-func (q QualityConf) codexAgentTier(agentName, fallbackTier string) string {
-	return q.AgentTier(QualityProviderCodex, agentName, fallbackTier)
-}
+// The native Codex session owns model and reasoning. These accessors remain
+// for existing consumers of the public configuration API and older templates.
+// Only an explicit model argument can choose a model for a subprocess.
+func (QualityConf) CodexSupervisorProfile() CodexProfile          { return CodexProfile{} }
+func (QualityConf) CodexSupervisorModel() string                  { return "" }
+func (QualityConf) CodexSupervisorEffort() string                 { return "" }
+func (QualityConf) CodexOrchestraProfile() CodexProfile           { return CodexProfile{} }
+func (QualityConf) CodexOrchestraModel() string                   { return "" }
+func (QualityConf) CodexOrchestraEffort() string                  { return "" }
+func (QualityConf) CodexAgentProfile(_, _, _ string) CodexProfile { return CodexProfile{} }
+func (QualityConf) CodexAgentModel(_, _ string) string            { return "" }
+func (QualityConf) CodexAgentEffort(_, _, _ string) string        { return "" }
 
 // CodexModelForTier maps a relative tier onto its managed Codex model. GPT-6
 // has three rungs, so the sonnet and haiku tiers share Luna and differ only in
@@ -203,12 +107,4 @@ func normalizeCodexEffort(effort string) string {
 		return effort
 	}
 	return CodexEffortMedium
-}
-
-func normalizeManagedCodexEffort(effort string) string {
-	effort = normalizeCodexEffort(effort)
-	if effort == CodexEffortUltra {
-		return CodexEffortMax
-	}
-	return effort
 }

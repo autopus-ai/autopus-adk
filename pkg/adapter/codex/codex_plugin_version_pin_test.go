@@ -53,7 +53,6 @@ func TestWithPluginBaseVersion_GeneratedPluginManifestCarriesPin(t *testing.T) {
 	root := t.TempDir()
 	a := NewWithRoot(root, WithModelCatalog(nil), WithCLIVersion("codex-cli 0.160.0"),
 		WithPluginBaseVersion("v0.50.123"))
-	a.codexFallbackWriter = nil
 
 	_, err := a.Generate(context.Background(), config.DefaultFullConfig("pin-project"))
 	require.NoError(t, err)

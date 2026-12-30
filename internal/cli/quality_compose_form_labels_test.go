@@ -26,14 +26,6 @@ func newComposeLabelRun(t *testing.T, fixture, catalog string) *composeSessionPl
 	return session.Planner.(*composeSessionPlanner)
 }
 
-func composeOptionLabels[T comparable](options []composeOption[T]) []string {
-	labels := make([]string, 0, len(options))
-	for _, option := range options {
-		labels = append(labels, option.label)
-	}
-	return labels
-}
-
 func composeToolNamed(t *testing.T, platform string) qualityModelTool {
 	t.Helper()
 	for _, tool := range qualityModelTools {
@@ -45,99 +37,54 @@ func composeToolNamed(t *testing.T, platform string) qualityModelTool {
 	return qualityModelTool{}
 }
 
-// S4: the 모든 도구 같게 tier options of 구현 in D, CAT-A. sonnet binds
-// balanced again; fable, opus, and haiku bind custom, which gives up the
-// standard placement.
 func TestComposeLabels_AllToolsGroupOptionsNameEachToolsCells(t *testing.T) {
 	planner := newComposeLabelRun(t, "D", "CAT-A")
 	labeler := newComposeAllToolsLabeler(planner)
-
 	options := labeler.groupOptions(planner.Start(), composeRoleGroups[0], "그대로")
-
-	assert.Equal(t, []string{
-		"그대로 — sonnet",
-		"fable — Claude Code: fable-5-1 · max | Codex: 6-astra · max",
-		"opus — Claude Code: opus-5-5 · high | Codex: 6.1-sol · xhigh",
-		"sonnet — Claude Code: sonnet-5-5 · max | Codex: 6-luna · max",
-		"haiku — Claude Code: haiku-5-5 · - | Codex: 6-luna · medium",
-	}, composeOptionLabels(options))
 	assert.Equal(t, []string{"", "fable", "opus", "sonnet", "haiku"}, composeOptionValues(options))
+	assert.Equal(t, "그대로 — sonnet", options[0].label)
+	for _, opt := range options[1:] {
+		assert.Contains(t, opt.label, "Codex: 세션 모델")
+		assert.Contains(t, opt.label, "Claude Code: ")
+	}
 }
 
-// S5: the Codex tab's options of 구현 and the haiku option of 검증·리뷰,
-// whose members declare two efforts.
 func TestComposeLabels_CodexToolGroupOptions(t *testing.T) {
-	planner := newComposeLabelRun(t, "D", "CAT-A")
-	labeler := newComposeToolLabeler(planner.run, composeToolNamed(t, "codex"))
-	start := planner.run.toolStart(composeToolNamed(t, "codex"))
-
-	implementation := labeler.groupOptions(start, composeRoleGroups[0], "그대로")
-	verification := labeler.groupOptions(start, composeRoleGroups[1], "그대로")
-
-	assert.Equal(t, []string{
-		"그대로 — 6-luna · max",
-		"6-astra · max  [fable]",
-		"6.1-sol · xhigh  [opus]",
-		"6-luna · max  [sonnet]",
-		"6-luna · medium  [haiku]",
-	}, composeOptionLabels(implementation))
-	assert.Equal(t, "6-luna · high / 6-luna · medium  [haiku]", verification[4].label)
+	for _, catalog := range []string{"CAT-A", "CAT-B", "CAT-C", "CAT-D"} {
+		planner := newComposeLabelRun(t, "D", catalog)
+		tool := composeToolNamed(t, "codex")
+		labeler := newComposeToolLabeler(planner.run, tool)
+		start := planner.run.toolStart(tool)
+		for _, group := range composeRoleGroups {
+			options := labeler.groupOptions(start, group, "그대로")
+			assert.Contains(t, options[0].label, "세션 모델")
+			for _, item := range options[1:] {
+				assert.Equal(t, "세션 모델  ["+item.value+"]", item.label)
+			}
+		}
+	}
 }
 
-// S6: the Claude tab's agent list and frontend-specialist values, before and
-// after frontend-specialist moves to opus, which binds claude-custom and so
-// drops the standard placement every other agent had.
 func TestComposeLabels_ClaudeToolAgentListAndValues(t *testing.T) {
 	planner := newComposeLabelRun(t, "D", "CAT-A")
 	tool := composeToolNamed(t, "claude-code")
 	labeler := newComposeToolLabeler(planner.run, tool)
 	working := planner.run.toolStart(tool)
-
-	assert.Equal(t, "reviewer — opus-5-5 · max", labeler.agentEntry(working, "reviewer"))
-	assert.Equal(t, "frontend-specialist — sonnet-5-5 · max", labeler.agentEntry(working, "frontend-specialist"))
-	assert.Equal(t, "ux-validator — sonnet-5-5 · high", labeler.agentEntry(working, "ux-validator"))
-	assert.Equal(t, []string{
-		"그대로 — sonnet-5-5 · max",
-		"fable-5-1 · max  [fable]",
-		"opus-5-5 · high  [opus]",
-		"sonnet-5-5 · max  [sonnet]",
-		"haiku-5-5 · -  [haiku]",
-	}, composeOptionLabels(labeler.agentOptions(working, "frontend-specialist", "그대로")))
-
-	working["frontend-specialist"] = "opus"
-	assert.Equal(t, "frontend-specialist — opus-5-5 · high", labeler.agentEntry(working, "frontend-specialist"))
-	assert.Equal(t, "ux-validator — sonnet-5-5 · medium", labeler.agentEntry(working, "ux-validator"))
-	// A top-rung agent on opus keeps the top-rung cell under the custom binding.
-	assert.Equal(t, "reviewer — opus-5-5 · max", labeler.agentEntry(working, "reviewer"))
+	assert.Equal(t, "reviewer — opus (세션 모델)", labeler.agentEntry(working, "reviewer"))
+	assert.Equal(t, "frontend-specialist — sonnet (세션 모델)", labeler.agentEntry(working, "frontend-specialist"))
+	working["frontend-specialist"] = "haiku"
+	assert.Equal(t, "frontend-specialist — haiku (세션 모델)", labeler.agentEntry(working, "frontend-specialist"))
 }
 
-// The 모든 도구 같게 agent list names the tier with both tools' cells.
 func TestComposeLabels_AllToolsAgentEntry(t *testing.T) {
 	planner := newComposeLabelRun(t, "D", "CAT-A")
 	labeler := newComposeAllToolsLabeler(planner)
-
-	assert.Equal(t, "reviewer — opus (Claude Code: opus-5-5 · max | Codex: 6-astra · max)",
-		labeler.agentEntry(planner.Start(), "reviewer"))
-}
-
-// S14, first half: a substitute stays visible in the label.
-func TestComposeLabels_CodexSubstituteIsNamed(t *testing.T) {
-	planner := newComposeLabelRun(t, "D", "CAT-B")
-	tool := composeToolNamed(t, "codex")
-	labeler := newComposeToolLabeler(planner.run, tool)
-
-	// The 검증·리뷰 group's opus moves qa-explorer and ux-validator to the
-	// Sol rung, which CAT-B substitutes; the top-rung reviewer keeps Astra.
-	options := labeler.groupOptions(planner.run.toolStart(tool), composeRoleGroups[1], "그대로")
-
-	assert.Equal(t, "6-astra · max / 6-sol · xhigh (대체)  [opus]", options[2].label)
+	assert.Equal(t, "reviewer — opus (Claude Code: 세션 모델 | Codex: 세션 모델)", labeler.agentEntry(planner.Start(), "reviewer"))
 }
 
 // S14, oracle: for D and R, both tool tabs, and every group and tier, each
 // label is what the real adapters generate from that option's candidate
 // with the same snapshot; each candidate generates only its tab's tool.
-// Claude labels name the slug, so an alias in the frontmatter reads through
-// ClaudeModelForTier.
 func TestComposeLabels_OracleLabelsEqualRealGeneration(t *testing.T) {
 	for _, fixture := range []string{"D", "R"} {
 		planner := newComposeLabelRun(t, fixture, "CAT-A")
@@ -175,22 +122,16 @@ func TestComposeLabels_OracleLabelsEqualRealGeneration(t *testing.T) {
 // the label notation.
 func composeGeneratedLabelCell(t *testing.T, dir, platform, agent string) string {
 	t.Helper()
-	effort := func(value string) string {
-		if value == "" {
-			return "-"
+	if platform == "claude-code" {
+		v := readComposeTableClaudeProfile(t, dir, agent)
+		assert.Empty(t, v.effort)
+		if v.model != "inherit" {
+			return v.model
 		}
-		return value
+	} else {
+		assert.Equal(t, config.CodexProfile{}, readComposeCodexProfile(t, dir, agent))
 	}
-	if platform == "codex" {
-		profile := readComposeCodexProfile(t, dir, agent)
-		return strings.TrimPrefix(profile.Model, "gpt-") + " · " + effort(profile.Effort)
-	}
-	claude := readComposeTableClaudeProfile(t, dir, agent)
-	model := claude.model
-	if _, alias := config.NormalizeQualityTier(model); alias {
-		model = config.ClaudeModelForTier(model)
-	}
-	return strings.TrimPrefix(model, "claude-") + " · " + effort(claude.effort)
+	return "세션 모델"
 }
 
 func composeOptionValues[T comparable](options []composeOption[T]) []T {

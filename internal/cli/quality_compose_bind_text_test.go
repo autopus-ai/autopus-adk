@@ -31,13 +31,13 @@ func TestDescribeComposeBinding_S6_ListsTheFourChangeLines(t *testing.T) {
 	assert.Equal(t, []string{
 		"quality.presets.custom 새로 씀 (4개 에이전트)",
 		"quality.default balanced → custom",
-		"custom은 balanced 표준 배치를 받지 않음",
+		"custom에 기존 balanced 대신 새 등급을 저장합니다",
 		"quality 블록을 다시 씁니다: 블록 안 주석 0줄과 서식은 유지되지 않습니다(값은 그대로)",
 	}, composeBindDescribe(t, dir, cfg, plan, "ko"))
 	assert.Equal(t, []string{
 		"quality.presets.custom written new (4 agents)",
 		"quality.default balanced → custom",
-		"custom does not get the balanced standard placement",
+		"custom stores tiers instead of balanced",
 		"the quality block is rewritten: its 0 comment lines and layout are not kept (values are)",
 	}, composeBindDescribe(t, dir, cfg, plan, "en"))
 }
@@ -51,8 +51,7 @@ func TestDescribeComposeBinding_UltraToCustom_ShowsSupervisorAndEffortLadder(t *
 	assert.Equal(t, []string{
 		"quality.presets.custom 새로 씀 (4개 에이전트)",
 		"quality.default ultra → custom",
-		"Codex 기본 세션: 6-astra · ultra → 6-astra · xhigh",
-		"custom은 ultra effort 사다리를 받지 않음",
+		"custom에 기존 ultra 대신 새 등급을 저장합니다",
 		"quality 블록을 다시 씁니다: 블록 안 주석 0줄과 서식은 유지되지 않습니다(값은 그대로)",
 	}, composeBindDescribe(t, dir, cfg, plan, "ko"))
 }
@@ -97,7 +96,7 @@ func TestDescribeComposeBinding_PresetKinds_NameTheirKeys(t *testing.T) {
 			want: []string{
 				"quality.presets.custom 덮어씀 (4개 에이전트)",
 				"quality.default balanced → custom",
-				"custom은 balanced 표준 배치를 받지 않음",
+				"custom에 기존 balanced 대신 새 등급을 저장합니다",
 				"quality 블록을 다시 씁니다: 블록 안 주석 0줄과 서식은 유지되지 않습니다(값은 그대로)",
 			},
 		},
@@ -150,11 +149,15 @@ func TestDescribeComposeBinding_ControlCharactersInADefaultName_AreEscaped(t *te
 	}
 }
 
-func TestComposeBindProfileText_MissingEffort_ShowsDash(t *testing.T) {
-	t.Parallel()
-
-	assert.Equal(t, "5.6-sol · -", composeBindProfileText(config.CodexProfile{Model: "gpt-5.6-sol"}))
-	assert.Equal(t, "6-astra · ultra", composeBindProfileText(config.CodexProfile{Model: "gpt-6-astra", Effort: "ultra"}))
+func TestComposePresetDoesNotOverrideSessionModel(t *testing.T) {
+	dir, cfg := composeBindWritten(t, composeBindRepo)
+	start := composeBindStart(t, cfg)
+	plan := planComposeBinding(cfg, start, composeBindEdited(t, start, map[string]string{"reviewer": "sonnet"}))
+	text := composeBindDescribe(t, dir, cfg, plan, "en")
+	assert.Contains(t, text, "quality.default ultra → custom")
+	for _, line := range text {
+		assert.NotContains(t, line, "Codex default session")
+	}
 }
 
 func TestQualityBlockCommentLines_CountsOnlyCommentsInsideTheBlock(t *testing.T) {

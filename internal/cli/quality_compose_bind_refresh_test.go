@@ -174,8 +174,7 @@ func TestPlanComposeBindingAfter_EditsOnTopOfRefresh_KeepTheRefreshInTheSameWrit
 		"quality.presets.balanced 최신 기본값으로 갱신: 모델 변화 없음, YAML만 정리",
 		"quality.presets.custom 새로 씀 (4개 에이전트)",
 		"quality.default ultra → custom",
-		"Codex 기본 세션: 6-astra · ultra → 6-astra · xhigh",
-		"custom은 ultra effort 사다리를 받지 않음",
+		"custom에 기존 ultra 대신 새 등급을 저장합니다",
 		"quality 블록을 다시 씁니다: 블록 안 주석 0줄과 서식은 유지되지 않습니다(값은 그대로)",
 	}, composeBindDescribe(t, dir, cfg, plan, "ko"))
 

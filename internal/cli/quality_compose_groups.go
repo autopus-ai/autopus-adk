@@ -25,7 +25,7 @@ type composeRoleGroup struct {
 // the verification harness) is left out: its members get no agent file, so
 // a tier picked for them would be saved for nothing.
 var composeRoleGroups = []composeRoleGroup{
-	{ko: "구현", en: "Implementation", Agents: []string{"frontend-specialist"}},
+	{ko: "프론트엔드 QA", en: "Frontend QA", Agents: []string{"frontend-specialist"}},
 	{ko: "검증·리뷰", en: "Verification·Review", Agents: []string{
 		"reviewer", "qa-explorer", "ux-validator",
 	}},

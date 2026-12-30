@@ -241,3 +241,19 @@ func TestReadReviewRaw_NoViewForAnEntryFromElsewhere(t *testing.T) {
 	assert.Equal(t, "openai-codex/gpt-6-astra:max", raw["codex"].Model)
 	assert.Equal(t, []string{"--print", "--model", "claude-fable-5-1"}, raw["plain"].Args)
 }
+
+// A deliberate selection can exactly match an old ADK default. A later
+// migration must keep it even though the flags alone are indistinguishable.
+func TestReviewClaudeModelSelectionPersistsExplicitPin(t *testing.T) {
+	dir := writeReviewRL(t, func(cfg *config.HarnessConfig) {
+		cfg.Orchestra.Providers["claude"] = config.DefaultClaudeProviderEntry()
+	})
+	before := reviewAssembledArgs(t, dir, "claude")
+	assert.NotContains(t, before, "--model")
+	assert.NotContains(t, before, "--effort")
+	cfg, err := saveReviewEdit(t, dir, reviewClaudeTo(reviewCLIValue{"claude-opus-5-5", "max"}))
+	require.NoError(t, err)
+	assert.Equal(t, "pinned", cfg.Orchestra.Providers["claude"].ModelPolicy)
+	after := reviewAssembledArgs(t, dir, "claude")
+	assert.True(t, reviewArgsHasRun(after, "--model", "claude-opus-5-5", "--effort", "max"), "%v", after)
+}

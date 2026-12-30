@@ -2,12 +2,12 @@ package cli
 
 // SPEC-TUIUX-001 T9: a line that comes from a decision prints once per run,
 // however often the init loop settles the decision again after back moves.
-// The REA Node notice goes through the run's REA line sink, and the
-// analysis-rung fallback lines through the run's fallback notice.
+// The REA Node notice is independent of the native model setting.
 
 import (
 	"errors"
 	"os"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -15,7 +15,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/insajin/autopus-adk/internal/cli/tui"
-	"github.com/insajin/autopus-adk/pkg/adapter"
+	"github.com/insajin/autopus-adk/pkg/config"
 )
 
 func TestInitInteractive_DecisionLinesPrintOncePerRun(t *testing.T) {
@@ -35,10 +35,10 @@ func TestInitInteractive_DecisionLinesPrintOncePerRun(t *testing.T) {
 	notice := "  " + reaTextFor("ko").NodeAbsent + "\n"
 	assert.Equal(t, 1, strings.Count(run.out, notice), run.out)
 	assert.Len(t, node.commands, 1, "the Node probe runs once per run")
-	// CAT-B has no gpt-6.1-sol, so each of the three tables would report the
-	// qa-explorer fallback; the run's fallback notice prints it once.
-	fallback := reaFallbackLine(adapter.ReaFallback{Catalog: "Codex", Agent: "qa-explorer", Requested: "gpt-6.1-sol/xhigh"}, "ko")
-	assert.Equal(t, 1, strings.Count(run.out, fallback+"\n"), run.out)
+	// Catalog availability cannot trigger a model substitution on a redraw.
+	rows := regexp.MustCompile(`(?m)^검증·리뷰\s+qa-explorer\s+\S+\s+세션 모델\s+세션 모델`).FindAllString(run.out, -1)
+	assert.Len(t, rows, 3, run.out)
+	assert.Equal(t, config.CodexProfile{}, readComposeCodexProfile(t, run.dir, "qa-explorer"))
 	_, err := os.Stat(run.dir + "/autopus.yaml")
 	assert.NoError(t, err, "the third review applied")
 }

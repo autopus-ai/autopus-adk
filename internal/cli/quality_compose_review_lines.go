@@ -59,7 +59,7 @@ func reviewProviderChanges(b reviewBaseline, working reviewComposition, name str
 	case working.CLI[name] != b.CLI[name]:
 		row := reviewArgsRowFor(b.Binaries[name])
 		var lines []string
-		if row.kind == reviewRowCodex && raw.Policy != config.ProviderModelPolicyPinned {
+		if (row.kind == reviewRowCodex || row.kind == reviewRowClaude) && raw.Policy != config.ProviderModelPolicyPinned {
 			lines = append(lines, key+"model_policy "+reviewOrNone(raw.Policy, text)+" → "+config.ProviderModelPolicyPinned)
 		}
 		return append(lines, reviewArgsChangeLines(key+"args ", row, raw.Args, working.CLI[name], text)...)

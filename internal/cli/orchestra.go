@@ -103,7 +103,6 @@ func runOrchestraCommand(
 	if providers, err = applyCommandReadOnlyPolicy(commandName, providers, readOnlyOpts); err != nil {
 		return err
 	}
-	providers = resolveCodexProviderCapabilities(ctx, providers)
 	initialProviderNames := providerConfigNames(providers)
 	requestedProviderNames := append([]string(nil), initialProviderNames...)
 	if len(flagProviders) > 0 {

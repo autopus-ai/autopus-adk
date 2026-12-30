@@ -22,7 +22,7 @@ func runQualityToolWizard(t *testing.T, dir, input string) (string, error) {
 	root.SetOut(out)
 	root.SetErr(out)
 	root.SetIn(strings.NewReader(input))
-	root.SetArgs([]string{"--config", filepath.Join(dir, "autopus.yaml"), "quality"})
+	root.SetArgs([]string{"--config", filepath.Join(dir, "autopus.yaml"), "quality", "legacy"})
 	err := root.Execute()
 	return out.String(), err
 }
@@ -59,7 +59,8 @@ func TestQualityToolWizardWritesPresetAndProviderBinding(t *testing.T) {
 	assert.Equal(t, "balanced", cfg.Quality.EffectiveMode(config.QualityProviderCodex),
 		"the other tool keeps its own resolution")
 
-	assert.Contains(t, out, "claude-fable-5-1", "the preview must name the concrete model")
+	assert.Contains(t, out, "session model")
+	assert.NotContains(t, out, "claude-fable-5-1")
 	assert.Contains(t, out, "quality.providers.claude = claude-custom")
 }
 
@@ -113,7 +114,8 @@ func TestQualityToolWizardProjectsEachToolsOwnModelVocabulary(t *testing.T) {
 	dir := writeQualityToolTestConfig(t)
 	out, err := runQualityToolWizard(t, dir, "codex\nreviewer=haiku\n\n\nn\n")
 	require.NoError(t, err, out)
-	assert.Contains(t, out, config.CodexModelForTier("haiku"))
+	assert.Contains(t, out, "session model")
+	assert.NotContains(t, out, config.CodexModelForTier("haiku"))
 	assert.NotContains(t, out, config.ClaudeHaikuModel)
 }
 

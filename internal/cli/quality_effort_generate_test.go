@@ -1,8 +1,6 @@
 package cli
 
-// SPEC-MODELUX-003 T2 (REQ-MUX3-02; acceptance S2): a stored effort reaches
-// the generated Claude Code frontmatter and Codex TOML of a real
-// non-interactive `auto quality <preset> --apply`.
+// Legacy effort data survives a quality edit and stays out of native roles.
 
 import (
 	"maps"
@@ -31,9 +29,7 @@ func applyEffortFixture(t *testing.T, cfg *config.HarnessConfig) string {
 	return dir
 }
 
-// B1: balanced with reviewer at high takes reviewer off the standard
-// placement on both tools while ux-validator keeps it; reviewer keeps the
-// top-rung model at the chosen effort.
+// A saved effort alone does not select a review model.
 func TestQualityEffortApply_B1ReviewerAtHigh(t *testing.T) {
 	cfg := composeFixtureConfig("claude-code", "codex")
 	balanced := cfg.Quality.Presets["balanced"]
@@ -42,15 +38,14 @@ func TestQualityEffortApply_B1ReviewerAtHigh(t *testing.T) {
 
 	dir := applyEffortFixture(t, cfg)
 
-	assert.Equal(t, composeTableClaudeCell{model: "claude-opus-5-5", effort: "high"}, readComposeTableClaudeProfile(t, dir, "reviewer"))
-	assert.Equal(t, config.CodexProfile{Model: "gpt-6-astra", Effort: "high"}, readComposeCodexProfile(t, dir, "reviewer"))
-	assert.Equal(t, composeTableClaudeCell{model: "claude-sonnet-5-5", effort: "high"}, readComposeTableClaudeProfile(t, dir, "ux-validator"))
-	assert.Equal(t, config.CodexProfile{Model: "gpt-6-luna", Effort: "max"}, readComposeCodexProfile(t, dir, "ux-validator"))
+	assert.Equal(t, composeTableClaudeCell{model: "inherit"}, readComposeTableClaudeProfile(t, dir, "reviewer"))
+	assert.Equal(t, config.CodexProfile{}, readComposeCodexProfile(t, dir, "reviewer"))
+	assert.Equal(t, composeTableClaudeCell{model: "inherit"}, readComposeTableClaudeProfile(t, dir, "ux-validator"))
+	assert.Equal(t, config.CodexProfile{}, readComposeCodexProfile(t, dir, "ux-validator"))
 }
 
-// B2: claude-custom with frontend-specialist on opus at xhigh and
-// ux-validator on haiku at high: Haiku 5.5 writes its effort line too.
-func TestQualityEffortApply_B2HaikuWritesItsEffortLine(t *testing.T) {
+// Both non-review roles inherit even with explicit legacy effort metadata.
+func TestQualityEffortApply_B2PreservesStoredEffortOnly(t *testing.T) {
 	cfg := composeFixtureConfig("claude-code", "codex")
 	agents := maps.Clone(cfg.Quality.Presets["balanced"].Agents)
 	agents["frontend-specialist"], agents["ux-validator"] = "opus", "haiku"
@@ -63,9 +58,11 @@ func TestQualityEffortApply_B2HaikuWritesItsEffortLine(t *testing.T) {
 
 	dir := applyEffortFixture(t, cfg)
 
-	assert.Equal(t, composeTableClaudeCell{model: "opus", effort: "xhigh"}, readComposeTableClaudeProfile(t, dir, "frontend-specialist"))
-	assert.Equal(t, composeTableClaudeCell{model: "haiku", effort: "high"}, readComposeTableClaudeProfile(t, dir, "ux-validator"))
+	assert.Equal(t, composeTableClaudeCell{model: "inherit"}, readComposeTableClaudeProfile(t, dir, "frontend-specialist"))
+	assert.Equal(t, composeTableClaudeCell{model: "inherit"}, readComposeTableClaudeProfile(t, dir, "ux-validator"))
 	data, err := os.ReadFile(filepath.Join(dir, ".claude", "agents", "autopus", "ux-validator.md"))
 	require.NoError(t, err)
-	assert.Contains(t, string(data), "\nmodel: haiku\neffort: high\n")
+	assert.Contains(t, string(data), "\nmodel: inherit\n")
+	assert.NotContains(t, string(data), "\neffort:")
+	assert.Equal(t, "high", composeBindLoad(t, dir).Quality.Presets["claude-custom"].Efforts["ux-validator"])
 }

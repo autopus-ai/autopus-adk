@@ -25,23 +25,21 @@ func assertComposeFormDocs(t *testing.T, name, text string, wants ...string) {
 func TestComposeFormDocs_HelpsDocumentTheForms(t *testing.T) {
 	update := newUpdateCmd()
 	assertComposeFormDocs(t, "auto update --help", update.Long,
-		"화살표와 Enter", "도구 탭", "<provider>-custom", "quality.providers.<provider>", "opus-5-5",
-		"autopus.yaml에 저장된 platforms에 omp", "Ctrl+C", "update 전체를 끝냅니다", "감지한 플랫폼")
+		"auto quality review code", "auto quality review spec", "auto update --local", "--configure-models", "호환 편집기", "Ctrl+C")
 	assertComposeFormDocs(t, "auto init --help", newInitCmd().Long,
-		"화살표와 Enter", "도구 탭", "<provider>-custom", "quality.providers.<provider>", "opus-5-5",
-		"이번 init에서 고른 platforms에 omp", "Ctrl+C", "init cancelled.")
+		"각 도구", "추론 강도", "코드 리뷰", "설계 문서 리뷰", "auto update --local", "Ctrl+C", "init cancelled.")
 	assertComposeFormDocs(t, "auto quality --help", newQualityCmd().Long,
-		"arrow keys and Enter", "tool tab", "<provider>-custom", "quality.providers.<provider>", "opus-5-5",
+		"arrow keys and Enter", "tool tab", "<provider>-custom", "quality.providers.<provider>",
 		"platforms saved in autopus.yaml include omp", "Ctrl+C", "choose the default preset")
 }
 
 func TestComposeFormDocs_ReadmesAndChangelogDocumentTheForms(t *testing.T) {
 	assertComposeFormDocs(t, "docs/quality.md", readRepoFile(t, "docs", "quality.md"),
 		"arrow keys and Enter", "same for all tools", "<provider>-custom", "quality.providers.<provider>",
-		"opus-5-5", "platforms saved in autopus.yaml include omp", "the platforms this init chose include omp", "Ctrl+C")
+		"session model", "platforms saved in autopus.yaml include omp", "the platforms this init chose include omp", "Ctrl+C")
 	assertComposeFormDocs(t, "docs/quality.ko.md", readRepoFile(t, "docs", "quality.ko.md"),
 		"화살표와 Enter", "모든 도구 같게", "<provider>-custom", "quality.providers.<provider>",
-		"opus-5-5", "autopus.yaml에 저장된 platforms에 omp", "이번 init에서 고른 platforms에 omp", "Ctrl+C")
+		"세션 모델", "autopus.yaml에 저장된 platforms에 omp", "이번 init에서 고른 platforms에 omp", "Ctrl+C")
 	changelog := readRepoFile(t, "CHANGELOG.md")
 	unreleased := changelog[strings.Index(changelog, "## [Unreleased]"):]
 	if end := strings.Index(unreleased[1:], "\n## ["); end >= 0 {

@@ -62,10 +62,16 @@ func TestInitComposeReview_S10TabEditSurvivesInit(t *testing.T) {
 		require.NoError(t, err, out)
 		assert.NotContains(t, out, reviewInitTab+"4. 멀티프로바이더 리뷰\n", "init asks review in its own step")
 		assert.Contains(t, out, "리뷰어 — 리뷰할 CLI, 각 CLI의 model, judge를 고릅니다")
-		assert.Contains(t, out, "claude model \n1. 그대로 — claude-opus-5-5 · max\n")
+		assert.Contains(t, out, "claude model \n1. 그대로 — claude\n")
+		assert.Contains(t, out, "codex model \n1. 그대로 — codex\n")
 		assert.Contains(t, out, "구성을 적용했습니다.\n")
 		saved := reviewInitSaved(t, dir)
 		assert.True(t, saved.Spec.ReviewGate.Enabled)
+		for _, name := range []string{"claude", "codex"} {
+			provider, ok := saved.Orchestra.Providers[name]
+			require.True(t, ok)
+			assert.Equal(t, reviewCLIValue{}, reviewCLIValueOf(reviewArgsRowFor(name), provider.Args))
+		}
 		assert.Equal(t, []string{"claude", "codex"}, saved.Spec.ReviewGate.Providers)
 		for name, command := range saved.Orchestra.Commands {
 			if name == "review" {

@@ -51,7 +51,7 @@ type specReviewProviderSet struct {
 
 // assembleSpecReviewProviders builds the reviewers in an order that keeps any
 // configured binary from running before the read-only gate accepts it:
-// resolve, gate, installed filter, codex capabilities, configure, timeout,
+// resolve, gate, installed filter, configure, timeout,
 // and the read-only projection as the final argv mutation.
 func assembleSpecReviewProviders(ctx context.Context, req specReviewProviderRequest) (specReviewProviderSet, error) {
 	names, explicit := selectSpecReviewProviderNames(req.Config, req.FlagProviders, req.Multi)
@@ -60,6 +60,14 @@ func assembleSpecReviewProviders(ctx context.Context, req specReviewProviderRequ
 	for _, provider := range resolveSpecReviewProviderConfigs(req.Config, names) {
 		violation := checkReadOnlyProvider(provider)
 		if violation == nil {
+			// Check the original arguments before applying any override.
+			if req.Config != nil {
+				updated, err := specReviewChoice(provider, req.Config.Orchestra.Providers[provider.Name].SpecReviewModel)
+				if err != nil {
+					return specReviewProviderSet{}, err
+				}
+				provider = updated
+			}
 			accepted = append(accepted, provider)
 			continue
 		}
@@ -82,7 +90,7 @@ func assembleSpecReviewProviders(ctx context.Context, req specReviewProviderRequ
 	} else {
 		providers = filterInstalledProviders(accepted)
 	}
-	providers = configureSpecReviewProviders(resolveCodexProviderCapabilities(ctx, providers))
+	providers = configureSpecReviewProviders(providers)
 	providers = applySpecReviewExecutionTimeout(providers, req.RequestedTimeout)
 	// The gate already removed unsupported providers, so a projection
 	// violation always names a provider field and needs no selection source.
@@ -152,7 +160,7 @@ func assembleSpecReviewJudge(
 		if violation := checkReadOnlyProvider(candidates[0]); violation != nil {
 			return nil, specReviewPolicyError(violation, specReviewSourceGateJudge)
 		}
-		candidates = configureSpecReviewProviders(resolveCodexProviderCapabilities(ctx, candidates))
+		candidates = configureSpecReviewProviders(candidates)
 		candidates = applySpecReviewExecutionTimeout(candidates, requestedTimeout)
 	}
 	projected, err := applyReadOnlyProviderPolicy(candidates, readOnlyPolicyOptions{})

@@ -55,17 +55,18 @@ func IsValidQualityPresetName(name string) bool {
 // @AX:REASON [AUTO]: Three production callers rely on this resolution order for provider views and CLI status after persistence.
 func (q QualityConf) EffectiveMode(provider string) string {
 	if canonical, ok := NormalizeQualityProvider(provider); ok {
-		if mode := strings.TrimSpace(q.Providers[canonical]); q.isKnownQualityMode(mode) {
+		if mode := strings.TrimSpace(q.Providers[canonical]); q.IsKnownQualityMode(mode) {
 			return mode
 		}
 	}
-	if mode := strings.TrimSpace(q.Default); q.isKnownQualityMode(mode) {
+	if mode := strings.TrimSpace(q.Default); q.IsKnownQualityMode(mode) {
 		return mode
 	}
 	return "balanced"
 }
 
-func (q QualityConf) isKnownQualityMode(mode string) bool {
+// IsKnownQualityMode accepts the built-ins even when no role defaults were written.
+func (q QualityConf) IsKnownQualityMode(mode string) bool {
 	if mode == "ultra" || mode == "balanced" {
 		return true
 	}

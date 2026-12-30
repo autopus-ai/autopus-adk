@@ -50,18 +50,18 @@ func TestComposeTable_FixtureD_ShowsStandardPlacementCells(t *testing.T) {
 	layout := table.layout("ko", nil)
 
 	assert.Equal(t, []string{"그룹", "에이전트", "등급", "Claude Code", "Codex"}, layout.header)
-	assert.Equal(t, []string{"검증·리뷰", "reviewer", "opus", "opus-5-5 · max", "6-astra · max"},
+	assert.Equal(t, []string{"검증·리뷰", "reviewer", "opus", "세션 모델", "세션 모델"},
 		composeTableRowTexts(t, layout, "reviewer"))
-	assert.Equal(t, []string{"구현", "frontend-specialist", "sonnet", "sonnet-5-5 · max", "6-luna · max"},
+	assert.Equal(t, []string{"프론트엔드 QA", "frontend-specialist", "sonnet", "세션 모델", "세션 모델"},
 		composeTableRowTexts(t, layout, "frontend-specialist"))
-	assert.Equal(t, []string{"검증·리뷰", "ux-validator", "sonnet", "sonnet-5-5 · high", "6-luna · max"},
+	assert.Equal(t, []string{"검증·리뷰", "ux-validator", "sonnet", "세션 모델", "세션 모델"},
 		composeTableRowTexts(t, layout, "ux-validator"))
 	// D leaves the root Codex model to the user, so no supervisor line.
-	assert.Equal(t, []string{"Codex catalog: 읽음 · 대체 0칸"}, layout.footer)
+	assert.Contains(t, strings.Join(layout.footer, " "), "세션 설정")
 
 	reviewer := composeTableAgentRow(t, table, "reviewer")
-	assert.Equal(t, composeTableClaudeCell{model: "claude-opus-5-5", effort: "max"}, reviewer.claude)
-	assert.Equal(t, config.CodexProfile{Model: "gpt-6-astra", Effort: "max"}, reviewer.codex.resolution.Effective)
+	assert.Equal(t, composeTableClaudeCell{model: "inherit"}, reviewer.claude)
+	assert.Equal(t, config.CodexProfile{}, reviewer.codex)
 }
 
 // S4: rows follow the Role Group Contract order, one per canonical agent.
@@ -75,7 +75,7 @@ func TestComposeTable_RowsFollowRoleGroupOrder(t *testing.T) {
 	}
 	assert.Equal(t, []string{"frontend-specialist", "reviewer", "qa-explorer", "ux-validator"}, agents)
 	assert.ElementsMatch(t, config.CanonicalAgentNames(), agents)
-	assert.Equal(t, []string{"구현", "검증·리뷰", "검증·리뷰", "검증·리뷰"}, groups)
+	assert.Equal(t, []string{"프론트엔드 QA", "검증·리뷰", "검증·리뷰", "검증·리뷰"}, groups)
 }
 
 // S4: R runs ultra with HU1 written, five platforms, and a quality-managed
@@ -85,13 +85,13 @@ func TestComposeTable_FixtureR_ShowsUltraCellsAndFooter(t *testing.T) {
 
 	assert.Equal(t, []string{"그룹", "에이전트", "등급", "Claude Code", "Codex", "OMP", "OpenCode", "Antigravity"},
 		layout.header)
-	assert.Equal(t, []string{"검증·리뷰", "reviewer", "opus", "opus · max", "6.1-sol · xhigh",
+	assert.Equal(t, []string{"검증·리뷰", "reviewer", "opus", "세션 모델", "세션 모델",
 		"플랫폼 기본값", "플랫폼 기본값", "플랫폼 기본값"}, composeTableRowTexts(t, layout, "reviewer"))
-	assert.Equal(t, []string{"검증·리뷰", "qa-explorer", "기본값(opus)", "opus · max", "6.1-sol · xhigh",
+	assert.Equal(t, []string{"검증·리뷰", "qa-explorer", "기본값(opus)", "세션 모델", "세션 모델",
 		"플랫폼 기본값", "플랫폼 기본값", "플랫폼 기본값"}, composeTableRowTexts(t, layout, "qa-explorer"))
-	assert.Equal(t, []string{"구현", "frontend-specialist", "기본값(sonnet)", "sonnet · high", "6.1-sol · xhigh",
+	assert.Equal(t, []string{"프론트엔드 QA", "frontend-specialist", "기본값(sonnet)", "세션 모델", "세션 모델",
 		"플랫폼 기본값", "플랫폼 기본값", "플랫폼 기본값"}, composeTableRowTexts(t, layout, "frontend-specialist"))
-	assert.Equal(t, []string{"Codex catalog: 읽음 · 대체 0칸", "Codex 기본 세션: 6-astra · ultra"}, layout.footer)
+	assert.Contains(t, strings.Join(layout.footer, " "), "세션 설정")
 }
 
 // S4 and REQ-MUX-18: a provider override computes that column from the
@@ -100,9 +100,9 @@ func TestComposeTable_FixtureP_CodexOverrideColumn(t *testing.T) {
 	layout := composeTableFor(t, "P", "CAT-A").layout("ko", nil)
 
 	assert.Equal(t, []string{"그룹", "에이전트", "등급", "Claude Code", "Codex (개별 설정: codex-custom)"}, layout.header)
-	assert.Equal(t, "6-luna · high", composeTableRowTexts(t, layout, "qa-explorer")[4])
-	assert.Equal(t, "6-luna · medium", composeTableRowTexts(t, layout, "frontend-specialist")[4])
-	assert.Equal(t, "6-luna · high", composeTableRowTexts(t, layout, "reviewer")[4])
+	assert.Equal(t, "세션 모델", composeTableRowTexts(t, layout, "qa-explorer")[4])
+	assert.Equal(t, "세션 모델", composeTableRowTexts(t, layout, "frontend-specialist")[4])
+	assert.Equal(t, "세션 모델", composeTableRowTexts(t, layout, "reviewer")[4])
 
 	d := composeTableFor(t, "D", "CAT-A").layout("ko", nil)
 	for _, agent := range config.CanonicalAgentNames() {
@@ -156,11 +156,11 @@ func TestComposeTable_OMPCellsEqualTheAgentRoute(t *testing.T) {
 // tier generation projects rather than the per-tool table's empty fallback.
 func TestComposeTable_InvalidTierAndSourceFallback(t *testing.T) {
 	x := composeTableFor(t, "X", "CAT-A").layout("ko", nil)
-	assert.Equal(t, []string{"잘못된 값→sonnet", "sonnet · high", "6.1-sol · xhigh"},
+	assert.Equal(t, []string{"잘못된 값→sonnet", "세션 모델", "세션 모델"},
 		composeTableRowTexts(t, x, "ux-validator")[2:5])
 
 	r := composeTableFor(t, "R", "CAT-A").layout("ko", nil)
-	assert.Equal(t, "opus · max", composeTableRowTexts(t, r, "qa-explorer")[3])
+	assert.Equal(t, "세션 모델", composeTableRowTexts(t, r, "qa-explorer")[3])
 }
 
 // S4: rendering is deterministic and carries no terminal escape sequences.
@@ -178,5 +178,20 @@ func TestComposeTable_RenderIsDeterministicAndPlain(t *testing.T) {
 				assert.Equal(t, strings.TrimRight(line, " "), line, "no trailing spaces")
 			}
 		})
+	}
+}
+
+func TestComposeTableLegacyPresetsLeaveSessionModelToEachTool(t *testing.T) {
+	for _, catalog := range []string{"CAT-A", "CAT-B", "CAT-C", "CAT-D"} {
+		for _, fixture := range []string{"D", "R", "P"} {
+			layout := composeTableFor(t, fixture, catalog).layout("en", nil)
+			for _, row := range layout.rows {
+				assert.Equal(t, []string{"session model", "session model"}, row[3:5], "%s/%s %s", fixture, catalog, row[1])
+			}
+			text := strings.Join(layout.footer, " ")
+			assert.Contains(t, text, "preset")
+			assert.NotContains(t, text, "catalog")
+			assert.NotContains(t, text, "generation will fail")
+		}
 	}
 }

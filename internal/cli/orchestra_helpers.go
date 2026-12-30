@@ -179,20 +179,17 @@ func codexEffortForRuntime(effort string) string {
 	return effort
 }
 
-func buildProviderConfigsForRuntime(names []string, quality, effort string) []orchestra.ProviderConfig {
-	qualityConf := config.QualityConf{Default: strings.TrimSpace(quality)}
-	codexEntry := config.CodexProviderEntryForQuality(qualityConf)
+func buildProviderConfigsForRuntime(names []string, _ string, effort string) []orchestra.ProviderConfig {
+	codexEntry := config.DefaultCodexProviderEntry()
 	if effort = strings.TrimSpace(effort); effort != "" {
-		profile := qualityConf.CodexOrchestraProfile()
-		profile.Effort = codexEffortForRuntime(effort)
-		codexEntry = config.ApplyCodexProviderProfile(codexEntry, profile)
+		codexEntry = config.ApplyCodexProviderProfile(codexEntry, config.CodexProfile{Effort: codexEffortForRuntime(effort)})
 	}
 	claudeEntry := config.DefaultClaudeProviderEntry()
 	geminiEntry := config.DefaultGeminiProviderEntry()
 	knownProviders := map[string]orchestra.ProviderConfig{
 		"claude": {Name: "claude", Binary: claudeEntry.Binary, ModelFamily: "anthropic", Args: upsertClaudeEffortArg(claudeEntry.Args, effort), PromptViaArgs: false},
 		// SPEC-ORCH-021 REQ-014/015: codex subprocess uses `exec --sandbox workspace-write`
-		// (no deprecated --full-auto) with reasoning effort aligned to autopus.yaml.
+		// (no deprecated --full-auto) with only a supplied --effort overrides the tool default.
 		// SchemaFlag carries the structured schema.
 		"codex": providerConfigFromEntry("codex", codexEntry),
 		// SPEC-ORCH-021 REQ-014/015: gemini (`agy`) --print is a STRING flag taking the prompt
@@ -221,6 +218,11 @@ func buildProviderConfigsForRuntime(names []string, quality, effort string) []or
 // providerConfigFromEntry maps a configured provider onto the subprocess or
 // OMP execution config. The pane-only keys of the entry are not carried.
 func providerConfigFromEntry(name string, entry config.ProviderEntry) orchestra.ProviderConfig {
+	// Direct callers can supply an unmigrated managed entry. Seed only the
+	// protocol arguments before applying the read-only sandbox.
+	if name == "codex" && entry.Backend == "" && entry.ModelPolicy == config.ProviderModelPolicyQuality && len(entry.Args) == 0 {
+		entry.Args = config.DefaultCodexProviderEntry().Args
+	}
 	binary := entry.Binary
 	modelFamily := providerModelFamily(name)
 	var tools []string

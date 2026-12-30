@@ -87,11 +87,11 @@ func TestQualityCompose_AsksWhetherAnOverrideFollowsBeforeThePreview(t *testing.
 			written := rawQualityOf(t, readBlockFixture(t, dir))
 			assert.Equal(t, "custom", written.Default)
 			if tc.follows {
-				assert.Equal(t, "6-luna · max*", table["reviewer"]["Codex"])
+				assert.Equal(t, map[string]string{"ko": "세션 모델", "en": "session model"}[tc.lang], table["reviewer"]["Codex"])
 				assert.Contains(t, out, tc.removal)
 				assert.Empty(t, written.Providers)
 			} else {
-				assert.Equal(t, "6-luna · high", table["reviewer"]["Codex (개별 설정: codex-custom)"])
+				assert.Equal(t, "세션 모델", table["reviewer"]["Codex (개별 설정: codex-custom)"])
 				assert.NotContains(t, out, tc.removal)
 				assert.Equal(t, map[string]string{config.QualityProviderCodex: "codex-custom"}, written.Providers)
 			}
@@ -112,7 +112,6 @@ func TestQualityCompose_AsksWhetherAnOverrideFollowsBeforeThePreview(t *testing.
 // override: a Codex pinned to ultra keeps its session profile while it keeps
 // the override, and moves to the new binding's profile once it follows.
 func TestQualityCompose_OverrideAnswerReachesTheDefaultSessionLine(t *testing.T) {
-	const moved = "  Codex 기본 세션: 6-astra · ultra → 6-astra · xhigh\n"
 	for _, answer := range []string{"n", "y"} {
 		t.Run(answer, func(t *testing.T) {
 			newComposeUpdateRun(t, true, "")
@@ -128,11 +127,7 @@ func TestQualityCompose_OverrideAnswerReachesTheDefaultSessionLine(t *testing.T)
 
 			require.NoError(t, err, out)
 			assert.Contains(t, out, "Codex도 새 구성을 따를까요? (quality.providers.codex = ultra 제거) [y/N]\n")
-			if answer == "y" {
-				assert.Contains(t, out, moved)
-			} else {
-				assert.NotContains(t, out, "  Codex 기본 세션: 6-astra · ultra →", "the kept override keeps the session")
-			}
+			assert.NotContains(t, out, "Codex 기본 세션:")
 			assert.Contains(t, out, "취소했습니다. 설정을 바꾸지 않았습니다.\n")
 			assert.Equal(t, before, composeSessionHash(t, dir))
 		})
@@ -166,7 +161,12 @@ func TestQualityShowAgents_PrintsTheTableAfterTheShowLinesReadOnly(t *testing.T)
 	out, err := runQualityCompose(t, dir, driverFailingReader{t}, "show", "--agents")
 	require.NoError(t, err, out)
 
-	assert.Equal(t, plain+composeSessionGolden(t, "table-R-CAT-A.golden"), out)
-	assert.Len(t, *run.probes, 1)
+	require.True(t, strings.HasPrefix(out, plain))
+	table := strings.TrimPrefix(out, plain)
+	assert.Contains(t, table, "reviewer")
+	assert.Contains(t, table, "세션 모델")
+	assert.NotContains(t, table, "기본값(sonnet)")
+	assert.NotContains(t, table, "기본값(opus)")
+	assert.Empty(t, *run.probes)
 	assert.Equal(t, before, composeSessionHash(t, dir))
 }

@@ -59,6 +59,10 @@ func verifyReviewLineEdit(original, edited []byte, targets []reviewTarget) error
 			switch target.path[3] {
 			case "model":
 				entry.Model = target.value
+			case "code_review_model":
+				entry.CodeReviewModel = target.value
+			case "spec_review_model":
+				entry.SpecReviewModel = target.value
 			case "backend":
 				entry.Backend = target.value
 			case "model_policy":

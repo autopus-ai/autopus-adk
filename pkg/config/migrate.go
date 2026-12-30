@@ -31,8 +31,7 @@ func defaultProviderEntryForQuality(providerName string, quality QualityConf) (P
 //  1. Classify Codex model policy: exact historical defaults become quality-managed;
 //     every other unmarked provider becomes pinned.
 //  2. Migrate opencode provider entries back to codex.
-//  3. Leave a Claude provider's model as written, including a former shipped
-//     default; `auto update` reports that one instead (ClaudeProviderFormerDefault).
+//  3. Migrate exact shipped Claude provider defaults to CLI inheritance.
 //  4. For each platform that maps to a known orchestra provider,
 //     add the provider entry if it is missing.
 //  5. For each orchestra command with a provider list, ensure every provider

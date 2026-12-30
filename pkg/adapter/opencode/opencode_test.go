@@ -137,7 +137,7 @@ func TestAdapter_Update_PreservesMergedFiles(t *testing.T) {
 	a := NewWithRoot(dir, WithCLIVersion("1.18.7"))
 	cfg := config.DefaultFullConfig("demo")
 	require.NoError(t, os.WriteFile(filepath.Join(dir, "AGENTS.md"), []byte("# Custom Header\n"), 0644))
-	require.NoError(t, os.WriteFile(filepath.Join(dir, "opencode.json"), []byte(`{"share":"manual"}`), 0644))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "opencode.json"), []byte(`{"share":"manual","model":"example/my-model"}`), 0644))
 
 	_, err := a.Generate(context.Background(), cfg)
 	require.NoError(t, err)
@@ -153,6 +153,7 @@ func TestAdapter_Update_PreservesMergedFiles(t *testing.T) {
 
 	configDoc := readConfigJSON(t, filepath.Join(dir, "opencode.json"))
 	assert.Equal(t, "manual", configDoc["share"])
+	assert.Equal(t, "example/my-model", configDoc["model"])
 	assert.Contains(t, jsonStringSlice(configDoc["instructions"]), ".opencode/rules/autopus/language-policy.md")
 }
 
@@ -194,4 +195,19 @@ func readConfigJSON(t *testing.T, path string) map[string]any {
 	var doc map[string]any
 	require.NoError(t, json.Unmarshal(data, &doc))
 	return doc
+}
+
+func TestOpenCodeSkillsKeepUserModelAndVariant(t *testing.T) {
+	t.Parallel()
+	cfg := config.DefaultFullConfig("model-inherit")
+	a := NewWithRoot(t.TempDir(), WithCLIVersion("2.0.10"))
+	router, err := a.renderRouterSkill(cfg)
+	require.NoError(t, err)
+	dev, ok := renderCustomWorkflowSkill(workflowSpec{Name: "auto-dev"}, cfg)
+	require.True(t, ok)
+	for _, body := range []string{router, skillInvocationNote("auto-review"), dev} {
+		require.Contains(t, body, "--model")
+		require.Contains(t, body, "--variant")
+		require.NotRegexp(t, `(gpt-[0-9]|claude-(opus|sonnet|haiku|fable)-[0-9])`, body)
+	}
 }

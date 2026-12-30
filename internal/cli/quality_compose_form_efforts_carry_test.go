@@ -50,12 +50,12 @@ func TestComposeEffortsCarry_ClaudeEditKeepsTheCodexEfforts(t *testing.T) {
 		q.Providers = map[string]string{config.QualityProviderCodex: "codex-custom"}
 	})
 
-	// 구성 편집, Claude Code, 역할 그룹, 구현 on fable, every later answer kept.
+	// 구성 편집, Claude Code, 역할 그룹, 프론트엔드 QA on fable, every later answer kept.
 	runComposeCarryForms(t, dir, "2\n", "2\n", "\n", "2\n", "\n", "\n", "\n", "2\n", "\n")
 
 	assert.Equal(t, composeEfforts("high", "reviewer"), composeBindLoad(t, dir).Quality.Presets["codex-custom"].Efforts)
-	assert.Equal(t, config.CodexProfile{Model: "gpt-6-astra", Effort: "high"}, readComposeCodexProfile(t, dir, "reviewer"))
-	assert.Equal(t, "fable", readComposeTableClaudeProfile(t, dir, "frontend-specialist").model)
+	assert.Equal(t, config.CodexProfile{}, readComposeCodexProfile(t, dir, "reviewer"))
+	assert.Equal(t, "inherit", readComposeTableClaudeProfile(t, dir, "frontend-specialist").model)
 }
 
 // S20, second file: 모든 도구 같게 over a custom binding with
@@ -64,15 +64,15 @@ func TestComposeEffortsCarry_ClaudeEditKeepsTheCodexEfforts(t *testing.T) {
 func TestComposeEffortsCarry_AllToolsEditKeepsTheBindingsEfforts(t *testing.T) {
 	dir := writeComposeEffortsFixture(t, composeEffortsCustomP)
 
-	// 구성 편집, 모든 도구 같게, 역할 그룹, 구현 kept, 검증·리뷰 on fable.
+	// 구성 편집, 모든 도구 같게, 역할 그룹, 프론트엔드 QA kept, 검증·리뷰 on fable.
 	out, preview := runComposeCarryForms(t, dir, "2\n", "1\n", "\n", "\n", "2\n", "2\n", "\n")
 
-	assert.Equal(t, "sonnet · xhigh", preview["frontend-specialist"]["Claude Code"], "no change mark")
+	assert.Equal(t, "세션 모델", preview["frontend-specialist"]["Claude Code"], "no change mark")
 	assert.NotContains(t, out, ".efforts 옮겨 씀")
 	saved := composeBindLoad(t, dir).Quality
 	assert.Equal(t, map[string]string{"frontend-specialist": "xhigh"}, saved.Presets["custom"].Efforts)
 	assert.Equal(t, "fable", saved.Presets["custom"].Agents["reviewer"])
-	assert.Equal(t, composeTableClaudeCell{model: "sonnet", effort: "xhigh"}, readComposeTableClaudeProfile(t, dir, "frontend-specialist"))
+	assert.Equal(t, composeTableClaudeCell{model: "inherit"}, readComposeTableClaudeProfile(t, dir, "frontend-specialist"))
 	assertGeneratedEqualsTable(t, dir, preview)
 }
 
@@ -88,7 +88,7 @@ func TestComposeEffortsCarry_RefreshKeepsTheEfforts(t *testing.T) {
 	balanced := composeBindLoad(t, dir).Quality.Presets["balanced"]
 	assert.Equal(t, composeBindCurrent("balanced").Agents, balanced.Agents)
 	assert.Equal(t, map[string]string{"reviewer": "high"}, balanced.Efforts)
-	assert.Equal(t, composeTableClaudeCell{model: "claude-opus-5-5", effort: "high"}, readComposeTableClaudeProfile(t, dir, "reviewer"))
+	assert.Equal(t, composeTableClaudeCell{model: "inherit"}, readComposeTableClaudeProfile(t, dir, "reviewer"))
 }
 
 // S20, fourth file: a new custom made from balanced with reviewer at high
@@ -98,17 +98,17 @@ func TestComposeEffortsCarry_NewCustomCarriesTheBindingsEfforts(t *testing.T) {
 		withComposeEfforts(q, "balanced", map[string]string{"reviewer": "high"})
 	})
 
-	// 구성 편집, 모든 도구 같게, 역할 그룹, 구현 on haiku, 검증·리뷰 kept.
+	// 구성 편집, 모든 도구 같게, 역할 그룹, 프론트엔드 QA on haiku, 검증·리뷰 kept.
 	out, preview := runComposeCarryForms(t, dir, "2\n", "1\n", "\n", "5\n", "\n", "2\n", "\n")
 
 	assert.Contains(t, out, "  quality.presets.custom 새로 씀 (4개 에이전트)\n  quality.presets.custom.efforts 옮겨 씀 (1개 에이전트)\n")
 	// reviewer's explicit effort leaves the standard placement, yet it keeps
 	// the top-rung model before and after the edit.
-	assert.Equal(t, "opus-5-5 · high", preview["reviewer"]["Claude Code"])
-	assert.Equal(t, "6-astra · high", preview["reviewer"]["Codex"])
+	assert.Equal(t, "opus*", preview["reviewer"]["Claude Code"])
+	assert.Equal(t, "세션 모델", preview["reviewer"]["Codex"])
 	assert.Equal(t, map[string]string{"reviewer": "high"}, composeBindLoad(t, dir).Quality.Presets["custom"].Efforts)
-	assert.Equal(t, composeTableClaudeCell{model: "claude-opus-5-5", effort: "high"}, readComposeTableClaudeProfile(t, dir, "reviewer"))
-	assert.Equal(t, config.CodexProfile{Model: "gpt-6-astra", Effort: "high"}, readComposeCodexProfile(t, dir, "reviewer"))
+	assert.Equal(t, composeTableClaudeCell{model: "opus"}, readComposeTableClaudeProfile(t, dir, "reviewer"))
+	assert.Equal(t, config.CodexProfile{}, readComposeCodexProfile(t, dir, "reviewer"))
 }
 
 // S20, fifth file: an edit back to the balanced default tiers over a custom
@@ -132,7 +132,7 @@ func TestComposeEffortsCarry_BuiltinResultStaysOnCustom(t *testing.T) {
 	assert.Equal(t, composeBindCurrent("balanced").Agents, saved.Presets["custom"].Agents)
 	assert.Equal(t, map[string]string{"frontend-specialist": "xhigh"}, saved.Presets["custom"].Efforts)
 	assert.Equal(t, before, rawQualityOf(t, readBlockFixture(t, dir)).Presets["balanced"])
-	assert.Equal(t, "xhigh", readComposeTableClaudeProfile(t, dir, "frontend-specialist").effort)
+	assert.Empty(t, readComposeTableClaudeProfile(t, dir, "frontend-specialist").effort)
 }
 
 // S20, third file's copy: per-agent edits that reach the latest balanced

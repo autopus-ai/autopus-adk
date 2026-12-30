@@ -12,41 +12,9 @@ import (
 	"github.com/insajin/autopus-adk/pkg/config"
 )
 
-// The Claude review provider model and the Claude Code preset are separate
-// settings; these are the lines that say so, as the operator reads them.
-const (
-	claudeReviewLineDefault = "리뷰 provider claude 모델 = claude-opus-5-5 " +
-		"(Claude Code 프리셋과 별개 설정 · 변경: auto quality review model claude <model>)"
-	claudeReviewLineFormerOpus = "리뷰 provider claude 모델 = opus " +
-		"(Claude Code 프리셋과 별개 설정 · 변경: auto quality review model claude <model>)"
-	claudeReviewWarnCustom = "주의: Claude Code 프리셋 claude-custom의 최상위 등급은 fable인데 " +
-		"리뷰 provider claude 모델은 claude-opus-5-5입니다. 별개 설정이며 auto quality review model claude <model>로 바꿉니다."
-	claudeReviewWarnFormer = "주의: Claude Code 프리셋 balanced의 최상위 등급은 opus인데 " +
-		"리뷰 provider claude 모델은 claude-fable-5-1입니다. 별개 설정이며 auto quality review model claude <model>로 바꿉니다."
-	claudeFormerDefaultNotice = "참고: claude 리뷰 provider 모델이 이전 버전 기본값 claude-fable-5-1입니다. " +
-		"현재 기본값은 claude-opus-5-5이며 auto quality review model claude <model>로 바꿀 수 있습니다."
-)
+const claudeReviewLineDefault = "리뷰 provider claude 모델 = CLI 사용자 설정"
 
-// claudeFormerDefaultArgs is the Fable review default v0.50.116-v0.50.133
-// shipped; claudeFormerOpusArgs is the older Opus one.
-var (
-	claudeFormerDefaultArgs = []string{"--print", "--model", "claude-fable-5-1", "--effort", "max"}
-	claudeFormerOpusArgs    = []string{"--print", "--model", "opus", "--effort", "max"}
-)
-
-// claudeAllFableConfig is a mismatched setup: quality.providers.claude names
-// a custom preset with every agent on fable, while the review provider keeps
-// the shipped claude-opus-5-5.
-func claudeAllFableConfig() *config.HarnessConfig {
-	cfg := config.DefaultFullConfig("p")
-	agents := map[string]string{}
-	for _, name := range config.CanonicalAgentNames() {
-		agents[name] = "fable"
-	}
-	cfg.Quality.Presets["claude-custom"] = config.QualityPreset{Agents: agents}
-	cfg.Quality.Providers = map[string]string{config.QualityProviderClaude: "claude-custom"}
-	return cfg
-}
+var claudeFormerDefaultArgs = []string{"--print", "--model", "claude-fable-5-1", "--effort", "max"}
 
 func withClaudeArgs(cfg *config.HarnessConfig, args []string) *config.HarnessConfig {
 	entry := cfg.Orchestra.Providers["claude"]
@@ -68,11 +36,10 @@ func TestClaudeReviewModelLine_NamesTheSeparateReviewModel(t *testing.T) {
 		cfg  *config.HarnessConfig
 		want string
 	}{
-		{"shipped default agrees with the preset top tier", config.DefaultFullConfig("p"), claudeReviewLineDefault},
-		{"all-fable custom preset with the opus review model warns", claudeAllFableConfig(), claudeReviewWarnCustom},
-		{"former fable review model under balanced warns", withClaudeArgs(config.DefaultFullConfig("p"), claudeFormerDefaultArgs), claudeReviewWarnFormer},
-		{"former opus review model agrees with balanced", withClaudeArgs(config.DefaultFullConfig("p"), claudeFormerOpusArgs), claudeReviewLineFormerOpus},
-		{"model-less print names no model", withClaudeArgs(config.DefaultFullConfig("p"), []string{"--print"}), ""},
+		{"default uses the CLI", config.DefaultFullConfig("p"), claudeReviewLineDefault},
+		{"explicit Fable", withClaudeArgs(config.DefaultFullConfig("p"), claudeFormerDefaultArgs), "리뷰 provider claude 모델 = claude-fable-5-1"},
+		{"explicit Opus", withClaudeArgs(config.DefaultFullConfig("p"), []string{"--print", "--model", "opus"}), "리뷰 provider claude 모델 = opus"},
+		{"model-less print", withClaudeArgs(config.DefaultFullConfig("p"), []string{"--print"}), claudeReviewLineDefault},
 		{"orchestra off has no review provider", disabled, ""},
 		{"backend-routed provider has no CLI model", routed, ""},
 	}
@@ -85,57 +52,15 @@ func TestClaudeReviewModelLine_NamesTheSeparateReviewModel(t *testing.T) {
 	}
 }
 
-func TestClaudeReviewFormerDefaultNotice_NamesModelDefaultAndCommand(t *testing.T) {
-	t.Parallel()
-	text := composeTextFor("ko")
-
-	var out bytes.Buffer
-	writeClaudeReviewFormerDefaultNotice(&out, "", withClaudeArgs(config.DefaultFullConfig("p"), claudeFormerDefaultArgs), text)
-	assert.Equal(t, claudeFormerDefaultNotice+"\n", out.String())
-
-	withJSON := append(append([]string(nil), claudeFormerDefaultArgs...), "--output-format", "json")
-	out.Reset()
-	writeClaudeReviewFormerDefaultNotice(&out, "", withClaudeArgs(config.DefaultFullConfig("p"), withJSON), text)
-	assert.Equal(t, claudeFormerDefaultNotice+"\n", out.String(), "the #267 output-format piece does not hide it")
-
-	// The Opus former defaults already run the current default's model, so
-	// they get no notice; neither does anything that is no former default.
-	for _, args := range [][]string{
-		claudeFormerOpusArgs, {"--print", "--model", "opus", "--effort", "high"},
-		config.DefaultClaudeProviderEntry().Args, {"--print"}, {"--print", "--model", "opus"},
-	} {
-		out.Reset()
-		writeClaudeReviewFormerDefaultNotice(&out, "", withClaudeArgs(config.DefaultFullConfig("p"), args), text)
-		assert.Empty(t, out.String(), "%v", args)
-	}
-}
-
-// A non-preview, non-interactive update over the former Fable default keeps
-// the stored argv and names the move to the balanced reviewer model once,
-// which replaces the former-default notice; a preview prints nothing of it.
-func TestUpdate_FormerDefaultClaudeReviewModel_NoticesAndKeepsFable(t *testing.T) {
+func TestUpdate_ExplicitClaudeReviewProviderRemainsIndependent(t *testing.T) {
 	newComposeUpdateRun(t, false, "")
 	dir, cfg := composeSessionProject(t, "D")
 	require.NoError(t, config.Save(dir, withClaudeArgs(cfg, claudeFormerDefaultArgs)))
-	const move = "claude 리뷰 model claude-fable-5-1 · max → claude-opus-5-5 · max (preset의 reviewer model)"
-
-	preview, err := runComposeUpdate(t, driverFailingReader{t}, "--dir", dir, "--plan")
-	require.NoError(t, err, preview)
-	assert.NotContains(t, preview, move)
-
 	out, err := runComposeUpdate(t, driverFailingReader{t}, "--dir", dir, "--yes")
 	require.NoError(t, err, out)
-	assert.Equal(t, 1, strings.Count(out, move), out)
-	assert.NotContains(t, out, claudeFormerDefaultNotice)
-
 	updated, err := config.Load(dir)
 	require.NoError(t, err)
-	// The model stays; only the #267 output-format piece is added.
-	assert.Equal(t, append(append([]string(nil), claudeFormerDefaultArgs...), "--output-format", "json"), updated.Orchestra.Providers["claude"].Args)
-
-	again, err := runComposeUpdate(t, driverFailingReader{t}, "--dir", dir, "--yes")
-	require.NoError(t, err, again)
-	assert.Equal(t, 1, strings.Count(again, move), "the notice repeats while the model stays")
+	assert.Equal(t, []string{"--print", "--model", "claude-fable-5-1", "--effort", "max", "--output-format", "json"}, updated.Orchestra.Providers["claude"].Args)
 }
 
 // An interactive update draws the review model line under the table.
@@ -151,7 +76,7 @@ func TestUpdateCompose_InteractiveTableNamesTheClaudeReviewModel(t *testing.T) {
 	assert.Equal(t, 1, strings.Count(out, claudeReviewLineDefault+"\n"), out)
 }
 
-func TestQualityShow_NamesTheClaudeReviewModelAndWarnsOnMismatch(t *testing.T) {
+func TestQualityShow_NamesTheConfiguredClaudeReviewModel(t *testing.T) {
 	originalLanguage := composeLanguage
 	t.Cleanup(func() { composeLanguage = originalLanguage })
 	composeLanguage = func() string { return "ko" }
@@ -161,8 +86,7 @@ func TestQualityShow_NamesTheClaudeReviewModelAndWarnsOnMismatch(t *testing.T) {
 		want string
 	}{
 		"default":      {config.DefaultFullConfig("p"), claudeReviewLineDefault},
-		"mismatch":     {claudeAllFableConfig(), claudeReviewWarnCustom},
-		"former fable": {withClaudeArgs(config.DefaultFullConfig("p"), claudeFormerDefaultArgs), claudeReviewWarnFormer},
+		"former fable": {withClaudeArgs(config.DefaultFullConfig("p"), claudeFormerDefaultArgs), "리뷰 provider claude 모델 = claude-fable-5-1"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			dir := t.TempDir()

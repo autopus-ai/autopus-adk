@@ -36,8 +36,8 @@ func TestReactApplyCmd_ForceFlagSkipsPrompt(t *testing.T) {
 
 	out, err := executeReact(t, "apply", "909", "--force")
 	require.NoError(t, err)
-	assert.NotContains(t, out, "Proceed with applying fix?")
-	assert.Contains(t, out, "Delegate to debugger agent")
+	assert.NotContains(t, out, "[y/N]")
+	assert.Contains(t, out, "909.md")
 }
 
 // --quiet must reach runReactCheck and suppress the no-failure notice.

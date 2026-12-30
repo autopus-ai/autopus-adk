@@ -16,16 +16,23 @@ import (
 	"github.com/insajin/autopus-adk/pkg/config"
 )
 
-// writeReviewRL writes RL (B1): R3 with the code default CLI providers.
+// writeReviewRL writes RL (B1): R3 with explicit CLI model flags.
 func writeReviewRL(t *testing.T, edits ...func(*config.HarnessConfig)) string {
 	t.Helper()
 	return writeReviewR3(t, append([]func(*config.HarnessConfig){reviewRLConfig}, edits...)...)
 }
 
-// reviewRLConfig is RL: R3 with the code default CLI providers, none of them
-// OMP-backed.
+// RL exercises editing existing flags, unlike a fresh model-free project.
 func reviewRLConfig(cfg *config.HarnessConfig) {
 	cfg.Orchestra.Providers = config.DefaultFullConfig("p").Orchestra.Providers
+	claude := cfg.Orchestra.Providers["claude"]
+	claude.Args = []string{"--print", "--model", "claude-opus-5-5", "--effort", "max", "--output-format", "json"}
+	claude.ModelPolicy = config.ProviderModelPolicyPinned
+	cfg.Orchestra.Providers["claude"] = claude
+	codex := cfg.Orchestra.Providers["codex"]
+	codex.Args = []string{"exec", "--json", "--sandbox", "workspace-write", "-m", "gpt-6-astra", "-c", `model_reasoning_effort="max"`}
+	codex.ModelPolicy = config.ProviderModelPolicyPinned
+	cfg.Orchestra.Providers["codex"] = codex
 }
 
 // replaceReviewFile edits dir's autopus.yaml text, failing when old is absent.

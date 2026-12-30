@@ -26,7 +26,7 @@ func (c *HarnessConfig) validateModelSelectionConfig() error {
 				provider,
 			)
 		}
-		if !c.Quality.isKnownQualityMode(preset) {
+		if !c.Quality.IsKnownQualityMode(preset) {
 			return fmt.Errorf(
 				"quality.providers[%s] %q is not defined in quality.presets",
 				provider,
@@ -46,6 +46,9 @@ func (c *HarnessConfig) validateModelSelectionConfig() error {
 		return err
 	}
 	for providerName, provider := range c.Orchestra.Providers {
+		if err := validateReviewModels(providerName, provider); err != nil {
+			return err
+		}
 		if provider.ModelPolicy != "" && provider.ModelPolicy != ProviderModelPolicyQuality && provider.ModelPolicy != ProviderModelPolicyPinned {
 			return fmt.Errorf("orchestra.providers[%q].model_policy %q is invalid: must be quality or pinned", providerName, provider.ModelPolicy)
 		}

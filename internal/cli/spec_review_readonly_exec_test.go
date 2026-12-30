@@ -43,7 +43,7 @@ func assertNoWideningArgv(t *testing.T, command []string) {
 // only the runtime items of the Execution Boundary Contract.
 func TestAssembleSpecReviewProviders_ExecutesProjectedArgvPlusRuntimeItems(t *testing.T) {
 	evidence := installReadOnlyArgvRecorders(t, "claude", "codex", "agy")
-	countCodexCatalogProbes(t)
+	countCodexDefaultsReads(t)
 
 	set, err := assembleSpecReviewProviders(context.Background(), specReviewProviderRequest{Config: fDefaultSpecReviewConfig(), RequestedTimeout: 30})
 
@@ -84,11 +84,11 @@ func TestAssembleSpecReviewProviders_ExecutesProjectedArgvPlusRuntimeItems(t *te
 }
 
 // S1 discriminator: a quality codex with empty args gets "exec --sandbox
-// workspace-write" seeded by the capability step; the projection runs after
+// workspace-write" seeded by provider assembly; the projection runs after
 // it, so exactly one sandbox item, "--sandbox read-only", executes.
 func TestAssembleSpecReviewProviders_SeededCodexSandboxIsProjected(t *testing.T) {
 	installReadOnlyArgvRecorders(t, "codex")
-	installRuntimeCodexCatalogFixture(t)
+	t.Setenv("CODEX_HOME", t.TempDir())
 	cfg := fDefaultSpecReviewConfig()
 	cfg.Orchestra.Providers["codex"] = config.ProviderEntry{
 		Binary: "codex", ModelPolicy: config.ProviderModelPolicyQuality, Subprocess: config.SubprocessProvConf{SchemaFlag: "--output-schema"},
@@ -144,7 +144,7 @@ func TestAssembleSpecReviewProviders_WithoutConfigProjectsBuiltInProviders(t *te
 // S3: the judge gets the same gate and projection on both resolution paths.
 func TestAssembleSpecReviewJudge_ProjectsBothResolutionPaths(t *testing.T) {
 	installReadOnlyArgvRecorders(t, "claude", "codex", "agy")
-	probes := countCodexCatalogProbes(t)
+	probes := countCodexDefaultsReads(t)
 	pClaude := withClaudeReadOnlySuffix("--print", "--model", "claude-fable-5-1", "--effort", "max")
 	cfg := fDefaultSpecReviewConfig()
 
@@ -196,10 +196,9 @@ func TestAssembleSpecReviewJudge_UnsupportedJudgeNamesGateKey(t *testing.T) {
 	assert.Nil(t, judge, "without config a judge that is not a reviewer cannot be resolved")
 }
 
-// INV-13: a separately resolved judge is gated before the codex capability
-// step, so a rejected wrapper judge never reaches the "debug models" probe.
-func TestAssembleSpecReviewJudge_RejectedCodexJudgeNeverProbesCatalog(t *testing.T) {
-	probes := countCodexCatalogProbes(t)
+// An unsupported judge binary must be rejected before reading any settings.
+func TestAssembleSpecReviewJudge_RejectedCodexJudgeNeverReadsUserSettings(t *testing.T) {
+	probes := countCodexDefaultsReads(t)
 	cfg := fDefaultSpecReviewConfig()
 	editProvider(cfg, "codex", func(e *config.ProviderEntry) {
 		e.Binary, e.ModelPolicy = filepath.Join(t.TempDir(), "codex-wrapper"), config.ProviderModelPolicyQuality

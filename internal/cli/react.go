@@ -67,14 +67,14 @@ func newReactApplyCmd() *cobra.Command {
 
 	cmd := &cobra.Command{
 		Use:   "apply <run-id>",
-		Short: "분석 보고서를 기반으로 수정 적용",
+		Short: "CI 실패 보고서에서 수정할 문제 확인",
 		Args:  cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runReactApply(cmd, args[0], force)
 		},
 	}
 
-	cmd.Flags().BoolVar(&force, "force", false, "확인 없이 즉시 적용")
+	cmd.Flags().BoolVar(&force, "force", false, "확인 없이 수정 안내 출력")
 	return cmd
 }
 
@@ -215,7 +215,7 @@ func runReactApply(cmd *cobra.Command, runID string, force bool) error {
 	fmt.Fprintln(out, extractReportSummary(string(data)))
 
 	if !force {
-		fmt.Fprint(out, "\nProceed with applying fix? [y/N] ")
+		fmt.Fprint(out, "\nShow the next step for this failure? [y/N] ")
 		scanner := bufio.NewScanner(os.Stdin)
 		scanner.Scan()
 		answer := strings.TrimSpace(strings.ToLower(scanner.Text()))
@@ -225,21 +225,7 @@ func runReactApply(cmd *cobra.Command, runID string, force bool) error {
 		}
 	}
 
-	// Stash current changes before applying
-	if err := exec.Command("git", "stash").Run(); err != nil {
-		fmt.Fprintf(out, "Warning: git stash failed: %v\n", err)
-	} else {
-		fmt.Fprintln(out, "Current changes stashed.")
-	}
-
-	fmt.Fprintln(out, "Fix context set up. Delegate to debugger agent for actual fix logic.")
-
-	// Restore stashed changes after fix is delegated.
-	if err := exec.Command("git", "stash", "pop").Run(); err != nil {
-		fmt.Fprintf(out, "Note: run `git stash pop` to restore your stashed changes.\n")
-	} else {
-		fmt.Fprintln(out, "Stashed changes restored.")
-	}
+	fmt.Fprintf(out, "Use %s to reproduce the failure, fix it in this session and rerun the failing check.\n", reportPath)
 
 	return nil
 }

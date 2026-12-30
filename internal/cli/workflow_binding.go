@@ -271,9 +271,9 @@ func canonicalReceiptHash(value string) bool {
 }
 
 func validateWorkflowQualityBinding(binding workflow.QualityBinding) error {
-	for phase := range teamPhaseRoles {
+	for _, phase := range teamAgentPhases {
 		value, ok := binding.Phases[phase]
-		if !ok || value.Model == "" || value.Effort == "" {
+		if !ok || value.Model != "" || (value.Effort != "" && !isValidEffort(EffortValue(value.Effort))) {
 			return fmt.Errorf("invalid phase binding %q", phase)
 		}
 	}

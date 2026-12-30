@@ -17,7 +17,7 @@ func newQualityReviewModelCmd(apply *bool, deps ompPlatformDependencies) *cobra.
 	var dryRun bool
 	cmd := &cobra.Command{
 		Use:   "model <provider> <model>",
-		Short: "Change one review provider's model, and its effort with --effort",
+		Short: "Edit the shared orchestra provider. Use code or spec for review-only changes.",
 		Args:  cobra.ExactArgs(2),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runQualityReviewModel(cmd, apply, deps, args[0], args[1], effort, dryRun)

@@ -139,45 +139,13 @@ func TestQualityPresetNameAllowsBoundedIdentifiers(t *testing.T) {
 	}
 }
 
-func TestCodexProfilesUseCodexProviderMode(t *testing.T) {
-	t.Parallel()
-
-	balancedGlobalCodexUltra := DefaultFullConfig("codex-ultra").Quality
-	balancedGlobalCodexUltra.Providers = map[string]string{
-		QualityProviderClaude: "balanced",
-		QualityProviderCodex:  "ultra",
+func TestCodexProviderModeLeavesNativeModelToTheSession(t *testing.T) {
+	for _, mode := range []string{"balanced", "ultra"} {
+		q := DefaultFullConfig("inherit").Quality
+		q.Providers = map[string]string{QualityProviderCodex: mode}
+		require.Equal(t, mode, q.EffectiveMode(QualityProviderCodex))
+		require.Equal(t, CodexProfile{}, q.CodexSupervisorProfile())
+		require.Equal(t, CodexProfile{}, q.CodexOrchestraProfile())
+		require.Equal(t, CodexProfile{}, q.CodexAgentProfile("reviewer", "opus", "medium"))
 	}
-	assert.Equal(t,
-		CodexProfile{Model: CodexAstraModel, Effort: CodexEffortUltra},
-		balancedGlobalCodexUltra.CodexSupervisorProfile(),
-	)
-	assert.Equal(t,
-		CodexProfile{Model: CodexSolModel, Effort: CodexEffortXHigh},
-		balancedGlobalCodexUltra.CodexAgentProfile("executor", "sonnet", "medium"),
-	)
-	assert.Equal(t,
-		CodexProfile{Model: CodexAstraModel, Effort: CodexEffortMax},
-		balancedGlobalCodexUltra.CodexOrchestraProfile(),
-	)
-	assert.Equal(t,
-		CodexProfile{Model: CodexAstraModel, Effort: CodexEffortMax},
-		balancedGlobalCodexUltra.CodexAgentProfile("planner", "opus", "medium"),
-	)
-
-	ultraGlobalCodexBalanced := DefaultFullConfig("codex-balanced").Quality
-	ultraGlobalCodexBalanced.Default = "ultra"
-	ultraGlobalCodexBalanced.Providers = map[string]string{
-		QualityProviderClaude: "ultra",
-		QualityProviderCodex:  "balanced",
-	}
-	assert.Equal(t,
-		CodexProfile{Model: CodexAstraModel, Effort: CodexEffortXHigh},
-		ultraGlobalCodexBalanced.CodexSupervisorProfile(),
-	)
-	// tester takes the native balanced placement even though the global default
-	// is ultra, so the codex-scoped preset is what decided the policy.
-	assert.Equal(t,
-		CodexProfile{Model: CodexLunaModel, Effort: CodexEffortMax},
-		ultraGlobalCodexBalanced.CodexAgentProfile("tester", "opus", "medium"),
-	)
 }

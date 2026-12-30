@@ -57,7 +57,7 @@ func TestComposeToolPlanner_CodexEditWritesTheProviderBinding(t *testing.T) {
 	assert.Equal(t, []string{
 		"quality.presets.codex-custom 새로 씀 (4개 에이전트)",
 		"quality.providers.codex 없음 → codex-custom",
-		"codex-custom은 balanced 표준 배치를 받지 않음",
+		"codex-custom에 기존 balanced 대신 새 등급을 저장합니다",
 		composeToolBlockNotice,
 		"quality.providers는 v0.50.88보다 오래된 auto가 읽지 않습니다",
 	}, plan.Changes)
@@ -97,9 +97,9 @@ func TestComposeToolPlanner_AppliedCodexEditGeneratesItsTable(t *testing.T) {
 	cmd, _ := newComposeTestCommand()
 	require.NoError(t, applyQualityHarnessWith(cmd, dir, run.cfg, "auto quality --apply", run.snapshot))
 
-	assert.Equal(t, config.CodexProfile{Model: "gpt-6-luna", Effort: "max"}, readComposeCodexProfile(t, dir, "reviewer"))
-	assert.Equal(t, config.CodexProfile{Model: "gpt-6-luna", Effort: "max"}, readComposeCodexProfile(t, dir, "frontend-specialist"))
-	assert.Equal(t, composeTableClaudeCell{model: "claude-opus-5-5", effort: "max"},
+	assert.Equal(t, config.CodexProfile{}, readComposeCodexProfile(t, dir, "reviewer"))
+	assert.Equal(t, config.CodexProfile{}, readComposeCodexProfile(t, dir, "frontend-specialist"))
+	assert.Equal(t, composeTableClaudeCell{model: "inherit"},
 		readComposeTableClaudeProfile(t, dir, "reviewer"))
 }
 
@@ -138,7 +138,7 @@ func TestComposeToolPlanner_PresetKindAndProviderLines(t *testing.T) {
 	boundLines := plan(bound)
 	assert.Equal(t, "quality.presets.codex-custom 고쳐 씀 (4개 에이전트)", boundLines[0])
 	assert.NotContains(t, boundLines, "quality.providers.codex codex-custom → codex-custom")
-	assert.NotContains(t, boundLines, "codex-custom은 balanced 표준 배치를 받지 않음")
+	assert.NotContains(t, boundLines, "codex-custom에 기존 balanced 대신 새 등급을 저장합니다")
 	unboundLines := plan(unbound)
 	assert.Equal(t, "quality.presets.codex-custom 덮어씀 (4개 에이전트)", unboundLines[0])
 	assert.Contains(t, unboundLines, "quality.providers.codex 없음 → codex-custom")

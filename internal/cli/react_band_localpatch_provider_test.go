@@ -41,15 +41,15 @@ func TestBandConfinedProvider_Resolve_SubprocessClaude(t *testing.T) {
 		head    []string
 	}{
 		{"key with OMP claude takes the model rule", lpHarness("claude", "claude", "", allOMP),
-			[]string{"--print", "--model", "claude-fable-5-1", "--effort", "max"}},
+			[]string{"--print", "--model", "claude-fable-5-1"}},
 		{"key wins over diagnosis_provider codex", lpHarness(" claude ", "claude", "codex", allOMP),
-			[]string{"--print", "--model", "claude-fable-5-1", "--effort", "max"}},
+			[]string{"--print", "--model", "claude-fable-5-1"}},
 		{"OMP model of another provider keeps the default", lpHarness("claude", "", "", map[string]config.ProviderEntry{"claude": lpOMPEntry("openai/gpt-5.5")}),
-			[]string{"--print", "--model", config.ClaudeOpusModel, "--effort", "max"}},
+			[]string{"--print", "--permission-mode"}},
 		{"OMP alias model keeps the default", lpHarness("claude", "", "", map[string]config.ProviderEntry{"claude": lpOMPEntry("anthropic/sonnet")}),
-			[]string{"--print", "--model", config.ClaudeOpusModel, "--effort", "max"}},
+			[]string{"--print", "--permission-mode"}},
 		{"no claude entry takes the shipped default", lpHarness("claude", "", "", nil),
-			[]string{"--print", "--model", config.ClaudeOpusModel, "--effort", "max"}},
+			[]string{"--print", "--permission-mode"}},
 		{"key with a subprocess entry takes the entry", lpHarness("claude", "", "", map[string]config.ProviderEntry{"claude": subprocess}),
 			[]string{"--print", "--model", "sonnet"}},
 		{"no key: 001's selection of a subprocess claude", lpHarness("", "claude", "", map[string]config.ProviderEntry{"claude": subprocess}),
@@ -185,7 +185,7 @@ func TestBandConfinedProvider_Request_ConfinedSubprocess(t *testing.T) {
 	assert.Equal(t, workDir+"\n", fake.record(t, "cwd"))
 	assert.Equal(t, "prompt text", fake.record(t, "stdin"))
 	argv := strings.Split(strings.TrimSuffix(fake.record(t, "argv"), "\n"), "\n")
-	assert.Equal(t, []string{"--print", "--model", "claude-opus-5-5", "--effort", "max"}, argv[:5])
+	assert.Equal(t, []string{"--print", "--model", "claude-opus-5-5"}, argv[:3])
 	assert.NotContains(t, argv, "--add-dir")
 	for _, line := range strings.Split(fake.record(t, "env"), "\n") {
 		name, _, _ := strings.Cut(line, "=")

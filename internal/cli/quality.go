@@ -22,7 +22,7 @@ func newQualityCmdWithOMPDependencies(deps ompPlatformDependencies) *cobra.Comma
 	var apply bool
 	cmd := &cobra.Command{
 		Use:   "quality [preset]",
-		Short: "Choose quality modes and OMP agent models",
+		Short: "Use tool settings and optionally override code or SPEC review",
 		Long:  qualityCmdLong,
 		Args:  cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
@@ -33,6 +33,18 @@ func newQualityCmdWithOMPDependencies(deps ompPlatformDependencies) *cobra.Comma
 		},
 	}
 	cmd.PersistentFlags().BoolVar(&apply, "apply", false, "Apply the saved quality or supervisor policy to this project's harness files")
+	cmd.AddCommand(&cobra.Command{
+		Use:   "legacy",
+		Short: "Edit legacy preset metadata, existing OMP pins and shared review providers",
+		Args:  cobra.NoArgs,
+		RunE: func(cmd *cobra.Command, _ []string) error {
+			dir, cfg, err := loadQualityConfig(cmd)
+			if err != nil {
+				return err
+			}
+			return runQualityComposeEntry(cmd, dir, cfg, apply, deps)
+		},
+	})
 	cmd.AddCommand(newQualityShowCmd())
 	cmd.AddCommand(newQualitySetCmd(&apply))
 	cmd.AddCommand(newQualityProviderCmd(&apply))
@@ -45,9 +57,9 @@ func newQualitySupervisorCmd(apply *bool) *cobra.Command {
 	return &cobra.Command{
 		Use:     "supervisor <inherit|quality>",
 		Aliases: []string{"model"},
-		Short:   "Choose whether Codex inherits the user model or follows quality mode",
-		Long: "Choose ownership of the primary Codex session model. `inherit` removes a known Autopus-managed root profile; " +
-			"`quality` uses the selected quality profile. Explicit user-owned model settings remain preserved.",
+		Short:   "Use the Codex session model, preserving user-owned overrides",
+		Long: "Use `inherit` to remove a known Autopus-managed root profile. " +
+			"The legacy `quality` spelling also inherits the session. Explicit user-owned model settings remain preserved.",
 		Args: cobra.ExactArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runQualitySupervisorSet(cmd, args[0], apply != nil && *apply)
@@ -130,22 +142,27 @@ func runQualitySupervisorSet(cmd *cobra.Command, policy string, apply bool) erro
 	if err := saveQualitySupervisorPolicy(dir, cfg, policy); err != nil {
 		return err
 	}
-	fmt.Fprintf(cmd.OutOrStdout(), "quality.supervisor_model_policy = %s\n", policy)
+	fmt.Fprintf(cmd.OutOrStdout(), "quality.supervisor_model_policy = %s\n", cfg.Quality.EffectiveSupervisorModelPolicy())
 	if apply {
 		return applyQualityHarness(cmd, dir, cfg, "auto quality supervisor "+policy+" --apply")
 	}
 	return nil
 }
 
-// runQualityInteractive is `auto quality` without arguments: the composition
-// step comes first and still reaches every existing editor
-// (SPEC-MODELUX-001 REQ-MUX-16).
-func runQualityInteractive(cmd *cobra.Command, apply bool, deps ompPlatformDependencies) error {
+// Normal model selection is limited to review overrides. Legacy preset
+// editing remains a separate command for existing projects and scripts.
+func runQualityInteractive(cmd *cobra.Command, apply bool, _ ompPlatformDependencies) error {
 	dir, cfg, err := loadQualityConfig(cmd)
 	if err != nil {
 		return err
 	}
-	return runQualityComposeEntry(cmd, dir, cfg, apply, deps)
+	if !qualityComposeInteractive(cmd) {
+		if hint := reviewHint(cfg, composeLanguage()); hint != "" {
+			fmt.Fprintln(cmd.ErrOrStderr(), hint)
+		}
+		return errQualityNeedsTerminal
+	}
+	return runScopedReviewMenu(cmd, dir, cfg, apply)
 }
 
 func loadQualityConfig(cmd *cobra.Command) (string, *config.HarnessConfig, error) {
@@ -189,7 +206,7 @@ func validateQualityChoice(cfg *config.HarnessConfig, preset string) error {
 			preset,
 		)
 	}
-	if _, ok := cfg.Quality.Presets[preset]; ok {
+	if cfg.Quality.IsKnownQualityMode(preset) {
 		return nil
 	}
 	return fmt.Errorf("unknown quality preset %q (available: %s)", preset, strings.Join(orderedQualityPresets(cfg), ", "))
@@ -199,10 +216,8 @@ func orderedQualityPresets(cfg *config.HarnessConfig) []string {
 	seen := make(map[string]bool, len(cfg.Quality.Presets))
 	var ordered []string
 	for _, name := range []string{"ultra", "balanced"} {
-		if _, ok := cfg.Quality.Presets[name]; ok {
-			ordered = append(ordered, name)
-			seen[name] = true
-		}
+		ordered = append(ordered, name)
+		seen[name] = true
 	}
 	var rest []string
 	for name := range cfg.Quality.Presets {

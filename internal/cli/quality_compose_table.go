@@ -4,8 +4,6 @@ import (
 	"errors"
 	"strings"
 
-	"github.com/insajin/autopus-adk/pkg/adapter"
-	"github.com/insajin/autopus-adk/pkg/adapter/codex"
 	"github.com/insajin/autopus-adk/pkg/config"
 	"github.com/insajin/autopus-adk/pkg/detect"
 )
@@ -36,14 +34,6 @@ type composeTableClaudeCell struct {
 	model, effort string
 }
 
-// composeTableCodexCell is the resolution the Codex agent template renders. A
-// refused cell is a resolution error: the template, and with it the whole
-// Codex generation, fails.
-type composeTableCodexCell struct {
-	resolution config.CodexProfileResolution
-	refused    bool
-}
-
 // composeTableOMPCell is the requested route of the OMP agent serving an agent:
 // the first candidate before OMP's own catalog is consulted. The zero value
 // means no profile is selected, so OMP keeps its platform default.
@@ -57,138 +47,68 @@ type composeTableRow struct {
 	agent  string
 	tier   composeTableTierCell
 	claude composeTableClaudeCell
-	codex  composeTableCodexCell
+	codex  config.CodexProfile
 	omp    composeTableOMPCell
 }
 
-// composeTable holds the raw values of one composition table: every canonical
-// agent's cells and the column and footer facts, computed from one config and
-// one Codex catalog snapshot. Raw values, not their notation, decide whether a
-// cell changed, and they are what the generators write.
+// The preview shows inherited tool settings and explicit reviewer models.
 type composeTable struct {
-	platforms         []string
-	claudeOverride    string
-	codexOverride     string
-	ompRoutes         bool
-	catalogRead       bool
-	supervisor        config.CodexProfileResolution
-	supervisorManaged bool
-	rows              []composeTableRow
-	// reaFallbackFilter, when set, keeps the analysis-rung fallback lines the
-	// run has not printed yet; a table outside a run prints them all.
-	reaFallbackFilter func([]adapter.ReaFallback) []adapter.ReaFallback
+	platforms      []string
+	claudeOverride string
+	codexOverride  string
+	ompRoutes      bool
+	rows           []composeTableRow
 }
 
-// buildComposeTable computes the table through the functions the generators
-// call with the arguments they pass: the full quality section (each resolver
-// applies its own provider view), the embedded agent sources, and the run's
-// catalog snapshot. Callers pass the snapshot captureComposeSnapshot froze,
-// because the same run's generation reads exactly that snapshot.
+// Use the same reviewer settings as generation. Catalog data is reserved
+// for explicit provider selection and never changes the native role cells.
 func buildComposeTable(
 	cfg *config.HarnessConfig,
-	snapshot driftGenerationSnapshot,
+	_ driftGenerationSnapshot,
 	sources map[string]composeAgentSource,
 ) composeTable {
 	quality := cfg.Quality
-	catalog := snapshot.codexCatalog
 	table := composeTable{
 		claudeOverride: composeTableProviderOverride(quality, config.QualityProviderClaude),
 		codexOverride:  composeTableProviderOverride(quality, config.QualityProviderCodex),
-		ompRoutes:      cfg.RoleModelPolicy.Profile != "",
+		ompRoutes:      cfg.RoleModelPolicy.Profile != "" || len(cfg.RoleModelPolicy.Agents) > 0,
 	}
 	for _, platform := range composeTablePlatforms {
 		if containsPlatform(cfg.Platforms, platform) {
 			table.platforms = append(table.platforms, platform)
 		}
 	}
-	if table.shows("codex") {
-		_, err := config.ParseCodexModelCatalog(catalog)
-		table.catalogRead = err == nil
-		table.supervisor, table.supervisorManaged = codex.ResolveSupervisorProfile(quality, catalog)
-	}
 	ompRoute := composeTableOMPRoutes(cfg)
 	// Rows follow the Role Group Contract: group order, then member order.
 	for index, group := range composeRoleGroups {
 		for _, agent := range group.Agents {
 			source := sources[agent]
-			model, effort := quality.ClaudeAgentProfile(agent, source.FallbackTier)
-			resolution, err := codex.ResolveAgentProfile(
-				quality, catalog, agent, source.FallbackTier, source.CodexEffort,
-			)
-			table.rows = append(table.rows, composeTableRow{
-				group:  index,
-				agent:  agent,
-				tier:   composeTableTier(quality, agent, source.FallbackTier),
-				claude: composeTableClaudeCell{model: model, effort: effort},
-				codex:  composeTableCodexCell{resolution: resolution, refused: err != nil},
-				omp:    ompRoute(agent),
-			})
+			row := nativeRolePreview(cfg, agent, source)
+			row.group = index
+			row.tier = composeTableTier(quality, agent, source.FallbackTier)
+			row.omp = ompRoute(agent)
+			table.rows = append(table.rows, row)
 		}
 	}
 	return table
 }
 
+// Use the same native projection for the read-only table, the compatibility
+// editor and its per-tool preview. Only the reviewer has a scoped override.
+func nativeRolePreview(cfg *config.HarnessConfig, agent string, source composeAgentSource) composeTableRow {
+	model, effort := cfg.Quality.ClaudeAgentProfile(agent, source.FallbackTier)
+	if agent == config.AgentReviewer {
+		model, effort = cfg.ClaudeReviewerProfile()
+	}
+	return composeTableRow{
+		agent:  agent,
+		claude: composeTableClaudeCell{model: model, effort: effort},
+		codex:  config.CodexProfile{Model: cfg.CodexAgentModel(agent, source.FallbackTier, source.CodexEffort)},
+	}
+}
+
 func (t composeTable) shows(platform string) bool {
 	return containsPlatform(t.platforms, platform)
-}
-
-// codexRefused reports whether the Codex generation of this table would fail
-// because the catalog refuses a standard placement.
-func (t composeTable) codexRefused() bool {
-	if !t.shows("codex") {
-		return false
-	}
-	for _, row := range t.rows {
-		if row.codex.refused {
-			return true
-		}
-	}
-	return false
-}
-
-// codexFallbacks counts the Codex cells a read catalog answered with a
-// substitute.
-func (t composeTable) codexFallbacks() int {
-	count := 0
-	for _, row := range t.rows {
-		if !row.codex.refused && row.codex.resolution.Fallback &&
-			row.codex.resolution.Reason != config.CodexResolutionSessionModel {
-			count++
-		}
-	}
-	return count
-}
-
-// codexReaFallbackLines is the Form Text line of every Codex cell left on the
-// session model by the analysis-rung fallback (SPEC-REA-001), in row order,
-// less the ones reaFallbackFilter says the run already printed. The cell
-// itself reads as the session model and counts as no substitute.
-func (t composeTable) codexReaFallbackLines(lang string) []string {
-	var facts []adapter.ReaFallback
-	for _, row := range t.rows {
-		resolution := row.codex.resolution
-		if row.codex.refused || resolution.Reason != config.CodexResolutionSessionModel {
-			continue
-		}
-		facts = append(facts, adapter.ReaFallback{
-			Catalog: "Codex", Agent: row.agent,
-			Requested: resolution.Requested.Model + "/" + resolution.Requested.Effort,
-		})
-	}
-	if t.reaFallbackFilter != nil {
-		facts = t.reaFallbackFilter(facts)
-	}
-	lines := make([]string, 0, len(facts))
-	for _, fact := range facts {
-		lines = append(lines, reaFallbackLine(fact, lang))
-	}
-	return lines
-}
-
-// usesAgentModels reports whether any installed platform binds a model per
-// agent: Claude Code and Codex always do, OMP only with a selected profile.
-func (t composeTable) usesAgentModels() bool {
-	return t.shows("claude-code") || t.shows("codex") || t.shows("omp") && t.ompRoutes
 }
 
 // composeTableTier resolves the tier column: the effective tier under the global

@@ -8,16 +8,14 @@ import (
 const (
 	// RouteA is the model-agnostic deterministic workflow route.
 	RouteA = "route_a"
-	// RouteTeam is the deterministic team route whose planning phase pins Opus 5.5.
+	// RouteTeam retains multi-phase execution under the caller’s model settings.
 	RouteTeam = "route_team"
 
 	// RouteAMinVersion is the Claude Code native baseline the generated
 	// surfaces target: directory skills, named Agent teammates, and the
 	// Workflow({scriptPath,args}) input shape the Route A launch uses.
 	RouteAMinVersion = "2.1.246"
-	// RouteTeamMinVersion is the first Claude Code release that recognizes
-	// every fixed model Route Team pins: claude-opus-5-5 (2.1.280) and
-	// claude-sonnet-5-5 (2.1.284).
+	// Keep the established compatibility floor for the Route Team script.
 	RouteTeamMinVersion = "2.1.284"
 
 	// MinVersion is kept as the Route A compatibility floor for callers that use

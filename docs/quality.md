@@ -10,7 +10,10 @@ Every command named here has its own `--help`, which is the final word on its be
 ## Commands
 
 ```bash
-auto quality                          # Compose per-agent tiers by role group (interactive)
+auto quality                          # Keep tool settings or configure reviews only
+auto quality review code codex my-model # Override code review, then run auto update --local
+auto quality review spec claude inherit # Restore the tool default for SPEC review
+auto quality legacy                   # Compatibility editor for old presets and explicit pins
 auto quality show                     # Show the persisted mode and supervisor policy
 auto quality show --agents            # Also print the agent × platform model table, read-only
 auto quality ultra --apply            # Persist Ultra and refresh this project's managed agents
@@ -20,7 +23,7 @@ auto quality provider codex balanced --apply # Codex only
 auto quality provider claude inherit --apply # Remove the Claude override
 auto quality supervisor inherit --apply  # Use the user's Codex model for the primary session
 auto quality review                   # Review providers: part in review, backend, model and effort, judge
-auto quality review model claude claude-opus-5-5 --effort high  # One review provider's model, no terminal needed
+auto quality review model claude claude-opus-5-5 --effort high  # Shared provider model, affects orchestra
 auto quality review off gemini        # Leave a provider out of auto spec review (on adds it back)
 auto quality review judge codex       # Choose the review judge (none for a review without one)
 auto quality review judge claude --model claude-opus-5-5 --effort max  # The judge's own model; reviewers keep theirs
@@ -28,30 +31,25 @@ auto quality review judge claude --model claude-opus-5-5 --effort max  # The jud
 
 ## Presets and provider overrides
 
-`quality.default` names the preset every tool falls back to. A fresh `auto init` writes two
-built-in presets, `balanced` (the default) and `ultra`, in the tier vocabulary `fable`, `opus`,
-`sonnet`, `haiku`. Autopus ships four agents:
+All four generated roles (`frontend-specialist`, `reviewer`, `qa-explorer` and
+`ux-validator`) use the tool's session model by default. Change the model in
+the tool and start a session to use your choice. If you leave it unset, the
+tool supplies its default. Autopus does not select a new generation when
+the catalog changes.
 
-| Agent | balanced | ultra |
-|---|---|---|
-| frontend-specialist | sonnet | opus |
-| reviewer | opus | fable |
-| qa-explorer | opus | fable |
-| ux-validator | sonnet | opus |
+Run `auto quality` to keep those defaults or set an optional model for code
+review or SPEC review. `auto quality review code` accepts Claude or Codex,
+and `auto quality review spec` also accepts Gemini. Enter `inherit` to clear
+the override. For a code review change, add `--apply` to update just the selected
+tool or run `auto update --local`. Open a new session. The next SPEC review reads its own model directly.
 
-Each tool projects a tier onto its own model ids. With `balanced`, generation writes the
-following (`.claude/agents/autopus/<agent>.md` `model`/`effort`, and
-`.codex/agents/<agent>.toml` `model`/`model_reasoning_effort`, the Codex column as resolved from
-a readable Codex catalog):
+The `auto quality show --agents` table reflects the generated files.
+Claude Code agent files use `model: inherit`
+and Codex omits `model` and `model_reasoning_effort` by default. The reviewer
+row shows an explicit code review model if set. Older projects can retain a
+Claude reviewer alias. The frontend specialist has no special routing rule.
 
-| Agent | Claude Code balanced | Codex balanced |
-|---|---|---|
-| frontend-specialist | `claude-sonnet-5-5` / `max` | `gpt-6-luna` / `max` |
-| reviewer | `claude-opus-5-5` / `max` | `gpt-6-astra` / `max` |
-| qa-explorer | `claude-opus-5-5` / `high` | `gpt-6.1-sol` / `xhigh` |
-| ux-validator | `claude-sonnet-5-5` / `high` | `gpt-6-luna` / `max` |
-
-Claude Code and Codex can follow different presets:
+Here is a legacy configuration with independent preset metadata.
 
 ```yaml
 quality:
@@ -67,23 +65,21 @@ that wins over both persisted provider values without rewriting YAML. Provider-s
 `--apply` refreshes only that platform; `auto quality <mode> --apply` refreshes every configured
 platform. Antigravity CLI and OpenCode agents carry no model and run on the session model.
 
-`quality.supervisor_model_policy: inherit`, the default for new projects, leaves the primary
-Codex session on the user's own model; quality still controls the managed agents.
-`auto quality supervisor quality --apply` opts an Autopus-managed primary config into the
-selected quality profile. User-owned project `model` or `model_reasoning_effort` settings stay
-and take precedence. Start a new Codex session after applying.
+The primary Codex session follows its own settings. Legacy
+`quality.supervisor_model_policy` values are readable. User-owned project
+`model` and `model_reasoning_effort` settings stay in place. Start a new
+Codex session after applying.
 
 ## The composition step
 
-`auto quality` without arguments, every interactive `auto update`, and the `auto init` quality
-step share one composition step. It shows one row per agent and one column per installed
+`auto quality legacy` and `auto update --configure-models` share the compatibility editor. It shows one row per agent and one column per installed
 platform:
 
 | Column | Cell |
 |---|---|
-| Tier | the tier generation uses |
-| Claude Code | the `model · effort` written to `.claude/agents/autopus/<agent>.md` |
-| Codex | the `model · effort` written to `.codex/agents/<agent>.toml`, resolved from one Codex catalog read that the same run also generates from |
+| Tier | the quality preset tier, retained for compatibility |
+| Claude Code | `session model` or the explicit code reviewer model in `.claude/agents/autopus/<agent>.md` |
+| Codex | `session model` or the explicit code reviewer model in `.codex/agents/<agent>.toml` |
 | OMP | the route the OMP profile requests, headed `requested route · before catalog check`; `platform default` without a profile or pins |
 | OpenCode, Antigravity | `platform default`: their agents carry no model |
 
@@ -91,7 +87,7 @@ Edits go through role groups that exist only on screen and are never written to 
 
 | Role group | Agents |
 |---|---|
-| Implementation | frontend-specialist |
+| Frontend QA | frontend-specialist |
 | Verification·Review | reviewer, qa-explorer, ux-validator |
 
 At `Change the composition?`, Enter keeps everything and writes nothing, `g` picks one tier per
@@ -104,8 +100,8 @@ other result is saved as `quality.presets.custom` with `quality.default: custom`
 `balanced` and `ultra` preset is labelled `current default`, `previous-version default (can
 update)`, or `customized (N differ)`; a customized preset is never modified. When
 `quality.providers.claude` or `.codex` names another preset, the step first asks whether that
-tool follows. `auto quality --apply` regenerates right after a confirmed change; otherwise run
-`auto update`. `auto quality show --agents` prints the same table read-only on any stdin.
+tool follows. `auto quality --apply` regenerates after changing the code reviewer.
+For legacy changes, use `auto quality legacy --apply` or run `auto update` afterwards. `auto quality show --agents` prints the same table read-only on any stdin.
 
 `auto update` asks once on every interactive run, after its project settings prompts. Enter or
 input end keeps `autopus.yaml` byte-identical, and a confirmed change is generated in the same
@@ -118,32 +114,29 @@ merge key; edit it by hand then.
 
 ### Forms and the tool tab
 
-In a terminal the step runs as forms, like the init wizard: arrow keys and Enter choose, and
-scripted or piped input keeps the line prompts. The menu offers keep, update to the latest
+In a terminal the compatibility editor uses forms. Choose with the arrow keys and Enter.
+Scripts keep the existing line prompts. The menu offers keep, update to the latest
 defaults (when a built-in preset is a previous-version default), edit the composition, and, in
-`auto quality`, choose the default preset. **edit the composition** opens a tool tab:
+`auto quality legacy`, choose the default preset. **edit the composition** opens a tool tab:
 
 - **same for all tools** is the role-group composition above.
 - **Claude Code** and **Codex** change only that tool. The result is saved as
   `quality.presets.<provider>-custom` with `quality.providers.<provider>: <provider>-custom`.
-- **OMP** appears in `auto update` and `auto quality` when the platforms saved in autopus.yaml
+- **OMP** appears in `auto update --configure-models` and `auto quality legacy` when the platforms saved in autopus.yaml
   include omp, and in `auto init` when the platforms this init chose include omp.
 - **Multi-provider review** is the last option under the conditions in
   [Review models](#review-models).
 
-Every option names the models and efforts that tool would get. A Claude label names the model
-slug (`opus-5-5`), while the table cell is the frontmatter value. Ctrl+C in a form ends
-`auto update` before any generation, cancels `auto init` before it writes any file, and leaves
-`auto quality` without writing more.
+Options show the session model or an explicit alias. Ctrl+C in a form ends
+`auto update` before generation, cancels `auto init` before it writes any
+file, and leaves `auto quality` without writing more.
 
-On the **Claude Code** and **Codex** tabs every tier select is followed by that tool's effort
-select (SPEC-MODELUX-003). keep is the default; Claude Code offers `low`, `medium`, `high`,
-`xhigh`, and `max` for every agent, haiku included (Haiku 5.5 takes effort); Codex offers the levels the catalog reports for
-the agents' models, and with an unreadable catalog prints `Codex catalog unreadable; effort stays
-automatic`. The automatic level is marked `(automatic)` and stores nothing. Chosen efforts are
-written to `quality.presets.<provider>-custom.efforts`; the preview then warns `auto older than
-v0.50.127 cannot read quality.presets.*.efforts`. A file without `efforts` generates exactly as
-before.
+The **Claude Code** and **Codex** effort menus edit legacy preset metadata.
+Keep preserves the stored values. Clear removes the value for the selected
+roles. A level such as `high` is saved in
+`quality.presets.<provider>-custom.efforts` for compatibility with tools
+that read presets, starting with v0.50.127. To change the effort used for
+native agents, set it in your tool.
 
 ## OMP agents and model pins
 
@@ -190,6 +183,11 @@ auto platform omp explain
 
 ## Review models
 
+Use `auto quality review code` or `auto quality review spec` to limit an
+override to its review scope. `auto quality review model` edits the shared
+provider configuration and also affects orchestra commands. These controls
+have different scopes even if the provider name is the same.
+
 `auto spec review` and the orchestra commands run on `orchestra.providers`. These models are
 separate from the agent presets: `auto quality show` names the claude review provider model on
 its own line.
@@ -208,10 +206,9 @@ override, and `orchestra.judge` stays the judge of the other orchestra commands.
 offers to drop a review list ADK wrote (the shipped list or every provider) so review follows
 the review gate.
 
-The claude review provider defaults to the reviewer agent's model under the chosen preset:
-balanced reviews on `claude-opus-5-5`, ultra on `claude-fable-5-1`, both at `max`. `auto init`
-sets it with the preset; `auto update` offers the move when the preset changed. A model you
-chose yourself is never moved.
+Review providers use their own tool settings when no model is specified.
+A saved provider model or explicit runtime choice remains separate from
+the role preset. Check `auto quality review show` to inspect these settings.
 
 The **Multi-provider review** tab ends the tool tab while `spec.review_gate.enabled` is true,
 autopus.yaml holds at least two `orchestra.providers` entries, and `CI` is not set

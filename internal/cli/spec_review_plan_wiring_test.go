@@ -128,7 +128,7 @@ func TestRunSpecReview_InvalidCombinationsMakeNoProbeOrCall(t *testing.T) {
 			}
 			assert.Zero(t, backend.total())
 			assert.Zero(t, probes.Load())
-			assert.Zero(t, fixture.catalogProbes.Load())
+			assert.Zero(t, fixture.codexDefaultsReads.Load())
 		})
 	}
 }

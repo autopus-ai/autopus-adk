@@ -8,111 +8,35 @@ import (
 )
 
 func TestQualityConfCodexSupervisorProfile(t *testing.T) {
-	t.Parallel()
-
-	tests := []struct {
-		name    string
-		quality QualityConf
-		want    CodexProfile
-	}{
-		{name: "balanced", quality: QualityConf{Default: "balanced"}, want: CodexProfile{Model: CodexAstraModel, Effort: CodexEffortXHigh}},
-		{name: "ultra", quality: QualityConf{Default: "ultra"}, want: CodexProfile{Model: CodexAstraModel, Effort: CodexEffortUltra}},
-		{name: "invalid falls back to balanced", quality: QualityConf{Default: "unsupported"}, want: CodexProfile{Model: CodexAstraModel, Effort: CodexEffortXHigh}},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			assert.Equal(t, tt.want, tt.quality.CodexSupervisorProfile())
-			assert.Equal(t, tt.want.Model, tt.quality.CodexSupervisorModel())
-			assert.Equal(t, tt.want.Effort, tt.quality.CodexSupervisorEffort())
-		})
+	for _, mode := range []string{"balanced", "ultra", "custom"} {
+		q := QualityConf{Default: mode, SupervisorModelPolicy: "quality"}
+		require.Equal(t, SupervisorModelPolicyInherit, q.EffectiveSupervisorModelPolicy())
+		require.Empty(t, q.CodexSupervisorProfile())
 	}
 }
 
-// Orchestra runs the anchor model at max in both modes: the subprocess never
-// auto-delegates, so ultra's delegation effort has nothing to drive there,
-// while the supervisor keeps the per-mode split.
 func TestQualityConfCodexOrchestraProfile(t *testing.T) {
+	pinned := ProviderEntry{Binary: "codex", ModelPolicy: "pinned", Args: []string{"exec", "-m", "user-choice"}}
+	resolved, _ := ResolveCodexProviderProfile(pinned, nil)
+	require.Equal(t, pinned.Args, resolved.Args)
 	t.Parallel()
-
-	want := CodexProfile{Model: CodexAstraModel, Effort: CodexEffortMax}
-	assert.Equal(t, want, (QualityConf{Default: "balanced"}).CodexOrchestraProfile())
-	assert.Equal(t, want, (QualityConf{Default: "ultra"}).CodexOrchestraProfile())
-	assert.Equal(t, CodexEffortXHigh, (QualityConf{Default: "balanced"}).CodexSupervisorEffort())
-	assert.Equal(t, CodexEffortUltra, (QualityConf{Default: "ultra"}).CodexSupervisorEffort())
+	assert.Equal(t, CodexProfile{}, (QualityConf{Default: "balanced"}).CodexOrchestraProfile())
+	assert.Equal(t, CodexProfile{}, (QualityConf{Default: "ultra"}).CodexOrchestraProfile())
 }
 
-// The relative tier ladder still carries every agent that has no native
-// balanced placement: non-canonical roles, custom quality presets, and ultra.
-// Canonical balanced placement lives in codex_native_balanced_test.go.
+// No legacy combination should override the user session.
 func TestQualityConfCodexAgentProfile(t *testing.T) {
-	t.Parallel()
-
-	balanced := QualityConf{
-		Default: "balanced",
-		Presets: map[string]QualityPreset{
-			"balanced": {Agents: map[string]string{"custom-mid": "sonnet"}},
-		},
-	}
-	ultra := DefaultFullConfig("profile").Quality
-	ultra.Default = "ultra"
-
-	tests := []struct {
-		name           string
-		quality        QualityConf
-		agent          string
-		fallbackTier   string
-		declaredEffort string
-		want           CodexProfile
-	}{
-		{name: "fable tier", quality: balanced, agent: "synthetic", fallbackTier: "fable", declaredEffort: "low", want: CodexProfile{Model: CodexAstraModel, Effort: CodexEffortMax}},
-		{name: "opus tier", quality: balanced, agent: "synthetic", fallbackTier: "opus", declaredEffort: "high", want: CodexProfile{Model: CodexSolModel, Effort: CodexEffortXHigh}},
-		{name: "sonnet tier", quality: balanced, agent: "synthetic", fallbackTier: "sonnet", declaredEffort: "medium", want: CodexProfile{Model: CodexLunaModel, Effort: CodexEffortMax}},
-		{name: "haiku tier", quality: balanced, agent: "synthetic", fallbackTier: "haiku", declaredEffort: "low", want: CodexProfile{Model: CodexLunaModel, Effort: CodexEffortLow}},
-		{name: "preset tier beats fallback tier", quality: balanced, agent: "custom-mid", fallbackTier: "fable", declaredEffort: "high", want: CodexProfile{Model: CodexLunaModel, Effort: CodexEffortMax}},
-		{name: "invalid effort defaults medium", quality: balanced, agent: "synthetic", fallbackTier: "haiku", declaredEffort: "invalid", want: CodexProfile{Model: CodexLunaModel, Effort: CodexEffortMedium}},
-		{name: "ladder clamps declared ultra to max", quality: balanced, agent: "synthetic", fallbackTier: "haiku", declaredEffort: "ultra", want: CodexProfile{Model: CodexLunaModel, Effort: CodexEffortMax}},
-		{name: "ultra planner keeps fable", quality: ultra, agent: "planner", fallbackTier: "sonnet", declaredEffort: "medium", want: CodexProfile{Model: CodexAstraModel, Effort: CodexEffortMax}},
-		{name: "ultra executor keeps opus", quality: ultra, agent: "executor", fallbackTier: "sonnet", declaredEffort: "max", want: CodexProfile{Model: CodexSolModel, Effort: CodexEffortXHigh}},
-		{name: "ultra underscore security name keeps fable", quality: ultra, agent: "security_auditor", fallbackTier: "sonnet", declaredEffort: "medium", want: CodexProfile{Model: CodexAstraModel, Effort: CodexEffortMax}},
-		{name: "ultra unknown agent floors sonnet fallback", quality: ultra, agent: "custom-agent", fallbackTier: "sonnet", declaredEffort: "max", want: CodexProfile{Model: CodexSolModel, Effort: CodexEffortXHigh}},
-		{name: "invalid quality follows balanced", quality: QualityConf{Default: "invalid"}, agent: "synthetic", fallbackTier: "sonnet", declaredEffort: "high", want: CodexProfile{Model: CodexLunaModel, Effort: CodexEffortMax}},
-		{name: "custom quality preset uses its role tier", quality: QualityConf{Default: "custom", Presets: map[string]QualityPreset{"custom": {Agents: map[string]string{"executor": "fable"}}}}, agent: "executor", fallbackTier: "sonnet", declaredEffort: "high", want: CodexProfile{Model: CodexAstraModel, Effort: CodexEffortMax}},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-			got := tt.quality.CodexAgentProfile(tt.agent, tt.fallbackTier, tt.declaredEffort)
-			assert.Equal(t, tt.want, got)
-			assert.Equal(t, tt.want.Model, tt.quality.CodexAgentModel(tt.agent, tt.fallbackTier))
-			assert.Equal(t, tt.want.Effort, tt.quality.CodexAgentEffort(tt.agent, tt.fallbackTier, tt.declaredEffort))
-		})
-	}
-}
-
-func TestQualityConfCodexUltraAgentProfileHonorsTierWithOpusFloor(t *testing.T) {
-	t.Parallel()
-
-	tiers := []struct {
-		tier string
-		want CodexProfile
-	}{
-		{tier: "fable", want: CodexProfile{Model: CodexAstraModel, Effort: CodexEffortMax}},
-		{tier: "opus", want: CodexProfile{Model: CodexSolModel, Effort: CodexEffortXHigh}},
-		{tier: "sonnet", want: CodexProfile{Model: CodexSolModel, Effort: CodexEffortXHigh}},
-		{tier: "haiku", want: CodexProfile{Model: CodexSolModel, Effort: CodexEffortXHigh}},
-		{tier: "unknown", want: CodexProfile{Model: CodexSolModel, Effort: CodexEffortXHigh}},
-		{tier: "", want: CodexProfile{Model: CodexSolModel, Effort: CodexEffortXHigh}},
-	}
-	efforts := []string{CodexEffortLow, CodexEffortMedium, CodexEffortHigh, CodexEffortXHigh, CodexEffortMax, CodexEffortUltra, "unknown", ""}
-	ultra := QualityConf{Default: "ultra"}
-
-	for _, tt := range tiers {
-		for _, effort := range efforts {
-			assert.Equal(t, tt.want, ultra.CodexAgentProfile("custom-agent", tt.tier, effort),
-				"tier=%q declared_effort=%q", tt.tier, effort)
+	for _, mode := range []string{"balanced", "ultra", "custom"} {
+		q := DefaultFullConfig("profile").Quality
+		q.Default = mode
+		for _, tier := range []string{"fable", "opus", "sonnet", "haiku", ""} {
+			for _, effort := range []string{"low", "medium", "high", "xhigh", "max", "ultra", ""} {
+				got := q.CodexAgentProfile("frontend-specialist", tier, effort)
+				require.Equal(t, CodexProfile{}, got)
+				require.Empty(t, q.CodexAgentModel("frontend-specialist", tier))
+				require.Empty(t, q.CodexAgentEffort("frontend-specialist", tier, effort))
+				require.Equal(t, "inherit", q.EffectiveSupervisorModelPolicy())
+			}
 		}
 	}
 }
@@ -236,11 +160,11 @@ func TestResolveCodexProfileCatalogUnknown(t *testing.T) {
 }
 
 // The managed orchestra provider entry is mode-independent: both quality modes
-// run the anchor model at max.
+// leave model selection to Codex.
 func TestCodexProviderEntryForQuality(t *testing.T) {
 	t.Parallel()
 
-	wantArgs := []string{"exec", "--json", "--sandbox", "workspace-write", "-m", CodexAstraModel, "-c", `model_reasoning_effort="max"`}
+	wantArgs := []string{"exec", "--json", "--sandbox", "workspace-write"}
 
 	for _, mode := range []string{"balanced", "ultra"} {
 		entry := CodexProviderEntryForQuality(QualityConf{Default: mode})

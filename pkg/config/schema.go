@@ -287,7 +287,7 @@ func (c *HarnessConfig) Validate() error {
 		return err
 	}
 	if c.Quality.Default != "" {
-		if _, ok := c.Quality.Presets[c.Quality.Default]; !ok {
+		if !c.Quality.IsKnownQualityMode(c.Quality.Default) {
 			return fmt.Errorf("quality.default %q is not defined in quality.presets", c.Quality.Default)
 		}
 	}

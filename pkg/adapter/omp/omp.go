@@ -214,7 +214,7 @@ func (a *Adapter) prepareFilesAt(
 		return nil, err
 	}
 	// 3a. Agent definitions, one per canonical agent
-	if err := appendFiles(prepareOMPAgentMappings(ompRoutedAgentNames(modelIntegration))); err != nil {
+	if err := appendFiles(prepareOMPAgentMappings()); err != nil {
 		return nil, err
 	}
 	// 3b. Stop gate extension: the Claude Code Stop hooks for omp sessions

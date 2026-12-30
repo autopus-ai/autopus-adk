@@ -2,7 +2,6 @@ package cli
 
 import (
 	"bytes"
-	"slices"
 	"strings"
 	"testing"
 
@@ -12,72 +11,28 @@ import (
 	"github.com/insajin/autopus-adk/pkg/config"
 )
 
-// S19: a read catalog without GPT-6.1 Sol substitutes every ultra cell, and
-// the footer counts the substitutes.
-func TestComposeTable_CatalogB_MarksSubstitutes(t *testing.T) {
-	table := composeTableFor(t, "R", "CAT-B")
-	layout := table.layout("ko", nil)
-
-	assert.Equal(t, "6-sol · xhigh (대체)", composeTableRowTexts(t, layout, "reviewer")[4])
-	assert.Equal(t, []string{"Codex catalog: 읽음 · 대체 4칸", "Codex 기본 세션: 6-astra · ultra"}, layout.footer)
-	assert.False(t, table.codexRefused())
-}
-
-// S19: an unreadable catalog keeps standard placements as unverified and
-// sends everything else to the fallback model.
-func TestComposeTable_CatalogC_UnreadableCatalogNotation(t *testing.T) {
-	r := composeTableFor(t, "R", "CAT-C").layout("ko", nil)
-	assert.Equal(t, "5.6-sol · xhigh (catalog 없음)", composeTableRowTexts(t, r, "reviewer")[4])
-	assert.Equal(t, "Codex catalog: 읽지 못함", r.footer[0])
-	assert.Equal(t, "Codex 기본 세션: 5.6-sol · ultra (catalog 없음)", r.footer[1])
-
-	d := composeTableFor(t, "D", "CAT-C").layout("ko", nil)
-	assert.Equal(t, "6-astra · max (미확인)", composeTableRowTexts(t, d, "reviewer")[4])
-	assert.Equal(t, "6-luna · max (미확인)", composeTableRowTexts(t, d, "frontend-specialist")[4])
-	assert.Equal(t, []string{"Codex catalog: 읽지 못함"}, d.footer)
-}
-
-// S19: a read catalog without GPT-6 Astra refuses the top-rung standard
-// placement (reviewer, the only generated top-rung agent), and the table says the Codex generation fails.
-func TestComposeTable_CatalogD_RefusesTopRungPlacements(t *testing.T) {
-	table := composeTableFor(t, "D", "CAT-D")
-	layout := table.layout("ko", nil)
-
-	var refused []string
-	for _, row := range layout.rows {
-		if row[4] == "생성 거부" {
-			refused = append(refused, row[1])
+// Native role previews must not depend on catalog availability.
+func TestComposeTableNativeCellsIgnoreCatalogAvailability(t *testing.T) {
+	for _, fixture := range []string{"R", "D"} {
+		want := composeTableFor(t, fixture, "CAT-A").layout("ko", nil)
+		for _, catalog := range []string{"CAT-B", "CAT-C", "CAT-D"} {
+			got := composeTableFor(t, fixture, catalog).layout("ko", nil)
+			assert.Equal(t, want, got)
+			assert.Equal(t, "세션 모델", composeTableRowTexts(t, got, "reviewer")[4])
 		}
 	}
-	assert.ElementsMatch(t, []string{"reviewer"}, refused)
-	assert.Equal(t, "6-luna · max", composeTableRowTexts(t, layout, "frontend-specialist")[4])
-	assert.True(t, table.codexRefused())
-	assert.Equal(t, []string{"Codex catalog: 읽음 · 대체 0칸", "Codex 생성이 실패합니다"}, layout.footer)
 }
 
-// S6: the after-table of D's role-group custom marks every Claude cell but
-// the kept top-rung reviewer's, and only the edited group's Codex cell,
-// comparing raw values of the same snapshot.
+// Only changed preset metadata gets a star.
 func TestComposeTable_ChangedCellsCarryStar(t *testing.T) {
 	before := composeTableFor(t, "D", "CAT-A")
 	after := composeTableFor(t, "K", "CAT-A")
 	layout := after.layout("ko", &before)
 
-	var codexMarked []string
+	assert.Equal(t, []string{"haiku*", "세션 모델", "세션 모델"}, composeTableRowTexts(t, layout, "frontend-specialist")[2:5])
 	for _, row := range layout.rows {
-		keptTop := row[2] == "opus" && slices.Contains([]string{"reviewer"}, row[1])
-		assert.Equal(t, !keptTop, strings.HasSuffix(row[3], "*"), "Claude cell of %s", row[1])
-		if strings.HasSuffix(row[4], "*") {
-			codexMarked = append(codexMarked, row[1])
-		}
+		assert.Equal(t, "세션 모델", row[4])
 	}
-	assert.ElementsMatch(t, []string{"frontend-specialist"}, codexMarked)
-	assert.Equal(t, []string{"검증·리뷰", "reviewer", "opus", "opus-5-5 · max", "6-astra · max"},
-		composeTableRowTexts(t, layout, "reviewer"))
-	assert.Equal(t, []string{"검증·리뷰", "ux-validator", "sonnet", "sonnet · medium*", "6-luna · max"},
-		composeTableRowTexts(t, layout, "ux-validator"))
-	assert.Equal(t, []string{"구현", "frontend-specialist", "haiku*", "haiku · -*", "6-luna · medium*"},
-		composeTableRowTexts(t, layout, "frontend-specialist"))
 	assert.Equal(t, "* = 바뀌는 칸", layout.footer[len(layout.footer)-1])
 
 	unchanged := after.layout("ko", &after)
@@ -88,10 +43,8 @@ func TestComposeTable_ChangedCellsCarryStar(t *testing.T) {
 	}
 }
 
-// S9: refreshing R's historical presets changes every Claude cell, since the
-// ultra default moves each generated agent up a tier, and the Codex cells of
-// the two agents the refresh moves onto fable.
-func TestComposeTable_HistoricalRefreshMarksEveryClaudeAndTwoCodexCells(t *testing.T) {
+// Refreshing a preset leaves both tools on the session model.
+func TestComposeTable_HistoricalRefreshRetainsSessionModels(t *testing.T) {
 	before := composeTableFor(t, "R", "CAT-A")
 	cfg := composeTableFixture(t, "R")
 	defaults := config.DefaultFullConfig("p").Quality.Presets
@@ -100,17 +53,9 @@ func TestComposeTable_HistoricalRefreshMarksEveryClaudeAndTwoCodexCells(t *testi
 	require.NoError(t, err)
 	after := buildComposeTable(cfg, composeTableSnapshot(t, "CAT-A"), sources)
 
-	claude, codexCells := 0, 0
 	for _, row := range after.layout("ko", &before).rows {
-		if strings.HasSuffix(row[3], "*") {
-			claude++
-		}
-		if strings.HasSuffix(row[4], "*") {
-			codexCells++
-		}
+		assert.Equal(t, []string{"세션 모델", "세션 모델"}, row[3:5])
 	}
-	assert.Equal(t, 4, claude)
-	assert.Equal(t, 2, codexCells)
 }
 
 // REQ-MUX-18: a Claude override names its preset in the Claude header and
@@ -124,8 +69,8 @@ func TestComposeTable_ClaudeOverrideHeader(t *testing.T) {
 
 	assert.Equal(t, "Claude Code (개별 설정: ultra)", layout.header[3])
 	assert.Equal(t, "Codex", layout.header[4])
-	assert.Equal(t, "fable · max", composeTableRowTexts(t, layout, "reviewer")[3])
-	assert.Equal(t, "6-astra · max", composeTableRowTexts(t, layout, "reviewer")[4])
+	assert.Equal(t, "세션 모델", composeTableRowTexts(t, layout, "reviewer")[3])
+	assert.Equal(t, "세션 모델", composeTableRowTexts(t, layout, "reviewer")[4])
 
 	cfg.Quality.Providers = map[string]string{config.QualityProviderClaude: "missing"}
 	layout = buildComposeTable(cfg, composeTableSnapshot(t, "CAT-A"), sources).layout("ko", nil)
@@ -153,9 +98,9 @@ func TestComposeTable_EscapesUserDerivedText(t *testing.T) {
 func TestComposeTable_EnglishLabels(t *testing.T) {
 	r := composeTableFor(t, "R", "CAT-A").layout("en", nil)
 	assert.Equal(t, []string{"Group", "Agent", "Tier", "Claude Code", "Codex", "OMP", "OpenCode", "Antigravity"}, r.header)
-	assert.Equal(t, []string{"Verification·Review", "qa-explorer", "default(opus)", "opus · max", "6.1-sol · xhigh",
+	assert.Equal(t, []string{"Verification·Review", "qa-explorer", "default(opus)", "session model", "session model",
 		"platform default", "platform default", "platform default"}, composeTableRowTexts(t, r, "qa-explorer"))
-	assert.Equal(t, []string{"Codex catalog: read · 0 substituted", "Codex default session: 6-astra · ultra"}, r.footer)
+	assert.Contains(t, strings.Join(r.footer, " "), "session model")
 
 	x := composeTableFor(t, "X", "CAT-A").layout("en", nil)
 	assert.Equal(t, "invalid→sonnet", composeTableRowTexts(t, x, "ux-validator")[2])
@@ -189,29 +134,23 @@ func TestComposeTable_ColumnsAlignInTerminalCells(t *testing.T) {
 		offsets[composeTableTextWidth(line[:len(line)-len(rest)])] = true
 	}
 	assert.Len(t, offsets, 1, "agent column starts at one display offset")
-	assert.Equal(t, 4, composeTableTextWidth("구현"))
+	assert.Equal(t, 4, composeTableTextWidth("한글"))
 	assert.Equal(t, 3, composeTableTextWidth("a·b"))
 }
 
-// Table Cell Contract: a runtime_default resolution reads `Codex 기본값` when
-// no model is left and `<model> · -` when only the effort is, and both cells
-// equal what the real Codex generation writes from the same snapshot.
+// Neither an unrelated model nor a mismatched effort changes inheritance.
 func TestComposeTable_RuntimeDefaultNotationMatchesGeneration(t *testing.T) {
 	cases := []struct {
-		name, catalog, planner, supervisor string
+		name, catalog string
 	}{
 		{
-			name:       "no model",
-			catalog:    `{"models":[{"slug":"gpt-6-luna","supported_reasoning_levels":[{"effort":"max"}]}]}`,
-			planner:    "Codex 기본값",
-			supervisor: "Codex 기본 세션: Codex 기본값",
+			name:    "no model",
+			catalog: `{"models":[{"slug":"gpt-6-luna","supported_reasoning_levels":[{"effort":"max"}]}]}`,
 		},
 		{
 			name: "no effort",
 			catalog: `{"models":[{"slug":"gpt-6.1-sol","supported_reasoning_levels":[{"effort":"ultra"}]},` +
 				`{"slug":"gpt-6-astra","supported_reasoning_levels":[{"effort":"ultra"}]}]}`,
-			planner:    "6.1-sol · -",
-			supervisor: "Codex 기본 세션: 6-astra · ultra",
 		},
 	}
 	sources, err := loadComposeAgentSources()
@@ -223,12 +162,12 @@ func TestComposeTable_RuntimeDefaultNotationMatchesGeneration(t *testing.T) {
 			table := buildComposeTable(cfg, snapshot, sources)
 			layout := table.layout("ko", nil)
 
-			assert.Equal(t, tc.planner, composeTableRowTexts(t, layout, "reviewer")[4])
-			assert.Equal(t, []string{"Codex catalog: 읽음 · 대체 4칸", tc.supervisor}, layout.footer)
+			assert.Equal(t, "세션 모델", composeTableRowTexts(t, layout, "reviewer")[4])
+			assert.NotContains(t, strings.Join(layout.footer, " "), "Codex 기본 세션")
 			dir, codexErr := generateComposeTableOracle(t, cfg, snapshot)
 			require.NoError(t, codexErr)
 			for _, row := range table.rows {
-				assert.Equal(t, readComposeCodexProfile(t, dir, row.agent), row.codex.resolution.Effective, row.agent)
+				assert.Equal(t, readComposeCodexProfile(t, dir, row.agent), row.codex, row.agent)
 			}
 		})
 	}

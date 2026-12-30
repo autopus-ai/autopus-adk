@@ -81,6 +81,15 @@ func deriveTeamWorkflowJS(schema workflow.Schema) string {
 	sb.WriteString(workflowArgvNormalizeJS)
 	sb.WriteString("const ctx = ARGV;\n")
 	sb.WriteString("const RT = (ARGV && ARGV.quality) || {};\n")
+	sb.WriteString(`function agentOptions(phase, model, effort) {
+  const options = {};
+  model = (phase && phase.model) || model;
+  effort = (phase && phase.effort) || effort;
+  if (model) options.model = model;
+  if (effort) options.effort = effort;
+  return options;
+}
+`)
 	sb.WriteString("const SEGMENT = (ARGV && ARGV.segment) || 'A';\n")
 	// plan is declared at top level (not const inside the segment-A guard) so it
 	// can be returned to the dispatcher. The dispatcher persists plan.tasks and
@@ -176,8 +185,7 @@ func writeTeamPhaseBlock(sb *strings.Builder, p workflow.PhaseDef, model, effort
 func writeTeamPlanningBlock(sb *strings.Builder, id, model, effort string, extra string) {
 	writeTeamBaselineComment(sb, id, model, effort, extra)
 	prompt := "Plan SPEC ${ctx.spec || ''} at ${ctx.workingDir || ''}. Decompose into independently-implementable tasks for parallel shared-working-tree execution: every task owns a DISJOINT set of files in the shared working tree, and files that depend on each other to compile (e.g. an implementation and its test, or a type and its consumers) MUST be grouped into the SAME task so a single executor owns them — never split inter-dependent files across tasks. Produce the task assignment table (id, description, file ownership)"
-	opt := fmt.Sprintf("{ agentType: 'planner', schema: PLAN_SCHEMA, model: (RT.%s && RT.%s.model) || '%s', effort: (RT.%s && RT.%s.effort) || '%s' }",
-		id, id, model, id, id, effort)
+	opt := teamAgentOpt(id, model, effort, "planner")
 	// Assigns the top-level `plan` (declared in the preamble) so it can be both
 	// consumed by the fan-out and returned to the dispatcher.
 	fmt.Fprintf(sb, "plan = await agent(`%s`, %s);\n", prompt, opt)
@@ -193,8 +201,7 @@ func writeTeamPlanningBlock(sb *strings.Builder, id, model, effort string, extra
 // one executor when the planner produces no tasks (FIDELITY-001 F2).
 func writeTeamFanOutBlock(sb *strings.Builder, id, model, effort string, fanOut int, extra string) {
 	writeTeamBaselineComment(sb, id, model, effort, fmt.Sprintf("fan_out_cap=%d %s", fanOut, extra))
-	opt := fmt.Sprintf("{ agentType: 'executor', model: (RT.%s && RT.%s.model) || '%s', effort: (RT.%s && RT.%s.effort) || '%s' }",
-		id, id, model, id, id, effort)
+	opt := teamAgentOpt(id, model, effort, "executor")
 	fmt.Fprintf(sb, "const FANOUT_%s = (RT.%s && RT.%s.fan_out_cap) || %d;\n", id, id, id, fanOut)
 	fmt.Fprintf(sb, "const tasks_%s = (plan && plan.tasks) || [];\n", id)
 	fmt.Fprintf(sb, "const limit_%s = Math.min(tasks_%s.length, FANOUT_%s);\n", id, id, id)
@@ -247,9 +254,16 @@ func writeTeamBaselineComment(sb *strings.Builder, id, model, effort, extra stri
 	sb.WriteString("\n")
 }
 
-// teamAgentOpt builds the RT-overridable agent() options literal for a phase:
-// each field reads the RT override first and falls back to the schema baseline.
+// Emit only explicit overrides. A schema without a model leaves the
+// generated call free of any fallback model or reasoning level.
 func teamAgentOpt(id, model, effort, agentType string) string {
-	return fmt.Sprintf("{ agentType: '%s', model: (RT.%s && RT.%s.model) || '%s', effort: (RT.%s && RT.%s.effort) || '%s' }",
-		agentType, id, id, model, id, id, effort)
+	schema := ""
+	if agentType == "planner" {
+		schema = ", schema: PLAN_SCHEMA"
+	}
+	defaults := ""
+	if model != "" || effort != "" {
+		defaults = fmt.Sprintf(", '%s', '%s'", model, effort)
+	}
+	return fmt.Sprintf("{ agentType: '%s'%s, ...agentOptions(RT.%s%s) }", agentType, schema, id, defaults)
 }

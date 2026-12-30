@@ -7,14 +7,13 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
-// TestDefaultClaudeProviderEntry_ShipsOpusAtMaxEffort pins the native
-// orchestra default: the review, plan, and secure surface runs the top rung of
-// the balanced role matrix (Opus 5.5) at full reasoning depth.
-func TestDefaultClaudeProviderEntry_ShipsOpusAtMaxEffort(t *testing.T) {
+// The print and JSON flags carry the prompt and usage. Model and effort
+// belong to the user's Claude installation.
+func TestDefaultClaudeProviderEntry_InheritsModelAndEffort(t *testing.T) {
 	t.Parallel()
 
 	entry := DefaultClaudeProviderEntry()
-	want := []string{"--print", "--model", ClaudeOpusModel, "--effort", "max", "--output-format", "json"}
+	want := []string{"--print", "--output-format", "json"}
 
 	assert.Equal(t, "claude", entry.Binary)
 	assert.Equal(t, want, entry.Args)
@@ -32,13 +31,13 @@ func TestDefaultClaudeProviderEntry_ArgvIsIndependent(t *testing.T) {
 	t.Parallel()
 
 	entry := DefaultClaudeProviderEntry()
-	require.Len(t, entry.Args, 7)
+	require.Len(t, entry.Args, 3)
 	entry.Args[2] = "mutated-subprocess"
-	entry.Args[4] = "mutated-effort"
+	entry.Args[1] = "mutated-format"
 
 	fresh := DefaultClaudeProviderEntry()
-	assert.Equal(t, []string{"--print", "--model", ClaudeOpusModel, "--effort", "max", "--output-format", "json"}, fresh.Args)
-	assert.Equal(t, []string{"--print", "--model", ClaudeOpusModel, "--effort", "max", "--output-format", "json"}, defaultProviderEntries["claude"].Args)
+	assert.Equal(t, []string{"--print", "--output-format", "json"}, fresh.Args)
+	assert.Equal(t, []string{"--print", "--output-format", "json"}, defaultProviderEntries["claude"].Args)
 }
 
 // TestClaudeProviderFormerDefault covers the former-default boundary: a stored
