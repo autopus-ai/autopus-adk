@@ -285,3 +285,33 @@ func appendUnique(list []string, item string) []string {
 	}
 	return append(list, item)
 }
+
+// requireRunnable rejects an incomplete batch before publication so the normal
+// retry can replace it without colliding with a partially written candidate.
+func (o *Outcome) requireRunnable() {
+	reject := func(reason string) {
+		o.Rejected = append(o.Rejected, Rejection{Code: "qa_generate_incomplete", Message: reason})
+	}
+	for _, row := range o.Coverage {
+		if row.Status == Uncovered {
+			reject(row.ID + " needs an executable case")
+		}
+	}
+	for _, draft := range o.TestScenarios {
+		doc, err := testscenario.ParseBytes(draft.ID, []byte(draft.Body))
+		if err != nil {
+			reject(err.Error())
+			continue
+		}
+		for _, c := range doc.Cases {
+			a := c.Automation
+			if a.Type == testscenario.AutomationManual || a.Type == testscenario.AutomationCommand && !testscenario.AllowedCommand(a.Check.Argv) {
+				reject(c.ID + " needs an executable case")
+			}
+		}
+	}
+	if len(o.Rejected) > 0 {
+		o.Scenarios = nil
+		o.TestScenarios = nil
+	}
+}

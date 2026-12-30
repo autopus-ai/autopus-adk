@@ -18,6 +18,7 @@ var releaseLineageSourcedScripts = []string{
 	"scripts/companion-release/verify-public-key-lineage-pins.sh",
 	"scripts/companion-release/verify-public-key-lineage-shipped-pins.sh",
 	"scripts/companion-release/verify-public-key-lineage-shipped-pins-a57.sh",
+	"scripts/companion-release/verify-public-key-lineage-shipped-pins-a78.sh",
 	releaseLineageCoordinateScript,
 }
 

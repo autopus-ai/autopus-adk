@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/insajin/autopus-adk/pkg/adapter"
 	"github.com/insajin/autopus-adk/pkg/qa/intent"
 )
 
@@ -13,10 +14,16 @@ const CodeQuestionsOpen = "qa_go_questions_open"
 // StageQuestions checks the intent's questions before generation.
 const StageQuestions = "questions"
 
-// resolveQuestions makes sure generation never runs on a reading nobody
+// ResolveQuestions makes sure generation never runs on a reading nobody
 // chose silently. An attended run stops and says how to answer; an
 // unattended one records the recommended options as such and says which.
-func resolveQuestions(opts Options, progress func(stage, line string)) error {
+func ResolveQuestions(opts Options, progress func(stage, line string)) error {
+	if opts.SpecID == "." || opts.SpecID == ".." || strings.ContainsAny(opts.SpecID, `/\`) {
+		return &Error{Stage: StageQuestions, Code: CodeQuestionsOpen, Err: fmt.Errorf("invalid spec id")}
+	}
+	if _, err := adapter.SafeWorkspacePath(opts.ProjectDir, intent.QuestionsPath(".", opts.SpecID)); err != nil {
+		return &Error{Stage: StageQuestions, Code: CodeQuestionsOpen, Err: err}
+	}
 	questions, err := intent.LoadQuestions(opts.ProjectDir, opts.SpecID)
 	if err != nil {
 		return &Error{Stage: StageQuestions, Code: CodeQuestionsOpen, Err: err}

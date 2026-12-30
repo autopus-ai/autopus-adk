@@ -63,6 +63,7 @@ const MaxArgvPromptBytes = 120 * 1024
 
 // Request describes one headless agent invocation.
 type Request struct {
+	Screen  *ScreenImage
 	Target  Target
 	Mode    Mode
 	Prompt  string

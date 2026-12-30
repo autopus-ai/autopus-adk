@@ -50,13 +50,14 @@ const DefaultLane = "browser-staging"
 // Options configures one run. An empty SpecID skips generation and runs the
 // loop over the scenarios already in place.
 type Options struct {
-	ProjectDir    string
-	SpecID        string
-	Agent         agentexec.Target
-	Lane          string
-	Auto          bool
-	MaxIterations int
-	AgentTimeout  time.Duration
+	ProjectDir      string
+	SpecID          string
+	Agent           agentexec.Target
+	Lane            string
+	Auto            bool
+	RequireRunnable bool
+	MaxIterations   int
+	AgentTimeout    time.Duration
 	// Confirm is asked after generation when Auto is false. It returns true to
 	// continue. A nil Confirm with Auto false declines, so an unattended run
 	// can never proceed by accident.
@@ -128,7 +129,7 @@ func Run(ctx context.Context, opts Options, deps Deps) (Report, error) {
 		return resume(ctx, opts, deps, report, progress)
 	}
 	if report.Spec != "" {
-		if err := resolveQuestions(opts, progress); err != nil {
+		if err := ResolveQuestions(opts, progress); err != nil {
 			return report, err
 		}
 		gen, err := generateOnce(ctx, opts, deps, report.Spec, progress)

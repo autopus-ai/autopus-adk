@@ -103,3 +103,13 @@ func TestQAGoCmd_ResumeNamesTheResumedBranchToMerge(t *testing.T) {
 	assert.Equal(t, []string{"loop:autopus/qa-loop/qaloop-0"}, order)
 	assert.Contains(t, out.String(), "next: review and merge autopus/qa-loop/qaloop-0")
 }
+
+func TestQAGoBrowserRejectsRemoteBeforeAgent(t *testing.T) {
+	cmd := newQAGoCmd()
+	cmd.SetArgs([]string{"--agent", "claude", "--request", "Check signup", "--browser", "https://example.com", "--json", "--project-dir", t.TempDir()})
+	var out bytes.Buffer
+	cmd.SetOut(&out)
+	cmd.SetErr(&out)
+	require.Error(t, cmd.Execute())
+	require.Contains(t, out.String(), "loopback")
+}
