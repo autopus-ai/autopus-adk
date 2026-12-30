@@ -42,7 +42,6 @@ func TestCodexUpdate_RetractsGroupSHandlersAndScripts(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(root, ".codex", "hooks.json"), data, 0o644))
 	a := NewWithRoot(root)
-	useFullCodexCatalogForTest(a)
 
 	_, err = a.Update(context.Background(), config.DefaultFullConfig("stale"))
 	require.NoError(t, err)
@@ -133,7 +132,6 @@ func TestCodexUpdate_KeepsCompoundUserHandlersAndTheirScripts(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(filepath.Join(root, ".codex", "hooks.json"), data, 0o644))
 	a := NewWithRoot(root)
-	useFullCodexCatalogForTest(a)
 
 	_, err = a.Update(context.Background(), config.DefaultFullConfig("compound"))
 	require.NoError(t, err)

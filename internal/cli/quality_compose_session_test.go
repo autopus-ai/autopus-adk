@@ -103,7 +103,7 @@ func TestNewComposeSession_FileWriterPreviewsAndWritesTheGroupEdit(t *testing.T)
 	assert.Contains(t, out, "quality.default = balanced   ultra: 현재 기본값   balanced: 현재 기본값\n"+
 		composeSessionGolden(t, "table-D-CAT-A.golden")+claudeReviewLineDefault+"\n구성을 바꿀까요?")
 	for _, display := range []string{
-		"구현  frontend-specialist  현재: sonnet\n",
+		"프론트엔드 QA  frontend-specialist  현재: sonnet\n",
 		"검증·리뷰  reviewer, qa-explorer, ux-validator  현재: 혼합 (opus 2 · sonnet 1)\n",
 	} {
 		assert.Contains(t, out, display)
@@ -112,7 +112,7 @@ func TestNewComposeSession_FileWriterPreviewsAndWritesTheGroupEdit(t *testing.T)
 		"바뀌는 설정:\n"+
 		"  quality.presets.custom 새로 씀 (4개 에이전트)\n"+
 		"  quality.default balanced → custom\n"+
-		"  custom은 balanced 표준 배치를 받지 않음\n"+
+		"  custom에 기존 balanced 대신 새 등급을 저장합니다\n"+
 		"  quality 블록을 다시 씁니다: 블록 안 주석 0줄과 서식은 유지되지 않습니다(값은 그대로)\n"+
 		"적용할까요? [y/N] · e) 계속 편집\n")
 	assert.Equal(t, 1, strings.Count(out, "* = 바뀌는 칸"), "the preview legend must appear once")
@@ -148,7 +148,7 @@ func TestNewComposeSession_MemoryWriterAppliesToTheConfigOnly(t *testing.T) {
 	assert.Contains(t, out, "Settings that change:\n"+
 		"  quality.presets.custom written new (4 agents)\n"+
 		"  quality.default balanced → custom\n"+
-		"  custom does not get the balanced standard placement\n"+
+		"  custom stores tiers instead of balanced\n"+
 		"Apply? [y/N]")
 	assert.NotContains(t, out, "the quality block is rewritten")
 	assert.Equal(t, "custom", cfg.Quality.Default)
@@ -201,8 +201,7 @@ func TestNewComposeSession_ChangeLinesReadTheRunSnapshotAndCancelKeeps(t *testin
 	require.NoError(t, err)
 	assert.Equal(t, composeDriverKept, result.Outcome)
 	assert.Contains(t, out, "  quality.default ultra → custom\n"+
-		"  Codex 기본 세션: 6-astra · ultra → 6-astra · xhigh\n"+
-		"  custom은 ultra effort 사다리를 받지 않음\n")
+		"  custom에 기존 ultra 대신 새 등급을 저장합니다\n")
 	assert.Contains(t, out, "취소했습니다. 설정을 바꾸지 않았습니다.\n")
 	assert.Equal(t, before, composeSessionHash(t, dir))
 	assert.Equal(t, "ultra", cfg.Quality.Default)

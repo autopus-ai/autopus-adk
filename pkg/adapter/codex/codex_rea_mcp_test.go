@@ -35,7 +35,6 @@ func reaCodexConfig(action config.ReaMCPAction) *config.HarnessConfig {
 // depend on the machine running the test.
 func reaCodexAdapter(root string) *Adapter {
 	a := NewWithRoot(root)
-	a.codexCatalogProbed = true
 	a.codexVersionProbed = true
 	return a
 }

@@ -60,10 +60,6 @@
         "command": [
           "claude",
           "--print",
-          "--model",
-          "claude-opus-5-5",
-          "--effort",
-          "max",
           "--output-format",
           "json"
         ],
@@ -88,10 +84,6 @@
           "--json",
           "--sandbox",
           "workspace-write",
-          "-m",
-          "gpt-6-astra",
-          "-c",
-          "model_reasoning_effort=\"max\"",
           "--output-last-message",
           "<tmpdir>/codex-last-message-<n>.txt"
         ],

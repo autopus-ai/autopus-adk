@@ -28,10 +28,8 @@ func reaFallbackLine(fact adapter.ReaFallback, lang string) string {
 	}
 }
 
-// reaFallbackNotice prints each distinct fallback of one command once,
-// however many generations (preview and apply) report it, and not at all when
-// a composition table of the run already showed it (claim). It goes to stderr
-// so JSON on stdout stays parseable.
+// reaFallbackNotice prints a distinct fallback once across preview and apply.
+// It writes to stderr so JSON on stdout stays parseable.
 type reaFallbackNotice struct {
 	mu   sync.Mutex
 	out  io.Writer
@@ -57,34 +55,8 @@ func (n *reaFallbackNotice) claim(fact adapter.ReaFallback) bool {
 	return true
 }
 
-// fresh keeps the facts the run has not printed yet and claims them; a table
-// that prints their lines calls it so no later generation repeats them.
-func (n *reaFallbackNotice) fresh(facts []adapter.ReaFallback) []adapter.ReaFallback {
-	var kept []adapter.ReaFallback
-	for _, fact := range facts {
-		if n.claim(fact) {
-			kept = append(kept, fact)
-		}
-	}
-	return kept
-}
-
-type reaFallbackNoticeKey struct{}
-
-// withReaFallbackNotice returns ctx carrying the fallback notice of cmd, both
-// as the adapters' sink and for the run's composition tables.
+// withReaFallbackNotice installs a command-scoped adapter sink.
 func withReaFallbackNotice(ctx context.Context, cmd *cobra.Command) context.Context {
 	notice := &reaFallbackNotice{out: cmd.ErrOrStderr(), lang: composeLanguage(), seen: map[adapter.ReaFallback]bool{}}
-	ctx = context.WithValue(ctx, reaFallbackNoticeKey{}, notice)
 	return adapter.WithReaFallbackSink(ctx, notice.report)
-}
-
-// reaFallbackNoticeFrom returns the notice ctx carries, or nil outside a
-// command run.
-func reaFallbackNoticeFrom(ctx context.Context) *reaFallbackNotice {
-	if ctx == nil {
-		return nil
-	}
-	notice, _ := ctx.Value(reaFallbackNoticeKey{}).(*reaFallbackNotice)
-	return notice
 }

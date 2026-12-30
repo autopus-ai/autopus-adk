@@ -12,113 +12,14 @@ import (
 	"github.com/insajin/autopus-adk/pkg/content"
 )
 
-func TestTransformAgentForCodex_RendersQualityAwareProfiles(t *testing.T) {
-	t.Parallel()
-
-	balanced := config.QualityConf{
-		Default: "balanced",
-		Presets: map[string]config.QualityPreset{
-			"balanced": {Agents: map[string]string{
-				"planner":  "opus",
-				"executor": "sonnet",
-				"reviewer": "sonnet",
-			}},
-		},
-	}
-	ultra := config.QualityConf{Default: "ultra"}
-	ultraFable := config.QualityConf{
-		Default: "ultra",
-		Presets: map[string]config.QualityPreset{
-			"ultra": {Agents: map[string]string{"planner": "fable"}},
-		},
-	}
-
-	tests := []struct {
-		name          string
-		source        content.AgentSource
-		quality       config.QualityConf
-		wantModel     string
-		wantEffort    string
-		forbidEfforts []string
-	}{
-		{
-			// planner's explicit opus equals its standard balanced top tier, so it
-			// takes the shared native placement (Astra) instead of the Sol ladder.
-			name:       "balanced planner opus takes the native placement",
-			source:     codexProfileSource("planner", "opus", "max"),
-			quality:    balanced,
-			wantModel:  config.CodexAstraModel,
-			wantEffort: "max",
-		},
-		{
-			// executor's explicit tier equals its standard balanced tier, so it
-			// takes the shared native placement instead of the tier ladder.
-			name:       "balanced executor",
-			source:     codexProfileSource("executor", "opus", "medium"),
-			quality:    balanced,
-			wantModel:  config.CodexLunaModel,
-			wantEffort: "max",
-		},
-		{
-			// reviewer's explicit sonnet differs from its standard opus tier,
-			// so that one agent stays on the tier ladder.
-			name:       "balanced reviewer keeps custom sonnet tier on Luna",
-			source:     codexProfileSource("reviewer", "opus", "high"),
-			quality:    balanced,
-			wantModel:  config.CodexLunaModel,
-			wantEffort: "max",
-		},
-		{
-			name:       "balanced haiku fallback",
-			source:     codexProfileSource("synthetic", "haiku", "low"),
-			quality:    balanced,
-			wantModel:  config.CodexLunaModel,
-			wantEffort: "low",
-		},
-		{
-			name:       "balanced sonnet runs Luna at max",
-			source:     codexProfileSource("synthetic-max", "sonnet", "max"),
-			quality:    balanced,
-			wantModel:  config.CodexLunaModel,
-			wantEffort: "max",
-		},
-		{
-			name:          "ultra planner without preset uses opus floor",
-			source:        codexProfileSource("planner", "sonnet", "max"),
-			quality:       ultra,
-			wantModel:     config.CodexSolModel,
-			wantEffort:    "xhigh",
-			forbidEfforts: []string{"max", "ultra"},
-		},
-		{
-			name:          "ultra haiku source uses opus floor",
-			source:        codexProfileSource("executor", "haiku", "low"),
-			quality:       ultra,
-			wantModel:     config.CodexSolModel,
-			wantEffort:    "xhigh",
-			forbidEfforts: []string{"max", "ultra"},
-		},
-		{
-			name:          "ultra explicit fable uses astra max",
-			source:        codexProfileSource("planner", "sonnet", "medium"),
-			quality:       ultraFable,
-			wantModel:     config.CodexAstraModel,
-			wantEffort:    "max",
-			forbidEfforts: []string{"ultra"},
-		},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			t.Parallel()
-
-			got := renderCodexAgentTemplate(t, content.TransformAgentForCodex(tt.source), tt.quality)
-			assert.Contains(t, got, `model = "`+tt.wantModel+`"`)
-			assert.Contains(t, got, `model_reasoning_effort = "`+tt.wantEffort+`"`)
-			for _, effort := range tt.forbidEfforts {
-				assert.NotContains(t, got, `model_reasoning_effort = "`+effort+`"`)
-			}
-		})
+func TestCodexTemplateDoesNotRouteBySourceMetadata(t *testing.T) {
+	for _, tier := range []string{"fable", "opus", "sonnet", "haiku", ""} {
+		src := codexProfileSource("frontend-specialist", tier, "max")
+		rendered := renderCodexAgentTemplate(t, content.TransformAgentForCodex(src), config.DefaultFullConfig("example").Quality)
+		require.Contains(t, rendered, `name = "frontend-specialist"`)
+		require.NotContains(t, rendered, "\nmodel =")
+		require.NotContains(t, rendered, "model_reasoning_effort")
+		require.NotContains(t, rendered, "Source effort default")
 	}
 }
 

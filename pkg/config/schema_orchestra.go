@@ -26,14 +26,16 @@ type SubprocessConf struct {
 // interactive_input, and working_patterns were retired with the orchestra pane
 // backend and are ignored on load under any provider name.
 type ProviderEntry struct {
-	Backend       string             `yaml:"backend,omitempty"`
-	Model         string             `yaml:"model,omitempty"`
-	Tools         []string           `yaml:"tools,flow,omitempty"`
-	Binary        string             `yaml:"binary"`
-	Args          []string           `yaml:"args,flow"`
-	ModelPolicy   string             `yaml:"model_policy,omitempty"`
-	PromptViaArgs bool               `yaml:"prompt_via_args,omitempty"`
-	Subprocess    SubprocessProvConf `yaml:"subprocess,omitempty"` // per-provider subprocess overrides
+	CodeReviewModel string             `yaml:"code_review_model,omitempty"`
+	SpecReviewModel string             `yaml:"spec_review_model,omitempty"`
+	Backend         string             `yaml:"backend,omitempty"`
+	Model           string             `yaml:"model,omitempty"`
+	Tools           []string           `yaml:"tools,flow,omitempty"`
+	Binary          string             `yaml:"binary"`
+	Args            []string           `yaml:"args,flow"`
+	ModelPolicy     string             `yaml:"model_policy,omitempty"`
+	PromptViaArgs   bool               `yaml:"prompt_via_args,omitempty"`
+	Subprocess      SubprocessProvConf `yaml:"subprocess,omitempty"` // per-provider subprocess overrides
 }
 
 // SubprocessProvConf holds per-provider subprocess execution overrides.

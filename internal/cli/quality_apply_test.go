@@ -146,14 +146,14 @@ func TestQualitySupervisorApplyUpdatesActualCodexRootAndAgents(t *testing.T) {
 	configData, err := os.ReadFile(filepath.Join(dir, ".codex", "config.toml"))
 	require.NoError(t, err)
 	rootSection := strings.SplitN(string(configData), "[agents]", 2)[0]
-	assert.Contains(t, rootSection, `model = "gpt-6-astra"`)
-	assert.Contains(t, rootSection, `model_reasoning_effort = "xhigh"`)
-	// ux-validator keeps the native balanced placement, which shows that
-	// pinning the supervisor does not leak into agent models.
+	assert.Contains(t, rootSection, "approval_policy")
+	assert.NotContains(t, rootSection, "\nmodel =")
+	assert.NotContains(t, rootSection, "model_reasoning_effort")
 	agentData, err := os.ReadFile(filepath.Join(dir, ".codex", "agents", "ux-validator.toml"))
 	require.NoError(t, err)
-	assert.Contains(t, string(agentData), `model = "gpt-6-luna"`)
-	assert.Contains(t, string(agentData), `model_reasoning_effort = "max"`)
+	assert.Contains(t, string(agentData), `name = "ux-validator"`)
+	assert.NotContains(t, string(agentData), "\nmodel =")
+	assert.NotContains(t, string(agentData), "model_reasoning_effort")
 
 	inheritRoot := NewRootCmd()
 	inheritRoot.SetOut(&bytes.Buffer{})
@@ -167,7 +167,7 @@ func TestQualitySupervisorApplyUpdatesActualCodexRootAndAgents(t *testing.T) {
 	assert.NotContains(t, rootSection, "model_reasoning_effort")
 }
 
-func TestQualityUltraApplyWritesSelectiveCodexAgentEffort(t *testing.T) {
+func TestQualityUltraApplyKeepsUserSession(t *testing.T) {
 	installQualityCodexCatalogFixture(t)
 	dir := writeQualityTestConfig(t, "balanced")
 	cfg, err := config.LoadPreview(dir)
@@ -181,30 +181,13 @@ func TestQualityUltraApplyWritesSelectiveCodexAgentEffort(t *testing.T) {
 	root.SetArgs([]string{"--config", filepath.Join(dir, "autopus.yaml"), "quality", "ultra", "--apply"})
 	require.NoError(t, root.Execute())
 
-	// The ultra preset's reviewer and qa-explorer are fable tier and render
-	// Astra/max; the other agents are opus tier and render Sol/xhigh.
-	fableAgents := map[string]bool{
-		"qa-explorer.toml": true,
-		"reviewer.toml":    true,
+	for _, role := range config.CanonicalAgentNames() {
+		data, err := os.ReadFile(filepath.Join(dir, ".codex", "agents", role+".toml"))
+		require.NoError(t, err)
+		require.Contains(t, string(data), "developer_instructions =")
+		require.NotContains(t, string(data), "\nmodel =")
+		require.NotContains(t, string(data), "model_reasoning_effort")
 	}
-	agentDir := filepath.Join(dir, ".codex", "agents")
-	entries, err := os.ReadDir(agentDir)
-	require.NoError(t, err)
-	require.Len(t, entries, len(config.CanonicalAgentNames()))
-	seenFableAgents := make(map[string]bool, len(fableAgents))
-	for _, entry := range entries {
-		data, readErr := os.ReadFile(filepath.Join(agentDir, entry.Name()))
-		require.NoError(t, readErr)
-		model, effort := "gpt-6.1-sol", "xhigh"
-		if fableAgents[entry.Name()] {
-			model, effort = "gpt-6-astra", "max"
-			seenFableAgents[entry.Name()] = true
-		}
-		assert.Contains(t, string(data), `model = "`+model+`"`, entry.Name())
-		assert.Contains(t, string(data), `model_reasoning_effort = "`+effort+`"`, entry.Name())
-		assert.NotContains(t, string(data), `model_reasoning_effort = "ultra"`, entry.Name())
-	}
-	assert.Equal(t, fableAgents, seenFableAgents)
 }
 
 func installQualityCodexCatalogFixture(t *testing.T) {

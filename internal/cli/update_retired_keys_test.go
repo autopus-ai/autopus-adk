@@ -73,6 +73,9 @@ func TestUpdate_CutsRetiredKeysOnceWhenNoOtherMigrationHolds(t *testing.T) {
 	// output-format migration does not hold and only group K goes.
 	input := []byte(strings.ReplaceAll(string(readLegacyPane(t, "c1.yaml")),
 		"--effort, max]\n", "--effort, max, --output-format, json]\n"))
+	// Keep this fixture focused on retired keys. Managed Codex argv
+	// also migrates in older files.
+	input = []byte(strings.ReplaceAll(string(input), `, -m, gpt-6-astra, -c, model_reasoning_effort="max"`, ""))
 	dir := legacyPaneDir(t, input)
 	path := filepath.Join(dir, "autopus.yaml")
 

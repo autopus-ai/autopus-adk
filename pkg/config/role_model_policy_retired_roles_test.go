@@ -60,12 +60,11 @@ func TestResolveOMPPolicyAgent_RetiredRoleKeyCollapsesOntoTask(t *testing.T) {
 	}
 }
 
-// Off the matrix a retired role resolves through its legacy tier on the plain
-// ladder, as any role outside the standard placement does.
-func TestClaudeAgentProfile_RetiredRoleUsesItsLegacyTier(t *testing.T) {
+// The retired tier is metadata only. It must not pin a live agent.
+func TestClaudeAgentProfile_RetiredRoleDoesNotForceLegacyTier(t *testing.T) {
 	t.Parallel()
 	q := DefaultFullConfig("p").Quality
 	model, _ := q.ClaudeAgentProfile("architect", "sonnet")
-	assert.Equal(t, "opus", model)
+	assert.Equal(t, "inherit", model)
 	assert.Equal(t, "opus", q.EffectiveAgentTier("architect", "sonnet"))
 }

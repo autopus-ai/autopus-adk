@@ -22,16 +22,16 @@ type updateModelChange struct {
 // updateModelText is the operator-facing text of update's change step.
 type updateModelText struct {
 	Heading, Question, Apply, Keep, Applied, Kept, Notice string
-	ClaudeReview, ReviewList, ReviewListSame              string
+	ReviewList, ReviewListSame                            string
 }
 
 var updateModelTextKO = updateModelText{
 	Heading:  "모델 기본값이 바뀌었습니다:",
 	Question: "이 변경을 적용할까요?", Apply: "적용", Keep: "그대로 두기",
 	Applied: "적용했습니다.", Kept: "그대로 둡니다. 모델 전체 편집: auto update --configure-models",
-	Notice:       "참고: 적용할 수 있는 모델 변경이 있습니다. 터미널에서 auto update로 적용합니다:",
-	ClaudeReview: "claude 리뷰 model %s → %s (preset의 reviewer model)",
-	ReviewList:   "orchestra review provider %s → review gate 목록 %s (spec.review_gate.providers)",
+	Notice: "참고: 적용할 수 있는 모델 변경이 있습니다. 터미널에서 auto update로 적용합니다:",
+
+	ReviewList: "orchestra review provider %s → review gate 목록 %s (spec.review_gate.providers)",
 	ReviewListSame: "orchestra review provider 목록을 지우고 review gate 목록 %s를 따름 " +
 		"(spec.review_gate.providers, 같은 CLI)",
 }
@@ -40,9 +40,9 @@ var updateModelTextEN = updateModelText{
 	Heading:  "Model defaults changed:",
 	Question: "Apply these changes?", Apply: "Apply", Keep: "Keep as is",
 	Applied: "Applied.", Kept: "Kept. Full model editing: auto update --configure-models",
-	Notice:       "Note: model changes are available; run auto update in a terminal to apply them:",
-	ClaudeReview: "claude review model %s → %s (the preset's reviewer model)",
-	ReviewList:   "orchestra review providers %s → review gate list %s (spec.review_gate.providers)",
+	Notice: "Note: model changes are available; run auto update in a terminal to apply them:",
+
+	ReviewList: "orchestra review providers %s → review gate list %s (spec.review_gate.providers)",
 	ReviewListSame: "orchestra review drops its own provider list and follows the review gate list %s " +
 		"(spec.review_gate.providers, same CLIs)",
 }
@@ -54,10 +54,8 @@ func updateModelTextFor(lang string) updateModelText {
 	return updateModelTextEN
 }
 
-// planUpdateModelChanges lists the model defaults that moved since cfg was
-// written and that ADK still owns: an ADK-written review command list that
-// the review gate's list replaces, and a claude review model that no longer
-// follows the preset's reviewer. Values an operator chose are not listed.
+// planUpdateModelChanges offers to remove an ADK-written provider list
+// when the review gate already owns it. Model overrides are independent.
 func planUpdateModelChanges(dir string, cfg *config.HarnessConfig, text updateModelText) []updateModelChange {
 	var changes []updateModelChange
 	if config.ReviewProvidersDerivable(cfg) {
@@ -79,28 +77,7 @@ func planUpdateModelChanges(dir string, cfg *config.HarnessConfig, text updateMo
 			},
 		})
 	}
-	if follow, ok := config.ClaudeReviewFollowFor(cfg); ok {
-		if _, _, readable := claudeReviewProvider(dir, cfg); readable {
-			changes = append(changes, updateModelChange{
-				line: fmt.Sprintf(text.ClaudeReview, follow.FromModel+" · "+follow.FromEffort,
-					follow.ToModel+" · "+follow.ToEffort),
-				apply: func() error { return applyClaudeReviewFollowFile(dir, cfg, follow) },
-			})
-		}
-	}
 	return changes
-}
-
-// applyClaudeReviewFollowFile writes the claude review model move through
-// the review tab's line writer, so only the two values change in the file.
-func applyClaudeReviewFollowFile(dir string, cfg *config.HarnessConfig, follow config.ClaudeReviewFollow) error {
-	baseline := newReviewBaseline(cfg, readReviewRaw(dir))
-	if !baseline.NamesOK || !slices.Contains(baseline.Visible, "claude") || baseline.OMP["claude"] {
-		return reviewWriteRefusal{key: "orchestra.providers.claude.args"}
-	}
-	working := baseline.reviewComposition.clone()
-	working.CLI["claude"] = reviewCLIValue{Model: follow.ToModel, Effort: follow.ToEffort}
-	return saveReviewComposition(dir, cfg, baseline, working)
 }
 
 // runUpdateModelChanges is the default interactive model step of `auto

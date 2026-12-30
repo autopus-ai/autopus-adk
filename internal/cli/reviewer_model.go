@@ -13,12 +13,6 @@ import (
 	"github.com/insajin/autopus-adk/pkg/config"
 )
 
-// A reviewer's model can come from three places that drift apart: the
-// reviewer agent definition each platform generated, the review providers
-// of orchestra, and the quality preset the definitions should follow. The
-// lines below show each as written, and flag a Claude reviewer definition
-// whose model is not the preset's.
-
 // reviewerModel is one reviewer's model as configured.
 type reviewerModel struct {
 	Where    string `json:"where"`
@@ -67,24 +61,15 @@ func claudeReviewerModel(dir string) (model, effort string, ok bool) {
 	return firstGroup(mdModelLine, head), firstGroup(mdEffortLine, head), true
 }
 
-// modelID spells a Claude tier alias (opus, fable) as its model id, so a
-// definition and a preset compare by what actually runs.
-func modelID(model string) string {
-	if tier, ok := config.NormalizeQualityTier(model); ok {
-		return config.ClaudeModelForTier(tier)
-	}
-	return model
-}
-
 // reviewerModels lists each reviewer the project configures.
 func reviewerModels(dir string, cfg *config.HarnessConfig) []reviewerModel {
 	var out []reviewerModel
 	if model, effort, ok := claudeReviewerModel(dir); ok {
 		r := reviewerModel{Where: "claude-code " + filepath.ToSlash(claudeReviewers), Model: model, Effort: effort}
 		if cfg != nil {
-			wantModel, wantEffort := cfg.Quality.ClaudeReviewerProfile()
+			wantModel, wantEffort := cfg.ClaudeReviewerProfile()
 			r.Expected = strings.TrimSpace(wantModel + " " + wantEffort)
-			r.Mismatch = wantModel != "" && modelID(model) != modelID(wantModel) || wantEffort != "" && effort != "" && effort != wantEffort
+			r.Mismatch = model != "" && (model != wantModel || effort != wantEffort)
 		}
 		out = append(out, r)
 	}
@@ -134,7 +119,7 @@ func (r reviewerModel) line() string {
 		s += " (" + r.Effort + ")"
 	}
 	if r.Mismatch {
-		s += fmt.Sprintf(" — differs from the quality preset's reviewer, %s; run `auto update` to regenerate it", r.Expected)
+		s += fmt.Sprintf(" — differs from the managed reviewer setting %s; check local overrides before running `auto update`", r.Expected)
 	}
 	return terminalSafe(s)
 }
@@ -172,6 +157,9 @@ func reviewerRunsOn(dir string) string {
 	model, effort, ok := claudeReviewerModel(dir)
 	if !ok || model == "" {
 		return ""
+	}
+	if model == "inherit" && effort == "" {
+		return " (the reviewer agent inherits the session model)"
 	}
 	if effort != "" {
 		return " (the reviewer agent is set to run on " + model + ", effort " + effort + ")"

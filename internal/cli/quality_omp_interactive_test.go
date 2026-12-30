@@ -38,7 +38,7 @@ func runQualityOMPWizard(t *testing.T, dir, input string, deps ompPlatformDepend
 	root.SetOut(out)
 	root.SetErr(out)
 	root.SetIn(strings.NewReader(input))
-	root.SetArgs(append([]string{"--config", filepath.Join(dir, "autopus.yaml"), "quality"}, args...))
+	root.SetArgs(append([]string{"--config", filepath.Join(dir, "autopus.yaml"), "quality", "legacy"}, args...))
 	err = root.Execute()
 	return out.String(), err
 }

@@ -13,7 +13,16 @@ func TestDefaultRules(t *testing.T) {
 	t.Parallel()
 
 	rules := content.DefaultRules()
-	assert.NotEmpty(t, rules)
+	var targets []string
+	for _, rule := range rules {
+		if rule.TargetAgent != "" {
+			targets = append(targets, rule.TargetAgent)
+		}
+	}
+	assert.Contains(t, targets, "reviewer")
+	for _, role := range []string{"architect", "debugger", "spec-writer"} {
+		assert.NotContains(t, targets, role)
+	}
 
 	// 각 규칙은 Pattern, Priority를 가져야 함
 	for _, r := range rules {
@@ -83,8 +92,8 @@ func TestIntentRule_TargetSkillOrAgent(t *testing.T) {
 	assert.Empty(t, skillRule.TargetAgent)
 
 	agentRule := content.IntentRule{
-		Pattern:     "debug",
-		TargetAgent: "debugger",
+		Pattern:     "review",
+		TargetAgent: "reviewer",
 		Priority:    20,
 	}
 	assert.Empty(t, agentRule.TargetSkill)

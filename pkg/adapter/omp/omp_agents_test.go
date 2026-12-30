@@ -85,18 +85,14 @@ func TestOMPGenerate_WritesTheFourAutopusAgents(t *testing.T) {
 	assert.Equal(t, "qa-explorer", explorer["name"])
 	assert.Equal(t, "만든 것을 실제로 실행·조작하며 버그·정책 불일치·비효율을 찾는 탐색형 QA 에이전트. 재현 스크립트로 확인된 것만 보고하고 제품 코드는 고치지 않는다.",
 		explorer["description"])
-	assert.Equal(t, "high", explorer["thinkingLevel"])
 	assert.Equal(t, []any{
 		"bash", "browser", "eval", "glob", "grep", "inspect_image", "read", "write",
 	}, explorer["tools"])
-	assert.NotContains(t, explorer, "model")
 
 	frontend := readOMPAgentFrontmatter(t, root, "frontend-specialist")
-	assert.Equal(t, "medium", frontend["thinkingLevel"])
 	assert.Contains(t, frontend["tools"], "lsp")
 
 	reviewer := readOMPAgentFrontmatter(t, root, "reviewer")
-	assert.Equal(t, "high", reviewer["thinkingLevel"])
 	assert.Equal(t, ompReviewerGolden(t), reviewer["output"], "reviewer must keep the bundled verdict schema")
 
 	before := ompTreeDigests(t, root, ".omp/agents")
@@ -108,21 +104,20 @@ func TestOMPGenerate_WritesTheFourAutopusAgents(t *testing.T) {
 	assert.Equal(t, before, ompTreeDigests(t, root, ".omp/agents"))
 }
 
-// A routed agent takes its thinking from task.agentModelOverrides, so only
-// the agents the generation does not route declare one.
-func TestPrepareOMPAgentMappings_DeclareThinkingOnlyForUnroutedAgents(t *testing.T) {
-	t.Parallel()
-	mappings, err := prepareOMPAgentMappings(map[string]bool{"qa-explorer": true, "reviewer": true})
+// The source effort must never override the session, including for frontend.
+func TestOMPDefaultAgentsInheritSessionModelAndThinking(t *testing.T) {
+	root := t.TempDir()
+	cfg := configForOMP()
+	require.NoError(t, config.Save(root, cfg))
+	a := NewWithRoot(root)
+	_, err := a.Generate(t.Context(), cfg)
 	require.NoError(t, err)
-	require.Len(t, mappings, 4)
-	byAgent := map[string]string{}
-	for _, mapping := range mappings {
-		byAgent[strings.TrimSuffix(filepath.Base(mapping.TargetPath), ".md")] = string(mapping.Content)
+	for _, name := range config.CanonicalAgentNames() {
+		fields := readOMPAgentFrontmatter(t, root, name)
+		require.Equal(t, name, fields["name"])
+		require.NotContains(t, fields, "thinkingLevel")
+		require.NotContains(t, fields, "model")
 	}
-	assert.NotContains(t, byAgent["qa-explorer"], "thinkingLevel")
-	assert.NotContains(t, byAgent["reviewer"], "thinkingLevel")
-	assert.Contains(t, byAgent["frontend-specialist"], "\nthinkingLevel: medium\n")
-	assert.Contains(t, byAgent["ux-validator"], "\nthinkingLevel: medium\n")
 }
 
 // S8 (UF): a same-name definition the manifest does not record belongs to the
@@ -133,7 +128,7 @@ func TestOMPGenerateAndUpdate_LeaveAnUnrecordedAgentFileUntouched(t *testing.T) 
 	require.NoError(t, config.Save(root, cfg))
 	userPath := filepath.Join(root, ".omp", "agents", "reviewer.md")
 	require.NoError(t, os.MkdirAll(filepath.Dir(userPath), 0o755))
-	user := []byte("---\nname: reviewer\ndescription: mine\n---\nmine\n")
+	user := []byte("---\nname: reviewer\ndescription: mine\nmodel: local/home\nthinkingLevel: high\n---\nmine\n")
 	require.NoError(t, os.WriteFile(userPath, user, 0o644))
 
 	for _, operation := range []string{"generate", "update"} {

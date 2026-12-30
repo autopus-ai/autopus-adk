@@ -139,7 +139,7 @@ func TestMigrateOrchestraConfig_ExplicitQualityCodexUsesPersistentQuality(t *tes
 	_, err := MigrateOrchestraConfig(cfg)
 	require.NoError(t, err)
 	got := cfg.Orchestra.Providers["codex"]
-	assert.Equal(t, []string{"exec", "--sandbox", "workspace-write", "-m", CodexAstraModel, "-c", `model_reasoning_effort="max"`, "--json"}, got.Args)
+	assert.Equal(t, []string{"exec", "--sandbox", "workspace-write", "--json"}, got.Args)
 }
 
 func TestMigrateOrchestraConfig_PinsUnmarkedDeprecatedCodexWithoutRewriting(t *testing.T) {

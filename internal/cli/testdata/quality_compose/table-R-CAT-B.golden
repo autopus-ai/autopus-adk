@@ -1,7 +1,6 @@
-그룹       에이전트             등급            Claude Code    Codex                 OMP            OpenCode       Antigravity
-구현       frontend-specialist  기본값(sonnet)  sonnet · high  6-sol · xhigh (대체)  플랫폼 기본값  플랫폼 기본값  플랫폼 기본값
-검증·리뷰  reviewer             opus            opus · max     6-sol · xhigh (대체)  플랫폼 기본값  플랫폼 기본값  플랫폼 기본값
-검증·리뷰  qa-explorer          기본값(opus)    opus · max     6-sol · xhigh (대체)  플랫폼 기본값  플랫폼 기본값  플랫폼 기본값
-검증·리뷰  ux-validator         기본값(sonnet)  sonnet · high  6-sol · xhigh (대체)  플랫폼 기본값  플랫폼 기본값  플랫폼 기본값
-Codex catalog: 읽음 · 대체 4칸
-Codex 기본 세션: 6-astra · ultra
+그룹           에이전트             등급            Claude Code  Codex      OMP            OpenCode       Antigravity
+프론트엔드 QA  frontend-specialist  기본값(sonnet)  세션 모델    세션 모델  플랫폼 기본값  플랫폼 기본값  플랫폼 기본값
+검증·리뷰      reviewer             opus            세션 모델    세션 모델  플랫폼 기본값  플랫폼 기본값  플랫폼 기본값
+검증·리뷰      qa-explorer          기본값(opus)    세션 모델    세션 모델  플랫폼 기본값  플랫폼 기본값  플랫폼 기본값
+검증·리뷰      ux-validator         기본값(sonnet)  세션 모델    세션 모델  플랫폼 기본값  플랫폼 기본값  플랫폼 기본값
+모델과 추론 강도는 도구의 세션 설정을 따릅니다. 등급과 effort는 이전 프리셋 값이며 명시한 리뷰 모델은 따로 표시합니다.

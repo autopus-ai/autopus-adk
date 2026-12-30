@@ -2,17 +2,22 @@ package cli
 
 // qualityCmdLong is the help of `auto quality`; the composition step it
 // describes is SPEC-MODELUX-001 (REQ-MUX-23) and SPEC-MODELUX-002 (REQ-MUX2-21).
-const qualityCmdLong = `Show or change quality.default, quality.providers, and
-quality.supervisor_model_policy in autopus.yaml.
+const qualityCmdLong = `Use the model and effort configured in each tool. Enter keeps the current
+settings. Model overrides are optional and scoped to reviews.
 
-Use ` + "`auto quality <preset> --apply`" + ` for the global fallback,
-` + "`auto quality provider <provider> <preset|inherit> --apply`" + ` for one provider,
-or run ` + "`auto quality`" + ` without arguments to compose per-agent models.
+  auto quality review code <claude|codex> <model|inherit> [--apply]
+  auto quality review spec <claude|codex|gemini> <model|inherit>
 
-Without arguments, in a terminal, the agent model composition comes first:
+Use --apply to update only the selected code reviewer tool, or run
+auto update --local. Start a new session after applying. SPEC review
+reads its setting on the next run.
+
+Use ` + "`auto quality legacy`" + ` to edit historical quality presets,
+existing OMP pins or shared multi-provider settings. The table has
 one row per agent with its tier and one column per installed platform.
-Claude Code and Codex cells are the model · effort generation would write
-(Codex resolved with one catalog read). The OMP column is the route its
+Claude Code and Codex agents use the session model by default. An explicit
+review model is shown in its own cell. Tiers and preset effort values
+are legacy metadata. The OMP column is the route its
 profile requests (requested route · before catalog check); OpenCode and
 Antigravity show platform default. Each written balanced or ultra preset is
 labelled current default, previous-version default (can update), or
@@ -23,7 +28,7 @@ Change the composition? takes:
   Enter  keep; nothing is written
   u      update previous-version default presets (shown only when one exists)
   g      one tier (fable, opus, sonnet, haiku) per role group, Enter keeps:
-           Implementation: frontend-specialist
+           Frontend QA: frontend-specialist
            Verification·Review: reviewer, qa-explorer, ux-validator
   a      advanced: one agent=tier line per agent, an empty line finishes
   t      per-tool settings; global, claude-code, codex, and omp work too
@@ -36,7 +41,7 @@ quality.presets.custom with quality.default: custom. A customized balanced
 or ultra preset is never modified. When quality.providers.claude or .codex
 names another preset, the step first asks whether that tool follows (y
 removes the override). With --apply a confirmed change regenerates the
-harness from the same catalog read; otherwise run ` + "`auto update`" + `.
+harness. Otherwise run ` + "`auto update`" + `.
 
 The composition step and the per-tool editors refuse to write, leaving
 autopus.yaml unchanged, while the quality block holds a ${NAME} value of a
@@ -48,22 +53,17 @@ The menu offers keep, update to the latest defaults (when a built-in preset
 is a previous-version default), edit the composition, and choose the default
 preset. edit the composition opens the tool tab: same for all tools, Claude
 Code and Codex when installed, and OMP when the platforms saved in
-autopus.yaml include omp. Every option names the models and efforts that
-tool would get; a Claude label names the model slug (opus-5-5) while the
-table cell is the frontmatter value (opus). A Claude Code or Codex tab
-result is saved as quality.presets.<provider>-custom with
+autopus.yaml include omp. Legacy tool settings are saved as
+quality.presets.<provider>-custom with
 quality.providers.<provider>; the OMP tab pins one installed model per
 agent through the OMP writer and shows the plan's real routes first. Ctrl+C
 in a form ends the command without writing more. Scripted or piped input
 keeps the line prompts above.
 
-On the Claude Code and Codex tabs every tier select is followed by that
-tool's effort select (SPEC-MODELUX-003). keep is the default; Claude Code
-offers low, medium, high, xhigh, and max for every agent, Codex
-offers the levels the catalog reports for the agents' models, and the
-automatic level is marked (automatic) and stores nothing. Chosen efforts are
-written to quality.presets.<provider>-custom.efforts, which auto older than
-v0.50.127 cannot read; a file without efforts generates exactly as before.
+The Claude Code and Codex effort menus edit legacy metadata only. Keep
+retains the saved values. Clear removes a stored effort. These settings in
+quality.presets.<provider>-custom.efforts require auto v0.50.127 or newer
+for reading. They do not control the session's reasoning effort.
 
 OMP serves the 4 Autopus agents from .omp/agents and disables every bundled
 agent but task (scout, security-reviewer, sonic, designer, librarian,
@@ -132,15 +132,22 @@ cancel (auto init --help).`
 // qualityReviewCmdLong is the help of `auto quality review`, the review tab
 // of SPEC-REVMODEL-001 without a terminal.
 const qualityReviewCmdLong = `Show or change, without a terminal, what the Multi-provider review tab of
-auto quality edits: the orchestra.providers that take part in auto spec
+auto quality legacy edits: the orchestra.providers that take part in auto spec
 review (spec.review_gate.providers), each provider's model and effort, and
 the judge (spec.review_gate.judge).
 
   auto quality review [show] [--json]
+  auto quality review code <claude|codex> <model|inherit> [--apply|--dry-run]
+  auto quality review spec <claude|codex|gemini> <model|inherit> [--dry-run]
   auto quality review model <provider> <model> [--effort <effort>] [--dry-run]
   auto quality review on <provider>... [--dry-run]
   auto quality review off <provider>... [--dry-run]
   auto quality review judge <provider|none> [--model <model>|default] [--effort <effort>] [--dry-run]
+
+code and spec set separate model choices. Use inherit to restore the tool
+setting. Use --apply for the code reviewer or run auto update --local. The
+model command
+below edits a shared orchestra provider configuration instead.
 
 show prints, per orchestra provider, whether it takes part, its backend,
 and its model and effort as autopus.yaml writes them, then the judge and
@@ -177,4 +184,4 @@ ${NAME} is left alone, as the tab leaves it. The settings that change are
 printed first; nothing is written when nothing changes or with --dry-run.
 Only the changed values are rewritten in autopus.yaml, so comments and
 layout stay. auto spec review and orchestra commands read them when they
-run, so --apply is refused.`
+run. Only code accepts --apply.`

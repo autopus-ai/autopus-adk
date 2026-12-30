@@ -106,10 +106,10 @@ func TestPrepareFiles_ClaudeAgentQualityProjectsModelAndEffortTogether(t *testin
 		wantModel  string
 		wantEffort string
 	}{
-		{name: "balanced standard", mode: "balanced", agent: "frontend-specialist", wantModel: config.ClaudeSonnetModel, wantEffort: "max"},
-		{name: "balanced top rung", mode: "balanced", agent: "reviewer", wantModel: config.ClaudeOpusModel, wantEffort: "max"},
-		{name: "ultra frontend-specialist", mode: "ultra", agent: "frontend-specialist", wantModel: "opus", wantEffort: "max"},
-		{name: "ultra reviewer", mode: "ultra", agent: "reviewer", wantModel: "fable", wantEffort: "max"},
+		{name: "balanced standard", mode: "balanced", agent: "frontend-specialist", wantModel: "inherit", wantEffort: ""},
+		{name: "balanced top rung", mode: "balanced", agent: "reviewer", wantModel: "inherit", wantEffort: ""},
+		{name: "ultra frontend-specialist", mode: "ultra", agent: "frontend-specialist", wantModel: "inherit", wantEffort: ""},
+		{name: "ultra reviewer", mode: "ultra", agent: "reviewer", wantModel: "inherit", wantEffort: ""},
 	}
 
 	for _, test := range tests {
@@ -128,30 +128,6 @@ func TestPrepareFiles_ClaudeAgentQualityProjectsModelAndEffortTogether(t *testin
 			}
 			assert.Equal(t, test.wantModel, got.Model)
 			assert.Equal(t, test.wantEffort, got.Effort)
-		})
-	}
-}
-
-func TestClaudeAgentEffortUsesFourTierMatrix(t *testing.T) {
-	t.Parallel()
-	tests := []struct {
-		name string
-		mode string
-		tier string
-		want string
-	}{
-		{name: "ultra fable", mode: "ultra", tier: "fable", want: "max"},
-		{name: "ultra opus", mode: "ultra", tier: "opus", want: "max"},
-		{name: "ultra sonnet", mode: "ultra", tier: "sonnet", want: "high"},
-		{name: "balanced fable", mode: "balanced", tier: "fable", want: "max"},
-		{name: "balanced opus", mode: "balanced", tier: "opus", want: "high"},
-		{name: "balanced sonnet", mode: "balanced", tier: "sonnet", want: "medium"},
-		{name: "haiku omits effort", mode: "balanced", tier: "haiku", want: ""},
-	}
-
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			assert.Equal(t, test.want, claudeAgentEffort(test.mode, test.tier))
 		})
 	}
 }

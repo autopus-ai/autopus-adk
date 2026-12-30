@@ -44,7 +44,7 @@ func driftInstallWithContentAndOrphan(t *testing.T) (string, *config.HarnessConf
 	data, err := os.ReadFile(wf)
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(wf,
-		[]byte(strings.Replace(string(data), "claude-sonnet-5", "claude-sonnet-4-6", 1)), 0o644))
+		[]byte(strings.Replace(string(data), "model: inherit", "model: replaced-model", 1)), 0o644))
 
 	writeManifestFile(t, dir, "gemini-cli-manifest.json")
 	return dir, cfg

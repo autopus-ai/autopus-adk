@@ -3,9 +3,8 @@ package cli
 // SPEC-TUIUX-001 T9, probe A3 (REQ-TUX-13, REQ-TUX-15; acceptance S7, S14
 // (c)): init's loop keeps the composition when the review's 뒤로 resumes the
 // stage, drops it when the stage's menu goes back to the wizard, and
-// generates from the snapshot of the last stage entry. Each run compares
-// with a control run of the same final answers, and a negative control with
-// one catalog shows the snapshot oracle tells the two catalogs apart.
+// keeps the saved preferences independent of the catalog. Compare with
+// a control run using the final answers and again without a catalog change.
 
 import (
 	"context"
@@ -19,6 +18,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/insajin/autopus-adk/internal/cli/tui"
+	"github.com/insajin/autopus-adk/pkg/config"
 )
 
 // tuiuxCatalogs stubs the run's Codex catalog probe with acceptance
@@ -88,13 +88,13 @@ func TestInitInteractive_S7aReviewBackResumesTheWizard(t *testing.T) {
 	assert.Equal(t, control.npd, run.npd)
 }
 
-// tuiuxIR is IR's composition answers on the Codex tab: 구현 on opus
+// tuiuxIR is IR's composition answers on the Codex tab: Frontend QA on opus
 // (option 3 under both catalogs) with effort low, every later form kept,
 // then 적용.
 var tuiuxIRCodexOpusLow = tuiuxLines([]string{"2\n", "3\n", "1\n", "3\n", "2\n"}, tuiuxEnters(2), []string{"2\n"})
 
 // S7 (b), (b′): the review's 뒤로 resumes the stage with the composition
-// kept; the second entry's snapshot is the one the run generates with.
+// kept. Native generation leaves the user model and effort untouched.
 func TestInitInteractive_S7bReviewBackKeepsTheComposition(t *testing.T) {
 	wrg := tuiuxWith(tui.QualityRoleGroups, "tdd")
 	lines := tuiuxLines(tuiuxIRCodexOpusLow, []string{"\n", "2\n", "\n", "\n"}) // 유지, 뒤로, 유지, 적용
@@ -120,16 +120,16 @@ func TestInitInteractive_S7bReviewBackKeepsTheComposition(t *testing.T) {
 		assert.Equal(t, "opus", preset.Agents["frontend-specialist"])
 		assert.Equal(t, "low", preset.Efforts["frontend-specialist"])
 		assert.Equal(t, control.npd, got.npd)
-		// frontend-specialist on opus runs the Sol rung, which CAT-B substitutes.
+		// The metadata survived Back. Generated model and effort still inherit.
 		edited := readComposeCodexProfile(t, got.dir, "frontend-specialist")
-		assert.Equal(t, "low", edited.Effort)
-		assert.NotEqual(t, "gpt-6.1-sol", edited.Model)
+		assert.Equal(t, config.CodexProfile{}, edited)
 		assert.Equal(t, readComposeCodexProfile(t, control.dir, "frontend-specialist"), edited)
 		assert.Equal(t, 1, strings.Count(got.out, tuiuxDesignStep))
 	})
 	t.Run("(b′) CAT-A twice", func(t *testing.T) {
 		got := run(t, "CAT-A")
-		assert.Equal(t, "gpt-6.1-sol", readComposeCodexProfile(t, got.dir, "frontend-specialist").Model)
+		assert.Equal(t, "low", composeBindLoad(t, got.dir).Quality.Presets["codex-custom"].Efforts["frontend-specialist"])
+		assert.Equal(t, config.CodexProfile{}, readComposeCodexProfile(t, got.dir, "frontend-specialist"))
 	})
 }
 
@@ -138,11 +138,10 @@ func TestInitInteractive_S7bReviewBackKeepsTheComposition(t *testing.T) {
 // from the second entry's snapshot.
 func TestInitInteractive_S14cMenuBackDropsTheComposition(t *testing.T) {
 	wrg := tuiuxWith(tui.QualityRoleGroups, "tdd")
-	// First entry: Claude Code, 구현 kept, its effort low, the rest kept,
+	// First entry: Claude Code, Frontend QA kept, its effort low, the rest kept,
 	// 적용, then the menu's 뒤로.
 	first := tuiuxLines([]string{"2\n", "2\n", "1\n", "\n", "2\n"}, tuiuxEnters(2), []string{"2\n", "b\n"})
-	// Second entry: Codex, 구현 on fable, the rest kept, 적용; codex-custom
-	// keeps qa-explorer on the Sol ladder.
+	// Second entry: Codex, Frontend QA on fable, the rest kept, 적용.
 	second := tuiuxLines([]string{"2\n", "3\n", "1\n", "2\n"}, tuiuxEnters(3), []string{"2\n", "\n", "\n"})
 	run := func(t *testing.T, catalogs ...string) tuiuxRun {
 		newTUIUXEnv(t, true, "")
@@ -158,15 +157,18 @@ func TestInitInteractive_S14cMenuBackDropsTheComposition(t *testing.T) {
 		require.Len(t, *got.calls, 2)
 		assert.Equal(t, wrg, *(*got.calls)[1].Resume)
 		// The table drawn after the first entry's 적용 binds the Claude Code
-		// column to claude-custom with low cells; the second entry's first
+		// column to claude-custom; the second entry's first
 		// table is back on balanced. (acceptance.md expects a `*` cell here,
 		// which no redrawn table prints: the code fact is the binding header.)
 		tables := strings.Split(got.out, "에이전트 모델 구성 ─")
 		require.Len(t, tables, 5, "two tables per entry: at the start and after its 적용")
 		assert.Contains(t, tables[2], "Claude Code (개별 설정: claude-custom)")
-		assert.Regexp(t, `(?m)^구현\s+frontend-specialist\s+sonnet\s+sonnet · low\s`, tables[2])
+		assert.Regexp(t, `(?m)^프론트엔드 QA\s+frontend-specialist\s+sonnet\s+세션 모델\s+세션 모델`, tables[2])
+		// Editing only the frontend effort cannot make the inherited reviewer
+		// an explicit alias, even temporarily before the wizard goes back.
+		assert.Regexp(t, `(?m)^검증·리뷰\s+reviewer\s+opus\s+세션 모델\s+세션 모델`, tables[2])
 		assert.NotContains(t, tables[3], "claude-custom")
-		assert.Regexp(t, `(?m)^구현\s+frontend-specialist\s+sonnet\s+sonnet-5-5 · max\s`, tables[3])
+		assert.Regexp(t, `(?m)^프론트엔드 QA\s+frontend-specialist\s+sonnet\s+세션 모델\s+세션 모델`, tables[3])
 		data, err := os.ReadFile(filepath.Join(got.dir, "autopus.yaml"))
 		require.NoError(t, err)
 		assert.NotContains(t, string(data), "claude-custom")
@@ -178,11 +180,12 @@ func TestInitInteractive_S14cMenuBackDropsTheComposition(t *testing.T) {
 		assert.Contains(t, block, "\n  quality.providers: codex=codex-custom\n")
 		assert.Equal(t, control.npd, got.npd)
 		analysis := readComposeCodexProfile(t, got.dir, "qa-explorer")
-		assert.NotEqual(t, "gpt-6.1-sol", analysis.Model)
+		assert.Equal(t, config.CodexProfile{}, analysis)
 		assert.Equal(t, readComposeCodexProfile(t, control.dir, "qa-explorer"), analysis)
 	})
 	t.Run("(c′) CAT-A twice", func(t *testing.T) {
 		got := run(t, "CAT-A")
-		assert.Equal(t, "gpt-6.1-sol", readComposeCodexProfile(t, got.dir, "qa-explorer").Model)
+		assert.Equal(t, map[string]string{"codex": "codex-custom"}, composeBindLoad(t, got.dir).Quality.Providers)
+		assert.Equal(t, config.CodexProfile{}, readComposeCodexProfile(t, got.dir, "qa-explorer"))
 	})
 }

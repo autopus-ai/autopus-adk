@@ -18,7 +18,12 @@ func (c *HarnessConfig) CodexSupervisorEffort() string {
 
 // CodexAgentModel exposes the desired managed agent model to templates.
 func (c *HarnessConfig) CodexAgentModel(agentName, fallbackTier, declaredEffort string) string {
-	return c.Quality.CodexAgentProfile(agentName, fallbackTier, declaredEffort).Model
+	if NormalizeAgentName(agentName) == AgentReviewer {
+		if model, _ := c.CodeReviewProfile("codex"); model != "inherit" {
+			return model
+		}
+	}
+	return ""
 }
 
 // CodexAgentEffort exposes the desired managed agent effort to templates.

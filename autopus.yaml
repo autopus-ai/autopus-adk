@@ -78,19 +78,19 @@ orchestra:
     providers:
         claude:
             binary: claude
-            args: [--print, --model, claude-opus-5-5, --effort, max, --output-format, json]
+            args: [--print, --output-format, json]
             subprocess:
                 timeout: 900
         codex:
             binary: codex
-            args: [exec, --json, --sandbox, workspace-write, -m, gpt-6-astra, -c, 'model_reasoning_effort="max"']
+            args: [exec, --json, --sandbox, workspace-write]
             model_policy: quality
             subprocess:
                 schema_flag: --output-schema
                 timeout: 900
         gemini:
             binary: agy
-            args: [--print, "", --model, gemini-4-argon-high, --output-format, stream-json]
+            args: [--print, "", --output-format, stream-json]
             prompt_via_args: true
             subprocess:
                 output_format: text
@@ -104,36 +104,10 @@ orchestra:
             providers: [claude, codex, gemini]
 quality:
     default: ultra
-    supervisor_model_policy: quality
+    supervisor_model_policy: inherit
     presets:
-        balanced:
-            description: 핵심 분석은 Opus, 기본 작업은 Sonnet. Haiku 미사용.
-            agents:
-                architect: opus
-                debugger: sonnet
-                devops: sonnet
-                executor: sonnet
-                explorer: sonnet
-                planner: opus
-                reviewer: sonnet
-                security-auditor: opus
-                spec-writer: opus
-                tester: sonnet
-                validator: sonnet
-        ultra:
-            description: 모든 에이전트를 Opus로 실행. 최고 품질.
-            agents:
-                architect: opus
-                debugger: opus
-                devops: opus
-                executor: opus
-                explorer: opus
-                planner: opus
-                reviewer: opus
-                security-auditor: opus
-                spec-writer: opus
-                tester: opus
-                validator: opus
+        balanced: {}
+        ultra: {}
 design:
     enabled: true
     max_context_lines: 80

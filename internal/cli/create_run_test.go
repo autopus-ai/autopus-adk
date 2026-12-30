@@ -34,8 +34,8 @@ func TestRunAgentCreate_DryRunOutputsTemplate(t *testing.T) {
 	out := buf.String()
 	assert.Contains(t, out, "name: spec-writer")
 	assert.Contains(t, out, "description: Writes specs")
-	// spec-writer is a max-effort role.
-	assert.Contains(t, out, "effort: max")
+	assert.NotContains(t, out, "effort:")
+	assert.NotContains(t, out, "model:")
 	assert.Contains(t, out, "- Read")
 	assert.Contains(t, out, "- Write")
 }
@@ -57,8 +57,8 @@ func TestRunAgentCreate_WriteCreatesFile(t *testing.T) {
 	content, err := os.ReadFile(outPath)
 	require.NoError(t, err)
 	assert.Contains(t, string(content), "name: my-agent")
-	// medium effort for an ordinary role.
-	assert.Contains(t, string(content), "effort: medium")
+	assert.NotContains(t, string(content), "effort:")
+	assert.NotContains(t, string(content), "model:")
 
 	// Second write must detect the duplicate.
 	err = runAgentCreate(cmd, "my-agent", "Helper agent", "Read", true)

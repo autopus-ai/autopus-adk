@@ -92,6 +92,7 @@ func TestQualityReviewModel_ClaudeCLIRow(t *testing.T) {
 func TestQualityReviewModel_CodexCLIRow(t *testing.T) {
 	probes := useQualityReviewSeams(t, "codex")
 	dir := writeReviewRL(t)
+	replaceReviewFile(t, dir, reviewRLCodexArgs+"\n            model_policy: pinned", reviewRLCodexArgs+"\n            model_policy: quality")
 
 	out, _, err := runQualityReview(t, dir, nil, "model", "codex", "gpt-6.1-sol")
 

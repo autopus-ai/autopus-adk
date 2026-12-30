@@ -8,10 +8,7 @@ import (
 	"github.com/insajin/autopus-adk/pkg/config"
 )
 
-// qualityModelTool is a coding tool whose generated agent surface carries a
-// per-agent model. Only these can be configured here: the tool either writes a
-// model into each agent file (claude-code, codex) or binds one through its own
-// registry (omp).
+// qualityModelTool represents a legacy preset editor or an explicit OMP binding.
 type qualityModelTool struct {
 	platform string
 	provider string
@@ -68,9 +65,7 @@ func inheritOnlyQualityToolLabels(cfg *config.HarnessConfig) []string {
 	return labels
 }
 
-// qualityToolAgentRows projects the effective preset onto one tool's model
-// vocabulary. Both values come from the config package, so the table shows the
-// same decision the generator will write.
+// Keep stored tiers visible without promising a model selection.
 func qualityToolAgentRows(cfg *config.HarnessConfig, provider string) ([]qualityToolAgentRow, error) {
 	canonical, ok := config.NormalizeQualityProvider(provider)
 	if !ok {
@@ -80,18 +75,16 @@ func qualityToolAgentRows(cfg *config.HarnessConfig, provider string) ([]quality
 	rows := make([]qualityToolAgentRow, 0, len(agents))
 	for _, agent := range agents {
 		tier := cfg.Quality.AgentTier(canonical, agent, "")
+		platform := "codex"
+		if canonical == config.QualityProviderClaude {
+			platform = "claude-code"
+		}
+		model := composeTableCellText(nativeRolePreview(cfg, agent, composeAgentSource{}), platform, composeTableLabelsEn)
 		rows = append(rows, qualityToolAgentRow{
-			Agent: agent, Tier: tier, Model: qualityToolModel(cfg, canonical, agent),
+			Agent: agent, Tier: tier, Model: model,
 		})
 	}
 	return rows, nil
-}
-
-func qualityToolModel(cfg *config.HarnessConfig, provider, agent string) string {
-	if provider == config.QualityProviderCodex {
-		return cfg.Quality.CodexAgentModel(agent, "")
-	}
-	return cfg.Quality.ClaudeAgentModel(agent, "")
 }
 
 // parseQualityToolTierAssignment reads one `agent=tier` edit. Both halves are

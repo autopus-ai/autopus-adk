@@ -2,11 +2,9 @@ package config
 
 import "slices"
 
-// claudeDefaultArgs is the shipped Claude argv with the given print flag
-// spelling: the model policy tail, then the json output format.
+// Let the CLI read the operator's model and effort settings.
 func claudeDefaultArgs(printFlag string) []string {
-	args := append([]string{printFlag}, claudeDefaultModelArgs()...)
-	return append(args, OutputFormatFlag, ClaudeOutputFormat)
+	return []string{printFlag, OutputFormatFlag, ClaudeOutputFormat}
 }
 
 // withoutDefaultClaudeOutputFormat drops a trailing `--output-format json`
@@ -20,16 +18,23 @@ func withoutDefaultClaudeOutputFormat(tail []string) []string {
 	return tail
 }
 
-// migrateClaudeOutputFormat moves a print-mode claude entry onto the json
-// envelope, which carries the result text and the call's usage. It adds the
-// pair when absent and rewrites text in place; the model, effort, and every
-// other argument keep their place, and an explicit json or stream-json stays.
+// migrateClaudeOutputFormat keeps the JSON result envelope while retiring
+// the exact ADK-shipped model arguments. Preserve user models and effort.
 // A backend-routed entry has no argv, a wrapper binary owns its own flag
 // contract, and an argv without a print flag is not a headless call.
 func migrateClaudeOutputFormat(entry ProviderEntry) (ProviderEntry, bool) {
 	if entry.Backend != "" || entry.Binary != "claude" ||
 		!slices.ContainsFunc(entry.Args, func(arg string) bool { return slices.Contains(claudePrintFlags, arg) }) {
 		return entry, false
+	}
+	// Only the last shipped exact provider tuple carries enough ownership
+	// evidence. Older aliases and Fable may be hand-written choices.
+	if model, former := ClaudeProviderFormerDefault(entry); former && model == "claude-opus-5-5" &&
+		entry.ModelPolicy == "" && entry.Model == "" && !entry.PromptViaArgs && len(entry.Tools) == 0 &&
+		(entry.Subprocess == (SubprocessProvConf{}) ||
+			entry.Subprocess == (SubprocessProvConf{Timeout: ClaudeOrchestraTimeoutSeconds})) {
+		entry.Args = claudeDefaultArgs(entry.Args[0])
+		return entry, true
 	}
 	args, changed := withOutputFormat(entry.Args, ClaudeOutputFormat, claudeLegacyOutputFormat)
 	entry.Args = args

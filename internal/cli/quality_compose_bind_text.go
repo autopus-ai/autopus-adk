@@ -7,7 +7,6 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"github.com/insajin/autopus-adk/pkg/adapter/codex"
 	"github.com/insajin/autopus-adk/pkg/config"
 )
 
@@ -21,7 +20,6 @@ type composeBindText struct {
 	added, removed string
 	defaultChange  string // from, to
 	noDefault      string
-	supervisor     string // before, after
 	givesUp        map[string]string
 	blockRewrite   string // comment lines
 	// blockUnreadable is the notice for a file whose lines cannot be located,
@@ -44,10 +42,9 @@ var composeBindTexts = map[string]composeBindText{
 		removed:       "제거",
 		defaultChange: "quality.default %s → %s",
 		noDefault:     "(없음)",
-		supervisor:    "Codex 기본 세션: %s → %s",
 		givesUp: map[string]string{
-			"balanced": "custom은 balanced 표준 배치를 받지 않음",
-			"ultra":    "custom은 ultra effort 사다리를 받지 않음",
+			"balanced": "custom에 기존 balanced 대신 새 등급을 저장합니다",
+			"ultra":    "custom에 기존 ultra 대신 새 등급을 저장합니다",
 		},
 		blockRewrite: "quality 블록을 다시 씁니다: 블록 안 주석 %d줄과 서식은 유지되지 않습니다(값은 그대로)",
 		blockUnreadable: "quality 블록의 줄 범위를 읽을 수 없어(단독 CR, U+0085, U+2028, U+2029 같은 줄바꿈 문자) " +
@@ -67,10 +64,9 @@ var composeBindTexts = map[string]composeBindText{
 		removed:       "removed",
 		defaultChange: "quality.default %s → %s",
 		noDefault:     "(none)",
-		supervisor:    "Codex default session: %s → %s",
 		givesUp: map[string]string{
-			"balanced": "custom does not get the balanced standard placement",
-			"ultra":    "custom does not get the ultra effort ladder",
+			"balanced": "custom stores tiers instead of balanced",
+			"ultra":    "custom stores tiers instead of ultra",
 		},
 		blockRewrite: "the quality block is rewritten: its %d comment lines and layout are not kept (values are)",
 		blockUnreadable: "the quality block's lines cannot be located (a line break such as a lone CR, U+0085, " +
@@ -89,8 +85,7 @@ func composeBindTextFor(lang string) composeBindText {
 
 // describeComposeBinding returns the preview lines of plan (REQ-MUX-06): each
 // autopus.yaml key the write changes, then each effect outside the table —
-// the Codex default session when quality manages it and it moves, what a
-// custom binding gives up (C6), and for a block write the comment lines of
+// the legacy preset change and for a block write the comment lines of
 // source, the current autopus.yaml bytes, that the rewrite drops. A source
 // holding a line break the splice cannot see gets the refusal notice instead,
 // whichever writer the plan takes. A nil source means no file is rewritten
@@ -100,7 +95,7 @@ func composeBindTextFor(lang string) composeBindText {
 func describeComposeBinding(
 	cfg *config.HarnessConfig,
 	plan composeBindingPlan,
-	snapshot driftGenerationSnapshot,
+	_ driftGenerationSnapshot,
 	source []byte,
 	lang string,
 ) []string {
@@ -130,9 +125,6 @@ func describeComposeBinding(
 		}
 		lines = append(lines, fmt.Sprintf(text.defaultChange, from, plan.Default))
 	}
-	if before, after, moved := composeSupervisorMove(cfg, plan.Candidate, snapshot); moved {
-		lines = append(lines, fmt.Sprintf(text.supervisor, before, after))
-	}
 	if notice, ok := text.givesUp[plan.GivesUp]; ok {
 		lines = append(lines, notice)
 	}
@@ -148,35 +140,6 @@ func describeComposeBinding(
 		}
 	}
 	return lines
-}
-
-// composeSupervisorMove resolves the Codex default session before and after
-// the write with the run's snapshot, as generation will. It reports a move
-// only when Codex is installed, quality manages the session model, and the
-// effective profile changes.
-func composeSupervisorMove(
-	before, after *config.HarnessConfig,
-	snapshot driftGenerationSnapshot,
-) (string, string, bool) {
-	if after == nil || !containsPlatform(before.Platforms, "codex") {
-		return "", "", false
-	}
-	from, managed := codex.ResolveSupervisorProfile(before.Quality, snapshot.codexCatalog)
-	to, _ := codex.ResolveSupervisorProfile(after.Quality, snapshot.codexCatalog)
-	if !managed || from.Effective == to.Effective {
-		return "", "", false
-	}
-	return composeBindProfileText(from.Effective), composeBindProfileText(to.Effective), true
-}
-
-// composeBindProfileText writes a Codex profile the way the table does:
-// without the gpt- prefix, `-` for a missing effort.
-func composeBindProfileText(profile config.CodexProfile) string {
-	effort := profile.Effort
-	if effort == "" {
-		effort = "-"
-	}
-	return strings.TrimPrefix(profile.Model, "gpt-") + " · " + effort
 }
 
 // composeAgentChangeText renders a preset's per-agent diff (REQ-MUX-11):

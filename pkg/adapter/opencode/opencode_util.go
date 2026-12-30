@@ -10,8 +10,6 @@ import (
 	pkgcontent "github.com/insajin/autopus-adk/pkg/content"
 )
 
-const openCodeDefaultModel = "openai/gpt-6.1-sol"
-
 func splitFrontmatter(content string) (string, string) {
 	if !strings.HasPrefix(content, "---\n") {
 		return "", content
@@ -123,11 +121,15 @@ func thinWorkflowCommandBody(name string) string {
 }
 
 func skillInvocationNote(name string) string {
+	const header = "## OpenCode Invocation\n\n이 스킬은 다음 두 경로로 사용할 수 있습니다.\n\n"
+	const model = "\n\n## OpenCode Model Override\n\n" +
+		"- 기본적으로 사용자가 설정한 OpenCode 세션의 모델과 추론 강도를 그대로 사용합니다.\n" +
+		"- 사용자가 `--model <provider/model>` 또는 `--variant <value>`를 지정하면 해당 값만 이후 단계에 전달합니다.\n"
 	if name == "auto" {
-		return "## OpenCode Invocation\n\n이 스킬은 다음 두 경로로 사용할 수 있습니다.\n\n- `/auto <subcommand> ...`\n- `skill` 도구로 직접 `auto` 로드\n\n직접 로드되면 사용자의 최신 요청을 `/auto` 뒤 인자로 간주하고 해석하세요.\n\n## OpenCode Model Override\n\n- 기본 세션 모델은 `" + openCodeDefaultModel + "` 입니다.\n- 사용자 오버라이드: `--model <provider/model>`\n- reasoning 오버라이드: `--variant <value>`\n- `--model` / `--variant`가 주어지면 이후 단계로 그대로 전달하고 자동으로 덮어쓰지 않습니다.\n"
+		return header + "- `/auto <subcommand> ...`\n- `skill` 도구로 직접 `auto` 로드\n\n직접 로드되면 사용자의 최신 요청을 `/auto` 뒤 인자로 간주하고 해석하세요." + model
 	}
 	subcommand := strings.TrimPrefix(name, "auto-")
-	return fmt.Sprintf("## OpenCode Invocation\n\n이 스킬은 다음 두 경로로 사용할 수 있습니다.\n\n- `/auto %s ...`\n- `/%s ...`\n- `skill` 도구로 직접 `%s` 로드\n\n직접 로드되면 사용자의 최신 요청을 해당 명령의 인자로 간주하세요.\n\n## OpenCode Model Override\n\n- 기본 세션 모델은 `"+openCodeDefaultModel+"` 입니다.\n- 사용자 오버라이드: `--model <provider/model>`\n- reasoning 오버라이드: `--variant <value>`\n- `--model` / `--variant`가 주어지면 이후 단계로 그대로 전달하고 자동으로 덮어쓰지 않습니다.\n", subcommand, name, name)
+	return header + fmt.Sprintf("- `/auto %s ...`\n- `/%s ...`\n- `skill` 도구로 직접 `%s` 로드\n\n직접 로드되면 사용자의 최신 요청을 해당 명령의 인자로 간주하세요.", subcommand, name, name) + model
 }
 
 func injectOpenCodeBrandingBlock(body string) string {
@@ -152,11 +154,7 @@ func augmentOpenCodeFlagDocs(body string) string {
 		"`--auto`, `--loop`, `--team`, `--multi`, `--quality`", "`--auto`, `--loop`, `--team`, `--multi`, `--quality`, `--model`, `--variant`",
 		"`--auto` / `--loop` / `--multi` / `--quality`", "`--auto` / `--loop` / `--multi` / `--quality` / `--model` / `--variant`",
 	)
-	body = replacer.Replace(body)
-	body = strings.ReplaceAll(body, "OpenCode currently assumes `gpt-5.4` as the default runtime model; LOW/MEDIUM/HIGH act as reasoning-profile hints until explicit model overrides are surfaced", "OpenCode defaults to `gpt-5.4` when no explicit model override is provided; LOW/MEDIUM/HIGH act as reasoning-profile hints, and users can override with `--model`")
-	body = strings.ReplaceAll(body, "OpenCode currently assumes `gpt-5.4` as the default runtime model and should vary reasoning effort rather than the model ID", "OpenCode defaults to `gpt-5.4` when no explicit model override is provided and should vary reasoning effort rather than the model ID")
-	body = strings.ReplaceAll(body, "OpenCode: keep the platform default `gpt-5.4`; treat Layer 2 / Check 7 as higher-reasoning validation passes", "OpenCode: keep the platform default `gpt-5.4` unless the user passed `--model`; treat Layer 2 / Check 7 as higher-reasoning validation passes")
-	return body
+	return replacer.Replace(body)
 }
 
 func injectAfterFirstHeading(body, block string) string {

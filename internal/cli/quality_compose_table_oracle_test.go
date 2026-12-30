@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,7 +10,6 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
-	"github.com/insajin/autopus-adk/pkg/adapter/codex"
 	"github.com/insajin/autopus-adk/pkg/config"
 )
 
@@ -69,33 +67,25 @@ func TestComposeTable_OracleCellsEqualRealGeneration(t *testing.T) {
 			dir, codexErr := generateComposeTableOracle(t, cfg, snapshot)
 
 			require.NoError(t, codexErr)
-			require.False(t, table.codexRefused())
 			require.Len(t, table.rows, len(config.CanonicalAgentNames()))
 			for _, row := range table.rows {
 				assert.Equal(t, readComposeTableClaudeProfile(t, dir, row.agent), row.claude, "Claude %s", row.agent)
-				assert.Equal(t, readComposeCodexProfile(t, dir, row.agent), row.codex.resolution.Effective,
+				assert.Equal(t, readComposeCodexProfile(t, dir, row.agent), row.codex,
 					"Codex %s", row.agent)
 			}
 		})
 	}
 }
 
-// S19: CAT-D's refused cells are exactly a failing Codex generation, refused
-// for the standard native placement.
-func TestComposeTable_OracleRefusalEqualsCodexGenerationError(t *testing.T) {
-	sources, err := loadComposeAgentSources()
-	require.NoError(t, err)
+// A catalog without the former top model must still generate the same
+// inheriting agents, including the frontend specialist.
+func TestComposeTableMissingTopModelStillInherits(t *testing.T) {
 	cfg := composeTableFixture(t, "D")
-	snapshot := composeTableSnapshot(t, "CAT-D")
-	table := buildComposeTable(cfg, snapshot, sources)
-
-	dir, codexErr := generateComposeTableOracle(t, cfg, snapshot)
-
-	require.True(t, table.codexRefused())
-	require.Error(t, codexErr)
-	assert.True(t, errors.Is(codexErr, codex.ErrCodexNativePlacementUnavailable), codexErr.Error())
-	for _, row := range table.rows {
-		assert.Equal(t, readComposeTableClaudeProfile(t, dir, row.agent), row.claude, "Claude %s", row.agent)
+	dir, err := generateComposeTableOracle(t, cfg, composeTableSnapshot(t, "CAT-D"))
+	require.NoError(t, err)
+	for _, agent := range config.CanonicalAgentNames() {
+		assert.Equal(t, composeTableClaudeCell{model: "inherit"}, readComposeTableClaudeProfile(t, dir, agent))
+		assert.Equal(t, config.CodexProfile{}, readComposeCodexProfile(t, dir, agent))
 	}
 }
 
@@ -119,5 +109,31 @@ func TestComposeTable_OracleStarsEqualGeneratedDifferences(t *testing.T) {
 		codexDiffers := readComposeCodexProfile(t, startDir, row.agent) != readComposeCodexProfile(t, candidateDir, row.agent)
 		assert.Equal(t, claudeDiffers, strings.HasSuffix(layout.rows[i][3], "*"), "Claude %s", row.agent)
 		assert.Equal(t, codexDiffers, strings.HasSuffix(layout.rows[i][4], "*"), "Codex %s", row.agent)
+	}
+}
+
+func TestComposeTableScopedReviewModelsMatchGeneratedReviewerOnly(t *testing.T) {
+	cfg := composeTableFixture(t, "D")
+	for _, provider := range []string{"claude", "codex"} {
+		entry := cfg.Orchestra.Providers[provider]
+		entry.CodeReviewModel = "my-" + provider
+		cfg.Orchestra.Providers[provider] = entry
+	}
+	sources, err := loadComposeAgentSources()
+	require.NoError(t, err)
+	snapshot := composeTableSnapshot(t, "CAT-C")
+	layout := buildComposeTable(cfg, snapshot, sources).layout("en", nil)
+	dir, err := generateComposeTableOracle(t, cfg, snapshot)
+	require.NoError(t, err)
+	for _, agent := range config.CanonicalAgentNames() {
+		wantClaude, wantCodex := "inherit", ""
+		wantLabels := []string{"session model", "session model"}
+		if agent == "reviewer" {
+			wantClaude, wantCodex = "my-claude", "my-codex"
+			wantLabels = []string{wantClaude, wantCodex}
+		}
+		assert.Equal(t, wantLabels, composeTableRowTexts(t, layout, agent)[3:5], agent)
+		assert.Equal(t, composeTableClaudeCell{model: wantClaude}, readComposeTableClaudeProfile(t, dir, agent), agent)
+		assert.Equal(t, config.CodexProfile{Model: wantCodex}, readComposeCodexProfile(t, dir, agent), agent)
 	}
 }

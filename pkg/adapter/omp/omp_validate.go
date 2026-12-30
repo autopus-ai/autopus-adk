@@ -44,11 +44,10 @@ func (a *Adapter) validateInstalledSurface(ctx context.Context) ([]adapter.Valid
 	if modelCtx == nil {
 		modelCtx = context.Background()
 	}
-	integration, err := a.prepareModelIntegration(modelCtx, cfg)
-	if err != nil {
+	if _, err := a.prepareModelIntegration(modelCtx, cfg); err != nil {
 		return findings, err
 	}
-	agents, err := a.expectedOMPAgentMappings(integration)
+	agents, err := a.expectedOMPAgentMappings()
 	if err != nil {
 		return findings, err
 	}

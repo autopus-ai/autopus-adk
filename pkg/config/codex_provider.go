@@ -104,17 +104,16 @@ func applyCodexProfileArgs(args []string, profile CodexProfile) []string {
 	return append(next, suffix...)
 }
 
-// ResolveCodexProviderProfile applies catalog capability fallback to a managed provider.
-func ResolveCodexProviderProfile(entry ProviderEntry, catalogJSON []byte) (ProviderEntry, CodexProfileResolution) {
+// ResolveCodexProviderProfile retains the API for older callers. Quality
+// providers inherit tool settings; a catalog cannot override user-owned argv.
+func ResolveCodexProviderProfile(entry ProviderEntry, _ []byte) (ProviderEntry, CodexProfileResolution) {
 	requested := codexProfileFromArgs(entry.Args)
-	resolution := ResolveCodexProfile(requested, catalogJSON)
-	if entry.ModelPolicy != ProviderModelPolicyQuality {
-		resolution.Effective = requested
-		resolution.Fallback = false
-		resolution.Reason = CodexResolutionSupported
-		return entry, resolution
+	if entry.ModelPolicy == ProviderModelPolicyQuality && entry.Backend == "" {
+		return ApplyCodexProviderProfile(entry, CodexProfile{}), CodexProfileResolution{
+			Requested: requested, Reason: CodexResolutionRuntimeDefault,
+		}
 	}
-	return ApplyCodexProviderProfile(entry, resolution.Effective), resolution
+	return entry, CodexProfileResolution{Requested: requested, Effective: requested, Reason: CodexResolutionSupported}
 }
 
 func codexProfileFromArgs(args []string) CodexProfile {
@@ -201,17 +200,17 @@ func migrateCodexProviderModelPolicy(entry ProviderEntry, quality QualityConf) (
 	case ProviderModelPolicyPinned:
 		if quality.SupervisorModelPolicy == "" && isV05066AutoPinnedCodexProvider(entry) {
 			entry.ModelPolicy = ProviderModelPolicyQuality
-			entry = ApplyCodexProviderProfile(entry, quality.CodexOrchestraProfile())
+			entry = ApplyCodexProviderProfile(entry, CodexProfile{})
 			return entry, true
 		}
 		return entry, false
 	case ProviderModelPolicyQuality:
-		updated := ApplyCodexProviderProfile(entry, quality.CodexOrchestraProfile())
+		updated := ApplyCodexProviderProfile(entry, CodexProfile{})
 		return updated, !providerEntryEqual(entry, updated)
 	case "":
 		if isHistoricalCanonicalCodexProvider(entry) {
 			entry.ModelPolicy = ProviderModelPolicyQuality
-			entry = ApplyCodexProviderProfile(entry, quality.CodexOrchestraProfile())
+			entry = ApplyCodexProviderProfile(entry, CodexProfile{})
 			return entry, true
 		}
 		entry.ModelPolicy = ProviderModelPolicyPinned
@@ -222,7 +221,7 @@ func migrateCodexProviderModelPolicy(entry ProviderEntry, quality QualityConf) (
 }
 
 func providerEntryEqual(left, right ProviderEntry) bool {
-	return left.Binary == right.Binary &&
+	return left.CodeReviewModel == right.CodeReviewModel && left.SpecReviewModel == right.SpecReviewModel && left.Binary == right.Binary &&
 		left.ModelPolicy == right.ModelPolicy &&
 		left.PromptViaArgs == right.PromptViaArgs &&
 		slices.Equal(left.Args, right.Args) &&

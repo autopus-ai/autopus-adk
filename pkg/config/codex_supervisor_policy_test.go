@@ -19,17 +19,18 @@ func TestDefaultFullConfigInheritsCodexSupervisorModel(t *testing.T) {
 	assert.Empty(t, cfg.CodexSupervisorEffort())
 }
 
-func TestLegacyMissingSupervisorPolicyKeepsQualityManagedProfile(t *testing.T) {
+func TestLegacyMissingSupervisorPolicyInheritsSession(t *testing.T) {
 	t.Parallel()
 	cfg := DefaultFullConfig("test-project")
 	cfg.Quality.SupervisorModelPolicy = ""
 	cfg.Quality.Default = "ultra"
 
-	assert.Equal(t, CodexAstraModel, cfg.CodexSupervisorModel())
-	assert.Equal(t, CodexEffortUltra, cfg.CodexSupervisorEffort())
+	assert.Equal(t, "inherit", cfg.Quality.EffectiveSupervisorModelPolicy())
+	assert.Empty(t, cfg.CodexSupervisorModel())
+	assert.Empty(t, cfg.CodexSupervisorEffort())
 }
 
-func TestLoadLegacyYAMLMissingSupervisorPolicyKeepsQualityManagedProfile(t *testing.T) {
+func TestLoadLegacyYAMLMissingSupervisorPolicyInheritsSession(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	cfg := DefaultFullConfig("legacy-project")
@@ -45,9 +46,9 @@ func TestLoadLegacyYAMLMissingSupervisorPolicyKeepsQualityManagedProfile(t *test
 	loaded, err := LoadPreview(dir)
 	require.NoError(t, err)
 	assert.Empty(t, loaded.Quality.SupervisorModelPolicy)
-	assert.Equal(t, SupervisorModelPolicyQuality, loaded.Quality.EffectiveSupervisorModelPolicy())
-	assert.Equal(t, CodexAstraModel, loaded.CodexSupervisorModel())
-	assert.Equal(t, CodexEffortUltra, loaded.CodexSupervisorEffort())
+	assert.Equal(t, SupervisorModelPolicyInherit, loaded.Quality.EffectiveSupervisorModelPolicy())
+	assert.Empty(t, loaded.CodexSupervisorModel())
+	assert.Empty(t, loaded.CodexSupervisorEffort())
 }
 
 func TestHarnessConfigRejectsUnknownSupervisorModelPolicy(t *testing.T) {
@@ -58,4 +59,25 @@ func TestHarnessConfigRejectsUnknownSupervisorModelPolicy(t *testing.T) {
 	err := cfg.Validate()
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "quality.supervisor_model_policy")
+}
+
+func TestLoadModelFreeProjectKeepsExplicitUserPresets(t *testing.T) {
+	cfg, err := ParseConfig([]byte(`mode: full
+project_name: fresh
+platforms: [codex]
+quality:
+  default: balanced
+  presets:
+    user:
+      agents:
+        reviewer: haiku
+`))
+	require.NoError(t, err)
+	dir := t.TempDir()
+	require.NoError(t, Save(dir, cfg))
+	loaded, err := LoadPreview(dir)
+	require.NoError(t, err)
+	require.Equal(t, "haiku", loaded.Quality.Presets["user"].Agents["reviewer"])
+	require.NotContains(t, loaded.Quality.Presets, "balanced")
+	require.NotContains(t, loaded.Quality.Presets, "ultra")
 }

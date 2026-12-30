@@ -1,6 +1,7 @@
 package cost_test
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -70,6 +71,26 @@ func TestQualityModeToModels_WorkflowOnlyRolesResolve(t *testing.T) {
 		}
 		if got != want {
 			t.Errorf("%s/test_scaffold = %q, want the tester tier %q", mode, got, want)
+		}
+	}
+}
+
+// Retired role names can occur in old telemetry, but must not dilute a
+// projected budget or raise the model ceiling for a new run.
+func TestProjectedRolesExcludeRetiredAssignments(t *testing.T) {
+	t.Parallel()
+	roles := config.RoleNames()
+	for _, name := range []string{"planner", "executor", "reviewer", "qa-explorer"} {
+		if !slices.Contains(roles, name) {
+			t.Errorf("missing active role %s", name)
+		}
+	}
+	for _, name := range []string{"architect", "debugger", "deep-worker", "devops", "perf-engineer", "spec-writer"} {
+		if slices.Contains(roles, name) {
+			t.Errorf("retired role %s still included in projection", name)
+		}
+		if cost.ModelForAgent("balanced", name) == "" {
+			t.Errorf("lost pricing for historical %s run", name)
 		}
 	}
 }

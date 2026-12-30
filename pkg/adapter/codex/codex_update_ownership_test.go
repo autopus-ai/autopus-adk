@@ -17,7 +17,6 @@ func TestUpdate_UserMarkerPreservesOnlyNamedCodexSetting(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	a := NewWithRoot(dir)
-	useFullCodexCatalogForTest(a)
 	cfg := config.DefaultFullConfig("test-project")
 	cfg.Quality.SupervisorModelPolicy = "quality"
 
@@ -46,8 +45,8 @@ func TestUpdate_UserMarkerPreservesOnlyNamedCodexSetting(t *testing.T) {
 	updated, err := os.ReadFile(configPath)
 	require.NoError(t, err)
 	root := strings.SplitN(string(updated), "[agents]", 2)[0]
-	assert.Contains(t, root, `model = "gpt-6-astra"`)
-	assert.Contains(t, root, `model_reasoning_effort = "ultra"`)
+	assert.NotContains(t, root, "\nmodel =")
+	assert.NotContains(t, root, "model_reasoning_effort =")
 	assert.Contains(t, root, `model_reasoning_summary = "detailed"`)
 	assert.NotContains(t, root, codexUserModelMarker+": model,")
 }
@@ -58,7 +57,6 @@ func TestUpdate_UserMarkerIsWrittenOnceAcrossRepeatedUpdates(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	a := NewWithRoot(dir)
-	useFullCodexCatalogForTest(a)
 	cfg := config.DefaultFullConfig("test-project")
 	cfg.Quality.SupervisorModelPolicy = "quality"
 

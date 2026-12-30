@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -33,18 +32,17 @@ func fDefaultSpecReviewConfig() *config.HarnessConfig {
 	return cfg
 }
 
-// countCodexCatalogProbes replaces the codex catalog probe, the only step of
-// the assembly that executes a configured binary, with a call counter.
-func countCodexCatalogProbes(t *testing.T) *atomic.Int32 {
+// Count user-setting reads to verify that refused providers never reach
+// the projection and that explicit reviewers need no local settings.
+func countCodexDefaultsReads(t *testing.T) *atomic.Int32 {
 	t.Helper()
-	originalProbe, originalWriter := runtimeCodexCatalogProbe, runtimeCodexFallbackWriter
-	t.Cleanup(func() { runtimeCodexCatalogProbe, runtimeCodexFallbackWriter = originalProbe, originalWriter })
+	original := readCodexUserProfile
+	t.Cleanup(func() { readCodexUserProfile = original })
 	var calls atomic.Int32
-	runtimeCodexCatalogProbe = func(context.Context, string) ([]byte, error) {
+	readCodexUserProfile = func() config.CodexProfile {
 		calls.Add(1)
-		return nil, errors.New("catalog probe disabled in test")
+		return config.CodexProfile{}
 	}
-	runtimeCodexFallbackWriter = io.Discard
 	return &calls
 }
 
@@ -63,7 +61,7 @@ func editProvider(cfg *config.HarnessConfig, name string, edit func(*config.Prov
 }
 
 // S6: explicit conflicting config fails closed with the Error Contract before
-// the installed filter, the codex catalog probe, or any provider runs.
+// the installed filter, access to Codex user preferences, or execution.
 func TestAssembleSpecReviewProviders_ExplicitViolationFailsBeforeExecution(t *testing.T) {
 	wrappers := t.TempDir()
 	marker := filepath.Join(wrappers, "executed")
@@ -99,7 +97,7 @@ func TestAssembleSpecReviewProviders_ExplicitViolationFailsBeforeExecution(t *te
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			probes := countCodexCatalogProbes(t)
+			probes := countCodexDefaultsReads(t)
 			cfg := fDefaultSpecReviewConfig()
 			editProvider(cfg, tt.provider, tt.edit)
 
@@ -114,9 +112,9 @@ func TestAssembleSpecReviewProviders_ExplicitViolationFailsBeforeExecution(t *te
 	}
 }
 
-// S6 discriminator: with the real catalog probe, a rejected wrapper binary
+// S6 discriminator: a rejected wrapper binary
 // still never runs (today's order would run "<wrapper> debug models").
-func TestAssembleSpecReviewProviders_RejectedWrapperNeverRunsThroughCatalogProbe(t *testing.T) {
+func TestAssembleSpecReviewProviders_RejectedWrapperNeverRuns(t *testing.T) {
 	wrappers := t.TempDir()
 	marker := filepath.Join(wrappers, "executed")
 	cfg := fDefaultSpecReviewConfig()
@@ -156,7 +154,7 @@ func TestAssembleSpecReviewProviders_ExplicitUnsupportedProviderNamesSelectionSo
 // excluded with a warning and leaves the quorum denominator.
 func TestAssembleSpecReviewProviders_DiscoveredViolationIsExcluded(t *testing.T) {
 	installReadOnlyArgvRecorders(t, "claude", "codex")
-	countCodexCatalogProbes(t)
+	countCodexDefaultsReads(t)
 	cfg := fDefaultSpecReviewConfig()
 	cfg.Spec.ReviewGate.Providers = []string{"claude", "codex"}
 	delete(cfg.Orchestra.Providers, "gemini")
@@ -199,7 +197,7 @@ func TestAssembleSpecReviewProviders_DiscoveredWrapperIsExcluded(t *testing.T) {
 // quotes the rejected argv redacted, so a credential never reaches stderr.
 func TestAssembleSpecReviewProviders_DiscoveredExclusionWarningRedactsArgv(t *testing.T) {
 	installReadOnlyArgvRecorders(t, "claude", "codex")
-	countCodexCatalogProbes(t)
+	countCodexDefaultsReads(t)
 	cfg := fDefaultSpecReviewConfig()
 	cfg.Spec.ReviewGate.Providers = []string{"claude", "codex"}
 	editProvider(cfg, "gemini", func(e *config.ProviderEntry) { e.Args = []string{"--print", "", "--api-key=sk-ant-oat01-abc123"} })

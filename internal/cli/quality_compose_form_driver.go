@@ -64,8 +64,12 @@ type composeFormRun struct {
 // write of the run succeeded; its snapshot is the one every table read,
 // which the same run's generation must use.
 func (s composeDriverSession) runForms(cmd *cobra.Command, options composeFormOptions) (composeDriverResult, error) {
+	name := cmd.Name()
+	if name == "legacy" && cmd.Parent() != nil {
+		name = cmd.Parent().Name()
+	}
 	f := &composeFormRun{composeDriverState: s.start(cmd), cmd: cmd, form: composeFormTextFor(s.shared.lang), options: options,
-		nav: &composeNav{command: cmd.Name(), lang: s.shared.lang, backOut: options.BackOut}}
+		nav: &composeNav{command: name, lang: s.shared.lang, backOut: options.BackOut}}
 	defer f.nav.attach(cmd)()
 	err := f.menu()
 	if errors.Is(err, errComposeInterrupted) {

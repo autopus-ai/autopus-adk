@@ -34,7 +34,7 @@ func receiptSandboxModes(t *testing.T, specDir string) map[string]string {
 // unverified, while claude, codex, and an OMP-backed gemini stay read-only.
 func TestAssembleSpecReviewProviders_RecordsAgyUnverified(t *testing.T) {
 	installReadOnlyArgvRecorders(t, "claude", "codex", "agy", "omp")
-	countCodexCatalogProbes(t)
+	countCodexDefaultsReads(t)
 	cfg := fDefaultSpecReviewConfig()
 
 	set, err := assembleSpecReviewProviders(context.Background(), specReviewProviderRequest{Config: cfg})

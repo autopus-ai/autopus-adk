@@ -45,8 +45,7 @@ func findContentDrift(results []contentDriftResult, platform string) (contentDri
 }
 
 // TestContentDrift_TamperedWorkflow_WarnCountOne is the S1 oracle: a deterministic
-// installed file whose model id was rolled back to claude-sonnet-4-6 while the
-// current binary generates claude-sonnet-5 drifts with count exactly 1, and the
+// installed file whose inherited model was overridden drifts once, and the
 // JSON check reports warn/warning with the file path and the auto update hint.
 func TestContentDrift_TamperedWorkflow_WarnCountOne(t *testing.T) {
 	dir := t.TempDir()
@@ -56,7 +55,7 @@ func TestContentDrift_TamperedWorkflow_WarnCountOne(t *testing.T) {
 	wf := filepath.Join(dir, ".claude", "agents", "autopus", "frontend-specialist.md")
 	original, err := os.ReadFile(wf)
 	require.NoError(t, err)
-	tampered := strings.Replace(string(original), "claude-sonnet-5", "claude-sonnet-4-6", 1)
+	tampered := strings.Replace(string(original), "model: inherit", "model: replaced-model", 1)
 	require.NotEqual(t, string(original), tampered, "fixture must actually change the installed bytes")
 	require.NoError(t, os.WriteFile(wf, []byte(tampered), 0o644))
 

@@ -2,6 +2,7 @@ package content
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"sort"
@@ -69,7 +70,7 @@ func TestS1S19_TeamDeterministicGeneration(t *testing.T) {
 	}
 
 	implBlock := phaseJSBlock(js1, "implementation")
-	for _, want := range []string{"parallel(", "agent(taskPrompt", "shared working tree", "agentType: 'executor'", "fan_out_cap=5", "RT.implementation", "'claude-opus-5-5'"} {
+	for _, want := range []string{"parallel(", "agent(taskPrompt", "shared working tree", "agentType: 'executor'", "fan_out_cap=5", "RT.implementation", "agentOptions(RT.implementation"} {
 		if !strings.Contains(implBlock, want) {
 			t.Errorf("implementation block missing %q, got:\n%s", want, implBlock)
 		}
@@ -139,5 +140,42 @@ func TestS19_RouteARegressionGolden(t *testing.T) {
 	}
 	if got != string(wantBytes) {
 		t.Errorf("regenerated route_a diverges from committed golden\n--- got ---\n%s\n--- want ---\n%s", got, string(wantBytes))
+	}
+}
+
+// Execute the real generated JavaScript with both missing and explicit
+// overrides. The runtime must see absent keys rather than empty strings.
+func TestTeamAgentOptionsInheritUntilOverridden(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node unavailable")
+	}
+	dir := t.TempDir()
+	if err := generateWorkflowTemplates(repoContentDir(t), dir); err != nil {
+		t.Fatal(err)
+	}
+	js := strings.Replace(readGeneratedTeamJS(t, dir), "export const meta", "const meta", 1)
+	const harness = `const assert = require('node:assert/strict');
+const run = async (args, agent, phase, parallel, log) => {`
+	const checks = `};
+(async()=>{
+ for (const override of [null,{model:'chosen',effort:'low'}]) {
+  const calls = [];
+  for (const segment of ['A','B','C']) {
+   const quality={};
+   for(const name of ['planning','implementation','test_scaffold','testing','review'])quality[name]=override||{model:'',effort:''};
+   await run(JSON.stringify({segment,quality}), async (_,opts)=>{calls.push(opts);return {tasks:[]}},async()=>{}, work=>Promise.all(work.map(f=>f())),()=>{});
+  }
+  assert.deepEqual(calls.map(c=>c.agentType),['planner','tester','executor','tester','reviewer','security-auditor']);
+  for(const call of calls) {
+   for(const key of ['model','effort']){
+    assert.equal(Object.hasOwn(call,key),!!override);
+    if(override) assert.equal(call[key],override[key]);
+   }
+  }
+ }
+})().catch(err=>{console.error(err);process.exitCode=1});`
+	if out, err := exec.Command(node, "-e", harness+js+checks).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
 	}
 }

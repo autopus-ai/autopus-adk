@@ -65,15 +65,13 @@ func DefaultCodexProviderEntry() ProviderEntry {
 	return CodexProviderEntryForQuality(QualityConf{Default: "balanced"})
 }
 
-// CodexProviderEntryForQuality returns a managed Codex provider for a quality mode.
-func CodexProviderEntryForQuality(quality QualityConf) ProviderEntry {
-	profile := quality.CodexOrchestraProfile()
+// CodexProviderEntryForQuality keeps the subprocess protocol independent
+// of the quality preset. The tool chooses its own model and effort.
+func CodexProviderEntryForQuality(_ QualityConf) ProviderEntry {
 	return ProviderEntry{
-		Binary:      "codex",
-		ModelPolicy: ProviderModelPolicyQuality,
-		// SPEC-ORCH-021 REQ-014/015: `exec --sandbox workspace-write` (no deprecated --full-auto);
-		// reasoning effort aligned to autopus.yaml.
-		Args:          []string{"exec", "--json", "--sandbox", "workspace-write", "-m", profile.Model, "-c", `model_reasoning_effort="` + profile.Effort + `"`},
+		Binary:        "codex",
+		ModelPolicy:   ProviderModelPolicyQuality,
+		Args:          []string{"exec", "--json", "--sandbox", "workspace-write"},
 		PromptViaArgs: false,
 		Subprocess: SubprocessProvConf{
 			SchemaFlag: "--output-schema",

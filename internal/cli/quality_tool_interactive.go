@@ -12,10 +12,7 @@ import (
 	"github.com/insajin/autopus-adk/pkg/config"
 )
 
-// runQualityToolInteractive edits one coding tool's per-agent model selection.
-// The tool keeps the relative tier vocabulary the generators already read, and
-// the table shows what each tier becomes on that tool so the operator picks a
-// model rather than an abstraction.
+// The line editor preserves legacy metadata without pinning a model.
 func runQualityToolInteractive(
 	cmd *cobra.Command,
 	dir string,
@@ -28,7 +25,7 @@ func runQualityToolInteractive(
 	if err != nil {
 		return err
 	}
-	fmt.Fprintf(out, "\n%s — agent models\n", tool.label)
+	fmt.Fprintf(out, "\n%s — legacy preset metadata\n", tool.label)
 	fmt.Fprintf(out, "Preset: %s (%s)\n",
 		cfg.Quality.EffectiveMode(tool.provider), qualityToolPresetSource(cfg, tool))
 	renderQualityToolRows(out, rows)
@@ -59,7 +56,7 @@ func runQualityToolInteractive(
 	fmt.Fprintf(out, "\nPreview — %s preset %q (no changes yet)\n", tool.label, preset)
 	renderQualityToolRows(out, previewRows)
 
-	fmt.Fprint(out, "Apply these models? [y/N]: ")
+	fmt.Fprint(out, "Save these preset tiers? [y/N]: ")
 	confirmed, err := readQualityToolConfirmation(cmd)
 	if err != nil {
 		return err
@@ -76,7 +73,7 @@ func runQualityToolInteractive(
 	if apply.enabled {
 		return apply.run(cmd, dir, cfg, "auto quality --apply")
 	}
-	fmt.Fprintln(out, "Run `auto update` to regenerate the agent files with these models.")
+	fmt.Fprintln(out, "Tier metadata saved. Use auto quality review code or spec to configure reviews.")
 	return nil
 }
 

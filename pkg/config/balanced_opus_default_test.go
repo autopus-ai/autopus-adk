@@ -25,18 +25,17 @@ var shippedBalancedHB7 = map[string]string{
 // task agent still dispatch.
 var balancedTopRungAgents = []string{"planner", "reviewer", "security-auditor"}
 
-// The balanced top rung runs Opus 5.5 at max on Claude; Fable is Ultra's
-// alone. The Codex top rung keeps Astra at max.
-func TestBalancedDefault_TopRungIsOpusMaxOnClaudeAndAstraOnCodex(t *testing.T) {
+// Retain the historical price tiers without routing native agents through them.
+func TestBalancedDefault_TiersDoNotOverrideSessions(t *testing.T) {
 	t.Parallel()
 	q := DefaultFullConfig("opus").Quality
 	for _, agent := range balancedTopRungAgents {
 		assert.Equal(t, "opus", q.AgentTier(QualityProviderClaude, agent, "sonnet"), agent)
 		model, effort := q.ClaudeAgentProfile(agent, "sonnet")
-		assert.Equal(t, "claude-opus-5-5", model, agent)
-		assert.Equal(t, "max", effort, agent)
+		assert.Equal(t, "inherit", model, agent)
+		assert.Empty(t, effort, agent)
 		codex := q.CodexAgentProfile(agent, "sonnet", CodexEffortMedium)
-		assert.Equal(t, CodexProfile{Model: "gpt-6-astra", Effort: "max"}, codex, agent)
+		assert.Equal(t, CodexProfile{}, codex, agent)
 	}
 	for agent, tier := range q.Presets["balanced"].Agents {
 		assert.NotEqual(t, "fable", tier, "balanced must not place %s on fable", agent)
@@ -60,8 +59,8 @@ func TestNativeBalancedAgentCandidate_PreviousFableDefaultFollowsOpus(t *testing
 
 	for _, agent := range balancedTopRungAgents {
 		model, effort := q.ClaudeAgentProfile(agent, "sonnet")
-		assert.Equal(t, "claude-opus-5-5", model, agent)
-		assert.Equal(t, "max", effort, agent)
+		assert.Equal(t, "inherit", model, agent)
+		assert.Empty(t, effort, agent)
 		assert.Equal(t, "opus", q.EffectiveAgentTier(agent, "sonnet"), agent)
 	}
 	assert.Equal(t, maps.Clone(shippedBalancedHB7), q.Presets["balanced"].Agents, "the stored layout is not rewritten")
@@ -72,8 +71,8 @@ func TestNativeBalancedAgentCandidate_SixteenAgentFableDefaultFollowsOpus(t *tes
 	t.Parallel()
 	q := balancedOnly(shippedBalancedHB6)
 	model, effort := q.ClaudeAgentProfile("reviewer", "sonnet")
-	assert.Equal(t, "claude-opus-5-5", model)
-	assert.Equal(t, "max", effort)
+	assert.Equal(t, "inherit", model)
+	assert.Empty(t, effort)
 }
 
 // A Fable the user set on purpose is not a shipped layout: it stays Fable,
@@ -88,13 +87,13 @@ func TestNativeBalancedAgentCandidate_ExplicitFableStaysFable(t *testing.T) {
 	assert.False(t, standard)
 	model, effort := q.ClaudeAgentProfile("reviewer", "sonnet")
 	assert.Equal(t, "fable", model)
-	assert.Equal(t, "max", effort)
+	assert.Empty(t, effort)
 	assert.Equal(t, "fable", q.EffectiveAgentTier("reviewer", "sonnet"))
 	assert.Equal(t, "claude-fable-5-1", q.ClaudeAgentModel("reviewer", "sonnet"))
 
 	model, effort = q.ClaudeAgentProfile("planner", "sonnet")
-	assert.Equal(t, "claude-opus-5-5", model)
-	assert.Equal(t, "max", effort)
+	assert.Equal(t, "inherit", model)
+	assert.Empty(t, effort)
 }
 
 // The shipped claude review default moved to Opus; the Fable argv it replaced
@@ -144,35 +143,34 @@ func customTopRungQuality(efforts map[string]string) QualityConf {
 	return q
 }
 
-// Off the standard placement, a top-rung agent on the top tier keeps the
-// balanced top-rung model and its max thinking on both tools.
-func TestTopRungOpus_OffTheStandardPlacementKeepsTheRungCandidate(t *testing.T) {
+// Only an explicit Claude reviewer alias can outlive a historical tier map.
+func TestCustomReviewerAliasDoesNotSelectOtherAgents(t *testing.T) {
 	t.Parallel()
 	q := customTopRungQuality(nil)
 	for _, agent := range balancedTopRungAgents {
 		_, standard := q.NativeBalancedAgentCandidate(QualityProviderClaude, agent)
 		require.False(t, standard, agent)
 		model, effort := q.ClaudeAgentProfile(agent, "sonnet")
-		assert.Equal(t, [2]string{"claude-opus-5-5", "max"}, [2]string{model, effort}, agent)
+		assert.Equal(t, [2]string{"inherit", ""}, [2]string{model, effort}, agent)
 		assert.Equal(t, "claude-opus-5-5", q.ClaudeAgentModel(agent, "sonnet"), agent)
-		assert.Equal(t, CodexProfile{Model: "gpt-6-astra", Effort: "max"},
+		assert.Equal(t, CodexProfile{},
 			q.CodexAgentProfile(agent, "sonnet", CodexEffortMedium), agent)
 	}
 }
 
-// An explicit effort keeps the rung model and applies the chosen level.
-func TestTopRungOpus_ExplicitEffortKeepsTheRungModel(t *testing.T) {
+// Old preset effort fields are retained as metadata.
+func TestTopRungOpus_LegacyEffortInheritsTheSession(t *testing.T) {
 	t.Parallel()
 	q := customTopRungQuality(map[string]string{"planner": "high"})
 	model, effort := q.ClaudeAgentProfile("planner", "opus")
-	assert.Equal(t, [2]string{"claude-opus-5-5", "high"}, [2]string{model, effort})
-	assert.Equal(t, CodexProfile{Model: "gpt-6-astra", Effort: "high"}, q.CodexAgentProfile("planner", "opus", "max"))
+	assert.Equal(t, [2]string{"inherit", ""}, [2]string{model, effort})
+	assert.Equal(t, CodexProfile{}, q.CodexAgentProfile("planner", "opus", "max"))
 
 	balanced := DefaultFullConfig("balanced-effort").Quality
 	balanced.Presets["balanced"] = QualityPreset{Agents: defaultBalancedAgentTiers(), Efforts: map[string]string{"planner": "high"}}
 	model, effort = balanced.ClaudeAgentProfile("planner", "opus")
-	assert.Equal(t, [2]string{"claude-opus-5-5", "high"}, [2]string{model, effort})
-	assert.Equal(t, CodexProfile{Model: "gpt-6-astra", Effort: "high"}, balanced.CodexAgentProfile("planner", "opus", "max"))
+	assert.Equal(t, [2]string{"inherit", ""}, [2]string{model, effort})
+	assert.Equal(t, CodexProfile{}, balanced.CodexAgentProfile("planner", "opus", "max"))
 }
 
 // Analysis-rung and other agents on opus, and Ultra, keep the tier ladder.
@@ -182,8 +180,8 @@ func TestTopRungOpus_OtherRungsAndUltraKeepTheLadder(t *testing.T) {
 	q.Presets["custom"].Agents["executor"] = "opus"
 	for _, agent := range []string{"reverse-engineer", "executor"} {
 		model, effort := q.ClaudeAgentProfile(agent, "sonnet")
-		assert.Equal(t, [2]string{"opus", "high"}, [2]string{model, effort}, agent)
-		assert.Equal(t, CodexProfile{Model: "gpt-6.1-sol", Effort: "xhigh"},
+		assert.Equal(t, [2]string{"inherit", ""}, [2]string{model, effort}, agent)
+		assert.Equal(t, CodexProfile{},
 			q.CodexAgentProfile(agent, "sonnet", CodexEffortMedium), agent)
 	}
 
@@ -191,6 +189,6 @@ func TestTopRungOpus_OtherRungsAndUltraKeepTheLadder(t *testing.T) {
 	ultra.Default = "ultra"
 	ultra.Presets["ultra"].Agents["planner"] = "opus"
 	model, effort := ultra.ClaudeAgentProfile("planner", "sonnet")
-	assert.Equal(t, [2]string{"opus", "max"}, [2]string{model, effort})
-	assert.Equal(t, CodexProfile{Model: "gpt-6.1-sol", Effort: "xhigh"}, ultra.CodexAgentProfile("planner", "sonnet", CodexEffortMedium))
+	assert.Equal(t, [2]string{"inherit", ""}, [2]string{model, effort})
+	assert.Equal(t, CodexProfile{}, ultra.CodexAgentProfile("planner", "sonnet", CodexEffortMedium))
 }

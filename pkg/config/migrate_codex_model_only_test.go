@@ -12,12 +12,11 @@ func TestMigrateOrchestraConfig_V05066AutoPinnedModelOnlyCodex_RepairsToQuality(
 	t.Parallel()
 
 	tests := []struct {
-		name       string
-		quality    string
-		wantEffort string
+		name    string
+		quality string
 	}{
-		{name: "balanced", quality: "balanced", wantEffort: CodexEffortMax},
-		{name: "ultra", quality: "ultra", wantEffort: CodexEffortMax},
+		{name: "balanced", quality: "balanced"},
+		{name: "ultra", quality: "ultra"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -31,7 +30,7 @@ func TestMigrateOrchestraConfig_V05066AutoPinnedModelOnlyCodex_RepairsToQuality(
 
 			got := cfg.Orchestra.Providers["codex"]
 			assert.Equal(t, ProviderModelPolicyQuality, got.ModelPolicy)
-			assert.Equal(t, []string{"exec", "--json", "--sandbox", "workspace-write", "-m", CodexAstraModel, "-c", `model_reasoning_effort="` + tt.wantEffort + `"`}, got.Args)
+			assert.Equal(t, []string{"exec", "--json", "--sandbox", "workspace-write"}, got.Args)
 			assert.Equal(t, canonicalLegacyCodexSubprocess(), got.Subprocess)
 		})
 	}

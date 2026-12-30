@@ -33,12 +33,12 @@ var (
 // driverGroups mirrors the Role Group Contract so the fakes edit realistic
 // compositions.
 var driverGroups = []composeDriverGroup{
-	{Label: "구현", Members: []string{"frontend-specialist"}},
+	{Label: "프론트엔드 QA", Members: []string{"frontend-specialist"}},
 	{Label: "검증·리뷰", Members: []string{"reviewer", "qa-explorer", "ux-validator"}},
 }
 
 // driverStart is the starting composition the fakes edit: one tier for the
-// Implementation group and a mixed Verification·Review group.
+// Frontend QA group and a mixed Verification·Review group.
 func driverStart() map[string]string {
 	return map[string]string{
 		"frontend-specialist": "sonnet",

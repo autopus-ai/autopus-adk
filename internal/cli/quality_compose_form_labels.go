@@ -59,7 +59,7 @@ func (l composeLabeler) agentOptions(working map[string]string, agent, keep stri
 func (l composeLabeler) options(working map[string]string, agents []string, keep, display string) []composeOption[string] {
 	current := display
 	if l.platform != "" {
-		current = l.cells(l.candidate(working), agents)
+		current = display + " (" + l.cells(l.candidate(working), agents) + ")"
 	}
 	options := []composeOption[string]{{label: keep + " — " + current}}
 	for _, tier := range config.QualityTiers() {
@@ -84,10 +84,7 @@ func (l composeLabeler) options(working map[string]string, agents []string, keep
 // tools' cells for 모든 도구 같게, the tool's cells on a tool tab.
 func (l composeLabeler) agentEntry(working map[string]string, agent string) string {
 	cells := l.cells(l.candidate(working), []string{agent})
-	switch {
-	case l.platform != "":
-		return agent + " — " + cells
-	case cells == "":
+	if cells == "" {
 		return agent + " — " + working[agent]
 	}
 	return agent + " — " + working[agent] + " (" + cells + ")"
@@ -100,24 +97,21 @@ func (l composeLabeler) cells(candidate *config.HarnessConfig, agents []string) 
 	view := l.run.viewOf(candidate)
 	table := buildComposeTable(view, l.run.snapshot, l.run.sources)
 	if l.platform != "" {
-		return l.join(view, table, l.platform, agents)
+		return l.join(table, l.platform, agents)
 	}
 	var parts []string
 	for _, column := range []struct{ platform, label string }{
 		{"claude-code", "Claude Code"}, {"codex", "Codex"},
 	} {
 		if table.shows(column.platform) {
-			parts = append(parts, column.label+": "+l.join(view, table, column.platform, agents))
+			parts = append(parts, column.label+": "+l.join(table, column.platform, agents))
 		}
 	}
 	return strings.Join(parts, " | ")
 }
 
-// join writes one tool's cell of each agent in member order, each distinct
-// text once, joined by " / ". A Claude cell names the model slug
-// ClaudeAgentModel resolves, not the frontmatter alias the table shows, with
-// the effort ClaudeAgentProfile writes; a Codex cell is the table's.
-func (l composeLabeler) join(view *config.HarnessConfig, table composeTable, platform string, agents []string) string {
+// Join the displayed cells in role order, suppressing duplicate values.
+func (l composeLabeler) join(table composeTable, platform string, agents []string) string {
 	labels := composeTableLabelsFor(l.run.lang)
 	rows := make(map[string]composeTableRow, len(table.rows))
 	for _, row := range table.rows {
@@ -126,11 +120,7 @@ func (l composeLabeler) join(view *config.HarnessConfig, table composeTable, pla
 	var texts []string
 	for _, agent := range agents {
 		row := rows[agent]
-		text := composeTableCodexText(row.codex, labels)
-		if platform == "claude-code" {
-			model := view.Quality.ClaudeAgentModel(agent, l.run.sources[agent].FallbackTier)
-			text = strings.TrimPrefix(model, "claude-") + " · " + composeTableEffortText(row.claude.effort)
-		}
+		text := composeTableCellText(row, platform, labels)
 		if !slices.Contains(texts, text) {
 			texts = append(texts, text)
 		}

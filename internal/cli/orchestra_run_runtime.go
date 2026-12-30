@@ -25,13 +25,10 @@ func applyRuntimeHarnessOverrides(effective effectiveHarnessConfig, flags global
 		}
 	}
 	entry, ok := cfg.Orchestra.Providers["codex"]
-	if !ok || entry.ModelPolicy != config.ProviderModelPolicyQuality {
+	if !ok || entry.Backend != "" || entry.ModelPolicy != config.ProviderModelPolicyQuality {
 		return effective
 	}
-	profile := cfg.Quality.CodexOrchestraProfile()
-	if effort := strings.TrimSpace(flags.Effort); effort != "" {
-		profile.Effort = codexEffortForRuntime(effort)
-	}
+	profile := config.CodexProfile{Effort: codexEffortForRuntime(strings.TrimSpace(flags.Effort))}
 	cfg.Orchestra.Providers["codex"] = config.ApplyCodexProviderProfile(entry, profile)
 	return effective
 }

@@ -36,7 +36,7 @@ func TestReviewTab_S13SummaryAndEnglishText(t *testing.T) {
 	koOut := runReviewFormsIn(t, ko, "ko", s1...)
 	enOut := runReviewFormsIn(t, en, "en", s1...)
 
-	assert.Contains(t, koOut, "Codex catalog: 읽음 · 대체 0칸\n"+reviewSummaryR3+"\n구성을 바꿀까요?")
+	assert.Contains(t, koOut, "\n"+reviewSummaryR3+"\n구성을 바꿀까요?")
 	applied := koOut[strings.Index(koOut, "구성을 적용했습니다.\n"):]
 	assert.Contains(t, applied, "\n"+reviewSummaryR3Off+"\n구성을 적용했습니다.\n구성을 바꿀까요?")
 	assert.Contains(t, enOut, "Which tool? \n1. same for all tools\n2. Claude Code\n3. Codex\n4. OMP\n5. Multi-provider review\n")

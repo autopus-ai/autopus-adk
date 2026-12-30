@@ -105,7 +105,8 @@ func QualityModeToModels(qualityMode string) map[string]string {
 	}
 	view := quality.WithGlobalOverride(qualityMode)
 
-	names := config.RoleNames()
+	// Historical runs still need prices for roles retired from projections.
+	names := append(config.CanonicalAgentNames(), config.LegacyAgentNames()...)
 	models := make(map[string]string, 2*len(names)+len(workflowRoleAliases))
 	for _, name := range names {
 		models[name] = view.ClaudeAgentModel(name, "")

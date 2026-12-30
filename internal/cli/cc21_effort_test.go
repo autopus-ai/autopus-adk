@@ -113,12 +113,13 @@ func TestCC21_TC1_AllAgentsHaveEffort(t *testing.T) {
 
 // --- TC2: ResolveEffort balanced mode (S3-1) ----------------------------------------
 
-// TestCC21_TC2_ResolveEffort_Balanced verifies that the default Opus model in
+// TestCC21_TC2_ResolveEffort_Balanced verifies that an explicit Opus model in
 // Balanced mode resolves to effort=high even with medium task complexity.
 // Violation → S3-1.
 func TestCC21_TC2_ResolveEffort_Balanced(t *testing.T) {
 	result, err := cli.ResolveEffort(cli.EffortResolveInput{
 		FlagQuality:    "balanced",
+		Model:          "opus",
 		FlagComplexity: "medium",
 	})
 	require.NoError(t, err, "S3-1: ResolveEffort returned unexpected error")
@@ -216,41 +217,26 @@ func TestCC21_TC6_EnvVarPriority(t *testing.T) {
 		"S4-1 violation: source must be env, got %q", result.Source)
 }
 
-// --- TC9: agent.tmpl renders effort field in frontmatter (R9, T12) ------------------
-
-// TestCC21_TC9_AgentTemplateEffortField verifies that the agent create template
-// renders a non-empty effort field in the output frontmatter for both high and medium roles.
-// Violation → R9 (G5 #4: generated agents must include effort field).
-func TestCC21_TC9_AgentTemplateEffortField(t *testing.T) {
-	cases := []struct {
-		role           string
-		expectedEffort string
-	}{
-		{"spec-writer", "max"},
-		{"planner", "max"},
-		{"reviewer", "high"},
-		{"security-auditor", "max"},
-		{"architect", "max"},
-		{"deep-worker", "max"},
-		{"executor", "medium"},
-		{"tester", "medium"},
-		{"debugger", "medium"},
-	}
-
-	for _, tc := range cases {
-		t.Run(tc.role, func(t *testing.T) {
+// Creating a role, including a name once supplied by ADK, must not
+// override the operator's native model or reasoning settings.
+func TestCC21_TC9_AgentTemplateInheritsToolSettings(t *testing.T) {
+	for _, role := range []string{"spec-writer", "planner", "reviewer", "security-auditor", "architect", "deep-worker", "executor", "tester", "debugger", "new-role"} {
+		t.Run(role, func(t *testing.T) {
 			cmd := newTestRootCmd()
 			var buf bytes.Buffer
 			cmd.SetOut(&buf)
 			cmd.SetErr(&buf)
-			cmd.SetArgs([]string{"agent", "create", tc.role, "--description", "test agent"})
-			err := cmd.Execute()
-			require.NoError(t, err, "R9: agent create %s failed", tc.role)
-
-			output := buf.String()
-			assert.Contains(t, output, "effort: "+tc.expectedEffort,
-				"R9 violation: agent %s template must render effort: %s in frontmatter",
-				tc.role, tc.expectedEffort)
+			cmd.SetArgs([]string{"agent", "create", role, "--description", "test agent"})
+			require.NoError(t, cmd.Execute())
+			_, body, found := strings.Cut(buf.String(), "---\n")
+			require.True(t, found)
+			raw, _, found := strings.Cut(body, "\n---")
+			require.True(t, found)
+			var fields map[string]any
+			require.NoError(t, yaml.Unmarshal([]byte(raw), &fields))
+			assert.Equal(t, role, fields["name"])
+			assert.NotContains(t, fields, "effort")
+			assert.NotContains(t, fields, "model")
 		})
 	}
 }

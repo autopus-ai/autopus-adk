@@ -73,14 +73,9 @@ func (e *Estimator) EstimatePipelineCost(run telemetry.PipelineRun) float64 {
 }
 
 // EstimateQualityComparison estimates the cost of both ultra and balanced
-// modes for a token budget spread evenly across the canonical agent roster.
+// modes for a token budget spread evenly across active roles.
 // Used by the comparison UI (R7) to show cost trade-offs before pipeline
 // execution.
-//
-// A single synthetic executor run would report the same cost for both modes
-// because the executor stays on Opus in each preset. Spreading the same budget
-// over the roster keeps the token total intact and lets the roles whose tiers
-// differ carry the comparison.
 func (e *Estimator) EstimateQualityComparison(totalTokens int) (ultraCost, balancedCost float64) {
 	agents := config.RoleNames()
 	perAgent := totalTokens / len(agents)

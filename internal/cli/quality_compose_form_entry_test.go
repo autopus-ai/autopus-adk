@@ -9,6 +9,7 @@ import (
 	"bytes"
 	"io"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -32,6 +33,9 @@ func runQualityForms(t *testing.T, dir string, deps *ompPlatformDependencies, in
 	root.SetOut(&out)
 	root.SetErr(&out)
 	root.SetIn(in)
+	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
+		args = append([]string{"legacy"}, args...)
+	}
 	root.SetArgs(append([]string{"--config", filepath.Join(dir, "autopus.yaml"), "quality"}, args...))
 	err := root.Execute()
 	return out.String(), err
@@ -49,10 +53,10 @@ func TestQualityComposeForms_CodexTabApplyGeneratesThePreview(t *testing.T) {
 	require.NoError(t, err, out)
 	assert.Contains(t, out, "quality.applied_platforms = 2")
 	_, codexMarks := assertGeneratedEqualsTable(t, dir, plainComposeHeaders(composeRenderedTable(t, out, composeFormPreviewMarker)))
-	assert.Equal(t, 2, codexMarks)
-	assert.Equal(t, config.CodexProfile{Model: "gpt-6-luna", Effort: "max"}, readComposeCodexProfile(t, dir, "reviewer"))
-	assert.Equal(t, config.CodexProfile{Model: "gpt-6-luna", Effort: "max"}, readComposeCodexProfile(t, dir, "frontend-specialist"))
-	assert.Equal(t, composeTableClaudeCell{model: "claude-opus-5-5", effort: "max"}, readComposeTableClaudeProfile(t, dir, "reviewer"))
+	assert.Zero(t, codexMarks)
+	assert.Equal(t, config.CodexProfile{}, readComposeCodexProfile(t, dir, "reviewer"))
+	assert.Equal(t, config.CodexProfile{}, readComposeCodexProfile(t, dir, "frontend-specialist"))
+	assert.Equal(t, composeTableClaudeCell{model: "inherit"}, readComposeTableClaudeProfile(t, dir, "reviewer"))
 	assert.Len(t, *run.probes, 1)
 	assert.False(t, run.adapterProbed(t))
 }
@@ -68,8 +72,8 @@ func TestQualityComposeForms_AllToolsApplyGeneratesThePreview(t *testing.T) {
 	require.NoError(t, err, out)
 	assert.Contains(t, out, "quality.applied_platforms = 2")
 	assertGeneratedEqualsTable(t, dir, plainComposeHeaders(composeRenderedTable(t, out, composeFormPreviewMarker)))
-	assert.Equal(t, composeTableClaudeCell{model: "fable", effort: "max"}, readComposeTableClaudeProfile(t, dir, "frontend-specialist"))
-	assert.Equal(t, config.CodexProfile{Model: "gpt-6-astra", Effort: "max"}, readComposeCodexProfile(t, dir, "frontend-specialist"))
+	assert.Equal(t, composeTableClaudeCell{model: "inherit"}, readComposeTableClaudeProfile(t, dir, "frontend-specialist"))
+	assert.Equal(t, config.CodexProfile{}, readComposeCodexProfile(t, dir, "frontend-specialist"))
 	assert.Equal(t, "custom", composeBindLoad(t, dir).Quality.Default)
 }
 
@@ -85,11 +89,11 @@ func TestQualityComposeForms_ClaudeAgentApplyGeneratesThePreview(t *testing.T) {
 	preview := plainComposeHeaders(composeRenderedTable(t, out, composeFormPreviewMarker))
 	_, codexMarks := assertGeneratedEqualsTable(t, dir, preview)
 	// The top-rung reviewer keeps the top-rung cell under claude-custom.
-	assert.Equal(t, canonicalAgentsExcept("reviewer"), composeMarkedAgents(preview, "Claude Code"))
+	assert.Equal(t, []string{"reviewer"}, composeMarkedAgents(preview, "Claude Code"))
 	assert.Zero(t, codexMarks)
-	assert.Equal(t, composeTableClaudeCell{model: "opus", effort: "high"}, readComposeTableClaudeProfile(t, dir, "frontend-specialist"))
-	assert.Equal(t, composeTableClaudeCell{model: "sonnet", effort: "medium"}, readComposeTableClaudeProfile(t, dir, "ux-validator"))
-	assert.Equal(t, config.CodexProfile{Model: "gpt-6-luna", Effort: "max"}, readComposeCodexProfile(t, dir, "frontend-specialist"))
+	assert.Equal(t, composeTableClaudeCell{model: "inherit"}, readComposeTableClaudeProfile(t, dir, "frontend-specialist"))
+	assert.Equal(t, composeTableClaudeCell{model: "inherit"}, readComposeTableClaudeProfile(t, dir, "ux-validator"))
+	assert.Equal(t, config.CodexProfile{}, readComposeCodexProfile(t, dir, "frontend-specialist"))
 }
 
 // S14: under CAT-B the opus option of 검증·리뷰 names the substitute its
@@ -100,19 +104,19 @@ func TestQualityComposeForms_SubstituteIsLabelledPreviewedAndGenerated(t *testin
 	useAccessibleComposeForms(t)
 	dir := writeComposeFixture(t, "claude-code", "codex")
 
-	// 구성 편집, Codex, 역할 그룹, 구현 kept, 검증·리뷰 on opus, 적용.
+	// 구성 편집, Codex, 역할 그룹, 프론트엔드 QA kept, 검증·리뷰 on opus, 적용.
 	lines := []string{"2\n", "3\n", "\n", "\n", "\n", "3\n", "\n", "2\n", "\n"}
 	out, err := runQualityForms(t, dir, nil, formInput(lines...), "--apply")
 
 	require.NoError(t, err, out)
-	assert.Contains(t, out, "3. 6-astra · max / 6-sol · xhigh (대체)  [opus]\n")
+	assert.Contains(t, out, "세션 모델  [opus]")
 	preview := composeRenderedTable(t, out, composeFormPreviewMarker)
-	assert.Equal(t, "6-sol · xhigh (대체)*", preview["ux-validator"]["Codex (개별 설정: codex-custom)"])
+	assert.Equal(t, "세션 모델", preview["ux-validator"]["Codex (개별 설정: codex-custom)"])
 	// ux-validator and the analysis-rung qa-explorer run on the substitute;
 	// reviewer keeps the top-rung Astra.
-	assert.Contains(t, out, "Codex catalog: 읽음 · 대체 2칸\n")
-	assert.Equal(t, config.CodexProfile{Model: "gpt-6-sol", Effort: "xhigh"}, readComposeCodexProfile(t, dir, "ux-validator"))
-	assert.Equal(t, config.CodexProfile{Model: "gpt-6-astra", Effort: "max"}, readComposeCodexProfile(t, dir, "reviewer"))
+	assert.NotContains(t, out, "Codex catalog:")
+	assert.Equal(t, config.CodexProfile{}, readComposeCodexProfile(t, dir, "ux-validator"))
+	assert.Equal(t, config.CodexProfile{}, readComposeCodexProfile(t, dir, "reviewer"))
 }
 
 // S12: Ctrl+C at the confirmation ends `auto quality` without an error and

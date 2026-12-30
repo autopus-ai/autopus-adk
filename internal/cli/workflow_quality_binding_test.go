@@ -32,19 +32,12 @@ func TestResolveTeamQualityBinding_SerializesBarePhaseMap(t *testing.T) {
 	if !ok {
 		t.Fatalf("missing planning entry in %q", s)
 	}
-	if planning["model"] != "claude-fable-5-1" || planning["effort"] != "max" {
-		t.Fatalf("planning binding = %v, want claude-fable-5-1 + max", planning)
+	if planning["model"] != "" || planning["effort"] != "" {
+		t.Fatalf("planning overrides session settings: %v", planning)
 	}
-
 	impl, ok := phases["implementation"]
-	if !ok {
-		t.Fatalf("missing implementation entry in %q", s)
-	}
-	if impl["model"] != "claude-opus-5-5" {
-		t.Fatalf("implementation model = %v, want claude-opus-5-5", impl["model"])
-	}
-	if impl["effort"] != "max" {
-		t.Fatalf("implementation effort = %v, want max", impl["effort"])
+	if !ok || impl["fan_out_cap"] != float64(5) || impl["model"] != "" || impl["effort"] != "" {
+		t.Fatalf("expected fan-out only, got implementation %v", impl)
 	}
 
 	review, ok := phases["review"]
@@ -59,29 +52,25 @@ func TestResolveTeamQualityBinding_SerializesBarePhaseMap(t *testing.T) {
 	}
 }
 
-func TestResolveTeamQualityBindingPreservesUltraAndUsesBalancedPlacement(t *testing.T) {
+func TestTeamBindingsPreserveDepthAndInheritModel(t *testing.T) {
 	t.Parallel()
-	ultra := resolveTeamQualityBinding("ultra", "")
-	impl := ultra.Phases["implementation"]
-	if impl.Model != "claude-opus-5-5" || impl.Effort != "max" {
-		t.Fatalf("ultra implementation changed: %+v", impl)
-	}
-	balanced := resolveTeamQualityBinding("balanced", "")
-	for phase, want := range map[string]struct{ model, effort string }{
-		"planning":       {"claude-opus-5-5", "max"},
-		"implementation": {"claude-sonnet-5-5", "max"},
-		"test_scaffold":  {"claude-sonnet-5-5", "max"},
-		"testing":        {"claude-sonnet-5-5", "max"},
-		"review":         {"claude-opus-5-5", "max"},
-	} {
-		got := balanced.Phases[phase]
-		if got.Model != want.model || got.Effort != want.effort {
-			t.Errorf("%s = %+v, want %s/%s", phase, got, want.model, want.effort)
+	for _, mode := range []string{"balanced", "ultra"} {
+		b := resolveTeamQualityBinding(mode, "high")
+		for _, phase := range []string{"planning", "implementation", "test_scaffold", "testing", "review"} {
+			got, ok := b.Phases[phase]
+			if !ok || got.Model != "" || got.Effort != "" {
+				t.Errorf("%s %s should inherit, got %+v", mode, phase, got)
+			}
 		}
-	}
-	review := balanced.Phases["review"]
-	if review.VerifyVotes != 1 || review.Synthesis {
-		t.Fatalf("balanced review depth changed: %+v", review)
+		if err := validateWorkflowQualityBinding(b); err != nil {
+			t.Fatal(err)
+		}
+		bad := b.Phases["review"]
+		bad.Effort = "invalid"
+		b.Phases["review"] = bad
+		if err := validateWorkflowQualityBinding(b); err == nil {
+			t.Fatal("invalid effort accepted")
+		}
 	}
 }
 

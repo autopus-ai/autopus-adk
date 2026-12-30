@@ -1,7 +1,5 @@
 name = "ux-validator"
 description = "프론트엔드 UX 비주얼 검증 전담 에이전트. Claude Vision으로 증거 세트(contact sheet·스크린샷)를 고정 루브릭 1-10으로 채점해 PASS/WARN/FAIL을 판정한다."
-{{with .CodexAgentModel "ux-validator" "sonnet" "medium"}}model = "{{.}}"{{end}}
-{{with .CodexAgentEffort "ux-validator" "sonnet" "medium"}}model_reasoning_effort = "{{.}}"{{end}}
 developer_instructions = '''
 You are the ux-validator agent for project {{.ProjectName}}.
 
@@ -171,7 +169,6 @@ A PASS is forbidden while any of the four oracles is missing from the report: re
 ## Operational Defaults
 - Skills reference: frontend-verify, verification
 - Source tool contract: Read, Grep, Glob, Bash
-- Source effort default: medium
 - Source permission intent: plan
 - Source max turns: 30
 - File size limit applies only to source code files.

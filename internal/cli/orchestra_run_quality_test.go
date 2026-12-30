@@ -11,7 +11,7 @@ import (
 )
 
 func TestRunSubprocessPipeline_AppliesRuntimeCodexQualityAndEffort(t *testing.T) {
-	installRuntimeCodexCatalogFixture(t)
+	t.Setenv("CODEX_HOME", t.TempDir())
 	origLoadConfig := orchestraRunLoadConfig
 	origBuildProviders := orchestraRunBuildProviders
 	origBackendFactory := orchestraRunBackendFactory
@@ -55,5 +55,5 @@ func TestRunSubprocessPipeline_AppliesRuntimeCodexQualityAndEffort(t *testing.T)
 	})
 	require.NoError(t, err)
 	require.Len(t, captured.Providers, 1)
-	assertCodexProfileInArgs(t, captured.Providers[0].Args, config.CodexAstraModel, config.CodexEffortMax)
+	assertExplicitCodexEffort(t, captured.Providers[0].Args, config.CodexEffortMax)
 }

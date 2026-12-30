@@ -7,7 +7,6 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 	"testing"
 
@@ -206,23 +205,23 @@ func assertGeneratedEqualsTable(t *testing.T, dir string, table map[string]map[s
 		}
 		return cell, 0
 	}
-	effortText := func(effort string) string {
-		if effort == "" {
-			return "-"
-		}
-		return effort
-	}
 	claudeMarks, codexMarks := 0, 0
 	for _, agent := range config.CanonicalAgentNames() {
 		row := table[agent]
 		claude := readComposeTableClaudeProfile(t, dir, agent)
 		cell, mark := marked(row["Claude Code"])
 		claudeMarks += mark
-		assert.Equal(t, strings.TrimPrefix(claude.model, "claude-")+" · "+effortText(claude.effort), cell, "Claude Code %s", agent)
+		assert.Empty(t, claude.effort, agent)
+		if claude.model == "inherit" {
+			assert.Contains(t, []string{"세션 모델", "session model"}, cell, agent)
+		} else {
+			assert.Equal(t, claude.model, cell, agent)
+		}
 		codexProfile := readComposeCodexProfile(t, dir, agent)
 		cell, mark = marked(row["Codex"])
 		codexMarks += mark
-		assert.Equal(t, strings.TrimPrefix(codexProfile.Model, "gpt-")+" · "+effortText(codexProfile.Effort), cell, "Codex %s", agent)
+		assert.Equal(t, config.CodexProfile{}, codexProfile, agent)
+		assert.Contains(t, []string{"세션 모델", "session model"}, cell, agent)
 	}
 	return claudeMarks, codexMarks
 }
@@ -265,16 +264,4 @@ func composeMarkedAgents(table map[string]map[string]string, column string) []st
 		}
 	}
 	return marked
-}
-
-// canonicalAgentsExcept is the canonical agents in order without the named
-// ones: the expected marks when every cell but theirs moves.
-func canonicalAgentsExcept(kept ...string) []string {
-	var out []string
-	for _, agent := range config.CanonicalAgentNames() {
-		if !slices.Contains(kept, agent) {
-			out = append(out, agent)
-		}
-	}
-	return out
 }

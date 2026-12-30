@@ -37,11 +37,13 @@ func TestResolveModel_EnvFallback(t *testing.T) {
 	}
 }
 
-func TestResolveModel_DefaultFallback(t *testing.T) {
-	_ = os.Unsetenv(modelEnvKey)
-	got := resolveModel("")
-	if got != defaultModel {
-		t.Errorf("resolveModel() = %q, want %q", got, defaultModel)
+func TestResolveModel_NoImplicitModel(t *testing.T) {
+	t.Setenv(modelEnvKey, "")
+	if got := resolveModel(""); got != "" {
+		t.Fatalf("unspecified model was replaced by %q", got)
+	}
+	if got := resolveModel("user-model"); got != "user-model" {
+		t.Fatalf("explicit model lost: %q", got)
 	}
 }
 

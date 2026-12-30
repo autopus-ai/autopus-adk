@@ -70,7 +70,7 @@ func (r *doctorJSONReport) collectDependencyChecks(cmd *cobra.Command, opts doct
 
 func (r *doctorJSONReport) collectQualityGateChecks(cfg *config.HarnessConfig) {
 	if cfg.Quality.Default != "" {
-		if _, ok := cfg.Quality.Presets[cfg.Quality.Default]; ok {
+		if cfg.Quality.IsKnownQualityMode(cfg.Quality.Default) {
 			r.checks = append(r.checks, jsonCheck{
 				ID:       "doctor.quality.default",
 				Severity: "info",

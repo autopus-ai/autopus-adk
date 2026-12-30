@@ -73,7 +73,9 @@ func runComposeInit(t *testing.T, in io.Reader, args ...string) (string, string,
 func composeInitDefaultQuality(t *testing.T) config.QualityConf {
 	t.Helper()
 	dir := t.TempDir()
-	require.NoError(t, config.Save(dir, config.DefaultFullConfig("p")))
+	cfg := config.DefaultFullConfig("p")
+	cfg.Quality.Presets = nil
+	require.NoError(t, config.Save(dir, cfg))
 	return rawQualityOf(t, readBlockFixture(t, dir))
 }
 
@@ -95,23 +97,20 @@ func TestInitCompose_RoleGroupsConfirmSavesCustomAndGeneratesThePreview(t *testi
 	assert.False(t, run.adapterProbed(t), "generation must read the run's snapshot")
 
 	start := composeRenderedTable(t, out, composeInitStatus("balanced"))
-	assert.Equal(t, "opus-5-5 · max", start["reviewer"]["Claude Code"])
+	assert.Equal(t, "세션 모델", start["reviewer"]["Claude Code"])
 	written := rawQualityOf(t, readBlockFixture(t, dir))
 	assert.Equal(t, "custom", written.Default)
 	assert.Equal(t, config.QualityPreset{Description: "역할 그룹 구성", Agents: composeInitCustom}, written.Presets["custom"])
-	defaults := composeInitDefaultQuality(t)
-	assert.Equal(t, defaults.Presets["balanced"], written.Presets["balanced"])
-	assert.Equal(t, defaults.Presets["ultra"], written.Presets["ultra"])
+	assert.NotContains(t, written.Presets, "balanced")
+	assert.NotContains(t, written.Presets, "ultra")
 
-	// custom gives up the balanced standard placement: every Claude Code cell
-	// leaves its exact model ID; only reviewer and qa-explorer change their
-	// Codex rung.
+	// An explicit Claude alias never picks a Codex model.
 	preview := composeRenderedTable(t, out, "미리보기 (아직 바뀌지 않음)")
 	_, codexMarks := assertGeneratedEqualsTable(t, dir, preview)
-	assert.Equal(t, config.CanonicalAgentNames(), composeMarkedAgents(preview, "Claude Code"))
-	assert.Equal(t, 2, codexMarks)
-	assert.Equal(t, composeTableClaudeCell{model: "sonnet", effort: "medium"}, readComposeTableClaudeProfile(t, dir, "reviewer"))
-	assert.Equal(t, config.CodexProfile{Model: "gpt-6-luna", Effort: "max"}, readComposeCodexProfile(t, dir, "reviewer"))
+	assert.Equal(t, []string{"reviewer"}, composeMarkedAgents(preview, "Claude Code"))
+	assert.Zero(t, codexMarks)
+	assert.Equal(t, composeTableClaudeCell{model: "sonnet"}, readComposeTableClaudeProfile(t, dir, "reviewer"))
+	assert.Equal(t, config.CodexProfile{}, readComposeCodexProfile(t, dir, "reviewer"))
 }
 
 // S11, second run and every other keep path: init goes on with the balanced
@@ -138,7 +137,7 @@ func TestInitCompose_RoleGroupsKeepPathsProceedWithBalanced(t *testing.T) {
 			assert.Equal(t, composeInitDefaultQuality(t), rawQualityOf(t, readBlockFixture(t, dir)))
 			claudeMarks, codexMarks := assertGeneratedEqualsTable(t, dir, composeRenderedTable(t, out, composeInitStatus("balanced")))
 			assert.Zero(t, claudeMarks+codexMarks)
-			assert.Equal(t, composeTableClaudeCell{model: "claude-opus-5-5", effort: "max"}, readComposeTableClaudeProfile(t, dir, "reviewer"))
+			assert.Equal(t, composeTableClaudeCell{model: "inherit"}, readComposeTableClaudeProfile(t, dir, "reviewer"))
 		})
 	}
 }

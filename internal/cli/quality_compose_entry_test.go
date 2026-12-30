@@ -38,6 +38,9 @@ func runQualityCompose(t *testing.T, dir string, in io.Reader, args ...string) (
 	if in != nil {
 		root.SetIn(in)
 	}
+	if len(args) == 0 || strings.HasPrefix(args[0], "-") {
+		args = append([]string{"legacy"}, args...)
+	}
 	root.SetArgs(append([]string{"--config", filepath.Join(dir, "autopus.yaml"), "quality"}, args...))
 	err := root.Execute()
 	return out.String(), err
@@ -85,7 +88,7 @@ func TestQualityCompose_RoutesTargetsToTheExistingEditors(t *testing.T) {
 		{"global", "global\n1\n", "Select quality mode:", "ultra"},
 		{"t opens the target menu", "t\nglobal\n1\n", "What would you like to configure?", "ultra"},
 		{"menu number of global", "1\n1\n", "Select quality mode:", "ultra"},
-		{"claude-code", "claude-code\nfrontend-specialist=fable\n\n\ny\n", "Claude Code — agent models", "balanced"},
+		{"claude-code", "claude-code\nfrontend-specialist=fable\n\n\ny\n", "Claude Code — legacy preset metadata", "balanced"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -171,11 +174,11 @@ func TestQualityCompose_ApplyGeneratesTheApprovedPreviewWithTheRunSnapshot(t *te
 		assert.Len(t, *run.probes, 1)
 		assert.False(t, run.adapterProbed(t), "generation must read the run's snapshot")
 		reviewer := readComposeTableClaudeProfile(t, dir, "reviewer")
-		assert.Equal(t, "fable", reviewer.model)
-		assert.Equal(t, "max", reviewer.effort)
+		assert.Equal(t, "inherit", reviewer.model)
+		assert.Empty(t, reviewer.effort)
 		codexReviewer := readComposeCodexProfile(t, dir, "reviewer")
-		assert.Equal(t, "gpt-6-astra", codexReviewer.Model)
-		assert.Equal(t, "max", codexReviewer.Effort)
+		assert.Empty(t, codexReviewer.Model)
+		assert.Empty(t, codexReviewer.Effort)
 		assertGeneratedEqualsTable(t, dir, composeRenderedTable(t, out, "미리보기 (아직 바뀌지 않음)"))
 	})
 	t.Run("D group edit", func(t *testing.T) {
@@ -189,16 +192,16 @@ func TestQualityCompose_ApplyGeneratesTheApprovedPreviewWithTheRunSnapshot(t *te
 		assert.Len(t, *run.probes, 1)
 		assert.False(t, run.adapterProbed(t), "generation must read the run's snapshot")
 		edited := readComposeCodexProfile(t, dir, "frontend-specialist")
-		assert.Equal(t, "gpt-6-luna", edited.Model)
-		assert.Equal(t, "medium", edited.Effort)
+		assert.Empty(t, edited.Model)
+		assert.Empty(t, edited.Effort)
 		claude := readComposeTableClaudeProfile(t, dir, "frontend-specialist")
-		assert.Equal(t, "haiku", claude.model)
+		assert.Equal(t, "inherit", claude.model)
 		assert.Empty(t, claude.effort, "a haiku agent carries no effort line")
 		preview := composeRenderedTable(t, out, "미리보기 (아직 바뀌지 않음)")
 		_, codexMarks := assertGeneratedEqualsTable(t, dir, preview)
 		// The kept top-rung reviewer keeps its Claude Code cell.
-		assert.Equal(t, canonicalAgentsExcept("reviewer"), composeMarkedAgents(preview, "Claude Code"))
-		assert.Equal(t, 1, codexMarks)
+		assert.Equal(t, []string{"reviewer"}, composeMarkedAgents(preview, "Claude Code"))
+		assert.Zero(t, codexMarks)
 	})
 }
 
@@ -222,4 +225,51 @@ func TestQualityCompose_RefusesTheF001FixtureAndLeaksNothing(t *testing.T) {
 			assert.NotContains(t, out, "quality.applied_platforms")
 		})
 	}
+}
+
+func TestQualityDefaultMenuKeepsUserSettingsAndScopesReview(t *testing.T) {
+	dir := writeQualityTestConfig(t, "balanced")
+	path := filepath.Join(dir, "autopus.yaml")
+	run := func(input string) string {
+		root := NewRootCmd()
+		var out bytes.Buffer
+		root.SetOut(&out)
+		root.SetErr(&out)
+		root.SetIn(strings.NewReader(input))
+		root.SetArgs([]string{"--config", path, "quality"})
+		require.NoError(t, root.Execute(), out.String())
+		return out.String()
+	}
+	before := composeSessionHash(t, dir)
+	out := run("\n")
+	assert.Contains(t, out, "code")
+	assert.Contains(t, out, "spec")
+	assert.NotContains(t, out, "agent=tier")
+	assert.NotContains(t, out, "[haiku]")
+	require.Equal(t, before, composeSessionHash(t, dir))
+	run("code\ncodex\nmy-review\nn\n")
+	require.Equal(t, before, composeSessionHash(t, dir))
+	run("code\ncodex\nmy-review\ny\n")
+	run("spec\ncodex\nmy-spec\ny\n")
+	saved := readBlockFixture(t, dir)
+	assert.Contains(t, saved, "code_review_model: my-review")
+	assert.Contains(t, saved, "spec_review_model: my-spec")
+	run("code\ncodex\ninherit\ny\n")
+	saved = readBlockFixture(t, dir)
+	assert.NotContains(t, saved, "my-review")
+	assert.Contains(t, saved, "spec_review_model: my-spec")
+}
+
+func TestQualityDefaultMenuApplyOnlySelectedReviewProvider(t *testing.T) {
+	dir := writeComposeFixture(t, "claude-code", "codex")
+	root := NewRootCmd()
+	var out bytes.Buffer
+	root.SetOut(&out)
+	root.SetErr(&out)
+	root.SetIn(strings.NewReader("code\nclaude\nmy-reviewer\ny\n"))
+	root.SetArgs([]string{"--config", filepath.Join(dir, "autopus.yaml"), "quality", "--apply"})
+	require.NoError(t, root.Execute(), out.String())
+	assert.Equal(t, composeTableClaudeCell{model: "my-reviewer"}, readComposeTableClaudeProfile(t, dir, "reviewer"))
+	assert.Equal(t, composeTableClaudeCell{model: "inherit"}, readComposeTableClaudeProfile(t, dir, "frontend-specialist"))
+	assert.NoDirExists(t, filepath.Join(dir, ".codex", "agents"))
 }

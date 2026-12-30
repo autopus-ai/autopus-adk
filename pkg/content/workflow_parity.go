@@ -90,9 +90,7 @@ func checkWorkflowParity(a parityArtifacts) error {
 		}
 	}
 
-	// Per-phase model/effort/depth tokens. These fire only for agent phases that
-	// declare a baseline (model != ""); route_a phases have empty model/effort
-	// and zero depth, so no token check runs and route_a parity is unchanged.
+	// Check depth even when the phase inherits model and effort.
 	if err := checkPerPhaseQualityParity(a); err != nil {
 		return err
 	}
@@ -111,12 +109,8 @@ func checkPerPhaseQualityParity(a parityArtifacts) error {
 
 	for _, p := range a.schema.Phases {
 		model := models[p.ID]
-		if model == "" {
-			// Non-agent phase (gate/hygiene) or no baseline: nothing to check.
-			continue
-		}
 		block := phaseJSBlock(a.derivedJS, p.ID)
-		if !strings.Contains(block, "model="+model) {
+		if model != "" && !strings.Contains(block, "model="+model) {
 			return fmt.Errorf("parity drift: %s.model baseline %q absent in derived JS block", p.ID, model)
 		}
 		if effort := efforts[p.ID]; effort != "" && !strings.Contains(block, "effort="+effort) {

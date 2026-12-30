@@ -134,7 +134,7 @@ func TestTierRequestForProvider_NamesTierAndModelWithoutInferringOne(t *testing.
 		request := tierRequestForProvider(quality, provider)
 		assert.Equal(t, provider, request.Provider)
 		assert.NotEmpty(t, request.RequestedTier, provider)
-		assert.NotEmpty(t, request.ResolvedModel, provider)
+		assert.Equal(t, "runtime-default", request.ResolvedModel, provider)
 		assert.Equal(t, wantEvidence[provider], request.Evidence, provider)
 	}
 	assert.Equal(t, config.QualityProviderCodex, execplane.ProviderCodex,

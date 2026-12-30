@@ -26,7 +26,7 @@ var pipelineTierIntegrityProviders = []string{execplane.ProviderClaude, execplan
 
 // execplaneTierProbeFunc gathers the read-only evidence one provider's verdict
 // needs. Keeping it a package-level seam lets tests drive the gate without an
-// orca binary, matching runtimeCodexCatalogProbe.
+// orca binary.
 type execplaneTierProbeFunc func(context.Context, string) (execplane.Evidence, error)
 
 var runtimeExecplaneTierProbe execplaneTierProbeFunc = execplane.NewProber().Inspect
@@ -159,7 +159,7 @@ func foldPipelineTierIntegrity(receipts []execplane.IntegrityReceipt) (string, s
 // persistPipelineTierIntegrityReceipt writes the gate receipt beside the
 // execution owner receipt, with the same 0600 and schema-tagged treatment. It is
 // a separate file because the owner receipt's field set is itself a rendered
-// contract (templates/shared/omp-agent-pipeline.md.tmpl), so the integrity
+// contract, so the integrity
 // receipt cannot ride inside it without breaking that contract.
 func persistPipelineTierIntegrityReceipt(specID string, receipt pipelineTierIntegrityReceipt) (string, error) {
 	data, err := json.MarshalIndent(receipt, "", "  ")
@@ -185,9 +185,8 @@ func persistPipelineTierIntegrityReceipt(specID string, receipt pipelineTierInte
 // derived from an entitlement grade — the gate compares grades for equality and
 // never maps one onto a model.
 //
-// The resolved model is the run's ceiling for that provider: the strongest model
-// the requested mode grants. Verifying the ceiling covers every tier under it,
-// and a pipeline run dispatches phases across the whole ladder.
+// Neither provider exposes the actual inheriting session's model here.
+// A request records the resolution policy, never a guessed model ID.
 func tierRequestForProvider(quality config.QualityConf, provider string) execplane.TierRequest {
 	request := execplane.TierRequest{
 		Provider:      provider,
@@ -198,19 +197,15 @@ func tierRequestForProvider(quality config.QualityConf, provider string) execpla
 	}
 	switch provider {
 	case execplane.ProviderCodex:
-		// The managed subprocess profile is what this mode pins codex to.
-		// model/effort is the notation reportCodexRuntimeFallback already uses.
-		profile := quality.CodexOrchestraProfile()
-		request.ResolvedModel = profile.Model
-		if profile.Effort != "" {
-			request.ResolvedModel += "/" + profile.Effort
-		}
+		// Account evidence describes entitlement only. There is no ADK model
+		// ceiling to project onto a Codex run that inherits user settings.
+		request.ResolvedModel = "runtime-default"
 		// The pipeline holds a codex catalog the provider itself served, and a
 		// mismatched entitlement is answered by re-probing rather than by
 		// weakening the claim.
 		request.Evidence = execplane.EvidenceProbedCatalog
 	case execplane.ProviderClaude:
-		request.ResolvedModel = topClaudeModelForRun(quality)
+		request.ResolvedModel = "runtime-default"
 		// No account-scoped catalog probe exists for claude, so parity carries
 		// only the weaker claim that the executor runs on the same plan as the
 		// reference session. The receipt names that weakness instead of letting
@@ -220,24 +215,4 @@ func tierRequestForProvider(quality config.QualityConf, provider string) execpla
 	// An unknown provider also leaves the resolved model empty, which fails the
 	// receipt's completeness check instead of guessing a model on its behalf.
 	return request
-}
-
-// topClaudeModelForRun returns the strongest Claude slug the requested mode
-// grants any role the pipeline dispatches. The descending order is expressed with the slugs
-// config exports rather than restating the tier names it keys them by, so no
-// second tier ladder is introduced here.
-func topClaudeModelForRun(quality config.QualityConf) string {
-	agents := config.RoleNames()
-	for _, model := range []string{
-		config.ClaudeFableModel, config.ClaudeOpusModel,
-		config.ClaudeSonnetModel, config.ClaudeHaikuModel,
-	} {
-		for _, agent := range agents {
-			if quality.ClaudeAgentModel(agent, "") == model {
-				return model
-			}
-		}
-	}
-	// AgentTier's own fallback, for a preset that names no tier at all.
-	return config.ClaudeModelForTier("")
 }

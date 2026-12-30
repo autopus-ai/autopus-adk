@@ -72,6 +72,14 @@ func TestRenderOMPAgentDefinition_FrontmatterFollowsTheContract(t *testing.T) {
 	assert.Equal(t, []any{"bash", "edit", "glob", "grep", "lsp", "read", "write"}, fields["tools"],
 		"TodoWrite is dropped and the implementation role gains lsp")
 
+	// A custom source reusing a retired name has no implicit LSP grant.
+	executor.Meta.Name = "debugger"
+	rendered, err = content.RenderOMPAgentDefinition(executor, content.OMPAgentDefinitionOptions{})
+	require.NoError(t, err)
+	retiredTools := ompDefinitionFrontmatter(t, rendered)["tools"]
+	assert.Contains(t, retiredTools, "read")
+	assert.NotContains(t, retiredTools, "lsp")
+
 	frontend := ompAgentSource(t, "frontend-specialist")
 	rendered, err = content.RenderOMPAgentDefinition(frontend, content.OMPAgentDefinitionOptions{})
 	require.NoError(t, err)

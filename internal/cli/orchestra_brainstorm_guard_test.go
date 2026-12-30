@@ -60,7 +60,7 @@ func newBrainstormFixture(t *testing.T, gitRepo bool) *brainstormFixture {
 	if runtime.GOOS == "windows" {
 		t.Skip("fake native providers require a POSIX shell")
 	}
-	installRuntimeCodexCatalogFixture(t)
+	t.Setenv("CODEX_HOME", t.TempDir())
 	repo := t.TempDir()
 	if gitRepo {
 		initSyncRepo(t, repo)

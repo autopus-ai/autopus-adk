@@ -92,58 +92,53 @@ func TestEffectiveAgentTier_IgnoresProviderOverrides(t *testing.T) {
 	assert.Equal(t, "sonnet", ultra.ForProvider(QualityProviderCodex).EffectiveAgentTier("tester", "sonnet"))
 }
 
-func TestClaudeAgentProfile_MatchesGeneratedFrontmatterValues(t *testing.T) {
-	claudeUltra := DefaultFullConfig("profile").Quality
-	claudeUltra.Providers = map[string]string{QualityProviderClaude: "ultra"}
-	codexOnly := DefaultFullConfig("profile").Quality
-	codexOnly.Presets["codex-custom"] = QualityPreset{Agents: map[string]string{"planner": "haiku"}}
-	codexOnly.Providers = map[string]string{QualityProviderCodex: "codex-custom"}
-	tests := []struct {
-		name       string
-		q          QualityConf
-		agent      string
-		wantModel  string
-		wantEffort string
-	}{
-		{name: "standard top rung", q: DefaultFullConfig("profile").Quality, agent: "planner", wantModel: "claude-opus-5-5", wantEffort: "max"},
-		{name: "standard implementation rung", q: DefaultFullConfig("profile").Quality, agent: "executor", wantModel: "claude-sonnet-5-5", wantEffort: "max"},
-		{name: "standard routine rung", q: DefaultFullConfig("profile").Quality, agent: "validator", wantModel: "claude-sonnet-5-5", wantEffort: "high"},
-		// HB1's written opus planner equals the opus top rung tier, so it takes
-		// the standard placement.
-		{name: "HB1 planner on the top rung", q: withBalanced(shippedBalancedHB1), agent: "planner", wantModel: "claude-opus-5-5", wantEffort: "max"},
-		{name: "HB1 debugger alias", q: withBalanced(shippedBalancedHB1), agent: "debugger", wantModel: "sonnet", wantEffort: "medium"},
-		{name: "HB1 validator haiku has no effort", q: withBalanced(shippedBalancedHB1), agent: "validator", wantModel: "haiku", wantEffort: ""},
-		{name: "ultra written opus", q: repositoryQuality(), agent: "planner", wantModel: "opus", wantEffort: "max"},
-		{name: "ultra fallback opus", q: repositoryQuality(), agent: "deep-worker", wantModel: "opus", wantEffort: "max"},
-		{name: "ultra fallback sonnet", q: repositoryQuality(), agent: "annotator", wantModel: "sonnet", wantEffort: "high"},
-		{name: "claude override wins", q: claudeUltra, agent: "tester", wantModel: "opus", wantEffort: "max"},
-		{name: "codex override leaves claude alone", q: codexOnly, agent: "planner", wantModel: "claude-opus-5-5", wantEffort: "max"},
-	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			model, effort := test.q.ClaudeAgentProfile(test.agent, sourceFallbackTiers[test.agent])
-			assert.Equal(t, test.wantModel, model)
-			assert.Equal(t, test.wantEffort, effort)
-		})
+func TestClaudeAgentProfile_InheritsDespiteLegacyPresets(t *testing.T) {
+	for _, q := range []QualityConf{repositoryQuality(), withBalanced(shippedBalancedHB1), withBalanced(shippedBalancedHB2)} {
+		for agent, tier := range sourceFallbackTiers {
+			model, effort := q.ClaudeAgentProfile(agent, tier)
+			assert.Equal(t, "inherit", model, agent)
+			assert.Empty(t, effort, agent)
+		}
 	}
 }
 
-func TestClaudeAgentEffort_FourTierMatrix(t *testing.T) {
-	tests := []struct {
-		mode, tier, want string
-	}{
-		{mode: "ultra", tier: "fable", want: "max"},
-		{mode: "ultra", tier: "opus", want: "max"},
-		{mode: "ultra", tier: "sonnet", want: "high"},
-		{mode: "ultra", tier: "haiku", want: ""},
-		{mode: "balanced", tier: "fable", want: "max"},
-		{mode: "balanced", tier: "opus", want: "high"},
-		{mode: "balanced", tier: "sonnet", want: "medium"},
-		{mode: "balanced", tier: "haiku", want: ""},
-		{mode: "custom", tier: "opus", want: "high"},
-		{mode: "custom", tier: "sonnet", want: "medium"},
+func TestClaudeProfilesKeepOnlyExplicitProjectOverrides(t *testing.T) {
+	q := DefaultFullConfig("inherit").Quality
+	q.Presets["balanced"].Agents["reviewer"] = "haiku"
+	q.Presets["balanced"].Agents["frontend-specialist"] = "haiku"
+	q.Presets["balanced"].Agents["qa-explorer"] = "haiku"
+	q.Presets["codex-custom"] = QualityPreset{Agents: map[string]string{"frontend-specialist": "opus"}}
+	q.Providers = map[string]string{QualityProviderCodex: "codex-custom"}
+	for _, test := range []struct{ name, want string }{
+		{"reviewer", "haiku"}, {"frontend-specialist", "inherit"}, {"qa-explorer", "inherit"}, {"ux-validator", "inherit"},
+	} {
+		model, effort := q.ClaudeAgentProfile(test.name, "opus")
+		assert.Equal(t, test.want, model)
+		assert.Empty(t, effort)
 	}
-	for _, test := range tests {
-		assert.Equal(t, test.want, ClaudeAgentEffort(test.mode, test.tier), "%s/%s", test.mode, test.tier)
+	for _, agents := range []map[string]string{{"reviewer": "haiku"}, {"reviewer": "haiku", "planner": "opus"}} {
+		mode := withBalanced(agents)
+		model, _ := mode.ClaudeReviewerProfile()
+		assert.Equal(t, "haiku", model)
+		delete(mode.Presets["balanced"].Agents, "reviewer")
+		model, _ = mode.ClaudeReviewerProfile()
+		assert.Equal(t, "inherit", model)
+	}
+}
+
+// The legacy UI materialized a whole copy of the active preset when only
+// effort changed. Such copies must not turn into manual reviewer pins.
+func TestClaudeReviewerIgnoresCopiedDefaults(t *testing.T) {
+	for _, preset := range []string{"balanced", "ultra"} {
+		q := DefaultFullConfig("inherit").Quality
+		q.Providers = map[string]string{QualityProviderClaude: "claude-custom"}
+		cloned := maps.Clone(q.Presets[preset].Agents)
+		q.Presets["claude-custom"] = QualityPreset{Agents: cloned, Efforts: map[string]string{"frontend-specialist": "low"}}
+		model, effort := q.ClaudeReviewerProfile()
+		assert.Equal(t, "inherit", model, preset)
+		assert.Empty(t, effort)
+		cloned["reviewer"] = "haiku"
+		model, _ = q.ClaudeReviewerProfile()
+		assert.Equal(t, "haiku", model, preset)
 	}
 }

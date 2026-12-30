@@ -69,60 +69,32 @@ func TestWorkflowRender_RouteSelectsPhaseOrder(t *testing.T) {
 	}
 }
 
-// S9: team baseline (no --quality) renders schema baseline model/effort/depth.
-func TestWorkflowRender_TeamBaselinePhases(t *testing.T) {
+// The quality switch changes depth without overriding session settings.
+func TestWorkflowRender_TeamInheritsAcrossQualityModes(t *testing.T) {
 	t.Parallel()
-
-	lines := renderLines(t, "--route", "team", "--dry-run")
-
-	planning := findLine(lines, "phase planning:")
-	if !strings.Contains(planning, "model=claude-fable-5-1") || !strings.Contains(planning, "effort=max") {
-		t.Fatalf("planning baseline = %q, want claude-fable-5-1 + max", planning)
-	}
-
-	impl := findLine(lines, "phase implementation:")
-	if !strings.Contains(impl, "model=claude-opus-5") ||
-		!strings.Contains(impl, "effort=high") ||
-		!strings.Contains(impl, "fan_out_cap=5") {
-		t.Fatalf("implementation baseline = %q, want claude-opus-5 + high + fan_out_cap=5", impl)
-	}
-
-	review := findLine(lines, "phase review:")
-	if !strings.Contains(review, "verify_votes=1") || !strings.Contains(review, "synthesis=false") {
-		t.Fatalf("review baseline = %q, want verify_votes=1 synthesis=false", review)
-	}
-}
-
-// S16: --quality overlays per-phase model/effort/depth deterministically.
-func TestWorkflowRender_TeamQualityOverlay(t *testing.T) {
-	t.Parallel()
-
-	ultra := renderLines(t, "--route", "team", "--quality", "ultra")
-	planningU := findLine(ultra, "phase planning:")
-	if !strings.Contains(planningU, "model=claude-fable-5-1") || !strings.Contains(planningU, "effort=max") {
-		t.Fatalf("ultra planning = %q, want claude-fable-5-1 + max", planningU)
-	}
-	implU := findLine(ultra, "phase implementation:")
-	if !strings.Contains(implU, "model=claude-opus-5") || !strings.Contains(implU, "effort=max") {
-		t.Fatalf("ultra implementation = %q, want opus-5 + max", implU)
-	}
-	reviewU := findLine(ultra, "phase review:")
-	if !strings.Contains(reviewU, "verify_votes=3") || !strings.Contains(reviewU, "synthesis=true") {
-		t.Fatalf("ultra review = %q, want verify_votes=3 synthesis=true", reviewU)
-	}
-
-	balanced := renderLines(t, "--route", "team", "--quality", "balanced")
-	planningB := findLine(balanced, "phase planning:")
-	if !strings.Contains(planningB, "model=claude-opus-5-5") || !strings.Contains(planningB, "effort=max") {
-		t.Fatalf("balanced planning = %q, want claude-opus-5-5 + max", planningB)
-	}
-	implB := findLine(balanced, "phase implementation:")
-	if !strings.Contains(implB, "model=claude-sonnet-5") || !strings.Contains(implB, "effort=max") {
-		t.Fatalf("balanced implementation = %q, want sonnet-5 + max", implB)
-	}
-	reviewB := findLine(balanced, "phase review:")
-	if !strings.Contains(reviewB, "verify_votes=1") || !strings.Contains(reviewB, "synthesis=false") {
-		t.Fatalf("balanced review = %q, want verify_votes=1 synthesis=false", reviewB)
+	for _, mode := range []string{"", "balanced", "ultra"} {
+		args := []string{"--route", "team", "--dry-run"}
+		if mode != "" {
+			args = append(args, "--quality", mode)
+		}
+		lines := renderLines(t, args...)
+		for _, phase := range []string{"planning", "test_scaffold", "implementation", "testing", "review"} {
+			line := findLine(lines, "phase "+phase+":")
+			if !strings.Contains(line, "model= effort= ") {
+				t.Fatalf("%q %s overrides user settings: %s", mode, phase, line)
+			}
+		}
+		if !strings.Contains(findLine(lines, "phase implementation:"), "fan_out_cap=5") {
+			t.Fatal("lost implementation fan-out")
+		}
+		review := findLine(lines, "phase review:")
+		votes, synthesis := "verify_votes=1", "synthesis=false"
+		if mode == "ultra" {
+			votes, synthesis = "verify_votes=3", "synthesis=true"
+		}
+		if !strings.Contains(review, votes) || !strings.Contains(review, synthesis) {
+			t.Fatalf("%q review depth changed: %s", mode, review)
+		}
 	}
 }
 

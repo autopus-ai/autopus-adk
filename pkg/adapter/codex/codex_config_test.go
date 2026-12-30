@@ -145,7 +145,7 @@ func TestGenerateConfig_PreservesUntrackedUserConfigEvenWhenValuesMatchManagedPr
 	assert.Contains(t, root, codexUserModelMarker)
 }
 
-func TestGenerateConfig_UsesUltraQualityProfile(t *testing.T) {
+func TestGenerateConfig_UltraInheritsUserModel(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	a := NewWithRoot(dir)
@@ -158,8 +158,9 @@ func TestGenerateConfig_UsesUltraQualityProfile(t *testing.T) {
 	content := string(files[0].Content)
 
 	rootSection := strings.SplitN(content, "[features]", 2)[0]
-	assert.Contains(t, rootSection, `model = "gpt-6-astra"`)
-	assert.Contains(t, rootSection, `model_reasoning_effort = "ultra"`)
+	assert.Contains(t, rootSection, "approval_policy")
+	assert.NotContains(t, rootSection, "\nmodel =")
+	assert.NotContains(t, rootSection, "model_reasoning_effort =")
 }
 
 func TestGenerateConfig_DefaultSupervisorPolicyInheritsCodexRuntimeModel(t *testing.T) {

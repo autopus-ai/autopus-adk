@@ -1,6 +1,26 @@
 package adapter
 
-import "os/exec"
+import (
+	"context"
+	"os/exec"
+)
+
+// HookCLI describes a hook-capable platform named after its CLI binary.
+type HookCLI struct {
+	binary  string
+	version string
+}
+
+// NewHookCLI binds an adapter version to its native CLI.
+func NewHookCLI(binary, version string) HookCLI {
+	return HookCLI{binary: binary, version: version}
+}
+
+func (c HookCLI) Name() string                         { return c.binary }
+func (c HookCLI) CLIBinary() string                    { return c.binary }
+func (c HookCLI) Version() string                      { return c.version }
+func (c HookCLI) SupportsHooks() bool                  { return true }
+func (c HookCLI) Detect(context.Context) (bool, error) { return DetectBinary(c.binary) }
 
 // DetectBinary reports whether a platform CLI binary is installed on PATH.
 // A missing binary is a negative answer, not an error.

@@ -16,11 +16,12 @@ import (
 // list) and its model, model_policy, backend, and binary scalars. Everything
 // the tab shows of a provider comes from here (REQ-RVM-26).
 type reviewRawProvider struct {
-	Args    []string
-	Model   string
-	Policy  string
-	Backend string
-	Binary  string
+	CodeReviewModel, SpecReviewModel string
+	Args                             []string
+	Model                            string
+	Policy                           string
+	Backend                          string
+	Binary                           string
 }
 
 // reviewRawDocument is what the review tab reads of autopus.yaml as written,
@@ -47,7 +48,7 @@ type reviewRawDocument struct {
 func reviewRawOf(cfg *config.HarnessConfig) map[string]reviewRawProvider {
 	raw := make(map[string]reviewRawProvider, len(cfg.Orchestra.Providers))
 	for name, entry := range cfg.Orchestra.Providers {
-		raw[name] = reviewRawProvider{Args: entry.Args, Model: entry.Model, Policy: entry.ModelPolicy, Backend: entry.Backend, Binary: entry.Binary}
+		raw[name] = reviewRawProvider{CodeReviewModel: entry.CodeReviewModel, SpecReviewModel: entry.SpecReviewModel, Args: entry.Args, Model: entry.Model, Policy: entry.ModelPolicy, Backend: entry.Backend, Binary: entry.Binary}
 	}
 	return raw
 }
@@ -184,12 +185,13 @@ func reviewRawViewOf(entry *yaml.Node) (reviewRawProvider, bool) {
 	if entry.Kind != yaml.MappingNode || yamlMappingHasMerge(entry) {
 		return reviewRawProvider{}, false
 	}
-	for _, key := range []string{"args", "model", "model_policy", "backend", "binary"} {
+	for _, key := range []string{"code_review_model", "spec_review_model", "args", "model", "model_policy", "backend", "binary"} {
 		if _, value := yamlMappingPair(entry, key); value != nil && value.Kind == yaml.AliasNode {
 			return reviewRawProvider{}, false
 		}
 	}
 	view := reviewRawProvider{
+		CodeReviewModel: reviewRawScalar(entry, "code_review_model"), SpecReviewModel: reviewRawScalar(entry, "spec_review_model"),
 		Model: reviewRawScalar(entry, "model"), Policy: reviewRawScalar(entry, "model_policy"),
 		Backend: reviewRawScalar(entry, "backend"), Binary: reviewRawScalar(entry, "binary"),
 	}

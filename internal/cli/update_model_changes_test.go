@@ -39,8 +39,7 @@ func lineAnswerCmd(t *testing.T, answer string) (*cobra.Command, *bytes.Buffer) 
 	return cmd, &out
 }
 
-// An ultra project still on the shipped Opus review model, with the old
-// review list: update names both moves, and y applies them in the file.
+// The review provider list can follow the gate without choosing a model.
 func TestUpdateModelChanges_NamesWhatChangedAndAppliesOnYes(t *testing.T) {
 	dir, cfg := modelChangeProject(t, func(cfg *config.HarnessConfig) {
 		cfg.Quality.Default = "ultra"
@@ -53,12 +52,10 @@ func TestUpdateModelChanges_NamesWhatChangedAndAppliesOnYes(t *testing.T) {
 
 	assert.Equal(t, "  Model defaults changed:\n"+
 		"    - orchestra review providers claude, codex, gemini → review gate list claude, codex (spec.review_gate.providers)\n"+
-		"    - claude review model claude-opus-5-5 · max → claude-fable-5-1 · max (the preset's reviewer model)\n"+
 		"  Apply these changes? [y/N]   Applied.\n", out.String())
 	reloaded, err := config.Load(dir)
 	require.NoError(t, err)
-	model, _ := config.ClaudeProviderModel(reloaded.Orchestra.Providers["claude"])
-	assert.Equal(t, config.ClaudeFableModel, model)
+	assert.Equal(t, []string{"--print", "--output-format", "json"}, reloaded.Orchestra.Providers["claude"].Args)
 	assert.Equal(t, []string{"claude", "codex"}, config.ReviewGateOrchestraView(reloaded).Commands["review"].Providers)
 
 	again, _ := lineAnswerCmd(t, "")
@@ -70,14 +67,18 @@ func TestUpdateModelChanges_NamesWhatChangedAndAppliesOnYes(t *testing.T) {
 
 // Any other answer keeps the file byte for byte and points at the editor.
 func TestUpdateModelChanges_KeepsTheFileWithoutYes(t *testing.T) {
-	dir, cfg := modelChangeProject(t, func(cfg *config.HarnessConfig) { cfg.Quality.Default = "ultra" })
+	dir, cfg := modelChangeProject(t, func(cfg *config.HarnessConfig) {
+		cfg.Quality.Default = "ultra"
+		cfg.Spec.ReviewGate.Providers = []string{"claude", "codex"}
+		cfg.Orchestra.Commands["review"] = config.CommandEntry{Strategy: "debate", Providers: []string{"claude", "codex", "gemini"}}
+	})
 	before, err := os.ReadFile(filepath.Join(dir, "autopus.yaml"))
 	require.NoError(t, err)
 	cmd, out := lineAnswerCmd(t, "\n")
 
 	require.NoError(t, runUpdateModelChanges(cmd, dir, cfg, "ko"))
 
-	assert.Contains(t, out.String(), "claude 리뷰 model claude-opus-5-5 · max → claude-fable-5-1 · max")
+	assert.Contains(t, out.String(), "orchestra review provider claude, codex, gemini → review gate 목록 claude, codex")
 	assert.Contains(t, out.String(), "그대로 둡니다. 모델 전체 편집: auto update --configure-models")
 	after, err := os.ReadFile(filepath.Join(dir, "autopus.yaml"))
 	require.NoError(t, err)
@@ -109,9 +110,13 @@ func TestUpdateModelChanges_SameReviewCLIsNameTheDuplicateOnly(t *testing.T) {
 
 // Non-interactive runs only name the changes.
 func TestWriteUpdateModelNotice_NamesWithoutWriting(t *testing.T) {
-	dir, cfg := modelChangeProject(t, func(cfg *config.HarnessConfig) { cfg.Quality.Default = "ultra" })
+	dir, cfg := modelChangeProject(t, func(cfg *config.HarnessConfig) {
+		cfg.Quality.Default = "ultra"
+		cfg.Spec.ReviewGate.Providers = []string{"claude", "codex"}
+		cfg.Orchestra.Commands["review"] = config.CommandEntry{Strategy: "debate", Providers: []string{"claude", "codex", "gemini"}}
+	})
 	var out bytes.Buffer
 	assert.True(t, writeUpdateModelNotice(&out, dir, cfg, "en"))
 	assert.Equal(t, "  Note: model changes are available; run auto update in a terminal to apply them:\n"+
-		"    - claude review model claude-opus-5-5 · max → claude-fable-5-1 · max (the preset's reviewer model)\n", out.String())
+		"    - orchestra review providers claude, codex, gemini → review gate list claude, codex (spec.review_gate.providers)\n", out.String())
 }

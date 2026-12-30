@@ -17,13 +17,16 @@ const (
 	markerBegin = adapter.MarkerBegin
 	markerEnd   = adapter.MarkerEnd
 	adapterName = "opencode"
-	cliBinary   = "opencode"
+	cliBinary   = adapterName
 	adapterVer  = "1.0.0"
 	configFile  = "opencode.json"
 )
 
+var openCodeCLI = adapter.NewHookCLI(cliBinary, adapterVer)
+
 // Adapter is the OpenCode platform adapter.
 type Adapter struct {
+	adapter.HookCLI
 	root          string
 	engine        *tmpl.Engine
 	pinnedVersion *string
@@ -39,19 +42,9 @@ func New() *Adapter {
 
 // NewWithRoot creates an adapter rooted at the specified path.
 func NewWithRoot(root string, options ...Option) *Adapter {
-	a := &Adapter{root: root, engine: tmpl.New()}
+	a := &Adapter{HookCLI: openCodeCLI, root: root, engine: tmpl.New()}
 	adapter.ApplyOptions(a, options)
 	return a
-}
-
-func (a *Adapter) Name() string        { return adapterName }
-func (a *Adapter) Version() string     { return adapterVer }
-func (a *Adapter) CLIBinary() string   { return cliBinary }
-func (a *Adapter) SupportsHooks() bool { return true }
-
-// Detect checks whether the opencode binary is installed in PATH.
-func (a *Adapter) Detect(_ context.Context) (bool, error) {
-	return adapter.DetectBinary(cliBinary)
 }
 
 // Generate creates OpenCode platform files based on the harness config.

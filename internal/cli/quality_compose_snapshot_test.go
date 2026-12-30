@@ -198,9 +198,9 @@ func TestComposeWithSeams_RunSnapshot_GenerationMatchesResolverWithoutSecondProb
 			output := seam.generate(t, dir, cfg, snapshot)
 
 			generated := readComposeCodexProfile(t, dir, "ux-validator")
-			assert.Equal(t, config.CodexProfile{Model: "gpt-6-sol", Effort: "xhigh"}, generated)
+			assert.Equal(t, config.CodexProfile{}, generated)
 			assert.Equal(t, cell.Effective, generated)
-			assert.Equal(t, config.CodexProfile{Model: "gpt-6-astra", Effort: "max"}, readComposeCodexProfile(t, dir, "reviewer"))
+			assert.Equal(t, config.CodexProfile{}, readComposeCodexProfile(t, dir, "reviewer"))
 			assert.Len(t, *calls, 1)
 			assert.NotContains(t, composeCodexCalls(t, marker), "debug models")
 			if seam.name == "quality apply" {
@@ -249,8 +249,8 @@ func TestComposeWithSeams_OriginalEntryPoints_AdapterStillProbesItself(t *testin
 
 			entry.generate(t, dir, composeSnapshotConfig("ultra", "codex"))
 
-			assert.Equal(t, config.CodexProfile{Model: "gpt-6.1-sol", Effort: "xhigh"}, readComposeCodexProfile(t, dir, "ux-validator"))
-			assert.Contains(t, composeCodexCalls(t, marker), "debug models")
+			assert.Equal(t, config.CodexProfile{}, readComposeCodexProfile(t, dir, "ux-validator"))
+			assert.NotContains(t, composeCodexCalls(t, marker), "debug models")
 		})
 	}
 }

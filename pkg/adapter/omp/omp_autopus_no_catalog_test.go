@@ -2,7 +2,7 @@ package omp
 
 // SPEC-MODELUX-003 S21 through adapter Update. A built-in route whose
 // providers the catalog does not serve falls back to the runtime default: its
-// agent is left out of the overrides and its file keeps its own thinking. An
+// agent is left out of the overrides and its file inherits session thinking. An
 // operator pin never degrades and fails the run with nothing written.
 //
 // The built-in balanced openai profile routes every agent through
@@ -92,7 +92,7 @@ func TestOMPUpdate_S21_UnservedBuiltInRoutesDegradeAndKeepTheirThinking(t *testi
 		}
 		degraded = append(degraded, agent)
 		assert.NotContains(t, overrides, agent, "%s fell back to the runtime default", agent)
-		assert.Contains(t, body, "\nthinkingLevel: ", "%s is not routed, so its file keeps its thinking", agent)
+		assert.NotContains(t, body, "\nthinkingLevel: ", "%s inherits the session thinking", agent)
 	}
 	assert.NotEmpty(t, degraded)
 	assert.NotEmpty(t, routed)

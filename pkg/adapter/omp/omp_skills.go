@@ -12,7 +12,6 @@ import (
 )
 
 var ompNativeExtendedSkillTemplates = map[string]string{
-	"agent-pipeline":     "shared/omp-agent-pipeline.md.tmpl",
 	"worktree-isolation": "shared/omp-worktree-isolation.md.tmpl",
 }
 

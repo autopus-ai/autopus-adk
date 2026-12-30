@@ -4,8 +4,6 @@ import (
 	"encoding/json"
 	"strings"
 
-	"github.com/insajin/autopus-adk/pkg/config"
-	"github.com/insajin/autopus-adk/pkg/cost"
 	"github.com/insajin/autopus-adk/pkg/workflow"
 )
 
@@ -14,47 +12,16 @@ import (
 // the bare phase map so the JS can read RT.<phase>.model/effort/...
 const teamQualityArgsKey = "quality"
 
-// teamPhaseRoles maps each agent-driven team phase to the agent role(s) it runs.
-// Deterministic phases (gate_build_test, release_hygiene) carry no roles and get
-// no binding entry, so OverlayPhases keeps their schema baseline.
-var teamPhaseRoles = map[string][]string{
-	"planning":       {"planner"},
-	"test_scaffold":  {"tester"},
-	"implementation": {"executor"},
-	"annotation":     {"annotator"},
-	"testing":        {"tester"},
-	"review":         {"reviewer", "security_auditor"},
-}
+// Agent phases accept explicit effort overrides; gates do not.
+var teamAgentPhases = []string{"planning", "test_scaffold", "implementation", "annotation", "testing", "review"}
 
-// resolveTeamQualityBinding computes the complete per-phase quality binding for
-// the team route from a quality tier and optional complexity (T18, REQ-015, S20).
-// Standard balanced phases use the shared native role matrix. Other modes keep
-// cost.ModelForAgent and ResolveEffort. Depth fields remain phase-specific:
-// implementation owns fan-out, while review owns votes and synthesis.
-func resolveTeamQualityBinding(quality, complexity string) workflow.QualityBinding {
+// Quality controls concurrency and verification depth. The parent session
+// supplies model and reasoning unless the caller explicitly overrides them.
+func resolveTeamQualityBinding(quality, _ string) workflow.QualityBinding {
 	depth := workflow.ResolveDepth(quality)
-	phases := make(map[string]workflow.PhaseBinding, len(teamPhaseRoles))
-	qualityConf := config.QualityConf{Default: quality}
-
-	for phase, roles := range teamPhaseRoles {
-		primaryRole := roles[0]
-		model := cost.ModelForAgent(quality, primaryRole)
-		effRes, _ := ResolveEffort(EffortResolveInput{
-			FlagQuality:    quality,
-			FlagComplexity: complexity,
-			Model:          model,
-		})
-
-		pb := workflow.PhaseBinding{
-			Model:  model,
-			Effort: string(effRes.Effort),
-		}
-		if quality == "balanced" {
-			if candidate, standard := qualityConf.NativeBalancedAgentCandidate(config.QualityProviderClaude, primaryRole); standard {
-				pb.Model = strings.TrimPrefix(candidate.Selector, "anthropic/")
-				pb.Effort = candidate.Thinking
-			}
-		}
+	phases := make(map[string]workflow.PhaseBinding, len(teamAgentPhases))
+	for _, phase := range teamAgentPhases {
+		var pb workflow.PhaseBinding
 		switch phase {
 		case "implementation":
 			pb.FanOutCap = depth.FanOutCap

@@ -8,11 +8,8 @@ import (
 	pkgcontent "github.com/insajin/autopus-adk/pkg/content"
 )
 
-// composeAgentSource holds what one embedded agent source feeds the generators.
-// FallbackTier is the frontmatter `model:` tier: Claude reads it as the
-// current model of applyClaudeAgentProfile, and generate-templates writes it
-// into the Codex agent template as the fallback tier. CodexEffort is the
-// declared effort that template passes, MapEffort(effort, "codex").
+// These values are legacy preset metadata. Neither the table nor the
+// native generators turn them into model or reasoning-effort defaults.
 type composeAgentSource struct {
 	FallbackTier string
 	CodexEffort  string
@@ -25,8 +22,7 @@ func loadComposeAgentSources() (map[string]composeAgentSource, error) {
 	return loadComposeAgentSourcesFrom(contentfs.FS)
 }
 
-// loadComposeAgentSourcesFrom derives the arguments the way
-// pkgcontent.TransformAgentForCodex writes them into the Codex templates.
+// Read source metadata for the legacy tier display.
 func loadComposeAgentSourcesFrom(fsys fs.FS) (map[string]composeAgentSource, error) {
 	sources, err := pkgcontent.LoadAgentSourcesFromFS(fsys, "agents")
 	if err != nil {

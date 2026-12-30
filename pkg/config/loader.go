@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -163,10 +164,6 @@ func marshalConfigPreservingPlaceholders(cfg *HarnessConfig, raw []byte) ([]byte
 }
 
 func preserveRawPlaceholders(raw, marshaled []byte) ([]byte, error) {
-	if !envVarPattern.Match(raw) {
-		return marshaled, nil
-	}
-
 	var rawNode, marshaledNode yaml.Node
 	if err := yaml.Unmarshal(raw, &rawNode); err != nil {
 		return nil, err
@@ -175,10 +172,33 @@ func preserveRawPlaceholders(raw, marshaled []byte) ([]byte, error) {
 		return nil, err
 	}
 	restoreRawPlaceholders(&rawNode, &marshaledNode)
-	return yaml.Marshal(&marshaledNode)
+	// These operator-owned top-level mappings have no struct fields.
+	// Keep their raw nodes when an update also needs a full schema save.
+	if len(rawNode.Content) == 1 && len(marshaledNode.Content) == 1 {
+		src, dst := rawNode.Content[0], marshaledNode.Content[0]
+		if src.Kind == yaml.MappingNode && dst.Kind == yaml.MappingNode {
+			for i := 0; i < len(src.Content); i += 2 {
+				if slices.Contains(reservedConfigKeys, src.Content[i].Value) {
+					dst.Content = append(dst.Content, src.Content[i:i+2]...)
+				}
+			}
+		}
+	}
+	result, err := yaml.Marshal(&marshaledNode)
+	if err != nil {
+		return nil, err
+	}
+	// An extension may refer to an anchor removed by schema migration.
+	// Refuse a dangling alias before replacing the original file.
+	var check yaml.Node
+	if err := yaml.Unmarshal(result, &check); err != nil {
+		return nil, fmt.Errorf("invalid migrated YAML: %w", err)
+	}
+	return result, nil
 }
 
 func restoreRawPlaceholders(raw, marshaled *yaml.Node) {
+	marshaled.HeadComment, marshaled.LineComment, marshaled.FootComment = raw.HeadComment, raw.LineComment, raw.FootComment
 	if raw.Kind != marshaled.Kind {
 		return
 	}

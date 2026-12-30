@@ -215,16 +215,14 @@
         "name": "claude",
         "role": "reviewer",
         "binary": "claude",
-        "model": "claude-opus-5-5",
-        "args": "d016c68c447f8282f6e15eb7889ee0532ceda1a3dd4c6e11e8c907436071f53d",
+        "args": "04c3060a066726fb9e5ebb92ed3e0e3577ae44e3547aa2b9891d464396e34d05",
         "pinned": false
       },
       {
         "name": "codex",
         "role": "reviewer",
         "binary": "codex",
-        "model": "gpt-6-astra",
-        "args": "c6edafd5ab15857c4b86ad9a25c1d39183a7907da52399e7f16816d91c4ba141",
+        "args": "66eaa449998498e9e19c63e46cddcd4c652fc03db765db40669d4173169beff2",
         "model_policy": "quality",
         "pinned": false
       },
@@ -232,8 +230,7 @@
         "name": "claude",
         "role": "judge",
         "binary": "claude",
-        "model": "claude-opus-5-5",
-        "args": "d016c68c447f8282f6e15eb7889ee0532ceda1a3dd4c6e11e8c907436071f53d",
+        "args": "04c3060a066726fb9e5ebb92ed3e0e3577ae44e3547aa2b9891d464396e34d05",
         "pinned": false
       }
     ],

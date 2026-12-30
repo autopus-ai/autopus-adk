@@ -4,8 +4,6 @@ package codex
 import (
 	"context"
 	"fmt"
-	"io"
-	"os"
 
 	"github.com/insajin/autopus-adk/pkg/adapter"
 	"github.com/insajin/autopus-adk/pkg/config"
@@ -14,36 +12,30 @@ import (
 
 const (
 	adapterName = "codex"
-	cliBinary   = "codex"
+	cliBinary   = adapterName
 	adapterVer  = "1.0.0"
 )
 
+var codexCLI = adapter.NewHookCLI(cliBinary, adapterVer)
+
 // Adapter is the Codex platform adapter.
 type Adapter struct {
-	root                string
-	engine              *tmpl.Engine
-	codexCatalogProbed  bool
-	codexCatalogJSON    []byte
-	codexVersionProbed  bool
-	codexVersion        string
-	codexFallbackWriter io.Writer
-	codexFallbackSeen   map[string]struct{}
-	pluginBaseVersion   *string
-	// reaFallbacks holds the REA analysis-rung fallbacks the last surface
-	// preparation took; applyPreparedFiles reports them once the files land.
-	reaFallbacks []adapter.ReaFallback
+	adapter.HookCLI
+	root   string
+	engine *tmpl.Engine
+
+	codexVersionProbed bool
+	codexVersion       string
+
+	pluginBaseVersion *string
 }
 
 // Option customizes a Codex adapter.
 type Option func(*Adapter)
 
-// WithModelCatalog uses a fixed model catalog instead of probing the Codex CLI.
-func WithModelCatalog(catalogJSON []byte) Option {
-	return func(a *Adapter) {
-		a.codexCatalogProbed = true
-		a.codexCatalogJSON = append([]byte(nil), catalogJSON...)
-	}
-}
+// WithModelCatalog remains source-compatible with existing evaluation
+// drivers. A catalog must not change the generated agent's session model.
+func WithModelCatalog(_ []byte) Option { return func(*Adapter) {} }
 
 // WithCLIVersion pins the `codex --version` response instead of probing the
 // CLI. An empty version marks the release as probed but unreadable, which is
@@ -67,50 +59,29 @@ func WithPluginBaseVersion(generatorVersion string) Option {
 
 // New creates an adapter rooted at the current directory.
 func New() *Adapter {
-	return &Adapter{root: ".", engine: tmpl.New(), codexFallbackWriter: os.Stderr}
+	return NewWithRoot(".")
 }
 
 // NewWithRoot creates an adapter rooted at the specified path.
 func NewWithRoot(root string, options ...Option) *Adapter {
-	a := &Adapter{root: root, engine: tmpl.New(), codexFallbackWriter: os.Stderr}
+	a := &Adapter{HookCLI: codexCLI, root: root, engine: tmpl.New()}
 	adapter.ApplyOptions(a, options)
 	return a
 }
 
-func (a *Adapter) Name() string      { return adapterName }
-func (a *Adapter) Version() string   { return adapterVer }
-func (a *Adapter) CLIBinary() string { return cliBinary }
-
-// SupportsHooks returns true. Codex supports hooks via .codex/hooks.json.
-func (a *Adapter) SupportsHooks() bool { return true }
-
-// Detect checks whether the codex binary is installed in PATH.
-func (a *Adapter) Detect(_ context.Context) (bool, error) {
-	return adapter.DetectBinary(cliBinary)
+// Update and Generate use one transaction, including user-owned settings.
+func (a *Adapter) Update(ctx context.Context, cfg *config.HarnessConfig) (*adapter.PlatformFiles, error) {
+	return a.Generate(ctx, cfg)
 }
 
 // Generate prepares all Codex mappings before applying one transaction.
 func (a *Adapter) Generate(ctx context.Context, cfg *config.HarnessConfig) (*adapter.PlatformFiles, error) {
-	return a.applyPreparedFiles(ctx, cfg)
-}
-
-// Update applies the same prepared transaction path as Generate.
-func (a *Adapter) Update(ctx context.Context, cfg *config.HarnessConfig) (*adapter.PlatformFiles, error) {
-	return a.applyPreparedFiles(ctx, cfg)
-}
-
-func (a *Adapter) applyPreparedFiles(
-	ctx context.Context,
-	cfg *config.HarnessConfig,
-) (*adapter.PlatformFiles, error) {
-	a.prepareCodexCatalog(ctx)
 	a.prepareCodexVersion(ctx)
 	oldManifest, err := adapter.LoadManifest(a.root, adapterName)
 	if err != nil {
 		return nil, fmt.Errorf("매니페스트 로드 실패: %w", err)
 	}
 	newFiles, err := a.prepareFilesWithManifest(cfg, oldManifest)
-	reaFallbacks := a.takeReaFallbacks()
 	if err != nil {
 		return nil, err
 	}
@@ -121,7 +92,6 @@ func (a *Adapter) applyPreparedFiles(
 	if _, err := adapter.ApplyTransaction(a.root, adapterName, plan); err != nil {
 		return nil, err
 	}
-	adapter.ReportReaFallbacks(ctx, reaFallbacks...)
 	return files, nil
 }
 

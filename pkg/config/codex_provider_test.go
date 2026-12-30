@@ -127,17 +127,37 @@ func TestCodexProfileFromArgsIgnoresTerminatorSuffixAndReadsLongConfig(t *testin
 	assert.Equal(t, CodexProfile{Model: CodexSolModel, Effort: CodexEffortMax}, got)
 }
 
-func TestResolveCodexProviderProfileUsesCatalogResolution(t *testing.T) {
+func TestResolveCodexProviderProfileDoesNotSelectCatalogFallback(t *testing.T) {
 	t.Parallel()
+	entry := ApplyCodexProviderProfile(DefaultCodexProviderEntry(), CodexProfile{Model: "old-model", Effort: "high"})
+	catalog := []byte(`{"models":[{"slug":"new-model","supported_reasoning_levels":[{"effort":"high"}]}]}`)
+	got, result := ResolveCodexProviderProfile(entry, catalog)
+	require.Equal(t, []string{"exec", "--json", "--sandbox", "workspace-write"}, got.Args)
+	require.Equal(t, CodexResolutionRuntimeDefault, result.Reason)
+	entry.ModelPolicy = "pinned"
+	got, result = ResolveCodexProviderProfile(entry, catalog)
+	require.Equal(t, entry, got)
+	require.Equal(t, CodexProfile{Model: "old-model", Effort: "high"}, result.Effective)
+}
 
-	entry := ApplyCodexProviderProfile(
-		CodexProviderEntryForQuality(QualityConf{Default: "ultra"}),
-		CodexProfile{Model: CodexAstraModel, Effort: CodexEffortUltra},
-	)
-	catalog := []byte(`{"models":[{"slug":"gpt-6-astra","supported_reasoning_levels":[{"effort":"xhigh"},{"effort":"max"}]}]}`)
-
-	got, resolution := ResolveCodexProviderProfile(entry, catalog)
-	assert.Equal(t, CodexResolutionEffortUnavailable, resolution.Reason)
-	assert.Contains(t, got.Args, CodexAstraModel)
-	assert.Contains(t, got.Args, `model_reasoning_effort="max"`)
+func TestCodexOrchestraInheritsToolModelUnlessPinned(t *testing.T) {
+	t.Parallel()
+	const input = `
+binary: codex
+model_policy: quality
+args: [exec, --sandbox, workspace-write, --model=gpt-6-astra, --config=model_reasoning_effort=max, --json, --, -m, trailing]
+`
+	var old ProviderEntry
+	require.NoError(t, yaml.Unmarshal([]byte(input), &old))
+	cfg := DefaultFullConfig("codex-inheritance")
+	require.Equal(t, []string{"exec", "--json", "--sandbox", "workspace-write"}, cfg.Orchestra.Providers["codex"].Args)
+	cfg.Orchestra.Providers["codex"] = old
+	_, err := MigrateOrchestraConfig(cfg)
+	require.NoError(t, err)
+	require.Equal(t, []string{"exec", "--sandbox", "workspace-write", "--json", "--", "-m", "trailing"}, cfg.Orchestra.Providers["codex"].Args)
+	old.ModelPolicy = "pinned"
+	cfg.Orchestra.Providers["codex"] = old
+	_, err = MigrateOrchestraConfig(cfg)
+	require.NoError(t, err)
+	require.Equal(t, old, cfg.Orchestra.Providers["codex"])
 }

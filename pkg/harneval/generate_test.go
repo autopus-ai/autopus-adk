@@ -122,7 +122,7 @@ func TestGenerate_UnpinnedCodex_IsHostProbeUnpinned(t *testing.T) {
 	var probe *UnpinnedProbeError
 	require.ErrorAs(t, err, &probe)
 	assert.Equal(t, []string{"codex"}, probe.Binaries)
-	assert.Contains(t, probe.Invocations, "codex debug models")
+	assert.Equal(t, []string{"codex --version"}, probe.Invocations)
 }
 
 type refusingAdapter struct{ adapter.PlatformAdapter }

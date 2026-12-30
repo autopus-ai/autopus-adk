@@ -58,14 +58,6 @@ func TestEffortDetectHelp_DistinguishesModelAndSessionEffort(t *testing.T) {
 		"low | medium | high | xhigh | max",
 		"session-only",
 		"ultracode",
-		"claude-fable-5-1",
-		"fable-5-1",
-		"claude-fable-5",
-		"fable",
-		"best",
-		"2.1.170",
-		"2.1.203",
-		"2.1.210",
 	} {
 		if !strings.Contains(help, want) {
 			t.Errorf("help missing %q:\n%s", want, help)

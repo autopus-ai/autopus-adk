@@ -130,7 +130,6 @@ func runSubprocessPipeline(cmd *cobra.Command, opts orchestraRunOptions) error {
 	if configErr != nil || orchConf == nil {
 		opts.Timeout = resolveCommandTimeout(nil, opts.Timeout, opts.TimeoutChanged)
 	}
-	providerConfigs = resolveCodexProviderCapabilities(ctx, providerConfigs)
 
 	if len(providerConfigs) == 0 {
 		return fmt.Errorf("no providers available")

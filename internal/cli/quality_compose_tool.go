@@ -25,7 +25,7 @@ var composeToolTexts = map[string]composeToolText{
 	"ko": {
 		provider:       "quality.providers.%s %s → %s",
 		none:           "없음",
-		givesUp:        "%s은 balanced 표준 배치를 받지 않음",
+		givesUp:        "%s에 기존 balanced 대신 새 등급을 저장합니다",
 		oldReaders:     "quality.providers는 v0.50.88보다 오래된 auto가 읽지 않습니다",
 		effortsNew:     "quality.presets.%s.efforts 새로 씀 (%d개 에이전트)",
 		effortsRewrite: "quality.presets.%s.efforts 고쳐 씀 (%d개 에이전트)",
@@ -35,7 +35,7 @@ var composeToolTexts = map[string]composeToolText{
 	"en": {
 		provider:       "quality.providers.%s %s → %s",
 		none:           "none",
-		givesUp:        "%s does not get the balanced standard placement",
+		givesUp:        "%s stores tiers instead of balanced",
 		oldReaders:     "auto older than v0.50.88 does not read quality.providers",
 		effortsNew:     "quality.presets.%s.efforts written (%d agents)",
 		effortsRewrite: "quality.presets.%s.efforts rewritten (%d agents)",
@@ -83,7 +83,7 @@ func (p composeToolPlanner) PlanEdit(edited map[string]string) (composeDriverPla
 	return composeDriverPlan{
 		Candidate:   candidate,
 		Composition: maps.Clone(agents),
-		Changes:     p.changes(name, candidate, source, efforts),
+		Changes:     p.changes(name, source, efforts),
 		Apply:       func() error { return p.persist(name, agents, efforts) },
 	}, nil
 }
@@ -105,11 +105,10 @@ func (p composeToolPlanner) PlanRefresh() (composeDriverPlan, error) {
 }
 
 // changes lists the preview lines of the write: the preset write, its
-// efforts when they change, the binding when it moves, the Codex default
-// session when it moves, what a balanced tool gives up, the block rewrite of
+// efforts when they change, the binding when it moves, the block rewrite of
 // a file write, the version that started reading quality.providers, and the
 // one that started reading efforts when this write adds the file's first.
-func (p composeToolPlanner) changes(name string, candidate *config.HarnessConfig, source []byte, efforts map[string]string) []string {
+func (p composeToolPlanner) changes(name string, source []byte, efforts map[string]string) []string {
 	quality := p.run.cfg.Quality
 	bind := composeBindTextFor(p.run.lang)
 	text := composeToolTextFor(p.run.lang)
@@ -129,9 +128,6 @@ func (p composeToolPlanner) changes(name string, candidate *config.HarnessConfig
 			before = text.none
 		}
 		lines = append(lines, fmt.Sprintf(text.provider, p.tool.provider, terminalSafe(before), name))
-	}
-	if from, to, moved := composeSupervisorMove(p.run.view(), candidate, p.run.snapshot); moved {
-		lines = append(lines, fmt.Sprintf(bind.supervisor, from, to))
 	}
 	if quality.EffectiveMode(p.tool.provider) == "balanced" {
 		lines = append(lines, fmt.Sprintf(text.givesUp, name))

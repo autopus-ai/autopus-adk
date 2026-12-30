@@ -146,8 +146,6 @@ func newInitCmd() *cobra.Command {
 				if quality != "" {
 					cfg.Quality.Default = quality
 				}
-				// The claude review model follows the preset's reviewer.
-				config.ApplyClaudeReviewFollow(cfg)
 				if noReviewGate {
 					cfg.Spec.ReviewGate.Enabled = false
 				} else {
@@ -189,6 +187,9 @@ func newInitCmd() *cobra.Command {
 			// Step 3: Platform Files
 			tui.Step(out, 3, 5, "Platform Files")
 			ctx := context.Background()
+			// A default tier map is internal metadata, not a user selection.
+			// Persist only choices made during configuration.
+			cfg.Quality.OmitDefaultAssignments()
 			if err := saveConfigWithGenerationRollback(dir, cfg, func() error {
 				if err := generatePlatformFilesWith(ctx, dir, cfg, cmd, snapshot); err != nil {
 					return err

@@ -6,8 +6,6 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-
-	"github.com/insajin/autopus-adk/pkg/config"
 )
 
 // SPEC-MODELUX-001 REQ-MUX-23 / S18: the help of auto quality, auto update,
@@ -86,33 +84,25 @@ func TestUpdateHelp_LongDocumentsTheCompositionQuestionRules(t *testing.T) {
 	update, _, err := NewRootCmd().Find([]string{"update"})
 	require.NoError(t, err)
 	help := flowText(update.Long)
-	assert.Contains(t, help, composeTextFor("ko").Question)
-	for _, want := range []string{
-		"Enter", "u는", "g는 역할 그룹 2개", "a는", "y로 확인", "CI", "TTY", "auto quality --help",
-	} {
+	for _, want := range []string{"모델과 추론 강도", "auto quality review code", "auto quality review spec", "--configure-models", "--plan", "--preview", "--dry-run"} {
 		assert.Contains(t, help, want)
 	}
-	// Every flag the help names as skipping the question is a real flag of
-	// auto update, its own or inherited from the root command.
-	for _, flag := range []string{"yes", "auto", "check", "workspace", "plan", "preview", "dry-run"} {
-		assert.Contains(t, help, "--"+flag)
+	// The compatibility editor is opt-in, and existing scripting and
+	// preview flags remain available even when the menu is not shown.
+	for _, flag := range []string{"yes", "auto", "check", "workspace", "plan", "preview", "dry-run", "configure-models"} {
 		found := update.Flags().Lookup(flag) != nil || update.InheritedFlags().Lookup(flag) != nil
 		assert.True(t, found, "auto update has no --%s flag", flag)
 	}
-	assert.Contains(t, help, "-y")
 	assert.NotNil(t, update.Flags().ShorthandLookup("y"), "auto update has no -y shorthand")
 }
 
-func TestInitHelp_LongDocumentsTheRoleGroupChoice(t *testing.T) {
+func TestInitHelp_LongDocumentsSessionDefaults(t *testing.T) {
 	t.Parallel()
 
 	initCmd, _, err := NewRootCmd().Find([]string{"init"})
 	require.NoError(t, err)
 	help := flowText(initCmd.Long)
-	for _, group := range composeRoleGroups {
-		assert.Contains(t, help, group.Label("ko"))
-	}
-	for _, want := range []string{"고급", "balanced", "y로 확인", "--yes", "--quality"} {
+	for _, want := range []string{"코드 리뷰", "탐색 QA", "프론트엔드 QA", "UX 판정", "고급", "--yes", "--quality", "설계 문서 리뷰"} {
 		assert.Contains(t, help, want)
 	}
 	found := initCmd.Flags().Lookup("yes") != nil && initCmd.InheritedFlags().Lookup("quality") != nil
@@ -145,9 +135,9 @@ func TestComposeDocs_ReadmesDocumentGroupsTableBindingAndUpdate(t *testing.T) {
 			"`quality.default: custom`",
 			"`auto quality show --agents`",
 			"`auto quality --apply`",
-			// The native balanced table names the models generation writes.
-			"`" + config.ClaudeSonnetModel + "`",
-			"`" + config.CodexLunaModel + "`",
+			composeTableLabelsFor(lang).sessionModel,
+			"`model: inherit`",
+			"`model_reasoning_effort`",
 			composeDocRefusal[lang],
 		}, composeDocUpdateRules...) {
 			assert.Contains(t, doc, want, "%s is missing %q", path, want)

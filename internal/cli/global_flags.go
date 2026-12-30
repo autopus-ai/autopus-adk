@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -112,16 +111,7 @@ func validateQualityPreset(cmd *cobra.Command, configPath, preset string) error 
 	if err != nil {
 		return fmt.Errorf("load config for --quality: %w", err)
 	}
-	if _, ok := cfg.Quality.Presets[preset]; ok {
-		return nil
-	}
-
-	available := make([]string, 0, len(cfg.Quality.Presets))
-	for name := range cfg.Quality.Presets {
-		available = append(available, name)
-	}
-	sort.Strings(available)
-	return fmt.Errorf("unknown quality preset %q (available: %s)", preset, strings.Join(available, ", "))
+	return validateQualityChoice(cfg, preset)
 }
 
 func resolveConfigDir(cmd *cobra.Command, configPath string) (string, error) {

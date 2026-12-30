@@ -3,30 +3,19 @@ package cli
 // initCmdLong is the help of `auto init`; the composition step it describes
 // is SPEC-MODELUX-001 and SPEC-MODELUX-002.
 const initCmdLong = "코딩 CLI에 Autopus 하네스를 설치합니다. autopus.yaml을 생성하고 플랫폼 파일을 설치합니다.\n\n" +
-	"대화형 wizard의 품질 단계는 Ultra, Balanced(각 preset이 에이전트마다 주는 tier를 함께 보입니다), 고급 중 하나를 고르고, 어느 쪽이든\n" +
-	"플랫폼 파일을 쓰기 전에 에이전트×플랫폼 구성 표를 보여 줍니다. 고급은 balanced\n" +
-	"기본값에서 시작해 역할 그룹 2개(g: 구현, 검증·리뷰)나 에이전트별(a)\n" +
-	"등급을 고르고, 미리보기를 y로 확인하면 그 구성을 autopus.yaml에 쓰고 같은 표대로 생성합니다.\n" +
-	"유지하거나 취소하면 balanced로 진행합니다. --yes, TTY가 아닌 입력, --quality <preset>은\n" +
-	"이 단계를 건너뜁니다.\n\n" +
-	"대화형 터미널에서는 고급이 화살표와 Enter 폼입니다. 메뉴의 구성 편집은 도구 탭(모든 도구 같게,\n" +
-	"Claude Code, Codex, 이번 init에서 고른 platforms에 omp가 있으면 OMP)을 열고, 선택지는 그 도구의 실제 모델과\n" +
-	"effort를 보여 줍니다(Claude 라벨은 slug opus-5-5, 표 칸은 frontmatter 값 opus). Claude Code·Codex 탭은\n" +
-	"quality.presets.<provider>-custom과 quality.providers.<provider>를, OMP 탭은 init 설정의 role_model_policy를\n" +
-	"정하고 init이 파일 생성 때 함께 씁니다. OMP catalog를 읽지 못하면 안내 뒤 init을 계속합니다. 폼에서 Ctrl+C는\n" +
-	"init cancelled.를 쓰고 아무 파일도 만들지 않습니다. 파이프나 스크립트 입력은 줄 질문 그대로입니다.\n\n" +
-	"Claude Code·Codex 탭은 등급 Select마다 그 도구의 effort Select를 이어 묻습니다(기본 그대로, Claude는 haiku\n" +
-	"에이전트 포함, Codex는 catalog가 보고하는 단계만). 자동과 다른 effort는 quality.presets.<provider>-custom.efforts에\n" +
-	"넣고, 이 key가 있는 파일은 v0.50.127보다 오래된 auto가 읽지 못합니다. omp를 고르면 Autopus 에이전트 4개를\n" +
-	".omp/agents에 만들고 task를 뺀 OMP 기본 에이전트(scout·security-reviewer·sonic·designer·librarian·seance)를\n" +
-	"task.disabledAgents로 끕니다. 프로필이 없으면 세션 모델을 상속합니다. role_model_policy.agent_source: native는\n" +
-	"v0.50.131에서 제거되어 로드에 실패합니다.\n\n" +
+	"새 프로젝트는 각 도구에서 선택한 모델과 추론 강도를 사용합니다. Balanced와 Ultra를 골라도\n" +
+	"코드 리뷰, 탐색 QA, 프론트엔드 QA, UX 판정에 별도 모델을 지정하지 않습니다.\n" +
+	"리뷰만 다르게 실행하려면 auto quality에서 코드 리뷰 또는 설계 문서 리뷰를 고릅니다.\n" +
+	"코드 리뷰 모델을 바꾸면 auto update --local 후 새 세션을 엽니다.\n" +
+	"기존 품질 설정은 고급 메뉴에서 확인합니다. --yes, TTY가 아닌 입력, --quality <preset>은\n" +
+	"대화형 구성을 건너뜁니다. Ctrl+C는 init cancelled.를 출력하고 초기화를 취소합니다.\n" +
+	"OMP 프로필이 없으면 생성 에이전트 4개도 세션 설정을 따릅니다. task.disabledAgents는 그대로 관리합니다.\n\n" +
 	"OMP 탭은 프로필·계열을 묻지 않고 생성 에이전트가 있는 역할 그룹이나 에이전트별로 그대로 · OMP 세션 모델 그대로 ·\n" +
 	"모든 provider의 증명된 설치 model을 고르며, thinking은 고른 model이 보고한 단계만 보입니다. 결과는 프로필 없는\n" +
 	"pin(role_model_policy: {version: v1, agents: …})이고 task는 자기 pin이 없으면 OMP 세션 모델을 씁니다.\n\n" +
 	"wizard의 Review Gate가 예이고 orchestra.providers가 둘 이상이며 CI가 아니면 품질 단계에서 무엇을 골랐든 구성 단계\n" +
-	"뒤에 리뷰어 단계가 나옵니다(SPEC-REVMODEL-001 멀티프로바이더 리뷰 탭). claude 리뷰 model은 먼저 고른 preset의\n" +
-	"reviewer model을 따릅니다(balanced는 claude-opus-5-5, ultra는 claude-fable-5-1). Review Gate 답과 감지한 provider는\n" +
+	"뒤에 리뷰어 단계가 나옵니다(SPEC-REVMODEL-001 멀티프로바이더 리뷰 탭). 리뷰 모델은 기본적으로 각 도구 설정을 따릅니다.\n" +
+	" Review Gate 답과 감지한 provider는\n" +
 	"구성 단계 전에 들어가고, 이 단계는 auto spec review와 auto orchestra review에 참여하는 provider\n" +
 	"(spec.review_gate.providers), provider마다 model과 effort, judge(spec.review_gate.judge)를\n" +
 	"init 설정에 넣어 init이 함께 씁니다. backend: omp provider는 증명된 model과 thinking(orchestra.providers.<p>.model),\n" +

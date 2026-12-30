@@ -77,8 +77,8 @@ func TestTransformAgentForCodex_RichInstructions(t *testing.T) {
 	result := content.TransformAgentForCodex(src)
 
 	assert.Contains(t, result, `name = "executor"`)
-	assert.Contains(t, result, `{{with .CodexAgentModel "executor" "sonnet" "medium"}}model = "{{.}}"{{end}}`)
-	assert.Contains(t, result, `{{with .CodexAgentEffort "executor" "sonnet" "medium"}}model_reasoning_effort = "{{.}}"{{end}}`)
+	assert.NotContains(t, result, "\nmodel =")
+	assert.NotContains(t, result, "model_reasoning_effort")
 	assert.Contains(t, result, "developer_instructions =")
 	assert.Contains(t, result, "{{.ProjectName}}")
 	// Preserve a supplied target, but never inject one for an agent
@@ -129,8 +129,8 @@ func TestTransformAgentForCodex_EmptyBody(t *testing.T) {
 	result := content.TransformAgentForCodex(src)
 
 	assert.Contains(t, result, `name = "minimal"`)
-	assert.Contains(t, result, `{{with .CodexAgentModel "minimal" "haiku" "medium"}}model = "{{.}}"{{end}}`)
-	assert.Contains(t, result, `{{with .CodexAgentEffort "minimal" "haiku" "medium"}}model_reasoning_effort = "{{.}}"{{end}}`)
+	assert.NotContains(t, result, "\nmodel =")
+	assert.NotContains(t, result, "model_reasoning_effort")
 	assert.Contains(t, result, "developer_instructions =")
 }
 

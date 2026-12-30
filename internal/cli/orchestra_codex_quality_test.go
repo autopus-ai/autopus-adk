@@ -2,7 +2,6 @@ package cli
 
 import (
 	"context"
-	"io"
 	"os"
 	"path/filepath"
 	"strings"
@@ -37,7 +36,7 @@ func TestLoadHarnessConfigForDir_CodexRuntimeOverridesAreEphemeral(t *testing.T)
 	assert.Equal(t, "ultra", effective.Quality.Default)
 	provider := effective.Orchestra.Providers["codex"]
 	assert.Equal(t, config.ProviderModelPolicyQuality, provider.ModelPolicy)
-	assert.Contains(t, provider.Args, config.CodexAstraModel)
+	assert.NotContains(t, provider.Args, "-m")
 	assert.Contains(t, provider.Args, `model_reasoning_effort="low"`)
 
 	disk, err := os.ReadFile(filepath.Join(dir, "autopus.yaml"))
@@ -67,9 +66,7 @@ func TestLoadHarnessConfigForDir_RuntimeBalancedOverridesPersistentUltra(t *test
 	require.NoError(t, err)
 	assert.Equal(t, "balanced", effective.Quality.Default)
 	provider := effective.Orchestra.Providers["codex"]
-	// Orchestra runs the anchor model at max in both modes, so the runtime mode
-	// switch is visible in the effective quality rather than the argv effort.
-	assertCodexProfileInArgs(t, provider.Args, config.CodexAstraModel, config.CodexEffortMax)
+	assert.Equal(t, []string{"exec", "--json", "--sandbox", "workspace-write"}, provider.Args)
 
 	disk, err := os.ReadFile(filepath.Join(dir, "autopus.yaml"))
 	require.NoError(t, err)
@@ -78,7 +75,7 @@ func TestLoadHarnessConfigForDir_RuntimeBalancedOverridesPersistentUltra(t *test
 }
 
 func TestRunOrchestraCommand_AppliesRuntimeCodexQualityAndEffort(t *testing.T) {
-	installRuntimeCodexCatalogFixture(t)
+	t.Setenv("CODEX_HOME", t.TempDir())
 	dir := t.TempDir()
 	cfg := config.DefaultFullConfig("general-orchestra-quality")
 	cfg.Platforms = []string{"codex"}
@@ -104,7 +101,7 @@ func TestRunOrchestraCommand_AppliesRuntimeCodexQualityAndEffort(t *testing.T) {
 	err = runOrchestraCommand(ctx, "plan", "", []string{"codex"}, 30, "", "topic", 0, 0, OrchestraFlags{})
 	require.NoError(t, err)
 	require.Len(t, captured.Providers, 1)
-	assertCodexProfileInArgs(t, captured.Providers[0].Args, config.CodexAstraModel, config.CodexEffortMax)
+	assertExplicitCodexEffort(t, captured.Providers[0].Args, config.CodexEffortMax)
 	assert.Contains(t, captured.Providers[0].Args, "read-only")
 	assert.NotContains(t, captured.Providers[0].Args, "workspace-write")
 	for _, flag := range []string{"--ephemeral", "--ignore-user-config", "--ignore-rules"} {
@@ -112,7 +109,7 @@ func TestRunOrchestraCommand_AppliesRuntimeCodexQualityAndEffort(t *testing.T) {
 	}
 }
 
-func TestRunOrchestraCommand_PlanRejectsNoncanonicalCodexBeforeCatalogProbe(t *testing.T) {
+func TestRunOrchestraCommand_PlanRejectsNoncanonicalCodexBeforeReadingSettings(t *testing.T) {
 	dir := t.TempDir()
 	cfg := config.DefaultFullConfig("plan-binary-identity")
 	cfg.Platforms = []string{"codex"}
@@ -127,18 +124,10 @@ func TestRunOrchestraCommand_PlanRejectsNoncanonicalCodexBeforeCatalogProbe(t *t
 	t.Cleanup(func() { _ = os.Chdir(originalWD) })
 	require.NoError(t, os.Chdir(dir))
 
-	originalProbe := runtimeCodexCatalogProbe
+	reads := countCodexDefaultsReads(t)
 	originalRun := runOrchestraExecute
-	t.Cleanup(func() {
-		runtimeCodexCatalogProbe = originalProbe
-		runOrchestraExecute = originalRun
-	})
-	probed := false
+	t.Cleanup(func() { runOrchestraExecute = originalRun })
 	executed := false
-	runtimeCodexCatalogProbe = func(context.Context, string) ([]byte, error) {
-		probed = true
-		return nil, nil
-	}
 	runOrchestraExecute = func(context.Context, orchestra.OrchestraConfig) (*orchestra.OrchestraResult, error) {
 		executed = true
 		return &orchestra.OrchestraResult{Merged: "unexpected"}, nil
@@ -148,22 +137,8 @@ func TestRunOrchestraCommand_PlanRejectsNoncanonicalCodexBeforeCatalogProbe(t *t
 
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `requires native binary "codex"`)
-	assert.False(t, probed, "catalog probe must not execute an untrusted provider binary")
+	assert.Zero(t, reads.Load(), "an untrusted provider must not read user settings")
 	assert.False(t, executed, "provider execution must remain unreachable")
-}
-
-func installRuntimeCodexCatalogFixture(t *testing.T) {
-	t.Helper()
-	originalProbe := runtimeCodexCatalogProbe
-	originalWriter := runtimeCodexFallbackWriter
-	t.Cleanup(func() {
-		runtimeCodexCatalogProbe = originalProbe
-		runtimeCodexFallbackWriter = originalWriter
-	})
-	runtimeCodexCatalogProbe = func(context.Context, string) ([]byte, error) {
-		return []byte(`{"models":[{"slug":"gpt-6-astra","supported_reasoning_levels":[{"effort":"xhigh"},{"effort":"max"},{"effort":"ultra"}]},{"slug":"gpt-6.1-sol","supported_reasoning_levels":[{"effort":"xhigh"},{"effort":"max"},{"effort":"ultra"}]},{"slug":"gpt-5.5","supported_reasoning_levels":[{"effort":"xhigh"}]}]}`), nil
-	}
-	runtimeCodexFallbackWriter = io.Discard
 }
 
 func TestLoadHarnessConfigForDir_PinnedCodexIgnoresRuntimeOverrides(t *testing.T) {
@@ -196,9 +171,9 @@ func TestBuildProviderConfigsForRuntime_CodexQualityMatrix(t *testing.T) {
 		effort  string
 		want    string
 	}{
-		{name: "default balanced", want: config.CodexEffortMax},
-		{name: "balanced", quality: "balanced", want: config.CodexEffortMax},
-		{name: "ultra", quality: "ultra", want: config.CodexEffortMax},
+		{name: "default balanced"},
+		{name: "balanced", quality: "balanced"},
+		{name: "ultra", quality: "ultra"},
 		{name: "explicit effort wins", quality: "ultra", effort: config.CodexEffortHigh, want: config.CodexEffortHigh},
 	}
 	for _, tt := range tests {
@@ -206,14 +181,18 @@ func TestBuildProviderConfigsForRuntime_CodexQualityMatrix(t *testing.T) {
 			t.Parallel()
 			providers := buildProviderConfigsForRuntime([]string{"codex"}, tt.quality, tt.effort)
 			require.Len(t, providers, 1)
-			assert.Contains(t, providers[0].Args, config.CodexAstraModel)
-			assert.Contains(t, providers[0].Args, `model_reasoning_effort="`+tt.want+`"`)
+			want := []string{"exec", "--json", "--sandbox", "workspace-write"}
+			if tt.want != "" {
+				want = append(want, "-c", `model_reasoning_effort="`+tt.want+`"`)
+			}
+			assert.Equal(t, want, providers[0].Args)
 		})
 	}
 }
 
-func managedCodexProviderForTest(quality config.QualityConf) config.ProviderEntry {
-	profile := quality.CodexOrchestraProfile()
+// Reproduce the previously generated managed arguments, not the current defaults.
+func managedCodexProviderForTest(_ config.QualityConf) config.ProviderEntry {
+	profile := config.CodexProfile{Model: "gpt-6-astra", Effort: "max"}
 	return config.ProviderEntry{
 		Binary:      "codex",
 		Args:        []string{"exec", "--sandbox", "workspace-write", "-m", profile.Model, "-c", `model_reasoning_effort="` + profile.Effort + `"`},
@@ -222,9 +201,9 @@ func managedCodexProviderForTest(quality config.QualityConf) config.ProviderEntr
 	}
 }
 
-func assertCodexProfileInArgs(t *testing.T, args []string, model, effort string) {
+func assertExplicitCodexEffort(t *testing.T, args []string, effort string) {
 	t.Helper()
 	joined := strings.Join(args, "\x00")
-	assert.Contains(t, joined, model)
+	assert.NotContains(t, args, "-m")
 	assert.Contains(t, joined, `model_reasoning_effort="`+effort+`"`)
 }

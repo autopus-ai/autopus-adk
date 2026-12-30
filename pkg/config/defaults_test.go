@@ -102,8 +102,8 @@ func TestDefaultFullConfig_CodexPromptViaArgs(t *testing.T) {
 	require.True(t, ok, "codex provider must exist in default full config")
 	assert.False(t, codex.PromptViaArgs, "codex provider must have PromptViaArgs=false")
 	// SPEC-ORCH-021 REQ-014/015: exec --sandbox workspace-write (no deprecated
-	// --full-auto) with reasoning effort aligned to autopus.yaml.
-	assert.Equal(t, []string{"exec", "--json", "--sandbox", "workspace-write", "-m", CodexFrontierModel, "-c", `model_reasoning_effort="max"`}, codex.Args,
+	// --full-auto) without prescribing the user model or effort.
+	assert.Equal(t, []string{"exec", "--json", "--sandbox", "workspace-write"}, codex.Args,
 		"codex provider must have correct exec-mode args")
 	assert.Equal(t, CodexOrchestraTimeoutSeconds, codex.Subprocess.Timeout,
 		"codex provider must have a longer default orchestra timeout")
@@ -123,7 +123,7 @@ func TestDefaultCodexProviderEntryUsesBalancedProfile(t *testing.T) {
 	assert.Equal(t, CodexLunaModel, CodexSparkModel)
 	assert.Equal(t, CodexPreviousSolModel, CodexFallbackModel)
 	assert.Equal(t,
-		[]string{"exec", "--json", "--sandbox", "workspace-write", "-m", CodexAstraModel, "-c", `model_reasoning_effort="max"`},
+		[]string{"exec", "--json", "--sandbox", "workspace-write"},
 		entry.Args,
 	)
 }
@@ -159,12 +159,12 @@ func TestDefaultFullConfig_GeminiProviderTimeout(t *testing.T) {
 		"gemini per-provider timeout must exceed the global orchestra timeout")
 }
 
-func TestDefaultFullConfig_ClaudeReviewUsesFrontierMax(t *testing.T) {
+func TestDefaultFullConfig_ClaudeReviewUsesUserSettings(t *testing.T) {
 	t.Parallel()
 	cfg := DefaultFullConfig("test-project")
 	claude, ok := cfg.Orchestra.Providers["claude"]
 	require.True(t, ok, "claude provider must exist")
-	want := []string{"--print", "--model", "claude-opus-5-5", "--effort", "max", "--output-format", "json"}
+	want := []string{"--print", "--output-format", "json"}
 	assert.Equal(t, want, claude.Args)
 }
 

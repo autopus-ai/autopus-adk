@@ -32,9 +32,8 @@ func TestInitComposeForms_InterruptAtTheToolTabCancelsInit(t *testing.T) {
 	}
 }
 
-// The role-groups choice opens the forms; a Codex tab edit with 설계·판단 on
-// sonnet lands in the autopus.yaml init saves as codex-custom, and the same
-// run generates it from the catalog its table read, once.
+// A saved Codex tier edit stays visible as legacy metadata. It does not
+// opt the reviewer into a model or override either tool's session.
 func TestInitComposeForms_CodexTabEditIsSavedAndGenerated(t *testing.T) {
 	run := newComposeUpdateRun(t, true, "")
 	stubInitWizard(t, tui.QualityRoleGroups)
@@ -47,9 +46,9 @@ func TestInitComposeForms_CodexTabEditIsSavedAndGenerated(t *testing.T) {
 	saved := composeBindLoad(t, dir).Quality
 	assert.Equal(t, "codex-custom", saved.Providers["codex"])
 	assert.Equal(t, "sonnet", saved.Presets["codex-custom"].Agents["reviewer"])
-	// reviewer moves to Luna on Codex and keeps the top rung on Claude Code.
-	assert.Equal(t, config.CodexProfile{Model: config.CodexLunaModel, Effort: "max"}, readComposeCodexProfile(t, dir, "reviewer"))
-	assert.Equal(t, composeTableClaudeCell{model: config.ClaudeOpusModel, effort: "max"}, readComposeTableClaudeProfile(t, dir, "reviewer"))
+	// Neither generated reviewer may gain a product-selected model or effort.
+	assert.Equal(t, config.CodexProfile{}, readComposeCodexProfile(t, dir, "reviewer"))
+	assert.Equal(t, composeTableClaudeCell{model: "inherit"}, readComposeTableClaudeProfile(t, dir, "reviewer"))
 	assert.Len(t, *run.probes, 1)
 	assert.False(t, run.adapterProbed(t))
 }

@@ -79,33 +79,15 @@ func TestClaudeAgentProfileRewriteKeepsFrontmatter(t *testing.T) {
 	t.Parallel()
 	agentDir := generateClaudeAgentsForMode(t, "balanced")
 
-	want := sourceFrontmatterLines(t, "frontend-specialist.md")
-	for i, line := range want {
+	var want []string
+	for _, line := range sourceFrontmatterLines(t, "frontend-specialist.md") {
 		switch {
 		case strings.HasPrefix(line, "model:"):
-			want[i] = "model: " + config.ClaudeSonnetModel
+			line = "model: inherit"
 		case strings.HasPrefix(line, "effort:"):
-			want[i] = "effort: max"
+			continue
 		}
+		want = append(want, line)
 	}
-
 	assert.Equal(t, want, agentFrontmatterLines(t, agentDir, "frontend-specialist.md"))
-}
-
-// TestClaudeAgentModelFollowsUltraPreset proves the preset — not the source
-// frontmatter — decides the tier: the reasoning core uses fable while other
-// ultra agents use opus.
-func TestClaudeAgentModelFollowsUltraPreset(t *testing.T) {
-	t.Parallel()
-	agentDir := generateClaudeAgentsForMode(t, "ultra")
-
-	assert.Contains(t, agentFrontmatterLines(t, agentDir, "reviewer.md"), "model: fable")
-	assert.Contains(t, agentFrontmatterLines(t, agentDir, "ux-validator.md"), "model: opus")
-}
-
-func TestClaudeAgentProfileUltraProjectsMaximumEffort(t *testing.T) {
-	t.Parallel()
-	agentDir := generateClaudeAgentsForMode(t, "ultra")
-	assert.Contains(t, agentFrontmatterLines(t, agentDir, "ux-validator.md"), "effort: max")
-	assert.Contains(t, agentFrontmatterLines(t, agentDir, "reviewer.md"), "effort: max")
 }

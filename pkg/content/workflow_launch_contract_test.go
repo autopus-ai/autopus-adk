@@ -190,7 +190,7 @@ func TestLaunchContract_RouteTeam(t *testing.T) {
 		t.Errorf("Route Team must not contain 'AUTOPUS_WORKFLOW_QUALITY'")
 	}
 
-	// S3: agent calls must use template literal referring to ctx/args and carry opts with model
+	// Agent calls carry only explicit model preferences from the runtime.
 	// We can check each agent-driven phase
 	agentPhases := []string{"planning", "test_scaffold", "implementation", "testing", "review"}
 	for _, pid := range agentPhases {
@@ -207,9 +207,8 @@ func TestLaunchContract_RouteTeam(t *testing.T) {
 		if strings.Contains(block, "agent('") || strings.Contains(block, "agent(\"") {
 			t.Errorf("Route Team phase %s must not call agent with role-only string, got:\n%s", pid, block)
 		}
-		// check opts has model
-		if !strings.Contains(block, "model:") {
-			t.Errorf("Route Team phase %s agent call missing model option, got:\n%s", pid, block)
+		if !strings.Contains(block, "agentOptions(RT."+pid) {
+			t.Errorf("Route Team phase %s agent call missing runtime overrides, got:\n%s", pid, block)
 		}
 	}
 

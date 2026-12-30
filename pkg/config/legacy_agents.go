@@ -48,12 +48,10 @@ var legacyRoleTiers = map[string]map[string]string{
 	},
 }
 
-// RoleNames returns the role vocabulary: the generated agents followed by
-// the legacy roles. Work the binary dispatches by role, such as pipeline
-// phases and their cost accounting, resolves over this set, while anything
-// that installs or renders an agent definition uses CanonicalAgentNames.
+// RoleNames returns only roles that can receive work in a new run.
+// Historical pricing and cleanup keep the full LegacyAgentNames vocabulary.
 func RoleNames() []string {
-	return append(CanonicalAgentNames(), legacyAgentNames...)
+	return append(CanonicalAgentNames(), dispatchedLegacyRoles...)
 }
 
 // LegacyAgentNames returns a detached copy of the agents older releases

@@ -118,11 +118,7 @@ func bandDefaultClaudeEntry(routed config.ProviderEntry, configured bool) config
 	if !ok || provider != "anthropic" || !bandClaudeModelIDPattern.MatchString(id) {
 		return entry
 	}
-	args := slices.Clone(entry.Args)
-	if at := slices.Index(args, "--model"); at >= 0 && at+1 < len(args) {
-		args[at+1] = id
-	}
-	entry.Args = args
+	entry.Args = append(entry.Args, "--model", id)
 	return entry
 }
 

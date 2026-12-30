@@ -191,70 +191,19 @@ func TestNativeBalancedAgentCandidate_ExplicitEffortLeavesTheStandardPlacement(t
 	assert.Equal(t, "opus", q.EffectiveAgentTier("planner", "opus"), "the written tier")
 }
 
-// S2 (B1): balanced with planner at high projects the tier alias and the
-// effort for Claude, the ladder model at high for Codex, and leaves
-// architect on the standard placement. planner is a top-rung agent on the
-// top tier, so it keeps the top-rung model on both tools at the chosen level.
-func TestClaudeAndCodexAgentProfile_B1PlannerAtHigh(t *testing.T) {
-	t.Parallel()
-	q := DefaultFullConfig("p").Quality
-	q.Presets["balanced"] = withEfforts(q.Presets["balanced"], map[string]string{"planner": "high"})
-
-	model, effort := q.ClaudeAgentProfile("planner", "opus")
-	assert.Equal(t, []string{ClaudeOpusModel, "high"}, []string{model, effort})
-	model, effort = q.ClaudeAgentProfile("security-auditor", "opus")
-	assert.Equal(t, []string{ClaudeOpusModel, "max"}, []string{model, effort})
-	assert.Equal(t, CodexProfile{Model: CodexAstraModel, Effort: "high"}, q.CodexAgentProfile("planner", "opus", "max"))
-	assert.Equal(t, CodexProfile{Model: CodexAstraModel, Effort: "max"}, q.CodexAgentProfile("security-auditor", "opus", "max"))
-}
-
-// S2 (B2): claude-custom with executor on opus at xhigh and annotator on
-// haiku at high. Haiku 5.5 takes the chosen effort; Codex, which follows
-// balanced, is untouched by claude-custom.
-func TestClaudeAndCodexAgentProfile_B2HaikuTakesClaudeEffort(t *testing.T) {
-	t.Parallel()
-	q := DefaultFullConfig("p").Quality
-	custom := withComposeD(q.Presets["balanced"].Agents)
-	custom["executor"], custom["annotator"] = "opus", "haiku"
-	q.Presets["claude-custom"] = QualityPreset{Agents: custom, Efforts: map[string]string{"executor": "xhigh", "annotator": "high"}}
-	q.Providers = map[string]string{QualityProviderClaude: "claude-custom"}
-
-	model, effort := q.ClaudeAgentProfile("executor", "sonnet")
-	assert.Equal(t, []string{"opus", "xhigh"}, []string{model, effort})
-	model, effort = q.ClaudeAgentProfile("annotator", "sonnet")
-	assert.Equal(t, []string{"haiku", "high"}, []string{model, effort})
-	model, effort = q.ClaudeAgentProfile("planner", "opus")
-	assert.Equal(t, []string{ClaudeOpusModel, "max"}, []string{model, effort}, "an agent without an effort keeps the top-rung automatic one")
-	assert.Equal(t, CodexProfile{Model: CodexLunaModel, Effort: "max"}, q.CodexAgentProfile("executor", "sonnet", "medium"))
-}
-
-func withComposeD(agents map[string]string) map[string]string {
-	copied := make(map[string]string, len(agents))
-	for agent, tier := range agents {
-		copied[agent] = tier
+// A stored effort remains readable without becoming a native agent override.
+func TestLegacyEffortStaysReadableWithoutOverridingSessions(t *testing.T) {
+	q := DefaultFullConfig("compat").Quality
+	q.Presets["balanced"] = withEfforts(q.Presets["balanced"], map[string]string{"reviewer": "high"})
+	explicit, ok := q.AgentEffort(QualityProviderClaude, "reviewer")
+	require.True(t, ok)
+	require.Equal(t, "high", explicit)
+	for _, agent := range []string{"reviewer", "frontend-specialist", "planner", "annotator"} {
+		model, effort := q.ClaudeAgentProfile(agent, "sonnet")
+		assert.Equal(t, "inherit", model)
+		assert.Empty(t, effort)
+		assert.Equal(t, CodexProfile{}, q.CodexAgentProfile(agent, "opus", "max"))
 	}
-	return copied
-}
-
-// The explicit effort replaces the Codex ladder's effort slot in every
-// mode and tier, the haiku slot included; the model stays the ladder's.
-func TestCodexAgentProfile_ExplicitEffortReplacesTheLadderEffort(t *testing.T) {
-	t.Parallel()
-	custom := QualityConf{Default: "custom", Presets: map[string]QualityPreset{"custom": {
-		Agents:  map[string]string{"planner": "fable", "executor": "opus", "tester": "sonnet", "annotator": "haiku"},
-		Efforts: map[string]string{"planner": "low", "executor": "max", "tester": "medium", "annotator": "xhigh"},
-	}}}
-	ultra := DefaultFullConfig("p").Quality
-	ultra.Default = "ultra"
-	ultra.Presets["ultra"] = withEfforts(ultra.Presets["ultra"], map[string]string{"executor": "low"})
-
-	assert.Equal(t, CodexProfile{Model: CodexAstraModel, Effort: "low"}, custom.CodexAgentProfile("planner", "opus", "max"))
-	assert.Equal(t, CodexProfile{Model: CodexSolModel, Effort: "max"}, custom.CodexAgentProfile("executor", "sonnet", "medium"))
-	assert.Equal(t, CodexProfile{Model: CodexLunaModel, Effort: "medium"}, custom.CodexAgentProfile("tester", "sonnet", "medium"))
-	assert.Equal(t, CodexProfile{Model: CodexLunaModel, Effort: "xhigh"}, custom.CodexAgentProfile("annotator", "sonnet", "medium"))
-	assert.Equal(t, CodexProfile{Model: CodexSolModel, Effort: "low"}, ultra.CodexAgentProfile("executor", "sonnet", "medium"))
-	assert.Equal(t, "xhigh", custom.CodexAgentEffort("annotator", "sonnet", "medium"))
-	assert.Equal(t, CodexLunaModel, custom.CodexAgentModel("annotator", "sonnet"))
 }
 
 // INV-MUX3-01: without the key every projection is the automatic one.
@@ -268,5 +217,5 @@ func TestAgentProfiles_WithoutEffortsStayAutomatic(t *testing.T) {
 		assert.True(t, standard, agent)
 	}
 	model, effort := q.ClaudeAgentProfile("executor", "sonnet")
-	assert.Equal(t, []string{ClaudeSonnetModel, "max"}, []string{model, effort})
+	assert.Equal(t, []string{"inherit", ""}, []string{model, effort})
 }

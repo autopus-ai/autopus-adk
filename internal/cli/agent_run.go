@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/insajin/autopus-adk/pkg/config"
+
 	"github.com/spf13/cobra"
 	"gopkg.in/yaml.v3"
 )
@@ -160,11 +162,36 @@ func decodeTaskContext(data []byte) (taskContext, error) {
 	return ctx, nil
 }
 
+// Native role files and direct agent tasks must agree. Signed evidence
+// tasks have a separate immutable model contract and never enter this path.
+func taskModelForReview(ctx taskContext, provider string) (string, error) {
+	if ctx.Model != "" || config.NormalizeAgentName(ctx.Role) != config.AgentReviewer || (provider != "claude" && provider != "codex") {
+		return ctx.Model, nil
+	}
+	cfg, err := config.LoadPreview(".")
+	if err != nil {
+		return "", err
+	}
+	if provider == "codex" {
+		return cfg.CodexAgentModel(ctx.Role, "", ""), nil
+	}
+	model, _ := cfg.ClaudeReviewerProfile()
+	if model == "inherit" {
+		return "", nil
+	}
+	return model, nil
+}
+
 func runLegacyAgentTask(taskID, runsDir string, ctx taskContext) error {
 	providerName := strings.TrimSpace(ctx.Provider)
 	if providerName == "" {
 		providerName = "claude"
 	}
+	model, err := taskModelForReview(ctx, providerName)
+	if err != nil {
+		return fmt.Errorf("resolve code reviewer model: %w", err)
+	}
+	ctx.Model = model
 	reg := buildDefaultRegistry()
 	taskCfg := buildAgentTaskConfig(taskID, runsDir, ctx)
 	res, execErr := executeAgentTask(context.Background(), reg, providerName, taskCfg)

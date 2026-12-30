@@ -16,12 +16,12 @@ import (
 // (SPEC-SIGMABAND-002 Local Patch Provider Contract item 3).
 var (
 	sharedDefaultClaudeArgv = []string{
-		"--print", "--model", "claude-opus-5-5", "--effort", "max", "--output-format", "json",
+		"--print", "--output-format", "json",
 		"--permission-mode", "plan", "--safe-mode", "--no-session-persistence", "--disable-slash-commands",
 		"--strict-mcp-config", "--tools=Read,Grep,Glob",
 	}
 	confinedDefaultClaudeArgv = []string{
-		"--print", "--model", "claude-opus-5-5", "--effort", "max",
+		"--print",
 		"--permission-mode", "plan", "--safe-mode", "--no-session-persistence", "--disable-slash-commands",
 		"--strict-mcp-config", "--output-format", "stream-json", "--verbose", "--restricted", "--tools=Read,Grep,Glob",
 	}

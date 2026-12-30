@@ -106,7 +106,7 @@ func TestQualityCmd_InteractiveChoice(t *testing.T) {
 	root.SetOut(buf)
 	root.SetErr(buf)
 	root.SetIn(strings.NewReader("global\n1\n"))
-	root.SetArgs([]string{"--config", configPath, "quality"})
+	root.SetArgs([]string{"--config", configPath, "quality", "legacy"})
 
 	require.NoError(t, root.Execute())
 	assert.Contains(t, buf.String(), "Select quality mode:")

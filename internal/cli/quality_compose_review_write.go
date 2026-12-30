@@ -87,7 +87,7 @@ func reviewTargets(b reviewBaseline, working reviewComposition) []reviewTarget {
 			}
 		case working.CLI[name] != b.CLI[name]:
 			row := reviewArgsRowFor(b.Binaries[name])
-			if row.kind == reviewRowCodex && b.Raw[name].Policy != config.ProviderModelPolicyPinned {
+			if (row.kind == reviewRowCodex || row.kind == reviewRowClaude) && b.Raw[name].Policy != config.ProviderModelPolicyPinned {
 				targets = append(targets, reviewTarget{path: at("model_policy"), value: config.ProviderModelPolicyPinned})
 			}
 			targets = append(targets, reviewTarget{path: at("args"),
@@ -181,7 +181,7 @@ func applyReviewEntries(providers map[string]config.ProviderEntry, b reviewBasel
 			entry.Backend, entry.Model = config.ProviderBackendOMP, working.Models[name]
 		case !working.OMP[name] && working.CLI[name] != b.CLI[name]:
 			row := reviewArgsRowFor(b.Binaries[name])
-			if row.kind == reviewRowCodex {
+			if row.kind == reviewRowCodex || row.kind == reviewRowClaude {
 				entry.ModelPolicy = config.ProviderModelPolicyPinned
 			}
 			args := entry.Args

@@ -52,9 +52,13 @@ func TestPanermS7_UpdatePrunesGroupKAndKeepsTheRest(t *testing.T) {
 			// The update also drops the plan and brainstorm defaults these
 			// fixtures still hold as shipped.
 			removed := append(pruned, "orchestra.commands.brainstorm", "orchestra.commands.plan")
-			assert.Equal(t, yamlShape(t, input, removed), yamlShape(t, written, nil),
+			// The old quality-managed Codex tuple is retired, but the
+			// provider's sandbox and every user-owned line must survive.
+			expected := strings.Replace(string(input), `, -m, gpt-6-astra, -c, model_reasoning_effort="max"]`, "]", 1)
+			require.NotEqual(t, string(input), expected)
+			assert.Equal(t, yamlShape(t, []byte(expected), removed), yamlShape(t, written, nil),
 				"the written tree must equal the input tree minus exactly the pruned group K entries "+
-					"and the retired command defaults")
+					"and the retired command and model defaults")
 			for _, line := range panermKeptLines {
 				if strings.Contains(string(input), line) {
 					assert.Contains(t, string(written), line, "kept byte for byte")
@@ -75,4 +79,29 @@ func TestPanermS7_C2PrimeIsC2WithoutP2(t *testing.T) {
 	assert.Equal(t, panermP2, groupKPaths(t, readLegacyPaneConfig(t, "c2.yaml")))
 	assert.Equal(t, yamlShape(t, readLegacyPaneConfig(t, "c2.yaml"), panermP2),
 		yamlShape(t, readLegacyPaneConfig(t, "c2-prime.yaml"), nil))
+}
+
+// Mixed migrations must keep user data even when a provider also needs
+// schema defaults that cannot be applied as a model-only line edit.
+func TestPanermS7_UpdateModelAndMissingTimeoutPreservesExtensions(t *testing.T) {
+	useStaleHookEnv(t, "")
+	original := string(withCurrentClaudeOutputFormat(readLegacyPaneConfig(t, "c2.yaml")))
+	input := strings.Replace(original, "                timeout: 420\n", "", 1)
+	require.NotEqual(t, original, input)
+	input += "\noperator_extension:\n    enabled: true\n"
+	dir := t.TempDir()
+	path := filepath.Join(dir, "autopus.yaml")
+	require.NoError(t, os.WriteFile(path, []byte(input), 0o640))
+	out, err := runStaleHookUpdate(t, dir)
+	require.NoError(t, err, out)
+	written, err := os.ReadFile(path)
+	require.NoError(t, err)
+	for _, line := range append(panermKeptLines, "operator_extension:\n    enabled: true\n") {
+		assert.Contains(t, string(written), line)
+	}
+	cfg, err := config.LoadPreview(dir)
+	require.NoError(t, err)
+	provider := cfg.Orchestra.Providers["codex"]
+	assert.Positive(t, provider.Subprocess.Timeout)
+	assert.Equal(t, []string{"exec", "--json", "--sandbox", "workspace-write"}, provider.Args)
 }

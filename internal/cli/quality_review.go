@@ -20,14 +20,14 @@ func newQualityReviewCmd(apply *bool, deps ompPlatformDependencies) *cobra.Comma
 	cmd := &cobra.Command{
 		Use:   "review",
 		Short: "Show or change the providers, models, and judge of multi-provider review",
-		Long:  qualityReviewCmdLong,
+		Long:  "Use code or spec to override just that review. Use inherit to reset. The legacy model command edits the shared provider.\n\n" + qualityReviewCmdLong,
 		Args:  cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return runQualityReviewShow(cmd, apply, asJSON)
 		},
 	}
 	cmd.Flags().BoolVar(&asJSON, "json", false, "Print the review settings as JSON")
-	cmd.AddCommand(newQualityReviewShowCmd(apply))
+	cmd.AddCommand(newQualityReviewShowCmd(apply), newScopedReviewCmd("code", apply), newScopedReviewCmd("spec", apply))
 	cmd.AddCommand(newQualityReviewModelCmd(apply, deps))
 	cmd.AddCommand(newQualityReviewToggleCmd(apply, true), newQualityReviewToggleCmd(apply, false))
 	cmd.AddCommand(newQualityReviewJudgeCmd(apply, deps))
@@ -84,6 +84,15 @@ func runQualityReviewShow(cmd *cobra.Command, apply *bool, asJSON bool) error {
 	fmt.Fprintf(out, "spec.review_gate.judge = %s\n", terminalSafe(reviewJudgeText(b.RawJudge, text)))
 	writeReviewJudgeModelLines(out, b)
 	writeReviewTable(out, qualityReviewTable(b, text))
+	for _, name := range b.Visible {
+		raw := b.Raw[name]
+		if raw.CodeReviewModel != "" {
+			fmt.Fprintf(out, "code review (%s) = %s\n", terminalSafe(name), terminalSafe(raw.CodeReviewModel))
+		}
+		if raw.SpecReviewModel != "" {
+			fmt.Fprintf(out, "spec review (%s) = %s\n", terminalSafe(name), terminalSafe(raw.SpecReviewModel))
+		}
+	}
 	fmt.Fprintf(out, "config = %s\n", terminalSafe(path))
 	return nil
 }
@@ -107,12 +116,14 @@ func qualityReviewTable(b reviewBaseline, text composeReviewText) composeTableLa
 // --json`, its values as autopus.yaml writes them: backend is omp or cli,
 // and effort is an OMP provider's thinking level.
 type qualityReviewProvider struct {
-	Name      string `json:"name"`
-	TakesPart bool   `json:"takes_part"`
-	Backend   string `json:"backend"`
-	Binary    string `json:"binary,omitempty"`
-	Model     string `json:"model"`
-	Effort    string `json:"effort"`
+	CodeReviewModel string `json:"code_review_model,omitempty"`
+	SpecReviewModel string `json:"spec_review_model,omitempty"`
+	Name            string `json:"name"`
+	TakesPart       bool   `json:"takes_part"`
+	Backend         string `json:"backend"`
+	Binary          string `json:"binary,omitempty"`
+	Model           string `json:"model"`
+	Effort          string `json:"effort"`
 }
 
 type qualityReviewSettings struct {
@@ -138,6 +149,7 @@ func qualityReviewData(b reviewBaseline, enabled bool, path string) qualityRevie
 	for _, name := range b.Visible {
 		provider := qualityReviewProvider{Name: name, TakesPart: b.takesPart(name), Backend: "cli", Binary: b.binaryText(name)}
 		raw := b.Raw[name]
+		provider.CodeReviewModel, provider.SpecReviewModel = raw.CodeReviewModel, raw.SpecReviewModel
 		if b.OMP[name] {
 			provider.Backend, provider.Binary, provider.Model = "omp", "", raw.Model
 			if model, thinking, ok := orchestra.SplitModelSelector(raw.Model); ok {

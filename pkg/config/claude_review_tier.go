@@ -1,7 +1,6 @@
 package config
 
 import (
-	"slices"
 	"strings"
 )
 
@@ -39,25 +38,4 @@ func ClaudeModelTier(model string) (string, bool) {
 		}
 	}
 	return "", false
-}
-
-// ClaudeTopTier returns the strongest tier any canonical agent gets under the
-// effective Claude Code preset, as the Claude generator projects it, or ""
-// when no agent resolves to a known tier.
-func (q QualityConf) ClaudeTopTier() string {
-	top := -1
-	for _, agent := range canonicalAgentNames {
-		model, _ := q.ClaudeAgentProfile(agent, "sonnet")
-		tier, ok := ClaudeModelTier(model)
-		if !ok {
-			continue
-		}
-		if rank := slices.Index(qualityTiers, tier); top < 0 || rank < top {
-			top = rank
-		}
-	}
-	if top < 0 {
-		return ""
-	}
-	return qualityTiers[top]
 }

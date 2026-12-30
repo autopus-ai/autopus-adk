@@ -55,7 +55,7 @@ func TestClaudeAgentFrontmatterEqualsSharedProjection(t *testing.T) {
 }
 
 // frontmatterValue returns one top-level frontmatter scalar, or "" when the
-// key is absent (Claude omits effort for haiku).
+// key is absent (inherited agents omit effort).
 func frontmatterValue(lines []string, key string) string {
 	for _, line := range lines {
 		if value, ok := strings.CutPrefix(line, key+":"); ok {

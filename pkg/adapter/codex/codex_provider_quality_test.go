@@ -14,36 +14,7 @@ import (
 func TestGenerateCodexSurfacesUseCodexProviderOverride(t *testing.T) {
 	t.Parallel()
 
-	// tester takes the native Luna/max placement under balanced and the Sol
-	// ladder rung under ultra, while planner anchors on Astra in both.
-	tests := []struct {
-		name              string
-		global            string
-		codex             string
-		wantRootEffort    string
-		wantPlannerEffort string
-		wantMidModel      string
-		wantMidEffort     string
-	}{
-		{
-			name:              "global ultra codex balanced",
-			global:            "ultra",
-			codex:             "balanced",
-			wantRootEffort:    config.CodexEffortXHigh,
-			wantPlannerEffort: config.CodexEffortMax,
-			wantMidModel:      config.CodexLunaModel,
-			wantMidEffort:     config.CodexEffortMax,
-		},
-		{
-			name:              "global balanced codex ultra",
-			global:            "balanced",
-			codex:             "ultra",
-			wantRootEffort:    config.CodexEffortUltra,
-			wantPlannerEffort: config.CodexEffortMax,
-			wantMidModel:      config.CodexSolModel,
-			wantMidEffort:     config.CodexEffortXHigh,
-		},
-	}
+	tests := []struct{ name, global, codex string }{{"global ultra codex balanced", "ultra", "balanced"}, {"global balanced codex ultra", "balanced", "ultra"}}
 
 	for _, tt := range tests {
 		tt := tt
@@ -63,9 +34,20 @@ func TestGenerateCodexSurfacesUseCodexProviderOverride(t *testing.T) {
 			configFiles, err := adapter.prepareConfigFile(cfg)
 			require.NoError(t, err)
 			root := strings.SplitN(string(configFiles[0].Content), "[agents]", 2)[0]
-			assert.Contains(t, root, `model = "`+config.CodexAstraModel+`"`)
-			assert.Contains(t, root, `model_reasoning_effort = "`+tt.wantRootEffort+`"`)
-
+			require.Contains(t, root, "approval_policy")
+			assert.NotContains(t, root, "\nmodel =")
+			assert.NotContains(t, root, "model_reasoning_effort")
+			loaded, err := config.ParseConfig([]byte(`mode: full
+project_name: example
+platforms: [codex]
+orchestra:
+  providers:
+    codex:
+      binary: codex
+      code_review_model: user-choice
+`))
+			require.NoError(t, err)
+			cfg.Orchestra = loaded.Orchestra
 			agentFiles, err := adapter.generateAgents(cfg)
 			require.NoError(t, err)
 			byPath := make(map[string]string, len(agentFiles))
@@ -74,10 +56,11 @@ func TestGenerateCodexSurfacesUseCodexProviderOverride(t *testing.T) {
 			}
 			planner := byPath[filepath.Join(".codex", "agents", "reviewer.toml")]
 			tester := byPath[filepath.Join(".codex", "agents", "ux-validator.toml")]
-			assert.Contains(t, planner, `model = "`+config.CodexAstraModel+`"`)
-			assert.Contains(t, planner, `model_reasoning_effort = "`+tt.wantPlannerEffort+`"`)
-			assert.Contains(t, tester, `model = "`+tt.wantMidModel+`"`)
-			assert.Contains(t, tester, `model_reasoning_effort = "`+tt.wantMidEffort+`"`)
+			assert.Contains(t, planner, `model = "user-choice"`)
+			assert.NotContains(t, planner, "model_reasoning_effort")
+			assert.Contains(t, tester, `name = "ux-validator"`)
+			assert.NotContains(t, tester, "\nmodel =")
+			assert.NotContains(t, tester, "model_reasoning_effort")
 		})
 	}
 }

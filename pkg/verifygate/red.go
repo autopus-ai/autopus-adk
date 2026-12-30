@@ -2,6 +2,7 @@ package verifygate
 
 import (
 	"context"
+	"maps"
 	"os"
 	"os/exec"
 	"path"
@@ -96,25 +97,48 @@ func CheckRed(ctx context.Context, root string, changed []string, budget time.Du
 	return evaluateRed(ctx, root, scratch, res, budget)
 }
 
-// redSteps plans one non-web language at a time. Do not rerun unrelated
-// packages to fill a missing test selection.
-func redSteps(scratch string, tests []string) []Step {
-	var steps []Step
-	if pkgs := goPackages(scratch, tests); len(pkgs) > 0 {
-		names, testPkgs := ChangedGoTests(scratch, tests)
-		pattern := "^(" + strings.Join(names, "|") + ")$"
-		if len(names) > 0 && len(pattern) <= maxRunPattern && slices.Equal(testPkgs, pkgs) {
-			steps = append(steps, Step{Name: "go test (before the change)", Argv: append([]string{"go", "test", "-run", pattern}, pkgs...), Dir: scratch})
-		}
-	}
+type redStep struct {
+	Step
+	tests []string // Go test names requested by this command.
+}
+
+// Keep each package's selectors separate. Otherwise a test with the same
+// name in another package could run or stand in for a missing test.
+func redSteps(scratch string, tests []string) []redStep {
+	var steps []redStep
 	var py []string
+	byDir := map[string][]string{}
 	for _, f := range tests {
-		if path.Ext(f) == ".py" {
+		if goSourcePath(f) {
+			dir := path.Dir(f)
+			byDir[dir] = append(byDir[dir], f)
+		} else if path.Ext(f) == ".py" {
 			py = append(py, filepath.FromSlash(f))
 		}
 	}
+	for _, dir := range slices.Sorted(maps.Keys(byDir)) {
+		names, pkgs := ChangedGoTests(scratch, byDir[dir])
+		if len(pkgs) != 1 || len(names) == 0 {
+			return nil
+		}
+		for len(names) > 0 {
+			// Count one separator per name, except the first, and both anchors.
+			n, size := 0, len("^()$")-1
+			for n < len(names) && size+1+len(names[n]) <= maxRunPattern {
+				size += 1 + len(names[n])
+				n++
+			}
+			if n == 0 {
+				return nil
+			}
+			pattern := "^(" + strings.Join(names[:n], "|") + ")$"
+			step := Step{Name: "go test (before the change)", Argv: []string{"go", "test", "-run", pattern, pkgs[0]}, Dir: scratch}
+			steps = append(steps, redStep{Step: step, tests: names[:n]})
+			names = names[n:]
+		}
+	}
 	if len(py) > 0 {
-		steps = append(steps, Step{Name: "pytest (before the change)", Argv: append([]string{"python3", "-m", "pytest", "-q"}, py...), Dir: scratch})
+		steps = append(steps, redStep{Step: Step{Name: "pytest (before the change)", Argv: append([]string{"python3", "-m", "pytest", "-q"}, py...), Dir: scratch}})
 	}
 	return steps
 }

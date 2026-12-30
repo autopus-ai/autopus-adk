@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 
 	"github.com/insajin/autopus-adk/pkg/adapter"
@@ -57,6 +58,12 @@ func (a *Adapter) prepareAgentFiles(cfg *config.HarnessConfig) ([]adapter.FileMa
 		rendered, err := a.engine.RenderString(string(tmplContent), a.codexRenderData(cfg))
 		if err != nil {
 			return nil, fmt.Errorf("codex agent 템플릿 렌더링 실패 %s: %w", name, err)
+		}
+		// The template contains no model defaults. Only the user's explicit
+		// code-review choice belongs in the reviewer file.
+		role := strings.TrimSuffix(agentFile, ".toml")
+		if model := cfg.CodexAgentModel(role, "", ""); model != "" {
+			rendered = "model = " + strconv.Quote(model) + "\n" + rendered
 		}
 		rendered = normalizeCodexHelperPaths(rendered)
 		rendered = normalizeCodexToolingBody(rendered)

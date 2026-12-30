@@ -71,7 +71,8 @@ func defaultEntryRows() []defaultEntryRow {
 	historicalCodexArgs := []string{"exec", "--sandbox", "workspace-write", "-m", CodexLegacyModel,
 		"-c", `model_reasoning_effort="xhigh"`}
 	v05066CodexArgs := []string{"exec", "--sandbox", "workspace-write", "-m", CodexLegacyModel}
-	managed := defaultEntryDecision{Policy: ProviderModelPolicyQuality, Args: s14ManagedCodexArgs, Changed: true}
+	previousManaged := defaultEntryDecision{Policy: ProviderModelPolicyQuality, Args: s14ManagedCodexArgs, Changed: true}
+	managed := defaultEntryDecision{Policy: ProviderModelPolicyQuality, Args: []string{"exec", "--json", "--sandbox", "workspace-write"}, Changed: true}
 	return []defaultEntryRow{
 		// The A34 default entries of C1: B leaves each one as it is.
 		{name: "c1-claude", platform: "claude-code", provider: "claude", c1Entry: "claude",
@@ -80,7 +81,7 @@ func defaultEntryRows() []defaultEntryRow {
 			// carries no usage (usage=unknown in spec review).
 			after: &s14ClaudeJSONDecision},
 		{name: "c1-codex", platform: "codex", provider: "codex", c1Entry: "codex",
-			atB: defaultEntryDecision{Policy: ProviderModelPolicyQuality, Args: s14ManagedCodexArgs}},
+			atB: defaultEntryDecision{Policy: ProviderModelPolicyQuality, Args: s14ManagedCodexArgs}, after: &managed},
 		{name: "c1-gemini", platform: "antigravity-cli", provider: "gemini", c1Entry: "gemini",
 			atB: defaultEntryDecision{Args: []string{"--print", ""}},
 			// The text-mode agy default moves onto stream-json: text has no
@@ -89,11 +90,11 @@ func defaultEntryRows() []defaultEntryRow {
 		// Historical shipped defaults: B upgrades each onto the managed policy.
 		{name: "historical-canonical-codex", platform: "codex", provider: "codex", legacyQuality: true,
 			entry: "binary: codex\nargs: " + s14HistoricalCodexArgs + "\npane_args: " + s14HistoricalCodexPane + "\n",
-			atB:   managed},
+			atB:   previousManaged, after: &managed},
 		{name: "v05066-auto-pinned-codex", platform: "codex", provider: "codex", legacyQuality: true,
 			entry: "binary: codex\nmodel_policy: pinned\nargs: " + s14V05066CodexArgs + "\npane_args: " + s14V05066CodexPane +
 				"\n" + s14V05066CodexSubprocess,
-			atB: managed},
+			atB: previousManaged, after: &managed},
 		{name: "v05066-auto-pinned-codex-under-a34-quality", platform: "codex", provider: "codex",
 			entry: "binary: codex\nmodel_policy: pinned\nargs: " + s14V05066CodexArgs + "\npane_args: " + s14V05066CodexPane +
 				"\n" + s14V05066CodexSubprocess,

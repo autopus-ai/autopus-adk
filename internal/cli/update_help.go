@@ -15,33 +15,13 @@ const updateCmdLong = "설치된 하네스 파일을 업데이트합니다.\n\n"
 	"새 브랜치를 만들어 실행하고, 그래도 쓰려면 --allow-behind를 줍니다. fetch는 하지 않습니다. git 밖, upstream 없는 브랜치,\n" +
 	"detached HEAD, git이 비교하지 못하는 경우와 CI(비어 있지 않고 0·false·no가 아닌 CI)는 확인하지 않습니다. shallow clone도\n" +
 	"같이 비교합니다(upstream과 같으면 진행).\n\n" +
-	"에이전트 모델 구성: 대화형 터미널의 update는 기본으로 바뀐 모델 기본값만 보이고 한 번 묻습니다. 예를 들어\n" +
-	"\"claude 리뷰 model claude-opus-5-5 · max → claude-fable-5-1 · max (preset의 reviewer model)\"이나 ADK가 쓴\n" +
-	"orchestra review provider 목록을 review gate 목록(spec.review_gate.providers)으로 바꾸는 줄이 나오고, 적용을\n" +
-	"골라야만 그 값만 바꿔 씁니다. 직접 고른 model과 목록은 줄에 나오지 않습니다. 바뀐 것이 없으면 묻지 않습니다.\n" +
-	"--yes·CI·TTY가 아닌 입력은 같은 줄을 안내로만 씁니다. 아래의 전체 편집 화면은 --configure-models로 엽니다.\n\n" +
-	"--configure-models: 프로젝트 설정 질문 뒤, 플랫폼 파일 생성 전에 에이전트×플랫폼\n" +
-	"표와 프리셋 상태를 보여 주고 \"구성을 바꿀까요?\"를 묻습니다. Enter, 입력 끝, 잘못된 답 3번은\n" +
-	"autopus.yaml을 그대로 둡니다. u는 이전 버전 기본 프리셋 갱신, g는 역할 그룹 2개, a는 에이전트별 등급이고\n" +
-	"(auto quality --help), 바뀐 칸에 *가 붙은 미리보기를 y로 확인해야만 쓰며 같은 실행의 생성 파일이 그 미리보기와\n" +
-	"같습니다. --yes(-y), --auto, --check, CI(비어 있지 않고 0·false가 아닌 값), TTY가 아닌 입력, --workspace는\n" +
-	"묻지도 바꾸지도 않고 이전 버전 기본값 안내만 한 줄 씁니다. --plan/--preview/--dry-run에는 이 단계가 없습니다.\n" +
-	"리뷰 provider claude의 model이 이전 버전 기본값(--model claude-fable-5-1 --effort max)이면 update는 그 model을\n" +
-	"바꾸지 않고 현재 기본값(claude-opus-5-5)과 auto quality review model을 알리는 한 줄을 씁니다. 이전 기본값\n" +
-	"--model opus는 현재 기본값과 같은 Opus라 알리지 않습니다. Claude Code 프리셋과 리뷰 provider\n" +
-	"model은 별개 설정이며, 구성 표 아래와 auto quality show에 리뷰 provider claude 모델 줄이 나옵니다.\n\n" +
-	"대화형 터미널(입력이 프로세스 stdin이고 stdin·stdout이 모두 터미널, Windows는 Windows Terminal 등)에서는 이\n" +
-	"단계가 init wizard와 같은 화살표와 Enter 폼입니다. 메뉴는 유지 · 최신 기본값으로 갱신 · 구성 편집이고, 구성\n" +
-	"편집은 도구 탭(모든 도구 같게, 설치된 Claude Code·Codex, autopus.yaml에 저장된 platforms에 omp가 있으면 OMP)을\n" +
-	"엽니다. 선택지는 그 도구의 실제 모델과 effort를 보여 줍니다. Claude 라벨은 모델 slug(opus-5-5)이고 표 칸은\n" +
-	"생성될 frontmatter 값(opus)입니다. Claude Code·Codex 탭의 결과는 quality.presets.<provider>-custom과\n" +
-	"quality.providers.<provider>에 저장되고, OMP 탭은 에이전트별 모델을 기존 OMP writer로 씁니다. 표에는 이번\n" +
-	"update가 감지한 플랫폼의 열도 나옵니다. 폼에서 Ctrl+C는 update 전체를 끝냅니다(생성 없음, 0이 아닌 종료).\n" +
-	"파이프나 스크립트 입력은 위의 줄 질문 그대로입니다.\n\n" +
-	"Claude Code·Codex 탭은 등급 Select마다 그 도구의 effort Select를 이어 묻습니다. 기본은 그대로이고, Claude는\n" +
-	"low·medium·high·xhigh·max(haiku 포함), Codex는 catalog가 보고하는 단계만 보이며, 자동과 같은 단계는\n" +
-	"저장하지 않습니다. 고른 effort는 quality.presets.<provider>-custom.efforts에 쓰고, 이 key가 있는 파일은\n" +
-	"v0.50.127보다 오래된 auto가 읽지 못합니다. efforts가 없는 파일의 생성 결과는 그대로입니다.\n\n" +
+	"기본 에이전트는 사용자가 도구에 설정한 모델과 추론 강도를 그대로 사용합니다.\n" +
+	"이전 버전의 자동 모델 지정은 제거합니다. 프로젝트에서 직접 지정한 모델은 보존합니다.\n" +
+	"코드 리뷰만 지정하려면 auto quality review code <provider> <model|inherit> 후 auto update --local을 실행하고\n" +
+	"새 세션을 엽니다. 설계 문서 리뷰는 auto quality review spec <provider> <model|inherit>로 지정합니다.\n" +
+	"두 설정은 서로 독립적이며 일반 작업과 QA에는 적용되지 않습니다.\n" +
+	"--configure-models는 기존 프리셋 및 명시적인 도구 설정을 확인하는 호환 편집기입니다.\n" +
+	"--plan/--preview/--dry-run은 설정을 쓰지 않습니다.\n\n" +
 	"OMP는 v0.50.127부터 기본으로 Autopus 에이전트를 .omp/agents에 만들고 task를 뺀 OMP 기본 에이전트\n" +
 	"(scout·security-reviewer·sonic·designer·librarian·seance)를 task.disabledAgents로 끕니다. 기존 프로젝트는 미리보기에\n" +
 	"+ .omp/agents/<agent>.md 줄과 안내가 나오고 autopus.yaml은 쓰지 않습니다. manifest에 없는 같은 이름 파일과\n" +

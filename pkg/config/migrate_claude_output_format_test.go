@@ -9,8 +9,7 @@ import (
 
 func TestDefaultClaudeProviderEntry_RunsJSONOutput(t *testing.T) {
 	t.Parallel()
-	assert.Equal(t, []string{"--print", "--model", ClaudeOpusModel, "--effort", ClaudeOrchestraEffort,
-		"--output-format", "json"}, DefaultClaudeProviderEntry().Args)
+	assert.Equal(t, []string{"--print", "--output-format", "json"}, DefaultClaudeProviderEntry().Args)
 	assert.Equal(t, DefaultClaudeProviderEntry(), DefaultFullConfig("p").Orchestra.Providers["claude"])
 }
 
@@ -24,6 +23,10 @@ func TestMigrateOrchestraConfig_ClaudeOutputFormat(t *testing.T) {
 	}{
 		{"pre-json default", ProviderEntry{Binary: "claude", Args: []string{"--print", "--model", ClaudeOpusModel, "--effort", "max"}},
 			DefaultClaudeProviderEntry().Args, true},
+		{"previous JSON default inherits", ProviderEntry{Binary: "claude", Args: []string{"--print", "--model", "claude-opus-5-5", "--effort", "max", "--output-format", "json"}},
+			[]string{"--print", "--output-format", "json"}, true},
+		{"explicit JSON choice survives", ProviderEntry{Binary: "claude", ModelPolicy: ProviderModelPolicyPinned, Args: []string{"--print", "--model", "claude-opus-5-5", "--effort", "max", "--output-format", "json"}},
+			[]string{"--print", "--model", "claude-opus-5-5", "--effort", "max", "--output-format", "json"}, false},
 		// The Fable default it replaced keeps its model; only the format is added.
 		{"previous fable default keeps its model", ProviderEntry{Binary: "claude", Args: []string{"--print", "--model", ClaudeFableModel, "--effort", "max"}},
 			[]string{"--print", "--model", ClaudeFableModel, "--effort", "max", "--output-format", "json"}, true},
