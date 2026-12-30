@@ -240,15 +240,15 @@ func (fixture *executableLineageFixture) writeProvisionedProductionScript(t *tes
 	if err := os.WriteFile(pinsPath, []byte(pinsSource), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	shippedPins := releaseSourceFile(t, "scripts/companion-release/verify-public-key-lineage-shipped-pins.sh")
-	shippedPinsPath := filepath.Join(filepath.Dir(fixture.provisionedScriptPath), "verify-public-key-lineage-shipped-pins.sh")
-	if err := os.WriteFile(shippedPinsPath, shippedPins, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	shippedPinsA57 := releaseSourceFile(t, "scripts/companion-release/verify-public-key-lineage-shipped-pins-a57.sh")
-	shippedPinsA57Path := filepath.Join(filepath.Dir(fixture.provisionedScriptPath), "verify-public-key-lineage-shipped-pins-a57.sh")
-	if err := os.WriteFile(shippedPinsA57Path, shippedPinsA57, 0o600); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{
+		"verify-public-key-lineage-shipped-pins.sh",
+		"verify-public-key-lineage-shipped-pins-a57.sh",
+		"verify-public-key-lineage-shipped-pins-a78.sh",
+	} {
+		data := releaseSourceFile(t, "scripts/companion-release/"+name)
+		if err := os.WriteFile(filepath.Join(filepath.Dir(fixture.provisionedScriptPath), name), data, 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	coordinates := releaseSourceFile(t, "scripts/companion-release/verify-public-key-lineage-coordinates.sh")
 	coordinatesPath := filepath.Join(filepath.Dir(fixture.provisionedScriptPath), "verify-public-key-lineage-coordinates.sh")

@@ -15,19 +15,24 @@ import (
 	"github.com/insajin/autopus-adk/pkg/qa/agentexec"
 	"github.com/insajin/autopus-adk/pkg/qa/autopilot"
 	"github.com/insajin/autopus-adk/pkg/qa/generate"
+	"github.com/insajin/autopus-adk/pkg/qa/intent"
+	"github.com/insajin/autopus-adk/pkg/qa/live"
 	qaloop "github.com/insajin/autopus-adk/pkg/qa/loop"
 )
 
 type qaGoOptions struct {
-	ProjectDir    string
-	Agent         string
-	Lane          string
-	MaxIterations int
-	AgentTimeout  time.Duration
-	JSONOut       bool
-	Format        string
-	Resume        bool
-	NoLoop        bool
+	ProjectDir               string
+	Agent                    string
+	Lane                     string
+	MaxIterations            int
+	AgentTimeout             time.Duration
+	JSONOut                  bool
+	Format                   string
+	Resume                   bool
+	NoLoop                   bool
+	Request, Browser, Replay string
+	CheckOnly                bool
+	BrowserSteps             int
 }
 
 func newQAGoCmd() *cobra.Command {
@@ -49,7 +54,15 @@ func newQAGoCmdWith(deps autopilot.Deps) *cobra.Command {
   4. run the lane; triage each failure, let the agent fix what its class
      permits, and re-verify, on branch autopus/qa-loop/<run-id>
 
-Without a SPEC-ID, generation and promotion are skipped: the scenarios
+Pass --request instead of a SPEC-ID to generate acceptance criteria first.
+For a disposable web app with synthetic data, --browser http://127.0.0.1:3000
+lets the agent inspect local screenshots and accessibility data, choose steps
+and replay every flow in fresh Chromium. Page data may reach your AI provider.
+The app must already run with Playwright installed. Use --auto to repair on a
+clean Git branch with live reload, or --check-only to leave code untouched.
+Example: auto qa go --request "Click Save and show Saved" --browser http://localhost:3000 --auto
+
+Without a SPEC-ID or request, generation and promotion are skipped: the scenarios
 already in place are compiled and the loop runs over them. --resume starts
 the loop branch from the latest earlier loop branch instead, so its scenarios
 and fixes carry over. The loop refuses uncommitted tracked changes;
@@ -75,6 +88,11 @@ Journey Pack declares it.`,
 	flags.DurationVar(&opts.AgentTimeout, "agent-timeout", qaloop.DefaultAgentTimeout, "Timeout per agent run, including generation, retries and fixes")
 	flags.BoolVar(&opts.Resume, "resume", false, "Start from the latest loop branch with scenarios, keeping its fixes (no SPEC-ID)")
 	flags.BoolVar(&opts.NoLoop, "no-loop", false, "Stop after compile, for uncommitted changes; then run auto qa exec --all on the working tree")
+	flags.StringVar(&opts.Request, "request", "", "Generate or reuse an intent from the original request")
+	flags.StringVar(&opts.Browser, "browser", "", "Explore a disposable HTTP loopback app and independently replay all criteria")
+	flags.IntVar(&opts.BrowserSteps, "browser-steps", 12, "Maximum AI decisions per criterion (1-50)")
+	flags.BoolVar(&opts.CheckOnly, "check-only", false, "Run browser QA without attempting repairs")
+	flags.StringVar(&opts.Replay, "browser-replay", "", "Replay a saved live run with the same intent and --browser, without regeneration")
 	addJSONFlags(cmd, &opts.JSONOut, &opts.Format)
 	return cmd
 }
@@ -90,7 +108,13 @@ func runQAGo(cmd *cobra.Command, spec string, opts qaGoOptions, deps autopilot.D
 		}
 		return cause
 	}
-	target, err := resolveQAGoAgent(opts.Agent)
+	if err := opts.validateBrowser(cmd, spec); err != nil {
+		return fail(err, qaloop.CodeInvalidOptions, nil)
+	}
+	var target agentexec.Target
+	if !opts.CheckOnly || opts.Replay == "" {
+		target, err = resolveQAGoAgent(opts.Agent)
+	}
 	if err != nil {
 		return fail(err, firstNonEmptyCode(agentexec.ErrorCode(err), qaloop.CodeInvalidOptions), nil)
 	}
@@ -105,7 +129,7 @@ func runQAGo(cmd *cobra.Command, spec string, opts qaGoOptions, deps autopilot.D
 	// --auto is the root's global flag; JSON output has nobody to answer a
 	// prompt, so it runs unattended too.
 	unattended := globalFlagsFromContext(ctx).AutoMode || jsonMode
-	report, err := autopilot.Run(ctx, autopilot.Options{
+	plan := autopilot.Options{
 		ProjectDir: opts.ProjectDir, SpecID: spec, Agent: target, Lane: opts.Lane,
 		Auto: unattended, MaxIterations: opts.MaxIterations, AgentTimeout: opts.AgentTimeout, Resume: opts.Resume, NoLoop: opts.NoLoop,
 		OnGenerated: func(gen generate.Report) { writeQAGenerateCoverage(out, gen) },
@@ -113,7 +137,35 @@ func runQAGo(cmd *cobra.Command, spec string, opts qaGoOptions, deps autopilot.D
 			return confirmIssue(cmd, "promote these candidates and run the loop? [y/N] ")
 		},
 		Progress: func(stage, line string) { fmt.Fprintf(out, "[%s] %s\n", stage, line) },
-	}, deps)
+	}
+	if opts.Browser != "" && !opts.CheckOnly && !globalFlagsFromContext(ctx).AutoMode {
+		return fail(errors.New("choose --auto for browser repairs or --check-only"), qaloop.CodeInvalidOptions, nil)
+	}
+	if cmd.Flags().Changed("request") {
+		id, err := autopilot.PrepareRequest(ctx, plan, opts.Request, nil)
+		if err != nil {
+			return fail(err, intent.ErrorCode(err), nil)
+		}
+		plan.SpecID = id
+		plan.RequireRunnable = true
+		fmt.Fprintf(out, "intent: %s\n", id)
+	}
+	if opts.Browser != "" {
+		plan.Auto = true
+		if err := autopilot.ResolveQuestions(plan, plan.Progress); err != nil {
+			return fail(err, autopilot.CodeQuestionsOpen, nil)
+		}
+		br, err := live.Run(ctx, live.Options{ProjectDir: opts.ProjectDir, SpecID: plan.SpecID, Agent: target, Timeout: opts.AgentTimeout, URL: opts.Browser, MaxSteps: opts.BrowserSteps, MaxIterations: opts.MaxIterations, CheckOnly: opts.CheckOnly, Replay: opts.Replay})
+		writeBrowserResult(out, br)
+		if err != nil {
+			return fail(err, "qa_browser_failed", br)
+		}
+		if jsonMode {
+			return writeJSONResult(cmd, jsonStatusOK, br, nil, nil)
+		}
+		return nil
+	}
+	report, err := autopilot.Run(ctx, plan, deps)
 	if report.Loop != nil && report.Loop.RunID != "" {
 		writeQALoopText(out, *report.Loop)
 	}
@@ -162,5 +214,42 @@ func writeQAGenerateCoverage(w io.Writer, gen generate.Report) {
 	}
 	for _, rej := range gen.Rejected {
 		fmt.Fprintf(w, "  rejected document %d: %s %s\n", rej.Index, rej.Code, rej.Message)
+	}
+}
+
+func (o qaGoOptions) validateBrowser(cmd *cobra.Command, spec string) error {
+	if !cmd.Flags().Changed("browser") {
+		if o.CheckOnly || cmd.Flags().Changed("browser-steps") || cmd.Flags().Changed("browser-replay") {
+			return errors.New("browser options require --browser")
+		}
+		return nil
+	}
+	if _, _, err := live.Target(o.Browser); err != nil {
+		return err
+	}
+	if spec == "" && !cmd.Flags().Changed("request") {
+		return errors.New("--browser requires a SPEC-ID or --request")
+	}
+	if cmd.Flags().Changed("browser-replay") && (spec == "" || o.Replay == "") {
+		return errors.New("--browser-replay requires a run id and existing SPEC-ID")
+	}
+	if o.Resume || o.NoLoop || o.Lane != "" {
+		return errors.New("--browser has its own execution path; omit --resume, --no-loop and --lane")
+	}
+	if o.BrowserSteps < 1 || o.BrowserSteps > 50 {
+		return errors.New("--browser-steps must be 1..50")
+	}
+	return nil
+}
+
+func writeBrowserResult(w io.Writer, r live.Report) {
+	for _, c := range r.Cases {
+		fmt.Fprintf(w, "%s %s %s %s %s\n", c.AC, c.Title, c.Status, c.File, c.Reason)
+	}
+	if r.Total > 0 {
+		fmt.Fprintf(w, "browser: %d/%d passed; report: %s\n", r.Passed, r.Total, r.Path)
+	}
+	if r.Loop != nil && r.Loop.Branch != "" && !r.Loop.BranchDeleted {
+		fmt.Fprintf(w, "repair branch: %s\n", r.Loop.Branch)
 	}
 }

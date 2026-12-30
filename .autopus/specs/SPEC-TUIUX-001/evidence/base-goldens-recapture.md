@@ -688,3 +688,9 @@ RC에 TUIUX 밖의 생성 내용 변경이 더 들어오면 golden은 다시 깨
 - Full 검증에 시나리오 증거 확인을 추가해 공통 지침과 autonomy 규칙의 체크섬을 갱신했다.
 - `UPDATE_GOLDEN=1 go test -count=1 ./internal/cli -run '^TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput$'`로 재기록했다.
 - 다섯 NPD의 해시 42개만 달라졌다. 경로 목록과 표준 출력은 유지했다.
+
+## 2026-12-30 · 로컬 브라우저 자동 QA
+
+- Claude와 Codex의 auto-qa 및 qa-autopilot 안내를 갱신했다.
+- `UPDATE_GOLDEN=1 go test -count=1 ./internal/cli -run '^TestTUIUXBaseGoldens_FormlessPlacesKeepTheBaseOutput$'`로 재기록했다.
+- 설치와 업데이트 NPD 다섯 개에서 두 스킬과 관련 매니페스트, 저널, 백업의 해시 56개가 달라졌다. 경로 목록과 표준 출력은 유지했다.

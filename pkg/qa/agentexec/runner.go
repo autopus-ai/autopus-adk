@@ -84,6 +84,12 @@ func (r Runner) Run(ctx context.Context, req Request) (Response, error) {
 	if err != nil {
 		return Response{}, err
 	}
+	visual := req.Screen != nil && strings.TrimSpace(override) == ""
+	if visual {
+		if err := attachScreen(&plan, req); err != nil {
+			return Response{}, err
+		}
+	}
 	resp := Response{Argv: append([]string(nil), plan.Argv...)}
 	if _, err := r.LookPath(plan.Argv[0]); err != nil {
 		return resp, &SetupGapError{Code: CodeCLIMissing, Binary: plan.Argv[0]}
@@ -108,6 +114,10 @@ func (r Runner) Run(ctx context.Context, req Request) (Response, error) {
 		}
 	}
 	if err := classify(runCtx, code, execErr); err != nil {
+		return resp, err
+	}
+	if visual && req.Target == TargetClaude {
+		resp.Stdout, err = screenAnswer(resp.Stdout)
 		return resp, err
 	}
 	return resp, deniedSilently(resp)

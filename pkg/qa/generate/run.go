@@ -72,7 +72,8 @@ type Options struct {
 	Runner     agentexec.AgentRunner
 	// Feedback, when set, tells the agent why its previous answer was
 	// rejected; it is appended to the prompt of a retry.
-	Feedback string
+	Feedback        string
+	RequireRunnable bool
 }
 
 // Report is what one run produced. Problems carries the acceptance parser's
@@ -131,6 +132,9 @@ func Run(ctx context.Context, opts Options) (Report, error) {
 		SpecID: specID, Criteria: criteria, ExistingScenarioIDs: existing, Journeys: journeyHints(opts.ProjectDir),
 		Readings: intent.Readings(questions), Undecided: intent.Undecided(questions),
 	})
+	if opts.RequireRunnable {
+		prompt += "\nThis is unattended QA. Cover every criterion with runnable tests. Do not emit manual cases. Only use GUI scenarios for configured GUI journeys. Prefer exec for CLI and local servers.\n"
+	}
 	if fb := strings.TrimSpace(opts.Feedback); fb != "" {
 		prompt += "\n\nYour previous answer to this request was rejected:\n" + fb +
 			"\nAnswer again with every document in its own ```yaml fenced block, and double-quote any string that holds a colon, a #, or starts with a special character.\n"
@@ -152,6 +156,9 @@ func Run(ctx context.Context, opts Options) (Report, error) {
 		ids = append(ids, c.ID)
 	}
 	outcome := evaluateIn(opts.ProjectDir, specID, ids, docs, existing)
+	if opts.RequireRunnable {
+		outcome.requireRunnable()
+	}
 	for _, accepted := range outcome.Scenarios {
 		report.Scenarios = append(report.Scenarios, accepted.ID)
 	}

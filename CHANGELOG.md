@@ -4,6 +4,10 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **요청 한 줄에서 시작해 실제 Chromium으로 웹 QA를 실행합니다.** [실행 예시와 안전 범위](docs/design/qa-automation.md)
+  - `auto qa go --request "..." --browser http://localhost:3000 --auto`는 인수 조건마다 화면을 관찰하고 다음 행동을 선택합니다. 새로운 브라우저에서 기대 결과를 검증하고 반복되는 단정 실패는 수정 브랜치에서 재검증합니다.
+  - `--check-only`로 제품 변경 없이 실행하고, 저장한 시나리오는 `--browser-replay`로 다시 검사할 수 있습니다.
+
 - **모델과 추론 강도는 사용자의 도구 설정을 따릅니다.** [리뷰 설정](docs/quality.ko.md)
   - 코드 리뷰, 탐색 QA, 프론트엔드 QA(frontend-specialist), UX 판정에 모델을 강제로 배정하지 않습니다. 새 프로젝트에는 역할별 모델표를 쓰지 않습니다.
   - `auto quality review code`와 `auto quality review spec`으로 코드와 설계 문서 리뷰에만 각각 모델을 지정할 수 있습니다. `inherit`로 되돌립니다.

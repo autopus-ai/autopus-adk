@@ -1,45 +1,9 @@
 #!/usr/bin/env bash
 
 # @AX:NOTE [AUTO]: Append a phase only after immutable evidence pins exist; every phase trusts its direct predecessor.
-# The A0 through A60 phase chain lines are in
-# verify-public-key-lineage-shipped-pins-a57.sh. The A23 through A30
-# predecessor pins follow A22's in
-# verify-public-key-lineage-pins.sh, which the lineage verifier sources first,
-# the A31 through A56 pins are in verify-public-key-lineage-shipped-pins.sh and
-# those from A57 on in verify-public-key-lineage-shipped-pins-a57.sh, which it
-# sources next. They moved there unchanged, block by block, as this file
-# reached the 300-line source limit. Pins not carried yet are declared below.
-readonly A61_REPOSITORY='autopus-ai/autopus-adk' A62_TAG='v0.60.2' A62_VERSION='0.60.2'
-readonly A62_REPOSITORY='autopus-ai/autopus-adk' A63_TAG='v0.60.3' A63_VERSION='0.60.3'
-readonly A63_REPOSITORY='autopus-ai/autopus-adk' A64_TAG='v0.60.4' A64_VERSION='0.60.4'
-readonly A64_REPOSITORY='autopus-ai/autopus-adk' A65_TAG='v0.60.5' A65_VERSION='0.60.5'
-readonly A65_REPOSITORY='autopus-ai/autopus-adk' A66_TAG='v0.60.6' A66_VERSION='0.60.6'
-readonly A66_REPOSITORY='autopus-ai/autopus-adk' A67_TAG='v0.60.7' A67_VERSION='0.60.7'
-readonly A67_REPOSITORY='autopus-ai/autopus-adk' A68_TAG='v0.60.8' A68_VERSION='0.60.8'
-readonly A68_REPOSITORY='autopus-ai/autopus-adk' A69_TAG='v0.60.9' A69_VERSION='0.60.9'
-readonly A69_REPOSITORY='autopus-ai/autopus-adk' A70_TAG='v0.61.0' A70_VERSION='0.61.0'
-readonly A70_REPOSITORY='autopus-ai/autopus-adk' A71_TAG='v0.62.0' A71_VERSION='0.62.0'
-readonly A71_REPOSITORY='autopus-ai/autopus-adk' A72_TAG='v0.63.0' A72_VERSION='0.63.0'
-readonly A72_REPOSITORY='autopus-ai/autopus-adk' A73_TAG='v0.64.0' A73_VERSION='0.64.0'
-readonly A73_REPOSITORY='autopus-ai/autopus-adk' A74_TAG='v0.65.0' A74_VERSION='0.65.0'
-readonly A74_REPOSITORY='autopus-ai/autopus-adk' A75_TAG='v0.66.0' A75_VERSION='0.66.0'
-readonly A75_REPOSITORY='autopus-ai/autopus-adk' A76_TAG='v0.67.0' A76_VERSION='0.67.0'
-readonly A76_REPOSITORY='autopus-ai/autopus-adk' A77_TAG='v0.68.0' A77_VERSION='0.68.0'
-readonly A78_REPOSITORY='autopus-ai/autopus-adk' A79_TAG='v0.68.2' A79_VERSION='0.68.2'
-# A78 shipped the same fifteen-asset set as A77 under the same owner, all
-# measured from the immutable release 500902446. The two manifest digests come
-# from inside the darwin archives, where the companion manifest travels.
-readonly A78_RELEASE_ID='500902446'
-readonly A78_COMMIT_SHA='baf8ce2b87b75a579b6a213ccba057eb733c9f0c'
-readonly A78_TREE_SHA='3b5c6a5209c1df24a9d93046dec063c9f9e88d3c'
-readonly A78_TAG_OBJECT_SHA='0f4f0716427cf913e6d966c0541ef00a703825aa'
-readonly A78_CHECKSUMS_SHA256='75793df3f011cd1311801c0f5126710f78f388f2a5c278bdde0bd95d40ef8f25'
-readonly A78_AMD64_ARCHIVE_SHA256='2e347c5ac53273ece23863d358384ce1ad1cd07bcc33b26eb725d4ad5361cb86'
-readonly A78_ARM64_ARCHIVE_SHA256='821f29f5321e4c06e13e4acf4b347fc39b53904607b0340b78cbc4cb1ab7eb55'
-readonly A78_LINUX_AMD64_ARCHIVE_SHA256='68baa87b6b275b703dd96a76b888b5bde4eadd8a9bd8052ca903608237437958'
-readonly A78_LINUX_ARM64_ARCHIVE_SHA256='d9faa0bb92c9cb6086bf907783d0c6d47401b74e093df0e947a5164b0c9eb7c9'
-readonly A78_AMD64_MANIFEST_SHA256='116a473b5721dcb445c59c0facd416ae842e1606b99885c4e84d83eb5e8daaef'
-readonly A78_ARM64_MANIFEST_SHA256='c0bd0900492f3e561642a80da1497a7762d9605118638554e3f425180ae7c338'
+# The verifier sources the historical pin helpers first. Phase links through
+# A60 and A77 are in the A57 helper, and A61 through A76 and A78 are in the
+# A78 helper. Keep the two latest phase links here for the next advance.
 readonly A79_REPOSITORY='autopus-ai/autopus-adk' A80_TAG='v0.69.0' A80_VERSION='0.69.0'
 # A79 shipped the same fifteen-asset set as A78 under the same owner, all
 # measured from the immutable release 502768429. The two manifest digests come
@@ -55,6 +19,21 @@ readonly A79_LINUX_AMD64_ARCHIVE_SHA256='a17c338c1ec6297d1252130d14d740d8d414a3c
 readonly A79_LINUX_ARM64_ARCHIVE_SHA256='d2760b6056974a5a1e7f5a423ab98c65ceba67b579315aec00dd3e1ebd0f733c'
 readonly A79_AMD64_MANIFEST_SHA256='b63fe8541cd6173222c0b86893422eeb9301e66ef0f7fb48bacacb63b176af62'
 readonly A79_ARM64_MANIFEST_SHA256='bc166f58234004ed062059462bc336aee99d5b2266f12edcdbf8af1183b3a845'
+readonly A80_REPOSITORY='autopus-ai/autopus-adk' A81_TAG='v0.70.0' A81_VERSION='0.70.0'
+# A80 shipped the same fifteen-asset set as A79 under the same owner, all
+# measured from the immutable release 503388748. The two manifest digests come
+# from inside the darwin archives, where the companion manifest travels.
+readonly A80_RELEASE_ID='503388748'
+readonly A80_COMMIT_SHA='0895ac228325b6caf59752a2d35b20e74f3a3ddc'
+readonly A80_TREE_SHA='6f87e9f048fde891db01944cb026a3a03c51aed4'
+readonly A80_TAG_OBJECT_SHA='0ecc266b0a09a63219192799bb1da54868afde3d'
+readonly A80_CHECKSUMS_SHA256='56bded49cffa25111bebb3d58822e0346c0adc71a552ad0704fa81fb13fdfde0'
+readonly A80_AMD64_ARCHIVE_SHA256='cb22be0bb6e4a0c2e12b645af4fb5909a72f55fd6e23b7b73e9ebc7b53a12c43'
+readonly A80_ARM64_ARCHIVE_SHA256='896be9df96e9c674e1cc1fed4912492991589a21bcca6597e1f7f6c243777c2e'
+readonly A80_LINUX_AMD64_ARCHIVE_SHA256='a50d345fb7d998f2d62867f34cfd1fa0c77ff199c0c032661b9d74c3f5ada009'
+readonly A80_LINUX_ARM64_ARCHIVE_SHA256='659b0a81241f1e09d5366ed5883083430032836c01abd2b7862b740671d41e55'
+readonly A80_AMD64_MANIFEST_SHA256='3401fd9c49d7151af80d342c982230029e043874420e4ff78afe2585c0986b03'
+readonly A80_ARM64_MANIFEST_SHA256='ef574fdbf4f5e8cb68b0ada534456330264bc5602486a9e4d97944feb4337467'
 readonly A0_EVIDENCE_SOURCE='immutable A0 GitHub release'
 
 require_environment GITHUB_REF_NAME
@@ -424,6 +403,11 @@ elif [[ "$GITHUB_REF_NAME" == "$A80_TAG" && "$COMPANION_VERSION" == "$A80_VERSIO
   # A79 shipped the same shape as A78: four archives, checksums, and the
   # companion manifest inside each darwin bundle.
   prior_tag_object="$A79_TAG_OBJECT_SHA" prior_checksums="$A79_CHECKSUMS_SHA256" prior_amd64_archive="$A79_AMD64_ARCHIVE_SHA256" prior_arm64_archive="$A79_ARM64_ARCHIVE_SHA256" prior_linux_amd64_archive="$A79_LINUX_AMD64_ARCHIVE_SHA256" prior_linux_arm64_archive="$A79_LINUX_ARM64_ARCHIVE_SHA256" prior_amd64_manifest="$A79_AMD64_MANIFEST_SHA256" prior_arm64_manifest="$A79_ARM64_MANIFEST_SHA256"
+elif [[ "$GITHUB_REF_NAME" == "$A81_TAG" && "$COMPANION_VERSION" == "$A81_VERSION" ]]; then
+  release_phase='A81' prior_phase='A80' prior_repository="$A80_REPOSITORY" prior_evidence_source='immutable A80 GitHub release' prior_tag="$A80_TAG" prior_version="$A80_VERSION" prior_commit="$A80_COMMIT_SHA" prior_release_id="$A80_RELEASE_ID" prior_tree="$A80_TREE_SHA"
+  # A80 shipped the same shape as A79: four archives, checksums, and the
+  # companion manifest inside each darwin bundle.
+  prior_tag_object="$A80_TAG_OBJECT_SHA" prior_checksums="$A80_CHECKSUMS_SHA256" prior_amd64_archive="$A80_AMD64_ARCHIVE_SHA256" prior_arm64_archive="$A80_ARM64_ARCHIVE_SHA256" prior_linux_amd64_archive="$A80_LINUX_AMD64_ARCHIVE_SHA256" prior_linux_arm64_archive="$A80_LINUX_ARM64_ARCHIVE_SHA256" prior_amd64_manifest="$A80_AMD64_MANIFEST_SHA256" prior_arm64_manifest="$A80_ARM64_MANIFEST_SHA256"
 else
-  fail prior_release_identity_mismatch 'release is outside the frozen A0/A1/A2/A3/A4/A5/A6/A7/A8/A9/A10/A11/A12/A13/A14/A15/A16/A17/A18/A19/A20/A21/A22/A23/A24/A25/A26/A27/A28/A29/A30/A31/A32/A33/A34/A35/A36/A37/A38/A39/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66/A67/A68/A69/A70/A71/A72/A73/A74/A75/A76/A77/A78/A79/A80 policy'
+  fail prior_release_identity_mismatch 'release is outside the frozen A0/A1/A2/A3/A4/A5/A6/A7/A8/A9/A10/A11/A12/A13/A14/A15/A16/A17/A18/A19/A20/A21/A22/A23/A24/A25/A26/A27/A28/A29/A30/A31/A32/A33/A34/A35/A36/A37/A38/A39/A40/A41/A42/A43/A44/A45/A46/A47/A48/A49/A50/A51/A52/A53/A54/A55/A56/A57/A58/A59/A60/A61/A62/A63/A64/A65/A66/A67/A68/A69/A70/A71/A72/A73/A74/A75/A76/A77/A78/A79/A80/A81 policy'
 fi

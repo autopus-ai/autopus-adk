@@ -24,7 +24,7 @@ func generateOnce(ctx context.Context, opts Options, deps Deps, spec string, pro
 		var err error
 		gen, err = deps.Generate(ctx, generate.Options{
 			ProjectDir: opts.ProjectDir, SpecID: spec, Target: opts.Agent,
-			Timeout: opts.AgentTimeout, Feedback: feedback,
+			Timeout: opts.AgentTimeout, Feedback: feedback, RequireRunnable: opts.RequireRunnable,
 		})
 		if err != nil {
 			return gen, &Error{Stage: StageGenerate, Code: generate.ErrorCode(err), Err: err}
