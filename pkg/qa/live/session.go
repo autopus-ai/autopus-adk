@@ -5,7 +5,6 @@ package live
 import (
 	"bufio"
 	"context"
-	_ "embed"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -20,9 +19,6 @@ import (
 	"github.com/insajin/autopus-adk/pkg/qa/scenario"
 	"gopkg.in/yaml.v3"
 )
-
-//go:embed browser.cjs
-var script string
 
 // Target limits browser authority to the local app the operator named.
 func Target(raw string) (string, string, error) {
@@ -58,7 +54,7 @@ func start(ctx context.Context, project, origin, path string) (*session, error) 
 		return nil, err
 	}
 	ctx, cancel := context.WithCancel(ctx)
-	cmd := exec.CommandContext(ctx, "node", "-e", script, origin, path, dir)
+	cmd := exec.CommandContext(ctx, "node", "-e", browserScript, origin, path, dir)
 	cmd.Dir = project
 	cmd.WaitDelay = 3 * time.Second
 	s := &session{cmd: cmd, dir: dir, cancel: cancel}

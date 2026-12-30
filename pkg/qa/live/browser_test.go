@@ -1,4 +1,4 @@
-package live_test
+package live
 
 import (
 	"bytes"
@@ -72,10 +72,8 @@ function submitForm() {
 		}
 	}))
 	defer app.Close()
-	script, err := os.ReadFile("browser.cjs")
-	require.NoError(t, err)
 	dir := t.TempDir()
-	cmd := exec.CommandContext(ctx, node, "-e", string(script), app.URL, "/start", dir)
+	cmd := exec.CommandContext(ctx, node, "-e", browserScript, app.URL, "/start", dir)
 	const steps = `{"fill":{"label":"Name","value":"Alice"}}
 {"press":{"key":"Tab"}}
 {"check":{"label":"Consent"}}

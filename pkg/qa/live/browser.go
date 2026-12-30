@@ -1,4 +1,8 @@
-'use strict';
+package live
+
+// browserScript runs as node -e in the target project. Keep the driver in
+// the binary so tests exercise the same bytes and project module resolution.
+const browserScript = `'use strict';
 
 // One fresh Chromium context per scenario. The parent validates each v2 step.
 // Never interpolate model output into code or return browser errors verbatim.
@@ -161,3 +165,4 @@ main().catch(() => {
   send({ error: 'live browser unavailable: check Playwright, Chromium and the local start page' });
   process.exitCode = 1;
 });
+`
