@@ -4,6 +4,16 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **신뢰한 GitHub Actions 실행에서 통과한 Go 패키지를 Stop이 재사용할 수 있습니다.** [설정과 검증 범위](docs/design/verify-workspace.md)
+  - `auto verify ci-go`가 남긴 실행 기록과 현재 트리, 워크플로, 잡, Go 환경, 패키지 범위를 비교합니다. 증거가 부족하면 전체 테스트를 로컬에서 실행합니다.
+  - 저장소별로 직접 켜는 기능입니다. 변경한 테스트와 변경 전 실패 비교, 필수 QA는 로컬에 유지합니다.
+
+- **부채 검사와 Stop 실행 기록의 신뢰성을 개선했습니다.** [검사 시간과 상태 확인](docs/design/verify-workspace.md)
+  - Go 테스트 헬퍼의 채널 수신문에서 부채 분석기가 중단되던 문제를 고쳤습니다.
+  - 색인 미완료와 검사 오류를 Stop 출력과 `--last`에 표시합니다. 부채 판정이 빠진 실행은 리뷰 통과 근거로 쓸 수 없습니다.
+  - 실행 중이거나 비정상 종료된 검증에 이전 통과 기록이 표시되지 않습니다.
+  - 삭제된 테스트와 수정한 테스트가 섞여도 남은 테스트의 변경 전 비교를 진행합니다.
+
 - **요청 한 줄에서 시작해 실제 Chromium으로 웹 QA를 실행합니다.** [실행 예시와 안전 범위](docs/design/qa-automation.md)
   - `auto qa go --request "..." --browser http://localhost:3000 --auto`는 인수 조건마다 화면을 관찰하고 다음 행동을 선택합니다. 새로운 브라우저에서 기대 결과를 검증하고 반복되는 단정 실패는 수정 브랜치에서 재검증합니다.
   - `--check-only`로 제품 변경 없이 실행하고, 저장한 시나리오는 `--browser-replay`로 다시 검사할 수 있습니다.

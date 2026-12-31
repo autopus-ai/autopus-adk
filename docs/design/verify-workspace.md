@@ -16,6 +16,11 @@ Go는 변경된 테스트 함수만 선택하고, 웹은 Vitest의 JSON 보고�
 | 웹 테스트 파일 전부 실행, 단정 전부 통과 | 해당 웹 변경의 test-first 검사가 차단된다. |
 | 테스트 명령 누락, 지원하지 않는 실행기, 설정 오류, 건너뛴 단정 또는 불완전한 보고서 | 미검증 사유를 표시한다. 통과로 저장하지 않으므로 환경을 복구한 뒤 다시 확인할 수 있다. |
 
+Git이 삭제로 보고하고 작업 트리에서도 사라진 테스트는 변경 전 비교 목록에서 뺀다.
+남은 테스트만 이전 코드에서 실행한다. 이름을 바꾼 테스트가 원본과 겹치지 않도록
+비교용 임시 복사본에서만 옛 파일을 제거한다. 제품 소스 변경이 있고 삭제된 테스트만
+있으면 TDD를 강제하는 Stop은 전체 테스트에 앞서 비교할 증거가 없다고 알린다.
+
 ## 준비 명령을 사용하는 Vitest 프로젝트
 
 `npm run prepare-tests && NODE_OPTIONS='--no-deprecation' vitest run`처럼 준비 명령이
@@ -55,3 +60,76 @@ auto review check --json
 터미널에서 직접 실행하거나 빈 파이프가 1초 동안 열려 있으면 표준 오류로 안내하고 현재 폴더를 검증한다.
 이미 쓰기 시작한 JSON이 2초 안에 완성되지 않으면 잘못된 대상에서 실행하지 않도록 오류로 종료한다.
 실패가 반복되면 `auto verify stop --last`에서 마지막 실행의 실패 이름도 확인할 수 있다.
+
+## 부채 검사와 마지막 실행 확인
+
+`auto verify stop`은 저장소마다 검증을 시작할 때 진행 상태를 남긴다. 실행 중에
+`auto verify stop --last`를 호출하면 `in progress`가 표시된다. 결과를 남기기 전에
+프로세스가 종료되면 `ended abnormally`가 표시되며 이전 통과 결과를 리뷰에 사용할 수 없다.
+같은 저장소에서 다른 검증이 실행 중이면 중복 요청을 알리고 진행 중인 검증을 유지한다.
+
+부채 색인 갱신의 기본 시간은 800ms다. `--budget`을 지정하면 저장소별 시간의 10%를
+부채 색인에 할당하되 기본 시간보다 줄이지 않고 전체 할당 시간을 넘기지 않는다.
+예를 들어 `auto verify stop --budget 10m`은 색인 갱신에 1분을 허용한다.
+색인은 한 번에 최소 한 묶음을 읽으므로 실제 시간은 Git 조회와 파일 처리에 따라 달라진다.
+
+색인을 마치지 못하면 `debt check unverified (indexing`이 표시된다. 다른 검사들은 계속되며
+다음 Stop에서 색인을 이어 간다. 스캔 오류가 발생하면 별도로 표시한다. 이때 명령이
+종료 코드 0을 반환해도 전체 검증이 통과한 것으로 간주하지 않는다. 다음 실행에서
+부채 검사가 완료되어야 동일한 트리의 빌드 결과를 다시 리뷰에 사용할 수 있다.
+
+## GitHub Actions에서 통과한 Go 패키지 재사용
+
+기본값은 로컬 실행이다. 이 기능은 Stop 시점의 **변경된 작업 트리**가 이미 검증된
+push 커밋의 Git 트리와 같은 경우에 쓴다. 깨끗한 저장소에서는 종전처럼 검사할 변경이 없다.
+GitHub Actions가 실제로 통과시킨 패키지를 모두 확인하면 Stop이 마지막 전체 Go 패키지
+명령 한 개를 생략한다. 로컬 빌드, 변경한 테스트, 다른 언어 검사, 부채 검사와 필수 QA는 그대로 실행한다.
+CI 증거를 사용한 경우 변경 전 실패 비교를 로컬에서 요구하며 변경한 테스트가 없으면 검증이 완료되지 않는다. 훅 호출자는 종료 코드와 함께 JSON의
+`decision`과 `systemMessage`를 읽어야 한다.
+
+### CI에서 실행 기록 만들기
+
+신뢰하는 브랜치의 push 워크플로에서 깨끗한 Go 모듈 루트를 체크아웃하고 Go와 검토한
+ADK 바이너리를 준비한다. 아래 단계로 같은 범위의 기존 전체 패키지 명령을 교체한다.
+다른 검사와 필수 빌드는 유지한다. 결과 파일은 체크아웃 바깥에 둔다.
+
+```yaml
+- name: Test Go packages
+  run: auto verify ci-go ./... > "$RUNNER_TEMP/receipt.json"
+- uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+  with:
+    name: autopus-stop-go-${{ github.run_id }}-${{ github.run_attempt }}
+    path: ${{ runner.temp }}/receipt.json
+    if-no-files-found: error
+```
+
+`auto verify ci-go`는 캐시를 끄고 `go test -json -count=1`을 직접 실행한다.
+`./cmd/api`처럼 명시적으로 지정한 패키지만 검사할 수도 있다. 실패하면 명령도 실패하고
+건너뛴 테스트가 있는 패키지는 증거에서 제외한다. 오래 걸리는 패키지에는 CI와 로컬에서
+동일한 `GOFLAGS=-timeout=3h` 같은 값을 설정한다. CI 한 번에 하나의 실행 기록을 사용한다.
+
+### 저장소별 신뢰 설정
+
+작업 트리에서 설정을 바꿔 검증 자체를 완화할 수 없도록 로컬 Git 설정에서만 읽는다.
+체크아웃한 워크플로, 브랜치 보호, 정확한 잡 이름과 CI 실행 환경을 검토한 후
+`org/project`, `main`, `test-go`를 실제 값으로 교체한다. 로컬에 로그인된 `gh`가
+저장소의 Actions와 파일을 읽을 수 있어야 한다.
+
+```sh
+pin=$(shasum -a 256 .github/workflows/ci.yaml | cut -d' ' -f1)
+git config --local autopus.stopCI "$(jq -cn --arg pin "$pin" \
+  '{repository:"org/project",workflow:".github/workflows/ci.yaml",branch:"main",checks:["test-go"],workflow_sha256:$pin}')"
+auto verify stop
+auto verify stop --last
+git config --local --unset autopus.stopCI
+```
+
+마지막 명령은 재사용을 해제한다. 워크플로 파일을 변경하면 다시 검토한 후 핀을 갱신한다.
+저장소, 워크플로 파일과 최신 push 실행, 현재 시도에서 지정한 모든 잡의 성공,
+Git 트리, 아티팩트 크기와 SHA-256, 보고서의 커밋과 실행 번호, Go 환경과 패키지 목록을 대조한다.
+Go 환경은 GOVERSION, GOOS, GOARCH, GOFLAGS, CGO_ENABLED, GOEXPERIMENT 기준이다.
+예를 들어 Linux CI와 macOS 개발 환경 사이에서는 전체 테스트를 다시 실행한다.
+활성 Go 워크스페이스와 로컬 경로를 참조하는 `replace`는 지원하지 않는다.
+의존 패키지나 테스트에서 Git이 추적하지 않는 파일을 임베드하면 로컬 테스트를 실행한다.
+외부 DB 상태나 환경 변수 전체까지 대조하지 않으므로 이 조건에 의존하는 워크플로에는
+활성화하지 않는다. 검증 중 하나라도 빠지거나 조회에 실패하면 이유를 알리고 로컬로 돌아간다.

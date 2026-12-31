@@ -33,18 +33,37 @@ func tddEnforced(root string) bool {
 // the tree may be recorded as passing; otherwise the output to return, and
 // the tree is checked again at the next stop.
 func redGate(ctx context.Context, in stopHookInput, root string, changed []string, budget time.Duration) (*stopHookOutput, string) {
-	if !tddEnforced(root) || tddExempt.MatchString(in.LastAssistantMessage) {
+	reused := in.attempt != nil && in.attempt.reusedGo
+	if !reused && (!tddEnforced(root) || tddExempt.MatchString(in.LastAssistantMessage)) {
 		return nil, ""
 	}
 	// A missing test is known without running anything, so it is judged
 	// even when the build and tests spent the whole budget.
-	res, decided := verifygate.PrecheckRed(changed)
+	res, decided := verifygate.PrecheckRedAt(ctx, root, changed)
 	if !decided {
 		if budget < minRedBudget {
 			return &stopHookOutput{SystemMessage: "auto verify stop: no time left to run the changed tests against the code before the change; test-first was not checked"}, ""
 		}
 		res = verifygate.CheckRed(ctx, root, changed, budget)
 	}
+	return redDecision(in, root, res, reused)
+}
+
+// Stop before an expensive build if all candidate tests were deleted.
+// Other test-first checks still run only after current results are known.
+func deletedTestGate(ctx context.Context, in stopHookInput, root string, changed []string) *stopHookOutput {
+	if !tddEnforced(root) || tddExempt.MatchString(in.LastAssistantMessage) || backgroundWriters(in) > 0 {
+		return nil
+	}
+	pre, decided := verifygate.PrecheckRedAt(ctx, root, changed)
+	if !decided || pre.Verdict != verifygate.RedNoTest || len(pre.DeletedTests) == 0 {
+		return nil
+	}
+	out, _ := redDecision(in, root, pre, false)
+	return out
+}
+
+func redDecision(in stopHookInput, root string, res verifygate.RedResult, reused bool) (*stopHookOutput, string) {
 	var reason string
 	evidence := terminalSafe(res.Detail)
 	var gap string
@@ -57,6 +76,9 @@ func redGate(ctx context.Context, in stopHookInput, root string, changed []strin
 	}
 	switch res.Verdict {
 	case verifygate.RedNotApplicable, verifygate.RedProven:
+		if reused && res.Verdict == verifygate.RedProven {
+			evidence = joinWarnings(evidence, "Local test-first comparison verified against HEAD.")
+		}
 		return nil, evidence
 	case verifygate.RedUnavailable:
 		return &stopHookOutput{testFirstGap: gap, SystemMessage: "auto verify stop: could not run the changed tests against the code before the change (" +
@@ -65,6 +87,12 @@ func redGate(ctx context.Context, in stopHookInput, root string, changed []strin
 		reason = fmt.Sprintf("Test-first (methodology: tdd): product source changed (%s) but no test changed for that target. "+
 			"Add a test that fails without this change and passes with it.", strings.Join(res.Sources, ", "))
 	case verifygate.RedPassesBefore:
+		if reused {
+			names, _ := verifygate.ChangedGoTests(root, res.Tests)
+			if len(names) > 0 {
+				evidence = joinWarnings(evidence, "Local Go tests passing on HEAD: "+strings.Join(names, ", "))
+			}
+		}
 		reason = fmt.Sprintf("Test-first (methodology: tdd): the changed tests (%s) also pass against the code before this change, "+
 			"so they do not test it. Add an assertion that fails without the change to %s.",
 			strings.Join(res.Tests, ", "), strings.Join(res.Sources, ", "))

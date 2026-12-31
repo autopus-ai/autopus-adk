@@ -25,10 +25,11 @@ const verifyStopMaxBlocks = 3
 
 // stopHookOutput is the Stop hook decision. An empty object lets the session end.
 type stopHookOutput struct {
-	testFirstGap  string // Internal proof metadata, never read from the hook payload.
-	Decision      string `json:"decision,omitempty"`
-	Reason        string `json:"reason,omitempty"`
-	SystemMessage string `json:"systemMessage,omitempty"`
+	ci            stopCIResult // Internal evidence, rendered in systemMessage and --last.
+	testFirstGap  string       // Internal proof metadata, never read from the hook payload.
+	Decision      string       `json:"decision,omitempty"`
+	Reason        string       `json:"reason,omitempty"`
+	SystemMessage string       `json:"systemMessage,omitempty"`
 }
 
 func newVerifyStopCmd() *cobra.Command {
@@ -57,7 +58,7 @@ func newVerifyStopCmd() *cobra.Command {
 			"environment and the budget; ignored files and untracked harness state are not compared) is blocked at most once, except a test-first block, which " +
 			"stands until a TDD-exempt line or the block limit: a later stop on the same tree does not run the tests again (a pass or " +
 			"an unverified result only in the session that ran it; a block in any session, as a note). --last prints the last result. An interrupted run " +
-			"(Ctrl-C, SIGTERM) records nothing and does not block. Under methodology: tdd with " +
+			"is reported as unfinished and cannot supply a pass. An explicit --budget also extends debt indexing. Under methodology: tdd with " +
 			"enforce: true, the changed tests must also fail against the code before the change (HEAD); a source change " +
 			"without a test change is blocked unless the reply has a `TDD-exempt: <reason>` line. Set " +
 			"AUTOPUS_VERIFY_STOP=off to disable. A turn that pushed, opened a pull request or started a CI run and left no background task, " +
@@ -142,63 +143,6 @@ func verifyStopInput(cmd *cobra.Command, in stopHookInput, budget time.Duration,
 		return stopHookOutput{}
 	}
 	return stopRepository(cmd, in, root, changed, budget, followup)
-}
-
-// verifyChanged builds and tests the changed files, then applies the
-// test-first and follow-up rounds.
-func verifyChanged(cmd *cobra.Command, in stopHookInput, root string, changed []string, budget time.Duration, followup bool) (out stopHookOutput) {
-	defer func() {
-		if out.Decision == "" && followupEnabled(followup) && backgroundWriters(in) == 0 {
-			out = checkPendingQA(cmd, in, root, out)
-		}
-	}()
-	steps := verifygate.StopPlan(root, changed)
-	if n := backgroundWriters(in); n > 0 {
-		if len(steps) == 0 {
-			return stopHookOutput{}
-		}
-		return stopHookOutput{SystemMessage: fmt.Sprintf(
-			"auto verify stop: %d background agent task(s) may still be changing the work tree; verification runs at the next stop", n)}
-	}
-	if len(steps) == 0 {
-		// Nothing to build, but a changed shell script or Java class is
-		// still behavior the user will run.
-		return followupRound(cmd, in, root, followup, statusUnbuilt)
-	}
-	fingerprint := verifygate.TreeHash(cmd.Context(), root, budget.String())
-	if readStopState(in.SessionID, "pass") == fingerprint {
-		notePassReused(in.SessionID, root, fingerprint, budget)
-		return stopHookOutput{}
-	}
-	if note, ok := recordedNote(in.SessionID, "budget", fingerprint); ok {
-		// Not run again, but not passed either: the note is repeated.
-		return stopHookOutput{SystemMessage: note}
-	}
-	if note, ok := recordedNote(in.SessionID, "baseline", fingerprint); ok {
-		// Passed except for failures HEAD has too: not run again, not passed.
-		return stopHookOutput{SystemMessage: note}
-	}
-	if note, ok := recordedNote(in.SessionID, "hang", fingerprint); ok {
-		// The stop that lets a hang-suspected tree through: not run again,
-		// not passed, and the verification round the block withheld is due
-		// now (once per session, like every round).
-		return withBudgetNote(followupRound(cmd, in, root, followup, statusHangSuspected), note)
-	}
-	if out, ok := reuseLastRun(cmd, in, root, changed, fingerprint, budget, followup); ok {
-		return out
-	}
-	started := time.Now()
-	verifygate.BaselineCacheDir, verifygate.BaselineCacheSession = stopStateDir, in.SessionID
-	// Go test failures that HEAD has too are not charged to the change; the
-	// note says which, or why they could not be checked.
-	run := runChargedNotingFlakes(cmd.Context(), root, changed, steps, budget)
-	out = judgeRun(cmd, in, root, changed, fingerprint, run, started, budget, followup)
-	if note := run.Note(); note != "" {
-		out = withBudgetNote(out, note)
-	}
-	// A tree edited while it ran is not the tree that was judged.
-	same := verifygate.TreeHash(cmd.Context(), root, budget.String()) == fingerprint
-	return recordLastRun(in.SessionID, root, fingerprint, budget, run, out, same)
 }
 
 // judgeRun turns the outcome of the run into the hook's output.

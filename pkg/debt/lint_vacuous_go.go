@@ -198,8 +198,11 @@ func onlyBlankDecls(body *ast.BlockStmt, tv string) bool {
 			n++
 		case *ast.ExprStmt:
 			call, ok := x.X.(*ast.CallExpr)
-			sel, isSel := call.Fun.(*ast.SelectorExpr)
-			if !ok || !isSel {
+			if !ok { // A channel receive is also an expression statement.
+				return false
+			}
+			sel, ok := call.Fun.(*ast.SelectorExpr)
+			if !ok {
 				return false
 			}
 			if id, isID := sel.X.(*ast.Ident); !isID || id.Name != tv {

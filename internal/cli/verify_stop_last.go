@@ -24,6 +24,8 @@ type lastRun struct {
 	// Budget is the hook's budget, part of the tree hash, so --last can
 	// tell whether the tree is still the one judged.
 	Budget string `json:"budget"`
+	CIKey  string `json:"ci_key,omitempty"`
+	CINote string `json:"ci_note,omitempty"`
 	// Session is the session that ran it: only that session may turn a
 	// recorded run into a pass.
 	Session string `json:"session"`
@@ -59,7 +61,7 @@ const lastHint = "\n\n`auto verify stop --last` prints this result again; read i
 // testFirstPrefix starts every test-first block reason (see redGate).
 const testFirstPrefix = "Test-first (methodology: tdd)"
 
-func readLastRun(root string) (lastRun, bool) {
+func readLastBuild(root string) (lastRun, bool) {
 	var r lastRun
 	if err := json.Unmarshal([]byte(readStopState(followupTreeKey(root), "last")), &r); err != nil || r.Tree == "" {
 		return lastRun{}, false
@@ -79,7 +81,7 @@ func readLastRun(root string) (lastRun, bool) {
 // changes the tree.
 func reuseLastRun(cmd *cobra.Command, in stopHookInput, root string, changed []string, tree string,
 	budget time.Duration, followup bool) (stopHookOutput, bool) {
-	last, ok := readLastRun(root)
+	last, ok := readLastBuild(root)
 	if !ok || last.Tree != tree {
 		return stopHookOutput{}, false
 	}
@@ -106,6 +108,10 @@ func reuseTestFirst(cmd *cobra.Command, in stopHookInput, root string, changed [
 		if note := last.Run.Note(); note != "" {
 			out = withBudgetNote(out, note)
 		}
+		out.ci.note = last.CINote
+		if last.CIKey != "" {
+			out.ci.tree = last.ContentTree
+		}
 		return recordLastRun(in.SessionID, root, tree, budget, *last.Run, out, true)
 	}
 	if countStopBlock(in.SessionID) > verifyStopMaxBlocks {
@@ -129,7 +135,7 @@ func recordLastRun(session, root, tree string, budget time.Duration, run verifyg
 }
 
 func saveLastRun(session, root, tree string, budget time.Duration, run verifygate.ChargedRun, out stopHookOutput) {
-	r := lastRun{Tree: tree, At: time.Now().UTC(), Budget: budget.String(), Session: session, Kind: lastPartial, Result: out.Reason,
+	r := lastRun{Tree: tree, At: time.Now().UTC(), Budget: budget.String(), Session: session, CIKey: out.ci.key(), CINote: out.ci.note, Kind: lastPartial, Result: out.Reason,
 		ContentTree: verifygate.ContentTree(context.Background(), root)}
 	if out.Decision != "block" {
 		r.Result = out.SystemMessage
@@ -164,12 +170,12 @@ func saveLastRun(session, root, tree string, budget time.Duration, run verifygat
 // again when the session comes back to it (an edit that failed, then
 // reverted): `auto review record` reads only the last run, and the pass is
 // still this session's result for exactly this tree.
-func notePassReused(session, root, tree string, budget time.Duration) {
-	if last, ok := readLastRun(root); ok && last.Tree == tree && last.Kind == lastPass && readStopState(followupTreeKey(root), "qa-required") != last.ContentTree {
+func notePassReused(session, root, tree string, budget time.Duration, ci stopCIResult) {
+	if last, ok := readLastBuild(root); ok && last.Tree == tree && last.Kind == lastPass && readStopState(followupTreeKey(root), "qa-required") != last.ContentTree {
 		return
 	}
 	r := lastRun{Tree: tree, At: time.Now().UTC(), Budget: budget.String(), Session: session, Kind: lastPass,
-		Result: statusPassed, ContentTree: verifygate.ContentTree(context.Background(), root)}
+		Result: statusPassed, CIKey: ci.key(), CINote: ci.note, ContentTree: verifygate.ContentTree(context.Background(), root)}
 	persistStopResult(root, r)
 }
 
@@ -196,11 +202,15 @@ func printLastRun(cmd *cobra.Command, w io.Writer, root string) error {
 		fmt.Fprintf(w, "auto verify stop: no result recorded for %s yet\n", root)
 		return nil
 	}
+	if last.Tree == "" {
+		fmt.Fprintf(w, "auto verify stop, %s at %s:\n\n%s\n", last.Kind, last.At.Local().Format(time.RFC3339), last.Result)
+		return nil
+	}
 	current := "the work tree has changed since"
-	if verifygate.TreeHash(cmd.Context(), root, last.Budget) == last.Tree {
+	if verifygate.TreeHash(cmd.Context(), root, last.Budget+last.CIKey) == last.Tree {
 		current = "the work tree is unchanged since"
 	}
-	fmt.Fprintf(w, "auto verify stop, %s at %s (%s):\n\n%s\n", last.Kind, last.At.Local().Format(time.RFC3339), current, last.Result)
+	fmt.Fprintf(w, "auto verify stop, %s at %s (%s):\n\n%s\n", last.Kind, last.At.Local().Format(time.RFC3339), current, joinWarnings(last.Result, last.CINote))
 	return nil
 }
 

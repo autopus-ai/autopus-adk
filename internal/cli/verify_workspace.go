@@ -173,10 +173,48 @@ func stopWorkspace(cmd *cobra.Command, in stopHookInput, dir string, budget time
 }
 
 func stopRepository(cmd *cobra.Command, in stopHookInput, root string, changed []string, budget time.Duration, followup bool) stopHookOutput {
-	block, warning := preBuildGates(cmd.Context(), in, root, changed)
-	if block != nil {
-		return *block
-	}
 	budget = stopBudget(cmd, root, budget)
-	return withSecretWarning(verifyChanged(cmd, in, root, changed, budget, followup), warning)
+	a := &stopAttempt{At: time.Now().UTC(), debtBudget: min(budget, debtStopBudget)}
+	if cmd.Flags().Changed("budget") {
+		// Explicit requests reserve up to a tenth for cold indexing. Keep the
+		// default short for interactive hooks, and respect the workspace share.
+		a.debtBudget = min(budget, max(debtStopBudget, budget/10))
+	}
+	key := followupTreeKey(root)
+	// A bare CLI invocation must not share the global "unknown" pass with
+	// another checkout that happens to have the same HEAD and file contents.
+	if in.SessionID == "" {
+		in.SessionID = "anonymous-" + key
+	}
+	lock, err := beginStopAttempt(cmd.Context(), key, a)
+	if err != nil {
+		return stopHookOutput{SystemMessage: attemptWarning(err)}
+	}
+	defer func() { _ = lock.Unlock() }()
+	in.attempt = a
+	block, warning := preBuildGates(cmd.Context(), in, root, changed)
+	if block == nil {
+		if early := deletedTestGate(cmd.Context(), in, root, changed); early != nil {
+			result := withSecretWarning(*early, warning)
+			block = &result
+		}
+	}
+	var out stopHookOutput
+	if block != nil {
+		out = *block
+		a.Problem = joinWarnings(a.Problem, "Verification blocked before build: "+firstLine(block.Reason))
+	} else {
+		out = withSecretWarning(verifyChanged(cmd, in, root, changed, budget, followup), warning)
+		if a.Problem != "" && out.Decision == "block" {
+			a.Problem = joinWarnings(a.Problem, firstLine(out.Reason))
+		}
+	}
+	// Leave the start record on panic, cancellation or process death. Only a
+	// completed attempt can make the underlying build visible to reviewers.
+	if cmd.Context().Err() == nil {
+		if err := a.finish(key); err != nil {
+			return withSecretWarning(out, attemptWarning(err))
+		}
+	}
+	return out
 }

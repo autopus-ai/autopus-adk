@@ -37,10 +37,11 @@ const (
 
 // RedResult carries the verdict and what the message needs to explain it.
 type RedResult struct {
-	Verdict RedVerdict
-	Sources []string
-	Tests   []string
-	Detail  string
+	Verdict      RedVerdict
+	Sources      []string
+	Tests        []string
+	DeletedTests []string
+	Detail       string
 	// Reviewable is true only when every gap in a completed replay can be explained by a reviewer.
 	Reviewable bool
 }
@@ -67,7 +68,7 @@ func IsTest(file string) bool {
 // They must fail before the change; the normal gate already showed they pass
 // after it.
 func CheckRed(ctx context.Context, root string, changed []string, budget time.Duration) RedResult {
-	res, decided := PrecheckRed(changed)
+	res, decided := PrecheckRedAt(ctx, root, changed)
 	if decided {
 		return res
 	}
@@ -83,6 +84,13 @@ func CheckRed(ctx context.Context, root string, changed []string, budget time.Du
 	defer func() { _ = os.RemoveAll(scratch) }()
 	if err := exportHead(ctx, root, scratch); err != nil {
 		return unavailable("exporting HEAD: " + err.Error())
+	}
+	// Apply deletions only inside this private snapshot. A renamed test may
+	// still declare the same test name or helper as its predecessor.
+	for _, f := range res.DeletedTests {
+		if err := harnessfb.RemoveFile(scratch, f); err != nil {
+			return unavailable(err.Error())
+		}
 	}
 	for _, f := range res.Tests {
 		if err := copyFile(root, scratch, f); err != nil {
@@ -223,6 +231,43 @@ func PrecheckRed(changed []string) (RedResult, bool) {
 	if len(res.Tests) == 0 {
 		res.Verdict = RedNoTest
 		return res, true
+	}
+	return res, false
+}
+
+// PrecheckRedAt distinguishes a Git deletion from an unexpected read failure.
+// Keep deleted sources in scope. Only a test that is both absent and reported
+// deleted by Git can be omitted from the replay.
+func PrecheckRedAt(ctx context.Context, root string, changed []string) (RedResult, bool) {
+	res, decided := PrecheckRed(changed)
+	if decided {
+		return res, true
+	}
+	var gone map[string]bool
+	for _, name := range res.Tests {
+		if _, err := os.Lstat(filepath.Join(root, filepath.FromSlash(name))); !os.IsNotExist(err) {
+			continue
+		}
+		if gone == nil {
+			_, deleted, err := WorkTreeStatus(ctx, root)
+			if err != nil {
+				return res, false
+			}
+			gone = map[string]bool{}
+			for _, f := range deleted {
+				gone[f] = true
+			}
+		}
+		if gone[name] {
+			res.DeletedTests = append(res.DeletedTests, name)
+		}
+	}
+	if len(res.DeletedTests) > 0 {
+		res.Tests = slices.DeleteFunc(res.Tests, func(name string) bool { return slices.Contains(res.DeletedTests, name) })
+		if len(res.Tests) == 0 {
+			res.Verdict = RedNoTest
+			return res, true
+		}
 	}
 	return res, false
 }
