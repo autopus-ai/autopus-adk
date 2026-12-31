@@ -67,6 +67,42 @@ func TestLint_SafeHelperDeclarations(t *testing.T) {
 	assert.Len(t, block, 1, "a new declaration blocks until a person records it")
 }
 
+// A channel receive is an expression statement but not a call. It must
+// disqualify a declaration-only test without interrupting the file scan.
+func TestLint_VacuousGoChannelReceive(t *testing.T) {
+	const src = `package p
+
+import (
+	"testing"
+	"time"
+)
+
+func after(t *testing.T, wait time.Duration) string {
+	t.Helper()
+	<-time.After(wait)
+	return t.Name()
+}
+
+func TestAfter(t *testing.T) {
+	if after(t, 0) != t.Name() {
+		t.Fatal("wrong test name")
+	}
+}
+
+func TestImplements(t *testing.T) {
+	t.Parallel()
+	var _ interface{ String() string } = time.Now()
+}
+
+func TestWaitOnly(t *testing.T) {
+	var _ interface{ String() string } = time.Now()
+	<-time.After(0)
+}
+`
+	root := lintRepo(t, map[string]string{"wait_test.go": src})
+	assert.Equal(t, []string{"wait_test.go:25"}, lintItems(t, root, KindVacuous))
+}
+
 // C3: the allow comment, if-guarded failures, a positive control in a
 // helper given t in another file of the package, builder subjects and
 // testdata are not vacuous; a test still is without them.

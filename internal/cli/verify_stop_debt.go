@@ -54,7 +54,7 @@ func preBuildGates(ctx context.Context, in stopHookInput, root string, changed [
 // debtStopBudget bounds the debt scan in a stop; a first scan of a large
 // repository builds its index over several stops and does not block until
 // it has caught up.
-var debtStopBudget = 800 * time.Millisecond
+const debtStopBudget = 800 * time.Millisecond
 
 // debtStopEnabled reports whether the stop gate checks the change for new
 // debt items: on unless AUTOPUS_DEBT_STOP=off or hooks.debt_stop: false.
@@ -97,18 +97,25 @@ func debtGate(ctx context.Context, in stopHookInput, root string, changed []stri
 		return nil, debtNoBaseline(ctx, session, root, changed)
 	}
 	if err != nil {
-		return nil, "auto verify stop: debt baseline unreadable: " + err.Error()
+		return nil, debtUnavailable(in, "baseline unreadable: "+err.Error())
 	}
 	touched := map[string]bool{}
 	for _, f := range changed {
 		touched[f] = true
 	}
 	var declared []string
-	items, err := debt.ScanWith(ctx, root, debt.Options{MaxLines: debtMaxLines(root),
-		SizeOf: func(f string) bool { return touched[f] }, Deadline: time.Now().Add(debtStopBudget), Baseline: &base, Declared: &declared,
+	limit := debtStopBudget
+	if in.attempt != nil {
+		limit = in.attempt.debtBudget
+	}
+	items, err := scanStopDebt(ctx, root, debt.Options{MaxLines: debtMaxLines(root),
+		SizeOf: func(f string) bool { return touched[f] }, Deadline: time.Now().Add(limit), Baseline: &base, Declared: &declared,
 		SafeWriteHelpers: debtSafeWriters(root)})
 	if err != nil {
-		return nil, "" // still indexing, or git could not list the tree: no verdict this stop
+		if errors.Is(err, debt.ErrIncomplete) {
+			return nil, debtUnavailable(in, "indexing; rerun Stop or allow more time with --budget")
+		}
+		return nil, debtUnavailable(in, "scan failed: "+err.Error())
 	}
 	added := verifygate.AddedLines(ctx, root)
 	isMine := func(it debt.Item) bool { _, ok := inChange(it, added); return ok }
@@ -306,4 +313,24 @@ func counterpart(it debt.Item, added verifygate.Added) bool {
 		}
 	}
 	return false
+}
+
+// Contain failures in the analyzer only. A panic yields no verdict, and its
+// payload may contain source text, so it must not enter the persistent log.
+func scanStopDebt(ctx context.Context, root string, opts debt.Options) (items []debt.Item, err error) {
+	defer func() {
+		if recover() != nil {
+			items = nil
+			err = errors.New("analyzer panic; run auto debt check for diagnostics")
+		}
+	}()
+	return debt.ScanWith(ctx, root, opts)
+}
+
+func debtUnavailable(in stopHookInput, reason string) string {
+	note := "auto verify stop: debt check unverified (" + terminalSafe(firstLine(reason)) + ")"
+	if in.attempt != nil {
+		in.attempt.Problem = note
+	}
+	return note
 }
