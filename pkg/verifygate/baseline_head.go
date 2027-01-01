@@ -194,3 +194,17 @@ func packageDir(module, pkg string) string {
 	}
 	return ""
 }
+
+// LocalGoPackage resolves an import path from a test log without running
+// project code. Reject paths that escape the module or alias another path.
+func LocalGoPackage(root, pkg string) (string, bool) {
+	module := goModule(root)
+	if module == "" || strings.Contains(pkg, "\\") || strings.Contains(pkg, "...") {
+		return "", false
+	}
+	rel := strings.TrimPrefix(packageDir(module, pkg), "./")
+	if rel == "" || (rel == "." && pkg != module) || !filepath.IsLocal(rel) || filepath.ToSlash(filepath.Clean(rel)) != rel {
+		return "", false
+	}
+	return rel, true
+}

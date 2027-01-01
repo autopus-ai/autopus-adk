@@ -14,6 +14,9 @@ import (
 // from a verdict, beside pkg/qa/mutate's killed, survived and invalid.
 const NotRun = "not-run"
 
+// A comparison ran but one or more selected tests gave no usable verdict.
+const undetermined = "undetermined"
+
 // Status sums a check up.
 type Status string
 
@@ -81,6 +84,8 @@ func (r Report) finish() Report {
 			r.Survived++
 		case mutate.Invalid:
 			r.Invalid++
+		case undetermined:
+			// Reported by index under test_value.undetermined.
 		default:
 			r.NotRun++
 		}
@@ -95,7 +100,7 @@ func (r Report) finish() Report {
 		r.Status = StatusSurvivors
 	case len(r.NoTest) > 0 || len(r.NotBuilt) > 0 || unjudged || (len(r.Outcomes) > 0 && r.Killed == 0):
 		r.Status = StatusNotProven
-	case r.Killed > 0 && (r.NotRun > 0 || r.Capped > 0 || r.Interrupted):
+	case r.Killed > 0 && (r.NotRun > 0 || r.Capped > 0 || r.Interrupted || r.hasUndetermined()):
 		r.Status = StatusIncomplete
 	case r.Killed > 0:
 		r.Status = StatusPassed
@@ -109,7 +114,10 @@ func (r Report) finish() Report {
 func (r Report) Text() string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "auto verify mutate: %d mutant(s) of changed Go lines run: %d killed, %d survived, %d did not compile",
-		r.Killed+r.Survived+r.Invalid, r.Killed, r.Survived, r.Invalid)
+		len(r.Outcomes)-r.NotRun, r.Killed, r.Survived, r.Invalid)
+	if r.hasUndetermined() {
+		fmt.Fprintf(&b, ", %d undetermined (including invalid and unrun trials)", len(r.TestValue.Undetermined))
+	}
 	if r.NotRun > 0 {
 		fmt.Fprintf(&b, ", %d not run (time ran out or interrupted)", r.NotRun)
 	}
@@ -155,13 +163,24 @@ func (r Report) Text() string {
 	return b.String()
 }
 
+func (r Report) hasUndetermined() bool {
+	return r.TestValue != nil && len(r.TestValue.Undetermined) > 0
+}
+
+func (r Report) testLabel() string {
+	if r.TestValue != nil && len(r.TestValue.Packages) > 0 {
+		return "selected"
+	}
+	return "changed"
+}
+
 func (r Report) writeSurvivors(b *strings.Builder) {
 	s := r.Survivors()
 	if len(s) == 0 {
 		return
 	}
-	fmt.Fprintf(b, "Survived: the changed tests (%s) still pass with these changed lines broken, so they do not prove them "+
-		"(a test that only checks none / 0 / pass is the usual cause):\n", shortNames(r.Tests))
+	fmt.Fprintf(b, "Survived: the %s tests (%s) still pass with these changed lines broken, so they do not prove them "+
+		"(a test that only checks none / 0 / pass is the usual cause):\n", r.testLabel(), shortNames(r.Tests))
 	seen := map[string]int{}
 	var order []string
 	for _, o := range s {
@@ -182,8 +201,11 @@ func (r Report) writeSurvivors(b *strings.Builder) {
 func (r Report) resultText() string {
 	switch r.Status {
 	case StatusPassed:
-		return fmt.Sprintf("passed: the changed tests killed all %d mutants", r.Killed)
+		return fmt.Sprintf("passed: the %s tests killed all %d mutants", r.testLabel(), r.Killed)
 	case StatusIncomplete:
+		if r.hasUndetermined() {
+			return "incomplete: some mutants could not be judged"
+		}
 		return fmt.Sprintf("incomplete: no survivor among the %d mutants run, but %d were not run; this is not a pass",
 			r.Killed+r.Invalid, r.NotRun+r.Capped)
 	case StatusSurvivors:

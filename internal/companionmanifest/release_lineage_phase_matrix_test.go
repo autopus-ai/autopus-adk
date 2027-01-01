@@ -104,6 +104,7 @@ func TestLineageVerifier_A0BootstrapsWhileA1ThroughCurrentWithoutLiveEvidenceFai
 		{name: "A80", tag: "v0.69.0", message: "missing GITHUB_TOKEN"},
 		{name: "A81", tag: "v0.70.0", message: "missing GITHUB_TOKEN"},
 		{name: "A82", tag: "v0.71.0", message: "missing GITHUB_TOKEN"},
+		{name: "A83", tag: "v0.72.0", message: "missing GITHUB_TOKEN"},
 		{name: "failed_A6_tag_75", tag: "v0.50.75", message: frozenReleasePhasePolicy},
 		{name: "failed_A6_tag_76", tag: "v0.50.76", message: frozenReleasePhasePolicy},
 		{name: "failed_A22_tag_93", tag: "v0.50.93", message: frozenReleasePhasePolicy},

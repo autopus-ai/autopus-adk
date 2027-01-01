@@ -302,6 +302,8 @@ Tests written by the agent that made a change tend to check its own assumptions:
 review still finds real defects. Two report-only checks show where the tests prove nothing. Neither fails a run;
 both hand what they find to the person and the reviewer. Design notes: [docs/design/verify-mutation.md](docs/design/verify-mutation.md).
 
+[Plan regressions, compare mutant detections and measure repeated setup](docs/design/test-value.md)
+
 **`auto verify mutate`** breaks the Go lines the work tree adds or edits (against `--base`, default `HEAD`; a base the
 clone does not have, such as a shallow clone's parent, is reported, not taken as an empty change), one small edit at a
 time: flip a comparison, negate a condition, swap `&&` and `||`, return the zero value, skip an

@@ -13,13 +13,20 @@ import (
 // ValueReport compares actual test results within this run. It makes no
 // inference about other changes or the behavior of tests run in isolation.
 type ValueReport struct {
-	Complete bool           `json:"complete"`
-	Tests    []TestEvidence `json:"tests"`
+	Undetermined []int          `json:"undetermined,omitzero"`
+	Packages     []string       `json:"packages,omitempty"`
+	Complete     bool           `json:"complete"`
+	Tests        []TestEvidence `json:"tests"`
 }
 
 // TestEvidence uses one-based indexes into Report.Outcomes so even two
 // identical expressions on the same source line are distinguishable.
 type TestEvidence struct {
+	// Additional is present only for new tests in a complete comparison.
+	Origin          string `json:"origin,omitempty"`
+	Additional      []int  `json:"additional,omitzero"`
+	ReviewCandidate bool   `json:"review_candidate,omitempty"`
+
 	Test        string   `json:"test"`
 	Baseline    string   `json:"baseline"`
 	Detected    []int    `json:"detected"`
@@ -30,7 +37,10 @@ type TestEvidence struct {
 }
 
 func (t *target) testName(root string, id goTest) string {
-	name := id.pkg + "." + id.name
+	name := id.pkg
+	if id.name != "" {
+		name += "." + id.name
+	}
 	if module, err := filepath.Rel(root, t.modDir); err == nil && module != "." {
 		name = filepath.ToSlash(module) + ":" + name
 	}
@@ -44,22 +54,34 @@ func testValue(root string, targets []*target, queue []queued, runs []execution,
 	}
 	rows := make(map[string]*TestEvidence)
 	for _, t := range targets {
+		for _, g := range t.groups {
+			pkg := t.testName(root, goTest{pkg: g.pkg})
+			if !slices.Contains(v.Packages, pkg) {
+				v.Packages = append(v.Packages, pkg)
+			}
+		}
 		for id, baseline := range t.baseline {
 			name := t.testName(root, id)
-			if prior := rows[name]; prior != nil && prior.Baseline != baseline {
+			if prior := rows[name]; prior != nil && (prior.Baseline != baseline || prior.Origin != t.origins[id]) {
 				baseline = "inconsistent"
 			}
 			rows[name] = &TestEvidence{
-				Test: name, Baseline: baseline, Detected: []int{}, Missed: []int{},
+				Origin: t.origins[id], Test: name, Baseline: baseline, Detected: []int{}, Missed: []int{},
 				Unique: []int{}, Unjudged: []int{}, OverlapWith: []string{},
 			}
-			if baseline != "pass" {
+			if baseline != "pass" || (t.origins != nil && t.origins[id] == "") {
 				v.Complete = false
 			}
 		}
 	}
+	if len(v.Packages) > 0 {
+		v.Undetermined = []int{}
+	}
 	for i, run := range runs {
 		if !attribute(root, queue[i].t, run, rows, i+1) {
+			if v.Undetermined != nil {
+				v.Undetermined = append(v.Undetermined, i+1)
+			}
 			v.Complete = false
 		}
 	}
@@ -125,11 +147,24 @@ func (v *ValueReport) compare() {
 
 func (v *ValueReport) writeText(b *strings.Builder, outcomes []mutate.Outcome) {
 	fmt.Fprintf(b, "Test value (complete=%t, selected Go tests only, baseline is the unmutated work tree):\n", v.Complete)
+	if len(v.Packages) > 0 {
+		fmt.Fprintf(b, "  Undetermined: %v (incomplete, skipped or invalid trials)\n", v.Undetermined)
+		fmt.Fprintf(b, "  Compared packages: %s (edited tests count as existing; separate processes for new tests)\n", strings.Join(v.Packages, ", "))
+	}
 	for i, o := range outcomes {
 		fmt.Fprintf(b, "  #%d %s:%d %s [%s]\n", i+1, o.File, o.Line, Describe(o.Mutant), o.Verdict)
 	}
 	for _, row := range v.Tests {
 		fmt.Fprintf(b, "  %s baseline=%s detected=%v missed=%v unique=%v unjudged=%v", row.Test, row.Baseline, row.Detected, row.Missed, row.Unique, row.Unjudged)
+		if row.Origin != "" {
+			fmt.Fprintf(b, " origin=%s", row.Origin)
+		}
+		if row.Additional != nil {
+			fmt.Fprintf(b, " additional=%v", row.Additional)
+		}
+		if row.ReviewCandidate {
+			b.WriteString(" review candidate: no additional detections over existing tests")
+		}
 		if row.Baseline == "fail" {
 			b.WriteString(" failed before mutation, verify the baseline before judging this test")
 		}

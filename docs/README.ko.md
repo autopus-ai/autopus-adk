@@ -277,6 +277,8 @@ hook을 신뢰한 뒤에만 실행합니다. `auto init` 뒤, 그리고 hook을 
 찾습니다. 두 가지 보고 전용 검사가 테스트가 아무것도 증명하지 못하는 곳을 보여 줍니다. 둘 다 실행을 실패시키지
 않고, 찾은 것을 사람과 리뷰어에게 넘깁니다. 설계 기록: [design/verify-mutation.md](design/verify-mutation.md).
 
+[테스트 작성 전 기존 검사 찾기, 추가 변이 탐지와 반복 준비 비용 측정](design/test-value.md)
+
 **`auto verify mutate`**는 작업 트리가 (`--base`, 기본 `HEAD`에 대해) 추가하거나 고친 Go 줄을 한 번에 하나씩
 조금 망가뜨립니다. 비교 뒤집기, 조건 부정, `&&`와 `||` 바꾸기, 반환값을 zero value로 바꾸기,
 `if err != nil { return ... }` 건너뛰기, 상수 `0`/`1` 바꾸기입니다. clone에 없는 base(얕은 clone의 부모 커밋

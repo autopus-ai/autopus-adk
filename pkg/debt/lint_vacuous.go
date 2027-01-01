@@ -51,6 +51,7 @@ type vacTest struct {
 	Subjects          []string
 	Reason, Predicate string
 	BuiltinLen        string
+	Command           bool // a failed external tool produced the empty result
 	Allowed           bool // `autopus:allow vacuous-test <reason>` above it
 }
 
@@ -90,6 +91,14 @@ func vacuousGo(fset *token.FileSet, f *ast.File, lines []string) *vacFile {
 		}
 		r := readGoTest(fn, tv)
 		isTest := strings.HasPrefix(fn.Name.Name, "Test") && fn.Name.Name != "TestMain"
+		if isTest && goCommandFailure(f, fn, tv) {
+			line := fset.Position(fn.Pos()).Line
+			out.Tests = append(out.Tests, vacTest{
+				Name: fn.Name.Name, Line: line, End: fset.Position(fn.End()).Line,
+				Command: true, Allowed: allowVacuous(comments, line),
+			})
+			continue
+		}
 		if isTest && !r.other && !r.fails && len(r.asserts) == 1 {
 			if reason, pred := uninformativeCheck(fn.Body, tv); reason != "" {
 				line := fset.Position(fn.Pos()).Line
@@ -213,7 +222,9 @@ func vacuousItems(files []string, entries map[string]*fileEntry) []Item {
 			}
 			prefix := string(KindVacuous) + "\x00"
 			reason := "asserts nothing"
-			if t.Reason != "" {
+			if t.Command {
+				prefix, reason = commandCheckPrefix, commandReason
+			} else if t.Reason != "" {
 				reason = t.Reason
 				prefix = independentCheckPrefix
 			}

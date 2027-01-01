@@ -25,6 +25,8 @@ type Options struct {
 	Root string
 	// TestValue collects individual test events without stopping at the first failure.
 	TestValue bool
+	// CompareExisting includes active tests already present at Base.
+	CompareExisting bool
 	// Base is the commit the change is measured against (default HEAD).
 	Base string
 	// Max caps the mutants run; the rest are counted as not run.
@@ -56,6 +58,7 @@ const (
 // SIGTERM stops it: the go test process trees are killed and the scratch
 // directory removed before it returns what it has.
 func Check(parent context.Context, o Options) Report {
+	o.TestValue = o.TestValue || o.CompareExisting
 	ctx, stop := signal.NotifyContext(parent, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	started := time.Now()
@@ -70,7 +73,11 @@ func Check(parent context.Context, o Options) Report {
 	if r.TestValue != nil {
 		r.TestValue.Complete = r.TestValue.Complete && ctx.Err() == nil
 		if r.TestValue.Complete {
-			r.TestValue.compare()
+			if o.CompareExisting {
+				r.TestValue.additional()
+			} else {
+				r.TestValue.compare()
+			}
 		}
 	}
 	return r.finish()
@@ -78,6 +85,16 @@ func Check(parent context.Context, o Options) Report {
 
 func check(ctx context.Context, o Options, started time.Time) Report {
 	deadline := started.Add(o.Budget)
+	if o.CompareExisting {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithDeadline(ctx, deadline)
+		defer cancel()
+		pinned, err := compareBase(ctx, o)
+		if err != nil {
+			return Report{Unavailable: err.Error()}
+		}
+		o.Base = pinned
+	}
 	change, err := verifygate.ChangeSince(ctx, o.Root, o.Base)
 	if err != nil {
 		return Report{Unavailable: err.Error()}
@@ -93,6 +110,10 @@ func check(ctx context.Context, o Options, started time.Time) Report {
 	p := makePlan(ctx, o.Root, o.Tags, change.Added)
 	r.Unsupported, r.NoTest, r.NotBuilt, r.Tests = p.unsupported, p.noTest, p.notBuilt, p.tests
 	r.Skipped = append(r.Skipped, p.skipped...)
+	if err := p.prepareComparison(ctx, o); err != nil {
+		r.Unavailable = err.Error()
+		return r
+	}
 	if len(p.targets) == 0 {
 		return r
 	}
@@ -115,6 +136,12 @@ func check(ctx context.Context, o Options, started time.Time) Report {
 	}
 	if o.TestValue {
 		r.TestValue = testValue(o.Root, targets, queue, runs, r)
+		if o.CompareExisting && len(r.TestValue.Tests) > 0 {
+			r.Tests = nil
+			for _, row := range r.TestValue.Tests {
+				r.Tests = append(r.Tests, row.Test)
+			}
+		}
 	}
 	return r
 }
@@ -143,27 +170,6 @@ func goFiles(files []string) []string {
 	return out
 }
 
-// goLines counts the added or edited lines of non-test Go files (a whole
-// new file counts as its line count).
-func goLines(root string, a verifygate.Added) int {
-	n := 0
-	for f, lines := range a.Lines {
-		if len(goFiles([]string{f})) > 0 {
-			n += len(lines)
-		}
-	}
-	for f := range a.Whole {
-		if len(goFiles([]string{f})) > 0 && a.Lines[f] == nil {
-			if data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f))); err == nil {
-				n += bytes.Count(data, []byte("\n"))
-			} else {
-				n++
-			}
-		}
-	}
-	return n
-}
-
 // execution keeps the optional test evidence next to its mutant verdict.
 type execution struct {
 	mutate.Outcome
@@ -177,7 +183,10 @@ func runAll(ctx context.Context, o Options, scratch string, queue []queued, perM
 	groups := map[string][]int{}
 	var order []string
 	for i, q := range queue {
-		key := q.t.modDir + "\x00" + strings.Join(q.t.testPkgs, "\x00")
+		key := q.t.modDir
+		if !o.CompareExisting {
+			key += "\x00" + strings.Join(q.t.testPkgs, "\x00")
+		}
 		if groups[key] == nil {
 			order = append(order, key)
 		}
@@ -226,6 +235,12 @@ func runOne(ctx context.Context, o Options, scratch string, i int, q queued, per
 	}
 	timeout := min(perMutant, left)
 	res, err := runTests(ctx, o, q.t, overlay, timeout, o.TestValue)
+	if o.CompareExisting && (res.TimedOut || res.uncertain && !buildFailed(res.Output)) {
+		if !res.TimedOut {
+			out.Verdict = undetermined
+		}
+		return out
+	}
 	if o.TestValue && err == nil && !res.TimedOut {
 		out.results = testResults(res.Output)
 	}
@@ -245,14 +260,12 @@ func runOne(ctx context.Context, o Options, scratch string, i int, q queued, per
 	return out
 }
 
-type testRun struct {
-	verifygate.Captured
-	took time.Duration
-}
-
 // runTests runs the target's changed tests in its module, with overlay
 // when set.
 func runTests(ctx context.Context, o Options, t *target, overlay string, timeout time.Duration, asJSON bool) (testRun, error) {
+	if len(t.groups) > 0 {
+		return runGroups(ctx, o, t, overlay, timeout)
+	}
 	failfast := "-failfast"
 	if o.TestValue {
 		failfast = "-failfast=false"
@@ -269,19 +282,11 @@ func runTests(ctx context.Context, o Options, t *target, overlay string, timeout
 	}
 	started := time.Now()
 	res, err := verifygate.RunCaptured(ctx, verifygate.Step{Name: "go test", Argv: append(argv, t.testPkgs...), Dir: t.modDir}, nil, timeout)
-	return testRun{res, time.Since(started)}, err
+	return testRun{Captured: res, took: time.Since(started)}, err
 }
 
 // buildFailed reports output of a mutant that did not compile: not a
 // verdict on the tests.
 func buildFailed(out []byte) bool {
 	return bytes.Contains(out, []byte("[build failed]")) || bytes.Contains(out, []byte("[setup failed]"))
-}
-
-func tail(out []byte) string {
-	s := strings.TrimSpace(string(out))
-	if lines := strings.Split(s, "\n"); len(lines) > 15 {
-		return strings.Join(lines[len(lines)-15:], "\n")
-	}
-	return s
 }

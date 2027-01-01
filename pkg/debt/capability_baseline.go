@@ -16,7 +16,8 @@ const KindRoleUnit Kind = "role-unit"
 // baselineVersion 3 records capability items, role units and the known
 // tables; 4 raw writes and vacuous tests; 5 duplicate Go rules;
 // 6 duplicate Python, Rust and TypeScript rules; 7 non-independent Go assertions.
-const baselineVersion = 7
+// 8 distinguishes swallowed external command failures from other vacuous tests.
+const baselineVersion = 8
 
 // Current reports a baseline that measured every kind. One written before
 // a kind existed knows none of its items: a check against it judges that
@@ -34,6 +35,9 @@ func sinceVersion(it Item) int {
 	case KindCapability, KindTable, KindDeclaration:
 		return 3
 	case KindVacuous:
+		if strings.HasPrefix(it.Key, commandCheckPrefix) {
+			return 8
+		}
 		if strings.HasPrefix(it.Key, independentCheckPrefix) {
 			return 7
 		}

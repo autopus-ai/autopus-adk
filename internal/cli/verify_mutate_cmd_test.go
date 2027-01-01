@@ -87,3 +87,25 @@ func TestZero(t *testing.T) { if Add(0,0) != 0 { t.Fatal("zero") } }
 	assert.Equal(t, "stopgate.TestZero", zero.Test)
 	assert.Contains(t, zero.Missed, 1)
 }
+
+func TestVerifyMutateCmd_CompareExisting(t *testing.T) {
+	dir := newStopRepo(t, "package stopgate\nfunc Add(a,b int) int { return b+a }\n")
+	require.NoError(t, harnessfb.WriteFile(dir, "extra_test.go", []byte(`package stopgate
+import "testing"
+func TestSame(t *testing.T) { if Add(3,4)!=7 { t.Fatal("sum") } }
+`)))
+	var report struct {
+		Value struct {
+			Tests []struct {
+				Test, Origin string
+				Candidate    bool `json:"review_candidate"`
+			}
+		} `json:"test_value"`
+	}
+	out := runVerifyCmd(t, dir, "mutate", "--compare-existing", "--json")
+	require.NoError(t, json.Unmarshal([]byte(out), &report))
+	require.Len(t, report.Value.Tests, 2, out)
+	require.Equal(t, "stopgate.TestSame", report.Value.Tests[1].Test)
+	require.Equal(t, "new", report.Value.Tests[1].Origin)
+	require.True(t, report.Value.Tests[1].Candidate)
+}

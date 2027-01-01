@@ -15,29 +15,32 @@ import (
 
 func newVerifyMutateCmd() *cobra.Command {
 	var (
-		flags     reportFlags
-		limit     int
-		parallel  int
-		testValue bool
+		flags                      reportFlags
+		limit                      int
+		parallel                   int
+		testValue, compareExisting bool
 	)
 	cmd := &cobra.Command{
 		Use:   "mutate",
 		Short: "Break the changed Go lines one at a time and report the breaks the changed tests do not notice",
 		Long: "Generates small mutants of the Go lines the work tree adds or edits against --base (flip a comparison, " +
 			"negate a condition, swap && and ||, return a zero value, skip an `if err != nil { return }`, flip a 0/1 constant), " +
-			"lays each over the work tree with `go test -overlay` (the work tree is never written) and runs only the changed " +
+			"lays each over the work tree with `go test -overlay` (the work tree is never written) and by default runs only the changed " +
 			"Test functions. A mutant those tests still pass is reported with its file:line: they do not prove that line. " +
 			"Changed Go code with no changed test is reported as not proven; other languages are reported as unsupported. " +
 			"Report only: the exit status is 0 whatever is found. A line carrying `autopus:equivalent-mutant <reason>` " +
 			"(or with that comment alone on the line above) is not mutated. Limits: verify.mutation.max, .budget, .parallel. " +
 			"With --test-value, numbers refer to the outcomes in order starting at 1. Failures on the unmutated tree " +
-			"stop the check. Overlap requires matching nonempty detections on the same trials in a complete run.",
+			"stop the check. Overlap requires matching nonempty detections on the same trials in a complete run. " +
+			"--compare-existing runs new tests separately from existing tests (including edits) on the current tree. " +
+			"It compares active top-level tests in each mutated package and the selected changed test packages that reach it.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			return runReportCheck(cmd, &flags, func(ctx context.Context, root string) textReport {
 				opts := mutationOptions(root)
 				opts.Base = flags.base
 				opts.TestValue = testValue
+				opts.CompareExisting = compareExisting
 				if cmd.Flags().Changed("max") {
 					opts.Max = limit
 				}
@@ -53,6 +56,7 @@ func newVerifyMutateCmd() *cobra.Command {
 	}
 	flags.register(cmd, changemutate.DefaultBudget)
 	cmd.Flags().BoolVar(&testValue, "test-value", false, "Show per-test baseline, detected, missed and unique mutants plus observed overlap (Go, no fail-fast, report only)")
+	cmd.Flags().BoolVar(&compareExisting, "compare-existing", false, "Include --test-value and compare new Go tests against pre-existing tests on the same mutants (report only)")
 	cmd.Flags().IntVar(&limit, "max", changemutate.DefaultMax, "Most mutants to run")
 	cmd.Flags().IntVar(&parallel, "parallel", changemutate.DefaultParallel, "Mutants run at once")
 	return cmd

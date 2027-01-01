@@ -26,6 +26,8 @@ type target struct {
 	tests    []string
 	testPkgs []string
 	baseline map[goTest]string
+	origins  map[goTest]string
+	groups   []testGroup
 }
 
 // Unchecked is a group of changed files the check could not judge, and why.
@@ -40,6 +42,7 @@ type Unchecked struct {
 // plan is what a check will do, decided before anything runs.
 type plan struct {
 	targets     []*target
+	pairError   error
 	noTest      []string // changed Go files with mutants and no changed test covering them
 	notBuilt    []string // changed Go files this platform's build leaves out (build constraints)
 	unsupported []string // changed source files in languages mutation does not cover
@@ -151,7 +154,10 @@ func (p *plan) pairTests(ctx context.Context, root, tags string, t *target, name
 		if mod != t.modDir {
 			continue
 		}
-		deps, _ := goList(ctx, mod, tags, "-test", "-deps", "-f", "{{.ImportPath}}", pattern)
+		deps, err := goList(ctx, mod, tags, "-test", "-deps", "-f", "{{.ImportPath}}", pattern)
+		if err != nil {
+			p.pairError = err
+		}
 		if slices.ContainsFunc(deps, func(d string) bool { return strings.SplitN(d, " ", 2)[0] == t.imp }) {
 			t.testPkgs = append(t.testPkgs, pattern)
 		}
@@ -246,3 +252,24 @@ func goList(ctx context.Context, dir, tags string, args ...string) ([]string, er
 type listError struct{ out string }
 
 func (e *listError) Error() string { return verifygate.FirstLine(e.out) }
+
+// goLines counts the added or edited lines of non-test Go files (a whole
+// new file counts as its line count).
+func goLines(root string, a verifygate.Added) int {
+	n := 0
+	for f, lines := range a.Lines {
+		if len(goFiles([]string{f})) > 0 {
+			n += len(lines)
+		}
+	}
+	for f := range a.Whole {
+		if len(goFiles([]string{f})) > 0 && a.Lines[f] == nil {
+			if data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(f))); err == nil {
+				n += bytes.Count(data, []byte("\n"))
+			} else {
+				n++
+			}
+		}
+	}
+	return n
+}
