@@ -52,19 +52,31 @@ func testPackages(ctx context.Context, root string, patterns []string, stderr io
 }
 
 type packageRun struct {
-	active                map[string]bool
-	passed, skipped, done bool
+	active                        map[string]bool
+	passed, skipped, done, failed bool
 }
 
 // Only packages with actual completed tests can certify coverage. A Go
 // package can report "pass" even when no test ran, or a subtest skipped.
 func passedPackages(in io.Reader, log io.Writer) ([]string, error) {
+	return scanPackages(in, log, nil)
+}
+
+// Record missing elapsed fields separately from real zero-second tests.
+// Receipts and diagnostics share the same event ordering and completeness checks.
+type observedEvent struct {
+	verifygate.GoTestEvent
+	Key, Value string
+	Elapsed    *float64
+}
+
+func scanPackages(in io.Reader, log io.Writer, timings *TimingReport) ([]string, error) {
 	sc := bufio.NewScanner(in)
 	sc.Buffer(make([]byte, 64<<10), 4<<20)
 	runs := map[string]*packageRun{}
 	var failed bool
 	for sc.Scan() {
-		var e verifygate.GoTestEvent
+		var e observedEvent
 		if err := json.Unmarshal(sc.Bytes(), &e); err != nil {
 			return nil, fmt.Errorf("invalid go test JSON: %w", err)
 		}
@@ -92,7 +104,16 @@ func passedPackages(in io.Reader, log io.Writer) ([]string, error) {
 			return nil, fmt.Errorf("unexpected go test event for %s", e.Package)
 		}
 		switch e.Action {
-		case "output", "pause", "cont", "attr", "artifacts":
+		case "output", "pause", "cont", "artifacts":
+		case "attr":
+			if timings != nil && e.Key == "autopus.setup" {
+				if !run.active[e.Test] {
+					return nil, errors.New("setup attribute outside an active test")
+				}
+				if err := timings.recordSetup(e); err != nil {
+					return nil, err
+				}
+			}
 		case "run":
 			if e.Test == "" || run.active[e.Test] {
 				return nil, fmt.Errorf("invalid test start for %s", e.Package)
@@ -102,12 +123,22 @@ func passedPackages(in io.Reader, log io.Writer) ([]string, error) {
 			failed = failed || e.Action == "fail"
 			run.skipped = run.skipped || e.Action == "skip"
 			if e.Test == "" {
+				if run.failed && e.Action != "fail" {
+					return nil, errors.New("failed test in successful package")
+				}
 				run.done = true
 				continue
 			}
 			if !run.active[e.Test] {
 				return nil, fmt.Errorf("test did not start: %s.%s", e.Package, e.Test)
 			}
+			if timings != nil {
+				if e.Elapsed == nil || *e.Elapsed < 0 {
+					return nil, fmt.Errorf("missing or negative elapsed time in %s", e.Package)
+				}
+				timings.Tests = append(timings.Tests, TestDuration{Package: e.Package, Test: e.Test, Status: e.Action, Seconds: *e.Elapsed})
+			}
+			run.failed = run.failed || e.Action == "fail"
 			delete(run.active, e.Test)
 			run.passed = run.passed || e.Action == "pass"
 		default:
@@ -117,7 +148,7 @@ func passedPackages(in io.Reader, log io.Writer) ([]string, error) {
 	if err := sc.Err(); err != nil {
 		return nil, err
 	}
-	if failed {
+	if failed && timings == nil {
 		return nil, errors.New("go test reported a failure")
 	}
 	pkgs := []string{}
@@ -125,7 +156,7 @@ func passedPackages(in io.Reader, log io.Writer) ([]string, error) {
 		if !run.done || len(run.active) > 0 {
 			return nil, fmt.Errorf("incomplete go test stream for %s", pkg)
 		}
-		if run.passed && !run.skipped {
+		if run.passed && !run.skipped && !run.failed {
 			pkgs = append(pkgs, pkg)
 		}
 	}

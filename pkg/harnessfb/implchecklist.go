@@ -72,6 +72,9 @@ var DefectClasses = []DefectClass{
 func ChecklistText(cands []Candidate) string {
 	var b strings.Builder
 	b.WriteString("# Implementation checklist\n\n")
+	b.WriteString("Before adding a test, name the behavior and the lowest layer that can reproduce its failure. Run `auto verify test-plan <symbol> --layer <layer>` and inspect the matches. " +
+		"Reuse or extend a test that already catches it. If none does, add one regression per confirmed bug. A second layer must prove a distinct contract. " +
+		"Never turn a failed command into an empty result. Check a positive control and distinguish a documented no-match exit from an execution error.\n\n")
 	b.WriteString("Read before writing code. Independent reviews keep finding these after the tests pass; check each " +
 		"one before calling the work done. Apply approved lessons in `" + RuleFile + "` when present. When a user points out a missed defect, give the reviewer its reproduction and affected paths. Once a user correction or review finding is fixed, record its sanitized summary with `auto checklist record --source user --cause <stable-id> --pattern <defect> --resolution <verified-fix> --missed-by <check> --when-path <glob>`. For review findings use `--source review`. Include `--commit <fix-sha> --expected <expected> --actual <observed>` for reproduced incidents so successful CI can quarantine an Eval candidate. Never copy conversation text or credentials. After CI passes, run `auto review check` before merge to surface recurring issues.\n\n")
 	b.WriteString("For an explicit optimization, a measured bottleneck or a recurring defect, question the current design and state the trade-offs. Set a measurable goal and protect existing behavior. Use `auto experiment compare` on isolated alternatives, then reimplement the useful idea from the baseline and measure that final revision separately. Never merge a trial or delete tests just to meet a target. Ordinary fixes stay inline.\n\n")

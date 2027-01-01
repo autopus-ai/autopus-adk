@@ -72,7 +72,34 @@ func importPaths(root string, patterns []string) []string {
 // packages, which run the same tests.
 const maxRunPattern = 4096
 
-var goTestName = regexp.MustCompile(`^Test([A-Z0-9_].*)?$`)
+var goTestName = regexp.MustCompile(`^Test($|[^\p{Ll}])`)
+
+// IsGoTest recognizes a top-level test selectable by go test -run.
+// Like cmd/go, distinguish TestMain(*T) from the suite hook TestMain(*M)
+// by the final type name, including aliased and dot imports.
+func IsGoTest(fn *ast.FuncDecl) bool {
+	if fn.Recv != nil || !goTestName.MatchString(fn.Name.Name) {
+		return false
+	}
+	if fn.Name.Name != "TestMain" {
+		return true
+	}
+	params := fn.Type.Params.List
+	if len(params) != 1 || len(params[0].Names) > 1 || fn.Type.Results.NumFields() != 0 {
+		return false
+	}
+	ptr, ok := params[0].Type.(*ast.StarExpr)
+	if !ok {
+		return false
+	}
+	switch arg := ptr.X.(type) {
+	case *ast.Ident:
+		return arg.Name == "T"
+	case *ast.SelectorExpr:
+		return arg.Sel.Name == "T"
+	}
+	return false
+}
 
 // ChangedGoTests returns the top-level Test functions declared in changed
 // _test.go files, and the ./dir patterns of the packages that hold them. A file that does not
@@ -91,7 +118,7 @@ func ChangedGoTests(root string, changed []string) ([]string, []string) {
 		found := false
 		for _, decl := range file.Decls {
 			fn, ok := decl.(*ast.FuncDecl)
-			if !ok || fn.Recv != nil || !goTestName.MatchString(fn.Name.Name) {
+			if !ok || !IsGoTest(fn) {
 				continue
 			}
 			found = true

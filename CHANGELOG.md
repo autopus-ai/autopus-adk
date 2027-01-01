@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+- **새 회귀 테스트를 쓰기 전에 같은 실패를 잡는 기존 검사를 확인할 수 있습니다.** [테스트 범위와 비용 판단](docs/design/test-value.md)
+  - `auto verify test-plan`이 기존 후보를 찾고, 지정한 Go 테스트가 같은 결함을 감지하는지 비교합니다.
+  - 외부 명령의 실패를 빈 결과로 처리하는 테스트를 부채 검사에서 차단합니다.
+  - `auto verify mutate --compare-existing`이 기존 테스트 대비 신규 테스트의 추가 탐지와 중복 검토 후보를 보고합니다.
+  - `auto verify timings`이 Go 테스트 시간과 반복 준비 후보를 분석합니다. 명시적으로 요청하면 준비 비용을 재측정합니다.
+
 - **신뢰한 GitHub Actions 실행에서 통과한 Go 패키지를 Stop이 재사용할 수 있습니다.** [설정과 검증 범위](docs/design/verify-workspace.md)
   - `auto verify ci-go`가 남긴 실행 기록과 현재 트리, 워크플로, 잡, Go 환경, 패키지 범위를 비교합니다. 증거가 부족하면 전체 테스트를 로컬에서 실행합니다.
   - 저장소별로 직접 켜는 기능입니다. 변경한 테스트와 변경 전 실패 비교, 필수 QA는 로컬에 유지합니다.

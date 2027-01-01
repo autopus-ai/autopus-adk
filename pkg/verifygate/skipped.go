@@ -143,7 +143,7 @@ func ChangedTests(root string, added Added) []ChangedTest {
 		}
 		for _, d := range file.Decls {
 			fn, ok := d.(*ast.FuncDecl)
-			if !ok || fn.Recv != nil || fn.Body == nil || !goTestName.MatchString(fn.Name.Name) || fn.Name.Name == "TestMain" {
+			if !ok || fn.Body == nil || !IsGoTest(fn) {
 				continue
 			}
 			from, to := fset.Position(fn.Pos()).Line, fset.Position(fn.End()).Line

@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/insajin/autopus-adk/pkg/verifygate"
 )
 
 // baseline runs each target's changed tests unmutated, with -json, and
@@ -14,6 +16,10 @@ import (
 // kept from running proves nothing, and must not be called vacuous. It
 // returns the time each mutant gets.
 func baseline(ctx context.Context, o Options, p *plan, r *Report, deadline time.Time) (time.Duration, bool) {
+	label := "changed"
+	if o.CompareExisting {
+		label = "selected"
+	}
 	perMutant := minMutantTimeout
 	passed := map[string]bool{}
 	var kept []*target
@@ -25,10 +31,14 @@ func baseline(ctx context.Context, o Options, p *plan, r *Report, deadline time.
 			r.Unavailable = err.Error()
 			return 0, false
 		case res.TimedOut:
-			r.Unavailable = "the changed tests did not finish within the budget before any mutation"
+			r.Unavailable = "the " + label + " tests did not finish within the budget before any mutation"
 			return 0, false
 		case res.Exit != 0:
-			r.BaselineFailed = fmt.Sprintf("the changed tests fail with no mutation applied (%s):\n%s", t.dir, tail(res.Output))
+			r.BaselineFailed = fmt.Sprintf("the %s tests fail with no mutation applied (%s):\n%s", label, t.dir, tail(res.Output))
+			return 0, false
+		}
+		if res.uncertain {
+			r.Skipped = append(r.Skipped, Unchecked{Reason: "existing/new comparison contains skipped or incomplete baseline tests", Files: appendFiles(nil, t.mutants), unjudged: true})
 			return 0, false
 		}
 		ran := make(map[string]bool)
@@ -87,4 +97,18 @@ func testResults(out []byte) map[goTest]string {
 		}
 	}
 	return results
+}
+
+func tail(out []byte) string {
+	s := strings.TrimSpace(string(out))
+	if lines := strings.Split(s, "\n"); len(lines) > 15 {
+		return strings.Join(lines[len(lines)-15:], "\n")
+	}
+	return s
+}
+
+type testRun struct {
+	verifygate.Captured
+	took      time.Duration
+	uncertain bool
 }

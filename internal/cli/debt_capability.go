@@ -257,8 +257,8 @@ func kindHint(k debt.Kind) string {
 			"link on the path and a file git tracks or a person wrote. Where a raw call is right (a temporary directory the code " +
 			"just created), say why on the line or the line above: `autopus:allow unsafe-write <reason>`."
 	case debt.KindVacuous:
-		return "A test that checks only for nothing passes just as well when the code is broken: add, in the same package, a case " +
-			"where the same function returns something and assert it (a positive control), or assert what the test is for. " +
+		return "For an external command, check its exit status and fail on every unexpected error before accepting empty output. " +
+			"For an absence check, add a positive control in the same package showing the same detector reports a real match. " +
 			"A test that must stay as it is says why in a comment on its line or the line above: `autopus:allow vacuous-test <reason>`."
 	case debt.KindSkippedTest:
 		return "Run each skipped test for real (start the service, migrate the test database, set the variable it asks for) and see it pass. " +

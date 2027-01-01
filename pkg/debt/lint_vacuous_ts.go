@@ -35,18 +35,20 @@ func vacuousTS(file string, lines []string) []Item {
 		neg, any  bool
 		unknown   bool
 		allowed   bool
+		command   bool
 	}
 	code, comments := maskSource("js", lines)
 	helpers := tsHelpers(code)
 	var cases []tcase
 	positive := map[string]bool{}
 	for i := 0; i < len(code); i++ {
-		m := tsTestOpen.FindStringSubmatch(lines[i])
+		m := tsTestOpen.FindStringSubmatch(code[i])
 		if m == nil {
 			continue
 		}
 		end := blockEnd(code, i)
-		c := tcase{name: m[2], line: i + 1, end: end + 1, neg: true, allowed: allowVacuous(comments, i+1)}
+		failed, guarded := tsCommandOutcome(code[i : end+1])
+		c := tcase{name: m[2], line: i + 1, end: end + 1, neg: !guarded, command: failed, allowed: allowVacuous(comments, i+1)}
 		vars := map[string]string{}
 		for j := i; j <= end; j++ {
 			l := code[j]
@@ -94,8 +96,13 @@ func vacuousTS(file string, lines []string) []Item {
 	var out []Item
 	for _, c := range cases {
 		reason := ""
+		title := truncate(c.name, 60)
+		prefix := string(KindVacuous) + "\x00"
 		switch {
 		case c.allowed:
+		case c.command:
+			reason, prefix = commandReason, commandCheckPrefix
+			title = c.name
 		case !c.any:
 			reason = "expects nothing"
 		case c.neg && !c.unknown:
@@ -110,8 +117,8 @@ func vacuousTS(file string, lines []string) []Item {
 			}
 		}
 		if reason != "" {
-			out = append(out, Item{Kind: KindVacuous, Key: string(KindVacuous) + "\x00" + file + "\x00" + c.name,
-				File: file, Line: c.line, Lines: c.end - c.line + 1, Text: truncate(c.name, 60) + ": " + reason, Ends: []int{c.end}})
+			out = append(out, Item{Kind: KindVacuous, Key: prefix + file + "\x00" + c.name,
+				File: file, Line: c.line, Lines: c.end - c.line + 1, Text: title + ": " + reason, Ends: []int{c.end}})
 		}
 	}
 	return out

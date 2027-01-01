@@ -9,9 +9,8 @@ import (
 	"strings"
 )
 
-// testFuncName is a function go test runs by name. TestMain is not one: it
-// runs around all of them.
-var testFuncName = regexp.MustCompile(`^(Test|Example|Fuzz|Benchmark)([A-Z0-9_].*)?$`)
+// Other named test entry points are handled alongside ordinary Go tests.
+var otherTestName = regexp.MustCompile(`^(Example|Fuzz|Benchmark)([A-Z0-9_].*)?$`)
 
 // predeclared are Go's predeclared identifiers. A package-level
 // declaration of one of them compiles and changes what every use in the
@@ -108,7 +107,7 @@ func (d *testDecls) add(src []byte) {
 			case dl.Recv != nil:
 				recv := recvName(dl.Recv)
 				put("method "+recv+"."+name, text(dl), declInfo{recv: recv})
-			case name != "TestMain" && testFuncName.MatchString(name):
+			case IsGoTest(dl) || otherTestName.MatchString(name):
 				d.tests[name] = text(dl)
 			default:
 				put("func "+name, text(dl), declInfo{names: []string{name}})
